@@ -1,0 +1,157 @@
+// Shared types that match the Firestore data model in CLAUDE.md.
+// All money is integer cents. Months are 'YYYY-MM', dates are 'YYYY-MM-DD' (household local time).
+
+export type Cents = number;
+export type MonthKey = string; // 'YYYY-MM'
+export type DateKey = string; // 'YYYY-MM-DD'
+
+export type EntryType =
+  | 'expense'
+  | 'income'
+  | 'debt_payment'
+  | 'savings_deposit'
+  | 'savings_withdrawal'
+  | 'new_debt'
+  | 'adjustment';
+
+export const ENTRY_TYPES: readonly EntryType[] = [
+  'expense',
+  'income',
+  'debt_payment',
+  'savings_deposit',
+  'savings_withdrawal',
+  'new_debt',
+  'adjustment',
+];
+
+export type Frequency = 'weekly' | 'biweekly' | 'monthly' | 'yearly';
+
+/** Who the budget is for (onboarding screen 3). */
+export type HouseholdAudience = 'solo' | 'couple' | 'family';
+
+export type MemberRole = 'owner' | 'member';
+
+export interface UserProfile {
+  /** First name, shown in greetings and next to entries ("Josue"). */
+  name: string;
+  /** May be empty (for example, Apple sign-in when the person hides their name). */
+  lastName: string;
+  email: string;
+  householdId: string | null;
+  /** Set when this person finishes onboarding (or joins a household that already did). */
+  onboardedAt: Date | null;
+  createdAt: Date | null;
+}
+
+export interface Household {
+  id: string;
+  name: string;
+  ownerId: string;
+  memberIds: string[];
+  members: Record<string, { name: string; role: MemberRole }>;
+  audience: HouseholdAudience;
+  /** Couple or family: the partner's first name, used before they join ("Maria's paycheck"). */
+  partnerName: string;
+  /** Family: children's first names. */
+  children: string[];
+  currency: 'USD';
+  createdAt: Date | null;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  kind: 'expense' | 'income';
+  icon: string;
+  order: number;
+  quick: boolean;
+  archived: boolean;
+}
+
+export interface Budget {
+  id: MonthKey;
+  plannedCents: Record<string, Cents>;
+}
+
+export type AccountType = 'debt' | 'credit_card' | 'savings';
+
+export interface Account {
+  id: string;
+  name: string;
+  type: AccountType;
+  openingBalanceCents: Cents;
+  openedOn: DateKey;
+  /** Yearly interest rate as a percent, e.g. 4.9 means 4.9% APR. */
+  interestRate?: number;
+  minPaymentCents?: Cents;
+}
+
+export interface Entry {
+  id: string;
+  type: EntryType;
+  amountCents: Cents;
+  date: DateKey;
+  month: MonthKey;
+  categoryId?: string;
+  accountId?: string;
+  memberId: string;
+  note?: string;
+  createdAt: Date | null;
+  updatedAt: Date | null;
+}
+
+/** Entry fields a recurring item copies into each new entry. */
+export type EntryTemplate = Pick<
+  Entry,
+  'type' | 'amountCents' | 'categoryId' | 'accountId' | 'memberId' | 'note'
+>;
+
+export interface RecurringItem {
+  id: string;
+  /** Shown in the bills list, e.g. "Rent" or "Josue's paycheck". */
+  name: string;
+  template: EntryTemplate;
+  frequency: Frequency;
+  dueDay?: number;
+  nextDate: DateKey;
+  remind: boolean;
+  /**
+   * True when the amount is a guess (paychecks): on the day it is due, the app asks for the
+   * real amount and date and records that instead.
+   */
+  estimate?: boolean;
+}
+
+export type GoalType = 'save' | 'pay_off';
+
+export interface Goal {
+  id: string;
+  name: string;
+  type: GoalType;
+  targetCents: Cents;
+  targetDate: MonthKey;
+  accountId?: string;
+}
+
+/** households/{hid}/months/{YYYY-MM}: kept in step with entries by batched increments. */
+export interface MonthSummary {
+  incomeCents: Cents;
+  /** Expenses only. Debt payments are tracked in debtPaidCents. */
+  spentCents: Cents;
+  savedCents: Cents;
+  debtPaidCents: Cents;
+  newDebtCents: Cents;
+  byCategory: Record<string, Cents>;
+  entryCount: number;
+}
+
+export interface ReminderSettings {
+  daily: boolean;
+  /** Daily reminder time, 24h. */
+  dailyHour: number;
+  dailyMinute: number;
+  bills: boolean;
+  checkin: boolean;
+  /** On payday: "Did your paycheck come in?" */
+  paydays: boolean;
+}
