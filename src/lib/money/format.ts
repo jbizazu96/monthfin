@@ -1,0 +1,82 @@
+import type { Cents } from '@/types';
+
+const fullFormatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const wholeFormatter = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
+
+export interface FormatOptions {
+  /** Drop cents: $1,413 instead of $1,412.80. Rounds to the nearest dollar. */
+  whole?: boolean;
+  /** Put a + in front of positive amounts. */
+  signed?: boolean;
+}
+
+/** Format integer cents as US dollars. Rounding happens only here, at display time. */
+export function formatMoney(cents: Cents, options: FormatOptions = {}): string {
+  const dollars = cents / 100;
+  const text = options.whole ? wholeFormatter.format(dollars) : fullFormatter.format(dollars);
+  // Intl can print "-$0" for tiny negatives that round to zero.
+  const cleaned = text === '-$0' ? '$0' : text === '-$0.00' ? '$0.00' : text;
+  if (options.signed && cents > 0) return `+${cleaned}`;
+  return cleaned;
+}
+
+const MAX_INTEGER_DIGITS = 9; // up to $999,999,999
+
+/**
+ * Turn what a person typed ("1,234.5", "$20", "0.99") into integer cents, without floats.
+ * Returns null when the text is not a valid non-negative amount.
+ */
+export function parseAmountInput(text: string): Cents | null {
+  const cleaned = text.replace(/[$,\s]/g, '');
+  if (cleaned === '') return null;
+  const match = /^(\d*)(?:\.(\d{0,2}))?$/.exec(cleaned);
+  if (!match) return null;
+  const wholePart = match[1];
+  const fraction = match[2] ?? '';
+  if (wholePart === '' && fraction === '') return null;
+  const integerDigits = wholePart.replace(/^0+(?=\d)/, '');
+  if (integerDigits.length > MAX_INTEGER_DIGITS) return null;
+  const dollars = integerDigits === '' ? 0 : Number(integerDigits);
+  const centsPart = Number(fraction.padEnd(2, '0'));
+  return dollars * 100 + centsPart;
+}
+
+/** Cents to the plain text an input field shows when editing: 123450 -> "1234.50", 5000 -> "50". */
+export function centsToInput(cents: Cents): string {
+  const whole = Math.floor(cents / 100);
+  const fraction = cents % 100;
+  return fraction === 0 ? String(whole) : `${whole}.${String(fraction).padStart(2, '0')}`;
+}
+
+export type AmountKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '.' | 'back';
+
+/**
+ * Reducer for the amount pad. `value` is what the pad shows without the $ sign, e.g. "24.50".
+ * Keeps at most 2 decimals and 9 whole digits, and no leading zeros.
+ */
+export function pressAmountKey(value: string, key: AmountKey): string {
+  if (key === 'back') return value.slice(0, -1);
+  const parts = value.split('.');
+  const whole = parts[0];
+  const fraction = parts[1];
+  if (key === '.') {
+    if (fraction !== undefined) return value;
+    return (value === '' ? '0' : value) + '.';
+  }
+  if (fraction !== undefined) {
+    return fraction.length >= 2 ? value : value + key;
+  }
+  if (whole === '0') return key;
+  if (whole.length >= MAX_INTEGER_DIGITS) return value;
+  return value + key;
+}
+
+/** The pad's text as cents. Empty or "." is 0. */
+export function amountTextToCents(value: string): Cents {
+  return parseAmountInput(value) ?? 0;
+}

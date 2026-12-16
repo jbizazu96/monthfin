@@ -1,0 +1,103 @@
+import {
+  amountTextToCents,
+  centsToInput,
+  formatMoney,
+  parseAmountInput,
+  pressAmountKey,
+} from '../format';
+
+describe('formatMoney', () => {
+  it('formats cents as dollars', () => {
+    expect(formatMoney(141280)).toBe('$1,412.80');
+    expect(formatMoney(0)).toBe('$0.00');
+    expect(formatMoney(-8640)).toBe('-$86.40');
+  });
+
+  it('drops cents when whole is set, rounding to the nearest dollar', () => {
+    expect(formatMoney(141280, { whole: true })).toBe('$1,413');
+    expect(formatMoney(3855367, { whole: true })).toBe('$38,554');
+  });
+
+  it('never shows a negative zero', () => {
+    expect(formatMoney(-40, { whole: true })).toBe('$0');
+    expect(formatMoney(-0.4)).toBe('$0.00');
+  });
+
+  it('adds a plus sign when asked', () => {
+    expect(formatMoney(31000, { signed: true, whole: true })).toBe('+$310');
+    expect(formatMoney(-31000, { signed: true, whole: true })).toBe('-$310');
+    expect(formatMoney(0, { signed: true })).toBe('$0.00');
+  });
+});
+
+describe('parseAmountInput', () => {
+  it.each([
+    ['24.50', 2450],
+    ['24.5', 2450],
+    ['$1,234.56', 123456],
+    ['20', 2000],
+    ['0.99', 99],
+    ['.5', 50],
+    ['7.', 700],
+    ['007', 700],
+    [' 15 ', 1500],
+    ['999999999.99', 99999999999],
+  ])('parses %s', (text, cents) => {
+    expect(parseAmountInput(text)).toBe(cents);
+  });
+
+  it.each(['', '.', 'abc', '1.234', '-5', '1.2.3', '1000000000'])('rejects %p', (text) => {
+    expect(parseAmountInput(text)).toBeNull();
+  });
+});
+
+describe('centsToInput', () => {
+  it('writes cents back as editable text', () => {
+    expect(centsToInput(123450)).toBe('1234.50');
+    expect(centsToInput(5000)).toBe('50');
+    expect(centsToInput(5)).toBe('0.05');
+  });
+});
+
+describe('pressAmountKey', () => {
+  const type = (keys: string) =>
+    keys
+      .split('')
+      .reduce((value, key) => pressAmountKey(value, (key === '<' ? 'back' : key) as never), '');
+
+  it('builds an amount digit by digit', () => {
+    expect(type('2450')).toBe('2450');
+    expect(type('24.50')).toBe('24.50');
+  });
+
+  it('allows at most two decimals and one dot', () => {
+    expect(type('1.234')).toBe('1.23');
+    expect(type('1..5')).toBe('1.5');
+  });
+
+  it('starts with 0 when the dot comes first', () => {
+    expect(type('.5')).toBe('0.5');
+  });
+
+  it('replaces a lone leading zero', () => {
+    expect(type('05')).toBe('5');
+    expect(type('0.05')).toBe('0.05');
+  });
+
+  it('deletes with back', () => {
+    expect(type('24.5<<')).toBe('24');
+    expect(type('<')).toBe('');
+  });
+
+  it('caps whole digits at nine', () => {
+    expect(type('1234567890')).toBe('123456789');
+  });
+});
+
+describe('amountTextToCents', () => {
+  it('reads pad text, treating empty as zero', () => {
+    expect(amountTextToCents('24.50')).toBe(2450);
+    expect(amountTextToCents('')).toBe(0);
+    expect(amountTextToCents('.')).toBe(0);
+  });
+});
