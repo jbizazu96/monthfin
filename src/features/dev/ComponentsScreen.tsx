@@ -1,0 +1,199 @@
+import { router } from 'expo-router';
+import { Plus } from 'lucide-react-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import {
+  AmountPad,
+  AppText,
+  Button,
+  Card,
+  CheckRow,
+  Chip,
+  EmptyState,
+  Fab,
+  ListRow,
+  Logo,
+  Money,
+  MoneyInput,
+  NavHeader,
+  ProgressBar,
+  Screen,
+  SegmentedControl,
+  StepHeader,
+  TextField,
+} from '@/components';
+import { colors, sizes, space } from '@/theme';
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <AppText variant="label" color="inkMuted">
+        {title.toUpperCase()}
+      </AppText>
+      {children}
+    </View>
+  );
+}
+
+/** Hidden screen (development builds only) showing every shared component. */
+export function ComponentsScreen() {
+  const [segment, setSegment] = useState<'a' | 'b' | 'c'>('a');
+  const [chip, setChip] = useState('Biweekly');
+  const [checked, setChecked] = useState(true);
+  const [pad, setPad] = useState('24.50');
+  const [cents, setCents] = useState<number | null>(98400);
+
+  return (
+    <Screen>
+      <NavHeader title="Components" left={{ label: 'Back', onPress: () => router.back() }} />
+
+      <Section title="Type">
+        <AppText variant="display">$1,412.80</AppText>
+        <AppText variant="h1">Heading one</AppText>
+        <AppText variant="h2">Heading two</AppText>
+        <AppText>Body text for everything else.</AppText>
+        <AppText variant="caption" color="inkMuted">
+          Caption, muted
+        </AppText>
+        <AppText variant="label" color="amberInk">
+          $112 over (amber, never red)
+        </AppText>
+      </Section>
+
+      <Section title="Logo">
+        <View style={styles.row}>
+          <Logo size={64} />
+          <Logo size={40} />
+          <Logo size={40} tone="dark" />
+        </View>
+      </Section>
+
+      <Section title="Buttons">
+        <Button label="Primary" onPress={() => undefined} />
+        <Button variant="secondary" label="Secondary" onPress={() => undefined} />
+        <Button variant="celebration" label="Celebration" onPress={() => undefined} />
+        <Button variant="text" label="Text button" onPress={() => undefined} />
+        <Button label="Loading" loading onPress={() => undefined} />
+        <Button label="Disabled" disabled onPress={() => undefined} />
+      </Section>
+
+      <Section title="Cards and rows">
+        <Card tone="green">
+          <AppText variant="caption" color="onGreenMuted">
+            Money left this month
+          </AppText>
+          <Money cents={141280} variant="display" color="white" />
+          <ProgressBar value={0.42} tone="harvest" onGreen />
+        </Card>
+        <Card flush>
+          <ListRow
+            title="Household members"
+            value="Josue, Wife"
+            showChevron
+            onPress={() => undefined}
+          />
+          <ListRow
+            divider
+            title="Groceries"
+            subtitle="Food · Wife"
+            right={<Money cents={-8640} variant="bodyStrong" />}
+          />
+          <CheckRow
+            divider
+            title="Daily check"
+            subtitle="8:00 PM"
+            checked={checked}
+            onToggle={() => setChecked(!checked)}
+          />
+          <CheckRow
+            divider
+            checkboxSide="left"
+            title="Rent or mortgage"
+            checked
+            onToggle={() => undefined}
+            right={
+              <MoneyInput cents={cents} onChange={setCents} accessibilityLabel="Rent amount" />
+            }
+          />
+        </Card>
+        <Card tone="mint">
+          <AppText variant="caption">Mint info box</AppText>
+        </Card>
+      </Section>
+
+      <Section title="Progress">
+        <ProgressBar value={0.48} />
+        <ProgressBar value={0.38} tone="harvest" />
+        <ProgressBar value={1} tone="amber" />
+        <ProgressBar value={0.48} preview={0.08} />
+        <StepHeader step={2} onBack={() => undefined} />
+      </Section>
+
+      <Section title="Chips and segments">
+        <View style={styles.row}>
+          {['Weekly', 'Biweekly', 'Monthly', 'Varies'].map((label) => (
+            <Chip
+              key={label}
+              label={label}
+              selected={chip === label}
+              onPress={() => setChip(label)}
+            />
+          ))}
+        </View>
+        <Chip
+          shape="tile"
+          label="Me and my partner"
+          subtitle="Two people, one shared budget"
+          selected
+          onPress={() => undefined}
+        />
+        <SegmentedControl
+          accessibilityLabel="Example"
+          options={[
+            { value: 'a', label: 'Expense' },
+            { value: 'b', label: 'Income' },
+            { value: 'c', label: 'Debt' },
+          ]}
+          value={segment}
+          onChange={setSegment}
+        />
+      </Section>
+
+      <Section title="Inputs">
+        <TextField label="Email" placeholder="you@example.com" />
+        <TextField label="With an error" value="nope" error="That email doesn’t look right." />
+      </Section>
+
+      <Section title="Amount pad">
+        <AppText variant="display" align="center">
+          ${pad || '0'}
+        </AppText>
+        <AmountPad value={pad} onChange={setPad} />
+      </Section>
+
+      <Section title="Empty state and Fab">
+        <Card>
+          <EmptyState
+            icon={
+              <Plus size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+            }
+            title="Nothing here yet"
+            body="Tap + to log your first expense."
+            actionLabel="Log an expense"
+            onAction={() => undefined}
+          />
+        </Card>
+        <View style={styles.fabRow}>
+          <Fab onPress={() => undefined} />
+        </View>
+      </Section>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { gap: space.md },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
+  fabRow: { alignItems: 'flex-end' },
+});

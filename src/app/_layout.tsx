@@ -1,18 +1,62 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { useFonts } from 'expo-font';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { configureNotifications } from '@/lib/notifications';
+import { SessionProvider, useSession } from '@/lib/session';
+import { colors, fontAssets } from '@/theme';
 
-SplashScreen.preventAutoHideAsync();
+// Keep the splash screen up until fonts are loaded and we know who is signed in.
+SplashScreen.preventAutoHideAsync().catch(() => undefined);
+configureNotifications();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts(fontAssets);
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <SessionProvider>
+      <StatusBar style="dark" />
+      <RootNavigator ready={fontsLoaded || !!fontError} />
+    </SessionProvider>
+  );
+}
+
+/**
+ * The auth gate. Each group of screens is only reachable in the right state; when the
+ * state changes (sign in, household created, onboarding finished, sign out) Expo Router
+ * moves to the first screen that is allowed.
+ */
+function RootNavigator({ ready }: { ready: boolean }) {
+  const { status: liveStatus } = useSession();
+  // After the first load, keep showing the last known screens while a change loads
+  // (for example, the new household right after "Continue"). Unmounting the whole stack
+  // for that split second made the screen blink and jump back to the first page.
+  const [status, setStatus] = useState(liveStatus);
+  if (liveStatus !== 'loading' && liveStatus !== status) setStatus(liveStatus);
+  const loading = !ready || status === 'loading';
+
+  useEffect(() => {
+    if (!loading) SplashScreen.hideAsync().catch(() => undefined);
+  }, [loading]);
+
+  if (loading) return null;
+
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.linen } }}>
+      <Stack.Protected guard={status === 'ready'}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="add" options={{ presentation: 'modal' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={status === 'signedOut'}>
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+      <Stack.Protected guard={status === 'needsHousehold' || status === 'onboarding'}>
+        <Stack.Screen name="(onboarding)" />
+      </Stack.Protected>
+      <Stack.Protected guard={__DEV__ && status === 'ready'}>
+        <Stack.Screen name="dev/components" />
+      </Stack.Protected>
+    </Stack>
   );
 }
