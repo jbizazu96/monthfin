@@ -1,0 +1,169 @@
+import type { CategoryDraft, DebtDraft, IncomeDraft, OnboardingDraft } from '../draft';
+import {
+  debtFreeEstimate,
+  expectedMonthlyIncome,
+  goalMonthly,
+  lastPaidWindowDays,
+  monthlyDebtPayments,
+  monthPlan,
+  nextMonthlyDate,
+  plannedSpending,
+} from '../plan';
+
+const income = (amountCents: number | null, frequency: IncomeDraft['frequency']): IncomeDraft => ({
+  key: String(amountCents),
+  who: 'x',
+  fixedName: true,
+  amountCents,
+  frequency,
+  lastPaid: '2026-12-12',
+});
+
+const category = (plannedCents: number | null, checked = true): CategoryDraft => ({
+  key: String(plannedCents),
+  name: 'c',
+  label: 'c',
+  icon: 'circle',
+  checked,
+  plannedCents,
+  quick: false,
+});
+
+// Mockup numbers: two biweekly paychecks, two debts, six categories, $5,000 emergency fund by Dec 2027.
+const debts: DebtDraft[] = [
+  {
+    key: 'car',
+    name: 'Car loan',
+    type: 'debt',
+    dueDay: 15,
+    nextDue: '2027-01-15',
+    balanceCents: 1246500,
+    minPaymentCents: 35000,
+    interestRate: 4.9,
+  },
+  {
+    key: 'student',
+    name: 'Student loan',
+    type: 'debt',
+    dueDay: 15,
+    nextDue: '2027-01-15',
+    balanceCents: 2112400,
+    minPaymentCents: 18000,
+  },
+];
+
+const draft: OnboardingDraft = {
+  audience: 'couple',
+  people: { partnerName: 'Maria', children: [] },
+  incomes: [income(259600, 'biweekly'), income(152000, 'biweekly')],
+  debts,
+  categories: [98400, 19000, 55000, 25000, 20000, 60000].map((c) => category(c)),
+  goal: { kind: 'emergency', name: 'Emergency fund', targetCents: 500000, targetMonth: '2027-12' },
+  reminders: {
+    enabled: true,
+    daily: true,
+    dailyHour: 20,
+    dailyMinute: 0,
+    bills: true,
+    checkin: true,
+    paydays: true,
+  },
+};
+
+describe('onboarding plan', () => {
+  it('estimates monthly income from biweekly pay (about $8,918)', () => {
+    expect(expectedMonthlyIncome(draft.incomes)).toBe(891800);
+  });
+
+  it('counts monthly and weekly estimates and skips empty amounts', () => {
+    expect(
+      expectedMonthlyIncome([
+        income(300000, 'monthly'),
+        income(10000, 'weekly'),
+        income(null, 'weekly'),
+        income(0, 'weekly'),
+      ]),
+    ).toBe(300000 + 43333);
+  });
+
+  it('looks back one pay period for the last paycheck', () => {
+    expect(lastPaidWindowDays('weekly')).toBe(7);
+    expect(lastPaidWindowDays('biweekly')).toBe(14);
+    expect(lastPaidWindowDays('monthly')).toBe(31);
+  });
+
+  it('adds only checked categories with an amount', () => {
+    expect(plannedSpending(draft.categories)).toBe(277400);
+    expect(plannedSpending([category(5000, false), category(null)])).toBe(0);
+  });
+
+  it('adds debt minimums', () => {
+    expect(monthlyDebtPayments(debts)).toBe(53000);
+  });
+
+  it('spreads a savings goal over the months left, and ignores pay-off goals', () => {
+    expect(goalMonthly(draft.goal, '2026-12')).toBe(41667);
+    expect(goalMonthly(null, '2026-12')).toBe(0);
+    expect(
+      goalMonthly(
+        { kind: 'pay_off', name: 'Car', targetCents: 100, targetMonth: '2027-12' },
+        '2026-12',
+      ),
+    ).toBe(0);
+    expect(
+      goalMonthly(
+        { kind: 'other', name: 'Other', targetCents: null, targetMonth: '2027-12' },
+        '2026-12',
+      ),
+    ).toBe(0);
+  });
+
+  it('builds the month at a glance', () => {
+    expect(monthPlan(draft, '2026-12')).toEqual({
+      incomeCents: 891800,
+      spendingCents: 277400,
+      debtCents: 53000,
+      goalCents: 41667,
+      leftCents: 891800 - 277400 - 53000 - 41667,
+    });
+  });
+
+  it('estimates a debt-free month', () => {
+    const estimate = debtFreeEstimate(debts, '2026-12');
+    expect(estimate?.count).toBe(2);
+    expect(estimate?.monthlyCents).toBe(53000);
+    expect(estimate?.month).toMatch(/^20\d\d-\d\d$/);
+    expect(debtFreeEstimate([], '2026-12')).toBeNull();
+  });
+
+  it('says when payments never cover the interest', () => {
+    const stuck: DebtDraft = {
+      key: 'x',
+      name: 'Card',
+      type: 'credit_card',
+      dueDay: 15,
+      nextDue: '2027-01-15',
+      balanceCents: 1000000,
+      minPaymentCents: 1000,
+      interestRate: 24,
+    };
+    expect(debtFreeEstimate([stuck], '2026-12')?.month).toBeNull();
+  });
+});
+
+describe('nextMonthlyDate', () => {
+  it('uses this month when the day is still ahead', () => {
+    expect(nextMonthlyDate('2026-12-16', 27)).toBe('2026-12-27');
+    expect(nextMonthlyDate('2026-12-16', 16)).toBe('2026-12-16');
+  });
+
+  it('rolls to next month (and next year) when the day has passed', () => {
+    expect(nextMonthlyDate('2026-12-16', 1)).toBe('2027-01-01');
+    expect(nextMonthlyDate('2026-06-20', 1)).toBe('2026-07-01');
+  });
+
+  it('clamps to the last day of short months', () => {
+    expect(nextMonthlyDate('2027-02-01', 31)).toBe('2027-02-28');
+    expect(nextMonthlyDate('2027-01-31', 30)).toBe('2027-02-28');
+  });
+});

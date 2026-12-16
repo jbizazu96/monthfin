@@ -1,0 +1,102 @@
+import { router } from 'expo-router';
+import { Bell } from 'lucide-react-native';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import { AppText, Button, Card, CheckRow, NavHeader, Screen } from '@/components';
+import { requestNotificationPermission } from '@/lib/notifications';
+import { colors, radius, sizes, space } from '@/theme';
+
+import { useOnboarding } from './OnboardingContext';
+
+/** Mockup 8: A little nudge helps. Asks for notification permission. */
+export function RemindersScreen() {
+  const { draft, update } = useOnboarding();
+  const [settings, setSettings] = useState(draft.reminders);
+  const [busy, setBusy] = useState(false);
+
+  async function turnOn() {
+    setBusy(true);
+    const granted = await requestNotificationPermission().catch(() => false);
+    update({ reminders: { ...settings, enabled: granted } });
+    setBusy(false);
+    router.push('/ready');
+  }
+
+  function notNow() {
+    update({ reminders: { ...settings, enabled: false } });
+    router.push('/ready');
+  }
+
+  const toggle = (key: 'daily' | 'paydays' | 'bills' | 'checkin') =>
+    setSettings((s) => ({ ...s, [key]: !s[key] }));
+  const anyOn = settings.daily || settings.paydays || settings.bills || settings.checkin;
+
+  return (
+    <Screen
+      footer={
+        <>
+          <Button label="Turn on reminders" onPress={turnOn} loading={busy} disabled={!anyOn} />
+          <Button variant="text" label="Not now" onPress={notNow} />
+        </>
+      }
+    >
+      <NavHeader left={{ label: 'Back', onPress: () => router.back() }} />
+      <View style={styles.bell}>
+        <Bell size={sizes.icon} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
+      </View>
+      <View style={styles.intro}>
+        <AppText variant="h1" accessibilityRole="header">
+          A little nudge helps
+        </AppText>
+        <AppText color="inkMuted">
+          People who log a few times a week stay on budget. Choose what we remind you about.
+        </AppText>
+      </View>
+      <Card flush>
+        <CheckRow
+          title="Daily check"
+          subtitle="Every day at 8:00 PM: anything spent today?"
+          checked={settings.daily}
+          onToggle={() => toggle('daily')}
+        />
+        <CheckRow
+          divider
+          title="Paydays"
+          subtitle="On payday: log how much came in"
+          checked={settings.paydays}
+          onToggle={() => toggle('paydays')}
+        />
+        <CheckRow
+          divider
+          title="Bills"
+          subtitle="2 days before each due date"
+          checked={settings.bills}
+          onToggle={() => toggle('bills')}
+        />
+        <CheckRow
+          divider
+          title="Monthly check-in"
+          subtitle="Near the end of each month"
+          checked={settings.checkin}
+          onToggle={() => toggle('checkin')}
+        />
+      </Card>
+      <AppText variant="caption" color="inkMuted">
+        Reminders never show amounts, so nothing private appears on your lock screen.
+      </AppText>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  bell: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    backgroundColor: colors.amberWash,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  intro: { gap: space.sm },
+});

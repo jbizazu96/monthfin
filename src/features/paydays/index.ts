@@ -1,0 +1,1 @@
+export { PaydayPrompt } from './PaydayPrompt';

@@ -1,0 +1,194 @@
+import { format } from 'date-fns';
+import { Wallet } from 'lucide-react-native';
+import { useState } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AppText, Button, DayPicker, MoneyInput } from '@/components';
+import { recordPayday, reportWriteError, skipPayday, useRecurring } from '@/lib/firebase';
+import { useToday } from '@/lib/hooks/useToday';
+import { parseDateKey } from '@/lib/money';
+import { colors, radius, screenPadding, sizes, space } from '@/theme';
+import type { Cents, DateKey, RecurringItem } from '@/types';
+
+import { duePaychecks, paidOnDays } from './logic';
+import { useReminderSync } from './useReminderSync';
+
+interface Props {
+  householdId: string;
+  uid: string;
+}
+
+/** One payday occurrence: the same paycheck comes back with a new date each period. */
+const occurrence = (item: RecurringItem) => `${item.id}@${item.nextDate}`;
+
+/**
+ * On payday, asks for the real amount and date of each paycheck and records it in that month.
+ * Shown over the tabs whenever a paycheck's predicted day has come. For a couple, each
+ * paycheck is asked about on its own; whoever answers first logs it for the household.
+ */
+export function PaydayPrompt({ householdId, uid }: Props) {
+  const today = useToday();
+  const items = useRecurring(householdId);
+  useReminderSync(uid, items, today);
+
+  // Answered or "not yet" in this session: hidden until the app restarts or the date moves on.
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
+  const due = duePaychecks(items ?? [], today).filter((item) => !hidden.has(occurrence(item)));
+  const item = due[0];
+
+  const hide = (target: RecurringItem) =>
+    setHidden((current) => new Set(current).add(occurrence(target)));
+
+  return (
+    <Modal
+      visible={item !== undefined}
+      transparent
+      animationType="slide"
+      statusBarTranslucent
+      onRequestClose={() => item && hide(item)}
+    >
+      <KeyboardAvoidingView
+        style={styles.scrim}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        {item ? (
+          <PaydayForm
+            key={occurrence(item)}
+            item={item}
+            today={today}
+            position={due.length > 1 ? `1 of ${due.length}` : null}
+            onSave={(amountCents, date) => {
+              hide(item);
+              recordPayday(householdId, item, { amountCents, date, memberId: uid }).catch(
+                reportWriteError('recordPayday'),
+              );
+            }}
+            onNotYet={() => hide(item)}
+            onSkip={() => {
+              hide(item);
+              skipPayday(householdId, item).catch(reportWriteError('skipPayday'));
+            }}
+          />
+        ) : null}
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+interface FormProps {
+  item: RecurringItem;
+  today: DateKey;
+  position: string | null;
+  onSave: (amountCents: Cents, date: DateKey) => void;
+  onNotYet: () => void;
+  onSkip: () => void;
+}
+
+function PaydayForm({ item, today, position, onSave, onNotYet, onSkip }: FormProps) {
+  const insets = useSafeAreaInsets();
+  const [amount, setAmount] = useState<Cents | null>(item.template.amountCents || null);
+  const [date, setDate] = useState<DateKey>(item.nextDate);
+  const [error, setError] = useState<string | null>(null);
+  const expected = format(parseDateKey(item.nextDate), 'EEEE, MMM d');
+
+  function save() {
+    if (!amount || amount <= 0) {
+      setError('Enter how much came in.');
+      return;
+    }
+    onSave(amount, date);
+  }
+
+  return (
+    <View
+      style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}
+      accessibilityViewIsModal
+    >
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.top}>
+          <View style={styles.icon}>
+            <Wallet size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+          </View>
+          {position ? (
+            <AppText variant="caption" color="inkMuted">
+              {position}
+            </AppText>
+          ) : null}
+        </View>
+        <View style={styles.intro}>
+          <AppText variant="h1" accessibilityRole="header">
+            Payday!
+          </AppText>
+          <AppText color="inkMuted">
+            {item.name} was expected {item.nextDate === today ? 'today' : `on ${expected}`}. Pay
+            can change, so enter what really came in.
+          </AppText>
+        </View>
+        <View style={styles.field}>
+          <AppText variant="label" color="inkMuted">
+            Amount received
+          </AppText>
+          <MoneyInput
+            size="field"
+            placeholder="$2,000"
+            cents={amount}
+            onChange={(cents) => {
+              setAmount(cents);
+              setError(null);
+            }}
+            accessibilityLabel={`Amount received for ${item.name}`}
+          />
+        </View>
+        <DayPicker
+          label="Paid on"
+          value={date}
+          onChange={setDate}
+          today={today}
+          days={paidOnDays(item.nextDate, today)}
+          direction="back"
+        />
+        {error ? (
+          <AppText color="amberInk" accessibilityLiveRegion="polite">
+            {error}
+          </AppText>
+        ) : null}
+        <Button label="Save paycheck" onPress={save} />
+        <View style={styles.row}>
+          <Button variant="text" label="Not paid yet" onPress={onNotYet} style={styles.half} />
+          <Button
+            variant="text"
+            label="No paycheck this time"
+            onPress={onSkip}
+            accessibilityHint="Skips this payday without recording anything"
+            style={styles.half}
+          />
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim },
+  sheet: {
+    backgroundColor: colors.linen,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
+    maxHeight: '90%',
+  },
+  content: { padding: screenPadding, gap: space.lg },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  icon: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    backgroundColor: colors.mintWash,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  intro: { gap: space.sm },
+  field: { gap: space.xs + 2 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  half: { flexGrow: 1 },
+});

@@ -1,0 +1,112 @@
+import { getDaysInMonth } from 'date-fns';
+
+import {
+  addMonthsToKey,
+  averageMonthly,
+  goalPace,
+  monthsBetween,
+  parseDateKey,
+  simulatePayoff,
+  toDateKey,
+} from '@/lib/money';
+import type { Cents, DateKey, MonthKey } from '@/types';
+
+import type { CategoryDraft, DebtDraft, GoalDraft, IncomeDraft, OnboardingDraft } from './draft';
+
+/** "About per month": the average month of every estimated paycheck. */
+export function expectedMonthlyIncome(incomes: IncomeDraft[]): Cents {
+  return incomes.reduce(
+    (sum, income) =>
+      income.amountCents ? sum + averageMonthly(income.amountCents, income.frequency) : sum,
+    0,
+  );
+}
+
+/** How far back "When was the last paycheck?" goes: one pay period. */
+export function lastPaidWindowDays(frequency: IncomeDraft['frequency']): number {
+  return frequency === 'weekly' ? 7 : frequency === 'biweekly' ? 14 : 31;
+}
+
+export function plannedSpending(categories: CategoryDraft[]): Cents {
+  return categories.reduce((sum, c) => sum + (c.checked && c.plannedCents ? c.plannedCents : 0), 0);
+}
+
+export function monthlyDebtPayments(debts: DebtDraft[]): Cents {
+  return debts.reduce((sum, debt) => sum + debt.minPaymentCents, 0);
+}
+
+/**
+ * What the goal asks for each month. A pay-off goal is already covered by the debt payment,
+ * so it adds nothing here (no double counting).
+ */
+export function goalMonthly(goal: GoalDraft | null, currentMonth: MonthKey): Cents {
+  if (!goal || goal.kind === 'pay_off' || !goal.targetCents) return 0;
+  return goalPace(goal.targetCents, 0, monthsBetween(currentMonth, goal.targetMonth));
+}
+
+export interface DebtFreeEstimate {
+  /** Month the last debt is paid, or null if payments don't cover interest. */
+  month: MonthKey | null;
+  monthlyCents: Cents;
+  count: number;
+}
+
+/** Debt-free date paying only the minimums, from the current month. null when there are no debts. */
+export function debtFreeEstimate(
+  debts: DebtDraft[],
+  currentMonth: MonthKey,
+): DebtFreeEstimate | null {
+  if (debts.length === 0) return null;
+  const plan = simulatePayoff(
+    debts.map((debt) => ({
+      id: debt.key,
+      balanceCents: debt.balanceCents,
+      apr: debt.interestRate,
+      minPaymentCents: debt.minPaymentCents,
+    })),
+  );
+  return {
+    month: plan ? addMonthsToKey(currentMonth, plan.months) : null,
+    monthlyCents: monthlyDebtPayments(debts),
+    count: debts.length,
+  };
+}
+
+export interface MonthPlan {
+  incomeCents: Cents;
+  spendingCents: Cents;
+  debtCents: Cents;
+  goalCents: Cents;
+  /** Left for everything else. Can be negative. */
+  leftCents: Cents;
+}
+
+export function monthPlan(draft: OnboardingDraft, currentMonth: MonthKey): MonthPlan {
+  const incomeCents = expectedMonthlyIncome(draft.incomes);
+  const spendingCents = plannedSpending(draft.categories);
+  const debtCents = monthlyDebtPayments(draft.debts);
+  const goalCents = goalMonthly(draft.goal, currentMonth);
+  return {
+    incomeCents,
+    spendingCents,
+    debtCents,
+    goalCents,
+    leftCents: incomeCents - spendingCents - debtCents - goalCents,
+  };
+}
+
+/** The next date on or after `today` that falls on `dueDay` (clamped to short months). */
+export function nextMonthlyDate(today: DateKey, dueDay: number): DateKey {
+  const date = parseDateKey(today);
+  const clamp = (year: number, month: number) =>
+    Math.min(dueDay, getDaysInMonth(new Date(year, month, 1)));
+  const thisMonth = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    clamp(date.getFullYear(), date.getMonth()),
+  );
+  if (toDateKey(thisMonth) >= today) return toDateKey(thisMonth);
+  const year = date.getMonth() === 11 ? date.getFullYear() + 1 : date.getFullYear();
+  const month = (date.getMonth() + 1) % 12;
+  return toDateKey(new Date(year, month, clamp(year, month)));
+}
