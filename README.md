@@ -1,56 +1,46 @@
-# Welcome to your Expo app 👋
+# MonthFin
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Your family's money, one month at a time. A mobile app (iOS and Android) where families type in
+their own expenses, income, debts and savings. No bank connection, ever.
 
-## Get started
+Built with Expo (SDK 58), React Native, TypeScript, Expo Router and React Native Firebase
+(Auth + Firestore). Project rules for contributors and AI agents are in [CLAUDE.md](CLAUDE.md).
 
-1. Install dependencies
+## Run it
 
-   ```bash
-   npm install
-   ```
+Expo Go does **not** work (native Firebase). Use a development build:
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```sh
+npm install
+npx expo run:ios        # builds and opens the iOS simulator
+npx expo run:android    # builds and opens the Android emulator
+npx expo start --dev-client   # later, just start the JS server
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## Check it
 
-### Other setup steps
+```sh
+npm run typecheck   # TypeScript
+npm test            # Jest (money math must stay at 100% coverage)
+npm run lint        # ESLint
+npm run doctor      # Expo dependency health
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Firebase
 
-## Learn more
+- Project: `monthfin`. App configs: `GoogleService-Info.plist` (iOS), `google-services.json` (Android).
+- Security rules: [firestore.rules](firestore.rules). Deploy with `firebase deploy --only firestore:rules`.
 
-To learn more about developing your project with Expo, look at the following resources:
+## Folders
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```text
+src/app/        routes only (Expo Router); each file renders a screen from src/features
+src/features/   screens and their logic, by feature (auth, onboarding, home, ...)
+src/components/ shared UI kit (Button, Card, Money, AmountPad, TabBar, ...)
+src/lib/money/  pure money math + tests (no React, no Firebase)
+src/lib/firebase/ Firestore paths, converters, auth and write helpers
+src/lib/session/  who is signed in, their household, and the auth gate state
+src/lib/notifications/ local reminders
+src/theme/      design tokens (colors, type, spacing) and fonts
+src/types/      shared TypeScript types for the data model
+```

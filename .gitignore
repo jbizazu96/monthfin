@@ -41,3 +41,17 @@ example
 # generated native folders
 /ios
 /android
+
+# Firebase CLI
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+.firebase/
+
+# Local secrets (never commit)
+.env
+.env.*
+!.env.example
+
+# Jest coverage output
+coverage/
