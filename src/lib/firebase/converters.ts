@@ -1,0 +1,151 @@
+import type {
+  DocumentData,
+  FirestoreDataConverter,
+  QueryDocumentSnapshot,
+} from '@react-native-firebase/firestore';
+
+import type {
+  Account,
+  Budget,
+  Category,
+  Goal,
+  Household,
+  MonthSummary,
+  RecurringItem,
+  ReminderSettings,
+  UserProfile,
+} from '@/types';
+
+// Converters turn raw Firestore data into typed objects (and back), so screens never
+// deal with `any`. Timestamps become Dates; missing optional fields get safe defaults.
+
+interface TimestampLike {
+  toDate(): Date;
+}
+
+function toDate(value: unknown): Date | null {
+  if (value && typeof value === 'object' && 'toDate' in value) {
+    return (value as TimestampLike).toDate();
+  }
+  return null;
+}
+
+const asString = (value: unknown, fallback = ''): string =>
+  typeof value === 'string' ? value : fallback;
+const asNumber = (value: unknown, fallback = 0): number =>
+  typeof value === 'number' ? value : fallback;
+const asBool = (value: unknown, fallback = false): boolean =>
+  typeof value === 'boolean' ? value : fallback;
+const asCentsMap = (value: unknown): Record<string, number> => {
+  if (!value || typeof value !== 'object') return {};
+  const out: Record<string, number> = {};
+  for (const [key, cents] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof cents === 'number') out[key] = cents;
+  }
+  return out;
+};
+
+/** Write side: drop the `id` (it is the document id, not a field) and undefined values. */
+function withoutId<T extends { id?: string }>(model: T): DocumentData {
+  const { id: _id, ...rest } = model;
+  return Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined));
+}
+
+function makeConverter<T extends object>(
+  read: (data: DocumentData, id: string) => T,
+): FirestoreDataConverter<T> {
+  return {
+    toFirestore: (model) => withoutId(model as { id?: string }),
+    fromFirestore: (snapshot: QueryDocumentSnapshot) => read(snapshot.data(), snapshot.id),
+  };
+}
+
+export const userConverter = makeConverter<UserProfile>((d) => ({
+  name: asString(d.name),
+  lastName: asString(d.lastName),
+  email: asString(d.email),
+  householdId: typeof d.householdId === 'string' ? d.householdId : null,
+  onboardedAt: toDate(d.onboardedAt),
+  createdAt: toDate(d.createdAt),
+}));
+
+export const householdConverter = makeConverter<Household>((d, id) => ({
+  id,
+  name: asString(d.name),
+  ownerId: asString(d.ownerId),
+  memberIds: Array.isArray(d.memberIds)
+    ? d.memberIds.filter((m: unknown): m is string => typeof m === 'string')
+    : [],
+  members: (d.members ?? {}) as Household['members'],
+  audience: d.audience === 'solo' || d.audience === 'family' ? d.audience : 'couple',
+  partnerName: asString(d.partnerName),
+  children: Array.isArray(d.children)
+    ? d.children.filter((c: unknown): c is string => typeof c === 'string')
+    : [],
+  currency: 'USD',
+  createdAt: toDate(d.createdAt),
+}));
+
+export const categoryConverter = makeConverter<Category>((d, id) => ({
+  id,
+  name: asString(d.name),
+  kind: d.kind === 'income' ? 'income' : 'expense',
+  icon: asString(d.icon, 'circle'),
+  order: asNumber(d.order),
+  quick: asBool(d.quick),
+  archived: asBool(d.archived),
+}));
+
+export const budgetConverter = makeConverter<Budget>((d, id) => ({
+  id,
+  plannedCents: asCentsMap(d.plannedCents),
+}));
+
+export const accountConverter = makeConverter<Account>((d, id) => ({
+  id,
+  name: asString(d.name),
+  type: d.type === 'credit_card' || d.type === 'savings' ? d.type : 'debt',
+  openingBalanceCents: asNumber(d.openingBalanceCents),
+  openedOn: asString(d.openedOn),
+  interestRate: typeof d.interestRate === 'number' ? d.interestRate : undefined,
+  minPaymentCents: typeof d.minPaymentCents === 'number' ? d.minPaymentCents : undefined,
+}));
+
+export const recurringConverter = makeConverter<RecurringItem>((d, id) => ({
+  id,
+  name: asString(d.name),
+  template: d.template as RecurringItem['template'],
+  frequency: d.frequency as RecurringItem['frequency'],
+  dueDay: typeof d.dueDay === 'number' ? d.dueDay : undefined,
+  nextDate: asString(d.nextDate),
+  remind: asBool(d.remind),
+  estimate: asBool(d.estimate),
+}));
+
+export const goalConverter = makeConverter<Goal>((d, id) => ({
+  id,
+  name: asString(d.name),
+  type: d.type === 'pay_off' ? 'pay_off' : 'save',
+  targetCents: asNumber(d.targetCents),
+  targetDate: asString(d.targetDate),
+  accountId: typeof d.accountId === 'string' ? d.accountId : undefined,
+}));
+
+export const monthConverter = makeConverter<MonthSummary>((d) => ({
+  incomeCents: asNumber(d.incomeCents),
+  spentCents: asNumber(d.spentCents),
+  savedCents: asNumber(d.savedCents),
+  debtPaidCents: asNumber(d.debtPaidCents),
+  newDebtCents: asNumber(d.newDebtCents),
+  byCategory: asCentsMap(d.byCategory),
+  entryCount: asNumber(d.entryCount),
+}));
+
+export const remindersConverter = makeConverter<ReminderSettings>((d) => ({
+  daily: asBool(d.daily, true),
+  dailyHour: asNumber(d.dailyHour, 20),
+  dailyMinute: asNumber(d.dailyMinute, 0),
+  bills: asBool(d.bills, true),
+  checkin: asBool(d.checkin, true),
+  paydays: asBool(d.paydays, true),
+}));

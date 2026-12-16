@@ -1,0 +1,203 @@
+rules_version = '2';
+
+// MonthFin security rules.
+// - Nothing is readable or writable unless a rule below allows it (default deny).
+// - People only see their own user document and the household they are a member of.
+// - Writes are checked for shape: known fields only, money as whole cents, valid dates.
+// - Nobody can add themselves to someone else's household. Joining comes later (Milestone 12)
+//   through a trusted path (Cloud Function or owner approval).
+// Deploy: firebase deploy --only firestore:rules
+
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function data() { return request.resource.data; }
+
+    function householdDoc(hid) { return /databases/$(db)/documents/households/$(hid); }
+    // Membership as it is now (reads) or as it will be after this write/batch (writes).
+    function isMember(hid) { return signedIn() && me() in get(householdDoc(hid)).data.memberIds; }
+    function isMemberAfter(hid) { return signedIn() && me() in getAfter(householdDoc(hid)).data.memberIds; }
+    function myUserDoc() { return /databases/$(db)/documents/users/$(me()); }
+
+    function isText(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    // Money is integer cents, up to $999,999,999.99.
+    function isCents(v) { return v is int && v >= 0 && v <= 99999999999; }
+    function isSignedCents(v) { return v is int && v >= -99999999999 && v <= 99999999999; }
+    // Month totals are kept with increment(). The phone SDKs (React Native Firebase on iOS and
+    // Android) always send increments as decimals, so totals can be stored as 2000.0 instead of
+    // 2000. Accept whole numbers either way; still reject real fractions like 20.5.
+    function isWholeTotal(v) {
+      return (v is int || v is float) && math.floor(v) == v
+        && v >= -99999999999 && v <= 99999999999;
+    }
+    function isDateKey(v) { return v is string && v.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'); }
+    function isMonthKey(v) { return v is string && v.matches('^[0-9]{4}-(0[1-9]|1[0-2])$'); }
+    function optional(field, ok) { return !(field in data()) || ok; }
+    function unchanged(fields) { return !data().diff(resource.data).affectedKeys().hasAny(fields); }
+
+    // ---------- users ----------
+    match /users/{userId} {
+      function validUser() {
+        return data().keys().hasOnly(['name', 'lastName', 'email', 'householdId', 'onboardedAt', 'createdAt'])
+          && isText(data().name, 1, 60)
+          && optional('lastName', isText(data().lastName, 0, 60))
+          && data().email is string && data().email.size() <= 254
+          // A profile can only point at a household this person belongs to.
+          && (data().householdId == null || (data().householdId is string && isMemberAfter(data().householdId)));
+      }
+      allow read: if signedIn() && me() == userId;
+      allow create, update: if signedIn() && me() == userId && validUser();
+      allow delete: if signedIn() && me() == userId;
+
+      // Per-person settings: streak and reminders. Only the owner can see them.
+      match /private/{docId} {
+        allow read, delete: if signedIn() && me() == userId;
+        allow write: if signedIn() && me() == userId && docId in ['streak', 'reminders'];
+      }
+    }
+
+    // ---------- households ----------
+    match /households/{hid} {
+      function validHousehold() {
+        return data().keys().hasOnly(['name', 'ownerId', 'memberIds', 'members', 'audience', 'partnerName', 'children', 'currency', 'createdAt'])
+          && isText(data().name, 1, 60)
+          && optional('partnerName', isText(data().partnerName, 0, 40))
+          && optional('children', data().children is list && data().children.size() <= 12)
+          && data().audience in ['solo', 'couple', 'family']
+          && data().currency == 'USD'
+          && data().members is map;
+      }
+
+      allow read: if isMember(hid);
+
+      // You can only create a household you own, with yourself as the only member.
+      // One household per person: only when your profile has none yet, and the same batch
+      // must point your profile at this new household. Stops duplicates from repeat taps.
+      allow create: if signedIn()
+        && (!exists(myUserDoc()) || get(myUserDoc()).data.get('householdId', null) == null)
+        && getAfter(myUserDoc()).data.get('householdId', null) == hid
+        && validHousehold()
+        && data().ownerId == me()
+        && data().memberIds == [me()]
+        && data().members.keys().hasOnly([me()])
+        && data().members[me()].role == 'owner'
+        && isText(data().members[me()].name, 1, 60);
+
+      // Members can rename the household and their own display name. Nobody can change the
+      // owner, the member list, the currency, or anyone else's entry in `members` here.
+      allow update: if isMember(hid)
+        && validHousehold()
+        && unchanged(['ownerId', 'memberIds', 'currency', 'createdAt'])
+        && data().members.keys().hasOnly(resource.data.members.keys())
+        && resource.data.members.keys().hasOnly(data().members.keys())
+        && data().members.diff(resource.data.members).affectedKeys().hasOnly([me()])
+        && data().members[me()].role == resource.data.members[me()].role;
+
+      // Deleting a household (and its data) will be a server-side job in Milestone 12.
+      allow delete: if false;
+
+      // ---------- household data ----------
+      match /categories/{id} {
+        allow read, delete: if isMember(hid);
+        allow create, update: if isMember(hid)
+          && data().keys().hasOnly(['name', 'kind', 'icon', 'order', 'quick', 'archived'])
+          && isText(data().name, 1, 40)
+          && data().kind in ['expense', 'income']
+          && isText(data().icon, 1, 40)
+          && data().order is int
+          && data().quick is bool
+          && data().archived is bool;
+      }
+
+      match /budgets/{month} {
+        allow read, delete: if isMember(hid);
+        allow create, update: if isMember(hid)
+          && isMonthKey(month)
+          && data().keys().hasOnly(['plannedCents'])
+          && data().plannedCents is map
+          && data().plannedCents.size() <= 200;
+      }
+
+      match /accounts/{id} {
+        allow read, delete: if isMember(hid);
+        allow create, update: if isMember(hid)
+          && data().keys().hasOnly(['name', 'type', 'openingBalanceCents', 'openedOn', 'interestRate', 'minPaymentCents'])
+          && isText(data().name, 1, 40)
+          && data().type in ['debt', 'credit_card', 'savings']
+          && isCents(data().openingBalanceCents)
+          && isDateKey(data().openedOn)
+          && optional('interestRate', data().interestRate is number && data().interestRate >= 0 && data().interestRate <= 100)
+          && optional('minPaymentCents', isCents(data().minPaymentCents));
+      }
+
+      match /entries/{id} {
+        function validEntry() {
+          return data().keys().hasOnly(['type', 'amountCents', 'date', 'month', 'categoryId', 'accountId', 'memberId', 'note', 'createdAt', 'updatedAt'])
+            && data().type in ['expense', 'income', 'debt_payment', 'savings_deposit', 'savings_withdrawal', 'new_debt', 'adjustment']
+            // Only adjustments may be negative (a correction can go either way).
+            && (data().type == 'adjustment' ? isSignedCents(data().amountCents) : isCents(data().amountCents))
+            && isDateKey(data().date)
+            && data().month == data().date[0:7]
+            && optional('categoryId', isText(data().categoryId, 1, 128))
+            && optional('accountId', isText(data().accountId, 1, 128))
+            && optional('note', isText(data().note, 0, 500))
+            && data().memberId is string;
+        }
+        allow read, delete: if isMember(hid);
+        // Every entry records who logged it, and that can't be faked or changed later.
+        allow create: if isMember(hid) && validEntry() && data().memberId == me();
+        allow update: if isMember(hid) && validEntry() && data().memberId == resource.data.memberId;
+      }
+
+      match /months/{month} {
+        function validMonth() {
+          return isMonthKey(month)
+            && data().keys().hasOnly(['incomeCents', 'spentCents', 'savedCents', 'debtPaidCents', 'newDebtCents', 'byCategory', 'entryCount'])
+            && optional('incomeCents', isWholeTotal(data().incomeCents))
+            && optional('spentCents', isWholeTotal(data().spentCents))
+            && optional('savedCents', isWholeTotal(data().savedCents))
+            && optional('debtPaidCents', isWholeTotal(data().debtPaidCents))
+            && optional('newDebtCents', isWholeTotal(data().newDebtCents))
+            && optional('entryCount', isWholeTotal(data().entryCount))
+            && optional('byCategory', data().byCategory is map);
+        }
+        allow read, delete: if isMember(hid);
+        allow create, update: if isMember(hid) && validMonth();
+      }
+
+      match /recurring/{id} {
+        allow read, delete: if isMember(hid);
+        allow create, update: if isMember(hid)
+          && data().keys().hasOnly(['name', 'template', 'frequency', 'dueDay', 'nextDate', 'remind', 'estimate'])
+          && isText(data().name, 1, 60)
+          && data().template is map
+          && data().template.type in ['expense', 'income', 'debt_payment', 'savings_deposit']
+          && isCents(data().template.amountCents)
+          && data().frequency in ['weekly', 'biweekly', 'monthly', 'yearly']
+          && optional('dueDay', data().dueDay is int && data().dueDay >= 1 && data().dueDay <= 31)
+          && isDateKey(data().nextDate)
+          && data().remind is bool
+          && optional('estimate', data().estimate is bool);
+      }
+
+      match /goals/{id} {
+        allow read, delete: if isMember(hid);
+        allow create, update: if isMember(hid)
+          && data().keys().hasOnly(['name', 'type', 'targetCents', 'targetDate', 'accountId'])
+          && isText(data().name, 1, 60)
+          && data().type in ['save', 'pay_off']
+          && isCents(data().targetCents)
+          && isMonthKey(data().targetDate)
+          && optional('accountId', isText(data().accountId, 1, 128));
+      }
+
+      // Invites are designed in Milestone 12. Closed until then.
+      match /invites/{code} {
+        allow read, write: if false;
+      }
+    }
+  }
+}
