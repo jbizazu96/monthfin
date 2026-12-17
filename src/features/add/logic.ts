@@ -11,6 +11,8 @@ export interface Choice {
   id: string;
   label: string;
   quick: boolean;
+  /** A second line, e.g. "$11,892 left" on a debt. */
+  subtitle?: string;
 }
 
 /** Tiles per row, the "More" tile included. */

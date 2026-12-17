@@ -30,7 +30,14 @@ export {
   monthIncrements,
   type NewEntry,
 } from './entries';
-export { markBillPaid, recordPayday, skipPayday, type PaydayActual } from './recurring';
+export {
+  createDebtPayment,
+  markBillPaid,
+  recordPayday,
+  skipPayday,
+  type DebtPaymentOptions,
+  type PaydayActual,
+} from './recurring';
 export {
   useAccounts,
   useBudgets,

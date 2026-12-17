@@ -3,15 +3,34 @@ import { ChartNoAxesColumn, ChevronLeft, ChevronRight, TrendingDown } from 'luci
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Card, EmptyState, IconButton, ProgressBar, Screen } from '@/components';
+import {
+  AppText,
+  Card,
+  CategoryIcon,
+  EmptyState,
+  IconButton,
+  Money,
+  ProgressBar,
+  Screen,
+} from '@/components';
+import { BalanceChart } from '@/features/debts/BalanceChart';
+import { debtRows, type DebtRow } from '@/features/debts/logic';
 import {
   useAccounts,
   useBalanceEntries,
   useBudgets,
   useCategories,
   useMonths,
+  useRecurring,
 } from '@/lib/firebase';
-import { addMonthsToKey, formatMoney, formatMonth, toMonthKey } from '@/lib/money';
+import {
+  addMonthsToKey,
+  formatMoney,
+  formatMonth,
+  monthOfDateKey,
+  toMonthKey,
+  totalDebtHistory,
+} from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 
@@ -40,6 +59,7 @@ export function ActivityScreen() {
   const categories = useCategories(hid);
   const accounts = useAccounts(hid);
   const balanceEntries = useBalanceEntries(hid);
+  const recurring = useRecurring(hid);
 
   if (!session) return null;
   const summaries = months ?? {};
@@ -53,6 +73,11 @@ export function ActivityScreen() {
   );
   const debts = debtSummary(accounts ?? [], balanceEntries ?? [], currentMonth);
   const paidThisMonth = summaries[month]?.debtPaidCents ?? 0;
+  const debtList = debtRows(accounts ?? [], balanceEntries ?? [], recurring ?? [], currentMonth);
+  // Total debt at each month end, starting when the first debt was added.
+  const firstDebtMonth = debtList.map((row) => monthOfDateKey(row.account.openedOn)).sort()[0];
+  const debtMonths = chartMonths.filter((m) => firstDebtMonth && m >= firstDebtMonth);
+  const debtHistory = totalDebtHistory(accounts ?? [], balanceEntries ?? [], debtMonths);
   const hasAnything = Object.values(summaries).some((s) => s.entryCount > 0);
   const isCurrent = month === currentMonth;
 
@@ -143,24 +168,49 @@ export function ActivityScreen() {
           </View>
 
           {debts ? (
-            <Card tone="mint" style={styles.debt}>
-              <TrendingDown
-                size={sizes.icon}
-                color={colors.evergreen}
-                strokeWidth={sizes.iconStroke}
-              />
-              <View style={styles.flex}>
-                <AppText variant="bodyStrong">
-                  {debts.debtFreeMonth
-                    ? `Debt-free by ${formatMonth(debts.debtFreeMonth)}`
-                    : 'Debt-free date: not yet'}
-                </AppText>
-                <AppText variant="caption" color="inkMuted">
-                  {formatMoney(debts.leftCents, { whole: true })} left · paid{' '}
-                  {formatMoney(paidThisMonth, { whole: true })} in {formatMonth(month, 'MMMM')}
-                </AppText>
-              </View>
-            </Card>
+            <View style={styles.section}>
+              <AppText variant="h2" accessibilityRole="header">
+                Debts
+              </AppText>
+              <Card style={styles.chartCard}>
+                <View style={styles.chartHeader}>
+                  <AppText variant="h2" style={styles.flex}>
+                    Total debt
+                  </AppText>
+                  <Money cents={debts.leftCents} whole />
+                </View>
+                {debtHistory.length >= 2 ? (
+                  <BalanceChart balances={debtHistory} label="Total debt by month" />
+                ) : (
+                  <AppText variant="caption" color="inkMuted">
+                    Your debt line starts next month, once there are two months to compare.
+                  </AppText>
+                )}
+              </Card>
+              <Card flush>
+                {debtList.map((row, index) => (
+                  <DebtLine key={row.account.id} row={row} divider={index > 0} />
+                ))}
+              </Card>
+              <Card tone="mint" style={styles.debt}>
+                <TrendingDown
+                  size={sizes.icon}
+                  color={colors.evergreen}
+                  strokeWidth={sizes.iconStroke}
+                />
+                <View style={styles.flex}>
+                  <AppText variant="bodyStrong">
+                    {debts.debtFreeMonth
+                      ? `Debt-free by ${formatMonth(debts.debtFreeMonth)}`
+                      : 'Debt-free date: not yet'}
+                  </AppText>
+                  <AppText variant="caption" color="inkMuted">
+                    {formatMoney(debts.leftCents, { whole: true })} left · paid{' '}
+                    {formatMoney(paidThisMonth, { whole: true })} in {formatMonth(month, 'MMMM')}
+                  </AppText>
+                </View>
+              </Card>
+            </View>
           ) : null}
         </>
       )}
@@ -176,6 +226,40 @@ function Legend({ color, label }: { color: string; label: string }) {
         {label}
       </AppText>
     </View>
+  );
+}
+
+/** One debt: what's left and when it'll be paid off. Opens Debt detail. */
+function DebtLine({ row, divider }: { row: DebtRow; divider: boolean }) {
+  const { account, leftCents, debtFreeMonth } = row;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${account.name}, ${formatMoney(leftCents, { whole: true })} left`}
+      accessibilityHint="Shows this debt"
+      onPress={() => router.push({ pathname: '/debts/[id]', params: { id: account.id } })}
+      style={({ pressed }) => [
+        styles.debtLine,
+        divider && styles.divider,
+        pressed && styles.pressed,
+      ]}
+    >
+      <CategoryIcon type="debt_payment" name={account.name} accountType={account.type} />
+      <View style={styles.flex}>
+        <AppText variant="bodyStrong" numberOfLines={1}>
+          {account.name}
+        </AppText>
+        <AppText variant="caption" color="inkMuted">
+          {leftCents <= 0
+            ? 'Paid off'
+            : debtFreeMonth
+              ? `Debt-free ${formatMonth(debtFreeMonth, 'MMM yyyy')}`
+              : 'No payoff date yet'}
+        </AppText>
+      </View>
+      <Money cents={leftCents} whole />
+      <ChevronRight size={sizes.icon} color={colors.inkMuted} strokeWidth={sizes.iconStroke} />
+    </Pressable>
   );
 }
 
@@ -238,5 +322,13 @@ const styles = StyleSheet.create({
   lineTop: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
   divider: { borderTopWidth: 1, borderTopColor: colors.divider },
   pressed: { backgroundColor: colors.mintWash },
+  debtLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    minHeight: 56,
+  },
   debt: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.lg },
 });

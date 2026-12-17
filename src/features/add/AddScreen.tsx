@@ -1,4 +1,4 @@
-import { router, usePreventRemove } from 'expo-router';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -6,6 +6,7 @@ import {
   AmountPad,
   AppText,
   Button,
+  CheckRow,
   Chip,
   DayPicker,
   NavHeader,
@@ -14,18 +15,24 @@ import {
   TextField,
 } from '@/components';
 import {
+  createDebtPayment,
   createEntry,
   createEntryForNewGoalSavings,
   reportWriteError,
   useAccounts,
+  useBalanceEntries,
   useCategories,
   useGoals,
+  useRecurring,
+  useReminderSettings,
 } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
-import { amountTextToCents, formatMoney, isDebtAccount } from '@/lib/money';
+import { amountTextToCents, debtBalance, formatMoney, isDebtAccount } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, space } from '@/theme';
 import type { DateKey, EntryType } from '@/types';
+
+import { paymentCoversBill, repeatFrom, repeatingPayment, shortDate } from '@/features/debts/logic';
 
 import {
   chipRows,
@@ -73,19 +80,28 @@ const DAYS_BACK = 31;
  * the screen down or the Android back button first asks "Save this entry?" (YES / NO).
  */
 export function AddScreen() {
+  // Debt detail's "Log a payment" opens this on Debt with that debt picked.
+  const params = useLocalSearchParams<{ kind?: string; account?: string }>();
+  const startKind = KINDS.some((k) => k.value === params.kind) ? (params.kind as Kind) : 'expense';
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const uid = session?.user.uid ?? '';
   const categories = useCategories(hid) ?? [];
   const accounts = useAccounts(hid) ?? [];
   const goals = useGoals(hid) ?? [];
+  const balanceEntries = useBalanceEntries(hid) ?? [];
+  const recurring = useRecurring(hid) ?? [];
+  const reminders = useReminderSettings(uid);
   const today = useToday();
 
-  const [kind, setKind] = useState<Kind>('expense');
+  const [kind, setKind] = useState<Kind>(startKind);
   const [direction, setDirection] = useState<EntryType | null>(null);
   const [amount, setAmount] = useState('');
   // The chosen category or account for each kind (none yet = the first choice).
-  const [picked, setPicked] = useState<Partial<Record<Kind, string>>>({});
+  const [picked, setPicked] = useState<Partial<Record<Kind, string>>>(
+    params.account ? { [startKind]: params.account } : {},
+  );
+  const [repeat, setRepeat] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [date, setDate] = useState<DateKey | null>(null);
   const [pickingDate, setPickingDate] = useState(false);
@@ -105,7 +121,15 @@ export function AddScreen() {
             .filter((account) =>
               kind === 'debt' ? isDebtAccount(account) : account.type === 'savings',
             )
-            .map((account) => ({ id: account.id, label: account.name, quick: true })),
+            .map((account) => ({
+              id: account.id,
+              label: account.name,
+              quick: true,
+              subtitle:
+                kind === 'debt'
+                  ? `${formatMoney(Math.max(0, debtBalance(account, balanceEntries)), { whole: true })} left`
+                  : undefined,
+            })),
           // Savings goals made before goals had their own savings account: picking one
           // creates that account on save (see createEntryForNewGoalSavings).
           ...(kind === 'savings'
@@ -122,6 +146,13 @@ export function AddScreen() {
   const day = date ?? today;
   const myName = session?.household.members[uid]?.name ?? session?.profile.name ?? '';
   const kindLabel = KINDS.find((k) => k.value === kind)?.label.toLowerCase() ?? 'entry';
+  const isPayment = type === 'debt_payment';
+  const debtAccount = isPayment ? accounts.find((a) => a.id === selectedId) : undefined;
+  // A debt with a repeating payment: a payment logged here near its due date counts as that
+  // one (so Home doesn't still show it as coming up). Without one, offer "Repeat every month".
+  const existingRepeat = debtAccount ? repeatingPayment(recurring, debtAccount.id) : undefined;
+  const covers =
+    existingRepeat && paymentCoversBill(existingRepeat, day) ? existingRepeat : undefined;
 
   /** What is missing before this can be saved, or null when it is ready. */
   function problem(): string | null {
@@ -148,6 +179,18 @@ export function AddScreen() {
       : undefined;
     if (goal) {
       createEntryForNewGoalSavings(hid, goal, base).catch(reportWriteError('createEntry'));
+    } else if (debtAccount) {
+      createDebtPayment(
+        hid,
+        { ...base, accountId: debtAccount.id },
+        {
+          covers,
+          repeat:
+            repeat && !existingRepeat
+              ? { name: debtAccount.name, remind: reminders?.bills ?? true, ...repeatFrom(day) }
+              : undefined,
+        },
+      ).catch(reportWriteError('createDebtPayment'));
     } else {
       createEntry(hid, {
         ...base,
@@ -163,6 +206,7 @@ export function AddScreen() {
     setAmount('');
     setNote(null);
     setDirection(null);
+    setRepeat(false);
     setError(null);
   }
 
@@ -212,9 +256,18 @@ export function AddScreen() {
 
   function save() {
     if (!write()) return;
+    const paid = debtAccount
+      ? {
+          id: debtAccount.id,
+          amount: String(amountCents),
+          repeat: repeat && !existingRepeat ? repeatFrom(day).nextDate : undefined,
+        }
+      : null;
     clear();
     allowLeaving();
-    router.back();
+    // A debt payment is a win: show what it did (mockup 20). Anything else just closes.
+    if (paid) router.replace({ pathname: '/debts/[id]/paid', params: paid });
+    else router.back();
   }
 
   if (!session) return null;
@@ -236,11 +289,14 @@ export function AddScreen() {
               {error}
             </AppText>
           ) : null}
-          <Button label="Save" onPress={save} />
+          <Button label={isPayment ? 'Save payment' : 'Save'} onPress={save} />
         </>
       }
     >
-      <NavHeader title="New entry" left={{ label: 'Cancel', onPress: () => router.back() }} />
+      <NavHeader
+        title={isPayment ? 'Debt payment' : 'New entry'}
+        left={{ label: 'Cancel', onPress: () => router.back() }}
+      />
       <SegmentedControl
         options={KINDS}
         value={kind}
@@ -289,6 +345,23 @@ export function AddScreen() {
             <AppText variant="caption" color="inkMuted">
               {emptyText}
             </AppText>
+          ) : kind === 'debt' ? (
+            // Debts get a full row each, with what's left on them (mockup 19).
+            <View style={styles.section} accessibilityRole="radiogroup">
+              {choices.map((choice) => (
+                <Chip
+                  key={choice.id}
+                  shape="tile"
+                  label={choice.label}
+                  subtitle={choice.subtitle}
+                  selected={choice.id === selectedId}
+                  onPress={() => {
+                    setPicked({ ...picked, debt: choice.id });
+                    setError(null);
+                  }}
+                />
+              ))}
+            </View>
           ) : (
             chipRows(shown, hasMore || showAll).map((row, index) => (
               <View key={index} style={styles.grid} accessibilityRole="radiogroup">
@@ -349,6 +422,29 @@ export function AddScreen() {
             }}
           />
         ) : null}
+        {isPayment && debtAccount ? (
+          existingRepeat ? (
+            <AppText variant="caption" color="inkMuted">
+              {covers
+                ? `Counts as the ${shortDate(covers.nextDate)} payment. The next one moves to the month after.`
+                : `Repeats every month, next on ${shortDate(existingRepeat.nextDate)}.`}
+            </AppText>
+          ) : (
+            <View style={styles.repeat}>
+              <CheckRow
+                title="Repeat every month"
+                subtitle={
+                  reminders?.bills === false
+                    ? `Next one on ${shortDate(repeatFrom(day).nextDate)}.`
+                    : `We'll remind you on ${shortDate(repeatFrom(day).nextDate)} and you just tap Paid.`
+                }
+                checked={repeat}
+                onToggle={() => setRepeat(!repeat)}
+                checkboxSide="right"
+              />
+            </View>
+          )
+        ) : null}
         {note !== null ? (
           <TextField
             label="Note"
@@ -386,6 +482,13 @@ const styles = StyleSheet.create({
   cell: { flex: 1 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   pad: { flexShrink: 0 },
+  repeat: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+  },
   byPill: {
     minHeight: 32,
     paddingHorizontal: space.md,

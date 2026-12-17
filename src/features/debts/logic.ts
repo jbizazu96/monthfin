@@ -1,0 +1,176 @@
+import { addDays, format } from 'date-fns';
+
+import {
+  addMonthsToKey,
+  debtBalance,
+  isDebtAccount,
+  monthOfDateKey,
+  monthsBetween,
+  nextMilestone,
+  nextPayday,
+  originalDebt,
+  paidOffShare,
+  parseDateKey,
+  payoffMonth,
+  toDateKey,
+} from '@/lib/money';
+import type { Account, Cents, DateKey, Entry, MonthKey, RecurringItem } from '@/types';
+
+/** The what-if choices on the debt-free card: what they pay now, then $100 and $200 more. */
+export const WHAT_IF_EXTRAS: Cents[] = [0, 10000, 20000];
+
+/** A manual payment counts as a repeating bill when that bill is due within this many days. */
+export const COVERS_BILL_DAYS = 14;
+
+/** The repeating monthly payment set up for a debt, if there is one. */
+export function repeatingPayment(
+  recurring: RecurringItem[],
+  accountId: string,
+): RecurringItem | undefined {
+  return recurring.find(
+    (item) => item.template?.type === 'debt_payment' && item.template.accountId === accountId,
+  );
+}
+
+/** What they pay each month: the repeating payment if set, else the minimum payment, else 0. */
+export function monthlyPayment(account: Account, recurring: RecurringItem[]): Cents {
+  return (
+    repeatingPayment(recurring, account.id)?.template.amountCents ?? account.minPaymentCents ?? 0
+  );
+}
+
+/**
+ * The months for "Balance this year": January (or the month the debt was added, if later)
+ * through `currentMonth`.
+ */
+export function balanceMonths(openedOn: DateKey, currentMonth: MonthKey): MonthKey[] {
+  const january = `${currentMonth.slice(0, 4)}-01`;
+  const opened = monthOfDateKey(openedOn);
+  const first = opened > january ? opened : january;
+  const count = monthsBetween(first, currentMonth) + 1;
+  return Array.from({ length: Math.max(count, 1) }, (_, i) => addMonthsToKey(first, i));
+}
+
+/** The date "paid off since …" counts from: January 1st, or the day the debt was added. */
+export function paidSinceDate(openedOn: DateKey, currentMonth: MonthKey): DateKey {
+  const january = `${currentMonth.slice(0, 4)}-01-01`;
+  return openedOn > january ? openedOn : january;
+}
+
+/** This debt's payments, newest first. */
+export function paymentsFor(entries: Entry[], accountId: string): Entry[] {
+  return entries
+    .filter((e) => e.accountId === accountId && e.type === 'debt_payment')
+    .sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) ||
+        (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0),
+    );
+}
+
+/** "Paying $350 a month…" options: the month each choice finishes, and how much sooner. */
+export interface WhatIf {
+  extraCents: Cents;
+  monthlyCents: Cents;
+  month: MonthKey | null;
+  monthsSooner: number;
+}
+
+export function whatIfs(
+  balanceCents: Cents,
+  apr: number | undefined,
+  monthlyCents: Cents,
+  currentMonth: MonthKey,
+): WhatIf[] {
+  const debt = { balanceCents, apr, monthlyCents };
+  const base = payoffMonth(debt, currentMonth);
+  return WHAT_IF_EXTRAS.map((extraCents) => {
+    const month = payoffMonth(debt, currentMonth, extraCents);
+    return {
+      extraCents,
+      monthlyCents: monthlyCents + extraCents,
+      month,
+      monthsSooner: base && month ? monthsBetween(month, base) : 0,
+    };
+  });
+}
+
+/** One debt for the Activity list. */
+export interface DebtRow {
+  account: Account;
+  leftCents: Cents;
+  debtFreeMonth: MonthKey | null;
+}
+
+export function debtRows(
+  accounts: Account[],
+  entries: Entry[],
+  recurring: RecurringItem[],
+  currentMonth: MonthKey,
+): DebtRow[] {
+  return accounts
+    .filter(isDebtAccount)
+    .map((account) => {
+      const leftCents = Math.max(0, debtBalance(account, entries));
+      return {
+        account,
+        leftCents,
+        debtFreeMonth: payoffMonth(
+          {
+            balanceCents: leftCents,
+            apr: account.interestRate,
+            monthlyCents: monthlyPayment(account, recurring),
+          },
+          currentMonth,
+        ),
+      };
+    })
+    .sort((a, b) => b.leftCents - a.leftCents || a.account.name.localeCompare(b.account.name));
+}
+
+/** Everything on the "Payment saved" screen, from the balances after the payment. */
+export interface PaymentResult {
+  beforeCents: Cents;
+  afterCents: Cents;
+  totalBeforeCents: Cents;
+  totalAfterCents: Cents;
+  share: number;
+  milestone: { percent: number; awayCents: Cents } | null;
+}
+
+export function paymentResult(
+  account: Account,
+  accounts: Account[],
+  entries: Entry[],
+  amountCents: Cents,
+): PaymentResult {
+  const afterCents = debtBalance(account, entries);
+  const totalAfterCents = accounts
+    .filter(isDebtAccount)
+    .reduce((sum, a) => sum + debtBalance(a, entries), 0);
+  const share = paidOffShare(account, entries);
+  return {
+    beforeCents: afterCents + amountCents,
+    afterCents,
+    totalBeforeCents: totalAfterCents + amountCents,
+    totalAfterCents,
+    share,
+    milestone: nextMilestone(share, originalDebt(account, entries)),
+  };
+}
+
+/** A new monthly repeat from a payment made on `date`: same day each month, next one next month. */
+export function repeatFrom(date: DateKey): { dueDay: number; nextDate: DateKey } {
+  const dueDay = parseDateKey(date).getDate();
+  return { dueDay, nextDate: nextPayday(date, 'monthly', dueDay) };
+}
+
+/** Whether a manual payment on `date` takes the place of the repeating bill's next payment. */
+export function paymentCoversBill(item: RecurringItem, date: DateKey): boolean {
+  return item.nextDate <= toDateKey(addDays(parseDateKey(date), COVERS_BILL_DAYS));
+}
+
+/** "Jan 27". */
+export function shortDate(date: DateKey): string {
+  return format(parseDateKey(date), 'MMM d');
+}
