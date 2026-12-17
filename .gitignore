@@ -55,3 +55,34 @@ ui-debug.log
 
 # Jest coverage output
 coverage/
+
+# Cloud Functions secrets for the emulator (real keys live in Secret Manager:
+# firebase functions:secrets:set NAME). Old-style functions config too.
+.secret.local
+.runtimeconfig.json
+
+# Server keys: Firebase Admin / Google service accounts (incl. Google Play upload), never in git
+*service-account*.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+
+# Signing and store credentials (EAS keeps the real ones on its servers)
+credentials.json
+credentials/
+*.keystore
+*.cer
+*.certSigningRequest
+
+# Local build outputs
+*.apk
+*.aab
+*.ipa
+
+# Firebase emulator logs and exported data
+database-debug.log
+pubsub-debug.log
+firebase-export-*/
+
+# Personal settings and tokens
+.claude/settings.local.json
+.npmrc
