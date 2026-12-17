@@ -16,6 +16,7 @@ import {
   SegmentedControl,
   TextField,
 } from '@/components';
+import { NewCategorySheet } from '@/features/categories/NewCategorySheet';
 import { DebtFields } from '@/features/debts/DebtFields';
 import {
   DEBT_SUGGESTIONS,
@@ -35,6 +36,7 @@ import {
   useReminderSettings,
 } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
+import { askToSave, useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { isDebtAccount, parseDateKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
@@ -99,6 +101,7 @@ function BillForm({ hid, uid, existing }: { hid: string; uid: string; existing?:
   );
   const [remind, setRemind] = useState(existing?.remind ?? reminders?.bills ?? true);
   const [error, setError] = useState<string | null>(null);
+  const [addingCategory, setAddingCategory] = useState(false);
   // Adding a debt payment means adding the debt itself, like in onboarding.
   const [debtForm, setDebtForm] = useState<DebtFormState>(debtFormFrom());
   const newDebt = kind === 'debt' && !existing;
@@ -112,25 +115,32 @@ function BillForm({ hid, uid, existing }: { hid: string; uid: string; existing?:
   const chosen = choices.find((c) => c.id === picked)?.id;
   const debtName = kind === 'debt' ? choices.find((c) => c.id === chosen)?.label : undefined;
 
-  function saveNewDebt() {
+  /** Show what's missing; always false, so callers can `return fail(...)`. */
+  function fail(message: string): false {
+    setError(message);
+    return false;
+  }
+
+  function writeNewDebt(): boolean {
     const result = readDebtForm(debtForm);
-    if ('error' in result) return setError(result.error);
-    if (result.debt.minPaymentCents <= 0) return setError('Add the monthly payment.');
+    if ('error' in result) return fail(result.error);
+    if (result.debt.minPaymentCents <= 0) return fail('Add the monthly payment.');
     const { nextDue, ...debt } = result.debt;
     // Not awaited: saved on the phone at once and sent when online.
     createDebt(hid, { ...debt, nextDate: nextDue }, { uid, today, remind }).catch(
       reportWriteError('createDebt'),
     );
-    router.back();
+    return true;
   }
 
-  function save() {
-    if (newDebt) return saveNewDebt();
+  /** Save what's on the form (no navigation). False, with the reason shown, if incomplete. */
+  function write(): boolean {
+    if (newDebt) return writeNewDebt();
     const finalName = name.trim() || debtName || '';
-    if (!finalName) return setError('Give it a name.');
-    if (!amount || amount <= 0) return setError('Type the amount.');
-    if (!nextDate) return setError('Pick when it’s due next.');
-    if (!chosen) return setError(kind === 'debt' ? 'Pick the debt.' : 'Pick a category.');
+    if (!finalName) return fail('Give it a name.');
+    if (!amount || amount <= 0) return fail('Type the amount.');
+    if (!nextDate) return fail('Pick when it’s due next.');
+    if (!chosen) return fail(kind === 'debt' ? 'Pick the debt.' : 'Pick a category.');
     const input = {
       name: finalName,
       template: {
@@ -153,6 +163,44 @@ function BillForm({ hid, uid, existing }: { hid: string; uid: string; existing?:
     } else {
       createRecurring(hid, input).catch(reportWriteError('createRecurring'));
     }
+    return true;
+  }
+
+  // Anything typed or changed since the form opened asks YES / NO before leaving.
+  // Anything typed or changed since the form opened asks YES / NO before leaving.
+  const fields = { name, amount, frequency, nextDate, picked, remind, debtForm };
+  const [initial] = useState(fields);
+  const dirty = JSON.stringify(fields) !== JSON.stringify(initial);
+  const allowLeaving = useUnsavedChanges(dirty, write);
+
+  /** Bill, Income and Debt payment each start empty: nothing typed carries over. */
+  function changeKind(next: Kind) {
+    if (next === kind) return;
+    const switchTo = () => {
+      setName(initial.name);
+      setAmount(initial.amount);
+      setFrequency(initial.frequency);
+      setNextDate(initial.nextDate);
+      setPicked(initial.picked);
+      setRemind(initial.remind);
+      setDebtForm(initial.debtForm);
+      setError(null);
+      setKind(next);
+    };
+    if (dirty) {
+      const what = KINDS.find((k) => k.value === kind)?.label.toLowerCase() ?? 'item';
+      askToSave(write, switchTo, {
+        title: 'Save this first?',
+        message: `You started a ${what}. Do you want to save it before switching?`,
+      });
+    } else {
+      switchTo();
+    }
+  }
+
+  function save() {
+    if (!write()) return;
+    allowLeaving();
     router.back();
   }
 
@@ -168,6 +216,7 @@ function BillForm({ hid, uid, existing }: { hid: string; uid: string; existing?:
           style: 'destructive',
           onPress: () => {
             deleteRecurring(hid, existing.id).catch(reportWriteError('deleteRecurring'));
+            allowLeaving();
             router.back();
           },
         },
@@ -194,16 +243,15 @@ function BillForm({ hid, uid, existing }: { hid: string; uid: string; existing?:
         title={existing ? 'Edit recurring item' : 'New recurring item'}
         left={{ label: 'Cancel', onPress: () => router.back() }}
       />
-      <SegmentedControl
-        options={KINDS}
-        value={kind}
-        onChange={(value) => {
-          setKind(value);
-          setPicked(undefined);
-          setError(null);
-        }}
-        accessibilityLabel="What repeats"
-      />
+      {/* Editing keeps its type: a bill doesn't turn into a paycheck. */}
+      {existing ? null : (
+        <SegmentedControl
+          options={KINDS}
+          value={kind}
+          onChange={changeKind}
+          accessibilityLabel="What repeats"
+        />
+      )}
       {newDebt ? (
         <>
           <View style={styles.chips}>
@@ -294,9 +342,9 @@ function BillForm({ hid, uid, existing }: { hid: string; uid: string; existing?:
               <Card flush>
                 <ListRow title={debtName ?? 'Debt'} subtitle="This payment goes to this debt." />
               </Card>
-            ) : choices.length === 0 ? (
+            ) : choices.length === 0 && kind === 'debt' ? (
               <AppText variant="caption" color="inkMuted">
-                {kind === 'debt' ? 'No debts yet.' : 'No categories yet.'}
+                No debts yet.
               </AppText>
             ) : (
               <View style={styles.chips} accessibilityRole="radiogroup">
@@ -311,9 +359,24 @@ function BillForm({ hid, uid, existing }: { hid: string; uid: string; existing?:
                     }}
                   />
                 ))}
+                {kind !== 'debt' ? (
+                  <Chip label="+ Add category" onPress={() => setAddingCategory(true)} />
+                ) : null}
               </View>
             )}
           </View>
+          {kind !== 'debt' ? (
+            <NewCategorySheet
+              visible={addingCategory}
+              kind={kind === 'income' ? 'income' : 'expense'}
+              onCancel={() => setAddingCategory(false)}
+              onDone={(id) => {
+                setPicked(id);
+                setAddingCategory(false);
+                setError(null);
+              }}
+            />
+          ) : null}
         </>
       )}
       <Card flush>

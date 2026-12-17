@@ -149,14 +149,26 @@ export function billsForMonth(
 }
 
 /**
- * Bills with nothing due this month (rent due on the 1st once this month's is past, yearly
- * bills), so every bill shows somewhere: each with its next due date, earliest first.
+ * Next month's bills and repeating payments (not income), every due date. Ones already behind
+ * the item's next date were paid ahead (rent for the 1st paid in late December).
  */
-export function laterBills(items: RecurringItem[], thisMonth: BillLine[]): RecurringItem[] {
-  const shown = new Set(thisMonth.map((line) => line.item.id));
-  return items
-    .filter((item) => item.template && item.template.type !== 'income' && !shown.has(item.id))
-    .sort((a, b) => a.nextDate.localeCompare(b.nextDate) || a.name.localeCompare(b.name));
+export function billsNextMonth(items: RecurringItem[], nextMonth: MonthKey): BillLine[] {
+  const lines: BillLine[] = [];
+  for (const item of items) {
+    if (!item.template || item.template.type === 'income') continue;
+    for (const date of dueDatesInMonth(item, nextMonth)) {
+      lines.push({
+        item,
+        date,
+        amountCents: item.template.amountCents,
+        state: date < item.nextDate ? 'paid' : 'upcoming',
+        canPay: false,
+      });
+    }
+  }
+  return lines.sort(
+    (a, b) => a.date.localeCompare(b.date) || a.item.name.localeCompare(b.item.name),
+  );
 }
 
 export function billTotals(lines: BillLine[]): { paidCents: Cents; leftCents: Cents } {

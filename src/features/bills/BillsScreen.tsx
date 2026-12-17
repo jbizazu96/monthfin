@@ -7,7 +7,7 @@ import { AppText, Card, EmptyState, Money, NavHeader, Screen } from '@/component
 import { dateBadge } from '@/features/home/logic';
 import { markBillPaid, reportWriteError, useEntriesInMonth, useRecurring } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
-import { monthOfDateKey, parseDateKey } from '@/lib/money';
+import { addMonthsToKey, formatMonth, monthOfDateKey, parseDateKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 
@@ -15,7 +15,7 @@ import {
   billSubtitle,
   billTotals,
   billsForMonth,
-  laterBills,
+  billsNextMonth,
   nextPaycheckLine,
   type BillLine,
 } from './logic';
@@ -37,7 +37,9 @@ export function BillsScreen() {
   const items = recurring ?? [];
   const lines = billsForMonth(items, entries ?? [], month, today);
   const totals = billTotals(lines);
-  const later = laterBills(items, lines);
+  const nextMonth = addMonthsToKey(month, 1);
+  const later = billsNextMonth(items, nextMonth);
+  const laterTotal = billTotals(later);
   const paycheck = nextPaycheckLine(items, (d) => format(parseDateKey(d), 'MMM d'));
 
   return (
@@ -104,20 +106,17 @@ export function BillsScreen() {
 
       {later.length > 0 ? (
         <View style={styles.section}>
-          <AppText variant="h2" accessibilityRole="header">
-            Coming later
-          </AppText>
+          <View style={styles.sectionHeader}>
+            <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
+              Coming in {formatMonth(nextMonth, 'MMMM')}
+            </AppText>
+            <Money cents={laterTotal.paidCents + laterTotal.leftCents} whole />
+          </View>
           <Card flush>
-            {later.map((item, index) => (
+            {later.map((line, index) => (
               <BillLineRow
-                key={item.id}
-                line={{
-                  item,
-                  date: item.nextDate,
-                  amountCents: item.template.amountCents,
-                  state: 'upcoming',
-                  canPay: false,
-                }}
+                key={`${line.item.id}-${line.date}`}
+                line={line}
                 divider={index > 0}
                 onPaid={() => undefined}
               />
@@ -245,5 +244,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   section: { gap: space.sm },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   note: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

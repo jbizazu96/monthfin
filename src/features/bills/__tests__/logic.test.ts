@@ -5,7 +5,7 @@ import {
   billSubtitle,
   billTotals,
   billsForMonth,
-  laterBills,
+  billsNextMonth,
   dueDatesInMonth,
   nextPaycheckLine,
   ordinal,
@@ -163,20 +163,36 @@ describe('the bill a payment pays', () => {
   });
 });
 
-describe('bills coming later', () => {
-  it('lists bills with nothing this month, by next due date', () => {
-    const rent = item({ nextDate: '2027-01-01' });
+describe('bills next month', () => {
+  it('lists every due date next month, paid-ahead ones as paid', () => {
+    const rent = item({ nextDate: '2027-02-01' }); // January's rent already paid
     const car = item({ id: 'car', name: 'Car', nextDate: '2026-12-27', dueDay: 27 });
+    const sitter = item({
+      id: 'sit',
+      name: 'Sitter',
+      frequency: 'biweekly',
+      dueDay: undefined,
+      nextDate: '2026-12-19',
+    });
     const ins = item({ id: 'ins', name: 'Insurance', frequency: 'yearly', nextDate: '2027-06-01' });
-    const tax = item({ id: 'tax', name: 'Tax', frequency: 'yearly', nextDate: '2027-01-01' });
     const pay = item({ id: 'pay', template: { type: 'income', amountCents: 1, memberId: 'u' } });
-    const lines = billsForMonth([rent, car, ins, tax, pay], [], '2026-12', '2026-12-16');
-    expect(lines.map((l) => l.item.id)).toEqual(['car']);
-    expect(laterBills([ins, rent, car, tax, pay], lines).map((i) => i.name)).toEqual([
-      'Rent',
-      'Tax',
-      'Insurance',
+    const broken = { ...item({ id: 'x' }), template: undefined } as unknown as RecurringItem;
+    const lines = billsNextMonth([rent, car, sitter, ins, pay, broken], '2027-01');
+    expect(lines.map((l) => [l.item.name, l.date, l.state, l.canPay])).toEqual([
+      ['Rent', '2027-01-01', 'paid', false],
+      ['Sitter', '2027-01-02', 'upcoming', false],
+      ['Sitter', '2027-01-16', 'upcoming', false],
+      ['Car', '2027-01-27', 'upcoming', false],
+      ['Sitter', '2027-01-30', 'upcoming', false],
     ]);
+    const same = billsNextMonth(
+      [
+        item({ id: 'b', name: 'B', nextDate: '2027-01-05', dueDay: 5 }),
+        item({ id: 'a', name: 'A', nextDate: '2027-01-05', dueDay: 5 }),
+      ],
+      '2027-01',
+    );
+    expect(same.map((l) => l.item.name)).toEqual(['A', 'B']);
   });
 });
 
