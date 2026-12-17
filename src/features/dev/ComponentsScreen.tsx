@@ -94,7 +94,6 @@ export function ComponentsScreen() {
         <View style={styles.row}>
           <Logo size={64} />
           <Logo size={40} />
-          <Logo size={40} tone="dark" />
         </View>
       </Section>
 

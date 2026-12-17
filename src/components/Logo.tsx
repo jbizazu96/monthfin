@@ -1,48 +1,21 @@
-import Svg, { Path, Rect } from 'react-native-svg';
-
-import { colors } from '@/theme';
+import { Image } from 'react-native';
 
 export interface LogoProps {
   size?: number;
-  /** 'green' on light screens; 'dark' tile on the green welcome screen. */
-  tone?: 'green' | 'dark';
 }
 
-/** Rounded square, white calendar outline, harvest line climbing inside. */
-export function Logo({ size = 64, tone = 'green' }: LogoProps) {
+/**
+ * The MonthFin logo: a cream "M" with two harvest bars on green, in a rounded square.
+ * The same picture as the app icon (assets/images/logo.png, made from design/logo.png).
+ */
+export function Logo({ size = 64 }: LogoProps) {
   return (
-    <Svg
-      width={size}
-      height={size}
-      viewBox="0 0 64 64"
+    <Image
+      source={require('../../assets/images/logo.png')}
+      // Corners match the icon's rounded square at any size.
+      style={{ width: size, height: size, borderRadius: size * 0.25 }}
       accessibilityRole="image"
       accessibilityLabel="MonthFin"
-    >
-      <Rect
-        width={64}
-        height={64}
-        rx={16}
-        fill={tone === 'green' ? colors.evergreen : colors.evergreenDark}
-      />
-      <Rect
-        x={15}
-        y={17}
-        width={34}
-        height={31}
-        rx={6}
-        stroke={colors.white}
-        strokeWidth={4.5}
-        fill="none"
-      />
-      <Path d="M24 12v9M40 12v9" stroke={colors.white} strokeWidth={4.5} strokeLinecap="round" />
-      <Path
-        d="M22 40l7-7 5 4 8-9"
-        stroke={colors.harvest}
-        strokeWidth={4.5}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
-    </Svg>
+    />
   );
 }

@@ -159,7 +159,7 @@ Rules:
 - Floating + button (Fab): 60x60, radius 20, evergreen, bottom-right above the tab bar, on every tab.
 - Touch targets at least 44x44. Text contrast at least 4.5:1 (use `amberInk` or `overInk`, not `harvest` or `overBar`, for text).
 - Support Dynamic Type sensibly; never let text be cut off. Respect safe areas.
-- Logo: rounded square evergreen, white calendar outline, harvest line climbing inside.
+- Logo (Josue's, replaces the mockups' calendar logo): cream "M" with two harvest bars on green `#185742`, rounded square. Source: `design/logo.png`. Generated from it into `assets/images/`: `icon.png` (iOS and default, 1024), `android-icon-foreground/background/monochrome.png` (adaptive icon), `splash-icon.png` (mark only; splash background `#185742`), `notification-icon.png` (white silhouette for the Android status bar, set in the `expo-notifications` plugin), `favicon.png`, and `logo.png` (256, used by the `<Logo>` component). After changing any of them: `npx expo prebuild --clean` and rebuild both apps.
 
 ## Screens (see design/ PNGs, numbered in flow order)
 
@@ -278,7 +278,7 @@ Done: 1-13 (plus the extras listed under "Added beyond the mockups"). Next: 14.
 11. **Monthly check-in**: recap, plan next month (copy budget forward, suggestions), done + badge; month-end notification.
 12. **Profile and settings**: categories management, reminders, invite partner / join household, export CSV, delete account.
 13. **Streaks and badges.**
-14. **Polish and release**: empty states, loading and error states, accessibility pass, app icon and splash, EAS builds, store listings.
+14. **Polish and release**: empty states, loading and error states, accessibility pass, app icon and splash (done: Josue's logo, see Design system), EAS builds, store listings.
 
 Later (not MVP): AI chat via a Cloud Function calling the Claude API with the month summary; CSV import; other currencies; monthfin.com website; drag-to-reorder categories (needs a new package).
 
