@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
 
-import { centsToInput, parseAmountInput } from '@/lib/money';
+import { centsToInput, groupAmountText, parseAmountInput } from '@/lib/money';
 import { colors, fonts, radius, space, tabularNums } from '@/theme';
 import type { Cents } from '@/types';
 
@@ -44,7 +44,7 @@ export function MoneyInput({
       value={text}
       onChangeText={(next) => {
         const digits = next.replace(/[^0-9.]/g, '');
-        setText(digits === '' ? '' : `$${digits}`);
+        setText(digits === '' ? '' : `$${groupAmountText(digits)}`);
         onChange(parseAmountInput(digits));
       }}
       keyboardType="decimal-pad"
@@ -53,7 +53,8 @@ export function MoneyInput({
       placeholder={placeholder === '$0' ? placeholder : `e.g. ${placeholder}`}
       placeholderTextColor={colors.placeholder}
       selectionColor={colors.evergreen}
-      maxLength={14}
+      // "$999,999,999.99": 9 digits, 2 commas, cents.
+      maxLength={16}
       maxFontSizeMultiplier={1.6}
       style={[styles.base, size === 'pill' ? styles.pill : styles.field]}
     />
@@ -61,7 +62,7 @@ export function MoneyInput({
 }
 
 function amountText(amount: Cents | null): string {
-  return amount === null ? '' : `$${centsToInput(amount)}`;
+  return amount === null ? '' : `$${groupAmountText(centsToInput(amount))}`;
 }
 
 const styles = StyleSheet.create({

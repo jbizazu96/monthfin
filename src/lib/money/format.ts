@@ -53,6 +53,19 @@ export function centsToInput(cents: Cents): string {
   return fraction === 0 ? String(whole) : `${whole}.${String(fraction).padStart(2, '0')}`;
 }
 
+/**
+ * Put thousands commas in an amount being typed, keeping everything else as typed:
+ * "1234.5" -> "1,234.5", "1000000" -> "1,000,000", "12." -> "12.". Commas already in the text
+ * are ignored, so it can be run on its own output.
+ */
+export function groupAmountText(text: string): string {
+  const plain = text.replace(/,/g, '');
+  const dot = plain.indexOf('.');
+  const whole = dot === -1 ? plain : plain.slice(0, dot);
+  const rest = dot === -1 ? '' : plain.slice(dot);
+  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + rest;
+}
+
 export type AmountKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '.' | 'back';
 
 /**

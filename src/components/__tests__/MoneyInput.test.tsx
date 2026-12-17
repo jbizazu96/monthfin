@@ -35,4 +35,24 @@ describe('MoneyInput', () => {
     await rerender(<MoneyInput cents={NaN} onChange={noop} accessibilityLabel="A" />);
     expect(screen.getByLabelText('A').props.value).toBe('');
   });
+
+  it('adds thousands commas while typing and when filled in', async () => {
+    const { rerender } = await render(
+      <MoneyInput cents={null} onChange={noop} accessibilityLabel="Amount" />,
+    );
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '1000');
+    expect(screen.getByLabelText('Amount').props.value).toBe('$1,000');
+    // The next key arrives with the comma in the text; it is regrouped.
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '$1,0005');
+    expect(screen.getByLabelText('Amount').props.value).toBe('$10,005');
+    await rerender(<MoneyInput cents={123456789} onChange={noop} accessibilityLabel="Amount" />);
+    expect(screen.getByLabelText('Amount').props.value).toBe('$1,234,567.89');
+  });
+
+  it('reports the amount without commas', async () => {
+    const onChange = jest.fn();
+    await render(<MoneyInput cents={null} onChange={onChange} accessibilityLabel="Amount" />);
+    await fireEvent.changeText(screen.getByLabelText('Amount'), '$2,500.5');
+    expect(onChange).toHaveBeenLastCalledWith(250050);
+  });
 });

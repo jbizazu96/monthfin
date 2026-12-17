@@ -1,6 +1,7 @@
 import {
   amountTextToCents,
   centsToInput,
+  groupAmountText,
   formatMoney,
   parseAmountInput,
   pressAmountKey,
@@ -99,5 +100,26 @@ describe('amountTextToCents', () => {
     expect(amountTextToCents('24.50')).toBe(2450);
     expect(amountTextToCents('')).toBe(0);
     expect(amountTextToCents('.')).toBe(0);
+  });
+});
+
+describe('groupAmountText', () => {
+  it('adds thousands commas to the whole part only', () => {
+    expect(groupAmountText('1000')).toBe('1,000');
+    expect(groupAmountText('1234.5')).toBe('1,234.5');
+    expect(groupAmountText('999999999.99')).toBe('999,999,999.99');
+    expect(groupAmountText('1234567.')).toBe('1,234,567.');
+  });
+
+  it('leaves short amounts, empty text and a lone dot alone', () => {
+    expect(groupAmountText('999')).toBe('999');
+    expect(groupAmountText('')).toBe('');
+    expect(groupAmountText('.')).toBe('.');
+    expect(groupAmountText('.5')).toBe('.5');
+  });
+
+  it('ignores commas already there', () => {
+    expect(groupAmountText('1,0000')).toBe('10,000');
+    expect(groupAmountText(groupAmountText('25000'))).toBe('25,000');
   });
 });
