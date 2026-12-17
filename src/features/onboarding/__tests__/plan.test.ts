@@ -84,6 +84,13 @@ const draft: OnboardingDraft = {
     bills: true,
     checkin: true,
     paydays: true,
+    budgetAlerts: true,
+    partner: false,
+    partnerMinCents: 10000,
+    quiet: true,
+    quietStartHour: 22,
+    quietEndHour: 7,
+    timeZone: '',
   },
 };
 

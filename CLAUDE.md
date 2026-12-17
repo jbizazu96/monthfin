@@ -21,7 +21,10 @@ Design source: `design/` folder (MonthFin-mockups.pdf and one PNG per mockup pag
 | State | React Context for session/household; Firestore listeners (`onSnapshot`) for data via small hooks | Add Zustand only if Context becomes painful |
 | Forms | Controlled inputs + `zod` for validation | |
 | Charts | `victory-native` (Skia) | Bar: income vs spending. Line: debt and savings balance |
-| Notifications | `expo-notifications` (local, scheduled on device) | Daily nudge, bill due, month-end check-in |
+| Notifications | `expo-notifications` (local, scheduled on device) | Daily nudge, bill due, month-end check-in, over-budget heads-up. Quiet hours move them to the end of the quiet window |
+| Push | `@react-native-firebase/messaging` | Only "partner activity" (someone else logs a big expense). Sent by the `notifyPartner` function; never includes amounts or categories. iOS needs an APNs key in Firebase (paid Apple Developer account) |
+| Files and sharing | `expo-file-system`, `expo-sharing` | CSV export: write to the cache folder, open the share sheet |
+| Server code | Cloud Functions v2 in `functions/` (Node 22, TypeScript) | Callable: `createInvite`, `joinHousehold`, `deleteAccount`. Trigger: `notifyPartner` (on new entries). Called with `fetch` from `src/lib/firebase/functions.ts` |
 | Dates | `date-fns` | Months are `YYYY-MM` strings in the household's local time |
 | Fonts | `@expo-google-fonts/space-grotesk`, `@expo-google-fonts/inter` | |
 | Icons | `lucide-react-native` (stroke icons, 2px) | No emoji in UI |
@@ -146,8 +149,12 @@ households/{hid}/entries/{id}       { type, amountCents, date: 'YYYY-MM-DD', mon
 households/{hid}/recurring/{id}     { template: Entry fields, frequency: 'weekly'|'biweekly'|'monthly'|'yearly', dueDay?, nextDate, remind: boolean }
 households/{hid}/goals/{id}         { name, type: 'save'|'pay_off', targetCents, targetDate, accountId? }
 households/{hid}/months/{YYYY-MM}   { incomeCents, spentCents, savedCents, debtPaidCents, newDebtCents, byCategory: {[id]: cents}, entryCount }
-households/{hid}/invites/{code}     { createdBy, expiresAt }
+households/{hid}/invites/{code}     { householdId, createdBy, expiresAt }   # a copy for members; the function uses the top-level one
+invites/{code}                      { householdId, createdBy, expiresAt }   # lookup by code; functions only
 users/{uid}/private/streak          { current, best, lastLoggedOn }
+users/{uid}/private/reminders       { daily, dailyHour, dailyMinute, bills, checkin, paydays, budgetAlerts, partner, partnerMinCents, quiet, quietStartHour, quietEndHour, timeZone }
+users/{uid}/private/alerts          { month, levels: {[categoryId]: 'near'|'over'} }   # heads-ups already sent
+users/{uid}/pushTokens/{fcmToken}   { platform, updatedAt }
 ```
 
 Entry `type`: `expense | income | debt_payment | savings_deposit | savings_withdrawal | new_debt | adjustment`.
@@ -181,7 +188,11 @@ service cloud.firestore {
 }
 ```
 
-Joining a household (adding a uid to `memberIds` with an invite code) must not be possible for non-members under these rules. **Decided:** implement join with a callable Cloud Function (needs the Blaze plan) that checks the invite code and adds the member server-side.
+Joining a household (adding a uid to `memberIds` with an invite code) must not be possible for non-members under these rules. **Done:** a callable Cloud Function (Blaze plan) checks the invite code and adds the member server-side.
+
+Invite codes: 6 characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (no 0/O/1/I/L), shown as `MF-7KQ2PX`, valid 48 hours, max 8 members. The partner creates an account, then taps "I have an invite code" on "Who is this budget for?".
+
+Cloud Functions (`functions/`): pure rules in `functions/src/logic.ts` with `node:test` tests (`npm --prefix functions test` after `npm --prefix functions run build`). Deploy with `firebase deploy --only functions --project monthfin`. The app's Jest ignores `functions/`.
 
 ---
 

@@ -1,0 +1,121 @@
+import type { Cents, Entry, EntryType, ReminderSettings } from '@/types';
+
+// Pure helpers for Profile and its settings screens (Milestone 12).
+
+/** The first this many spending categories are the quick buttons in Quick add. */
+export const QUICK_COUNT = 4;
+
+/** "8:00 PM" for 20:00. */
+export function timeLabel(hour: number, minute: number): string {
+  const h = hour % 12 === 0 ? 12 : hour % 12;
+  return `${h}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+}
+
+/** What Profile shows next to "Reminders". */
+export function remindersSummary(settings: ReminderSettings): string {
+  if (settings.daily) return `Daily, ${timeLabel(settings.dailyHour, settings.dailyMinute)}`;
+  const on =
+    settings.bills ||
+    settings.checkin ||
+    settings.paydays ||
+    settings.budgetAlerts ||
+    settings.partner;
+  return on ? 'On' : 'Off';
+}
+
+/** Times offered for the daily check (evenings mostly, when the day's spending is done). */
+export const DAILY_TIMES: { hour: number; minute: number }[] = [
+  { hour: 12, minute: 0 },
+  { hour: 18, minute: 0 },
+  { hour: 19, minute: 0 },
+  { hour: 20, minute: 0 },
+  { hour: 21, minute: 0 },
+  { hour: 22, minute: 0 },
+];
+
+/** Move one item up (-1) or down (+1); unchanged at the ends. */
+export function move<T>(list: T[], index: number, step: -1 | 1): T[] {
+  const to = index + step;
+  if (index < 0 || index >= list.length || to < 0 || to >= list.length) return list;
+  const next = [...list];
+  [next[index], next[to]] = [next[to], next[index]];
+  return next;
+}
+
+/** "Works for 48 hours", "Works for 1 more hour", or "Expired". */
+export function inviteTimeLeft(expiresAtMs: number, nowMs: number): string {
+  const hours = Math.ceil((expiresAtMs - nowMs) / 3_600_000);
+  if (hours <= 0) return 'Expired';
+  return `Works for ${hours} more ${hours === 1 ? 'hour' : 'hours'}`;
+}
+
+/** "7KQ2PX" shown as "MF-7KQ2PX", like the mockup. Typing it with or without "MF-" both work. */
+export function codeLabel(code: string): string {
+  return `MF-${code}`;
+}
+
+/** The text sent with "Send invite". */
+export function inviteMessage(fromName: string, code: string): string {
+  return `${fromName} invited you to share a budget on MonthFin. Get the app, create an account, choose "I have an invite code" and enter ${codeLabel(code)}. The code works for 48 hours.`;
+}
+
+/** Typed code: capitals and the allowed characters only, at most 6 (the "MF-" is optional). */
+export function cleanTypedCode(typed: string): string {
+  return typed
+    .toUpperCase()
+    .replace(/^MF-?/, '')
+    .replace(/[^23456789ABCDEFGHJKMNPQRSTUVWXYZ]/g, '')
+    .slice(0, 6);
+}
+
+const TYPE_LABELS: Record<EntryType, string> = {
+  expense: 'Expense',
+  income: 'Income',
+  debt_payment: 'Debt payment',
+  savings_deposit: 'Savings deposit',
+  savings_withdrawal: 'Savings withdrawal',
+  new_debt: 'New debt',
+  adjustment: 'Adjustment',
+};
+
+/** One CSV cell: quoted when it has a comma, quote or new line; quotes doubled. */
+export function csvCell(value: string): string {
+  // A leading = + - @ could run as a formula in a spreadsheet; a ' in front keeps it text.
+  const safe = /^[=+\-@]/.test(value) ? `'${value}` : value;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+/** Cents as a plain number for spreadsheets: 245000 -> "2450.00", -1500 -> "-15.00". */
+export function csvAmount(cents: Cents): string {
+  const sign = cents < 0 ? '-' : '';
+  const abs = Math.abs(cents);
+  return `${sign}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`;
+}
+
+export interface CsvNames {
+  categories: Record<string, { name: string }>;
+  accounts: Record<string, { name: string }>;
+  members: Record<string, { name: string }>;
+}
+
+/** Every entry as a CSV file (oldest first), with names instead of ids. */
+export function entriesCsv(entries: Entry[], names: CsvNames): string {
+  const header = ['Date', 'Type', 'Amount', 'Category', 'Account', 'Logged by', 'Note'];
+  const rows = [...entries]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((entry) => [
+      entry.date,
+      TYPE_LABELS[entry.type],
+      csvAmount(entry.amountCents),
+      entry.categoryId ? (names.categories[entry.categoryId]?.name ?? '') : '',
+      entry.accountId ? (names.accounts[entry.accountId]?.name ?? '') : '',
+      names.members[entry.memberId]?.name ?? 'Former member',
+      entry.note ?? '',
+    ]);
+  return [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+/** "monthfin-entries-2026-12-17.csv" */
+export function csvFileName(today: string): string {
+  return `monthfin-entries-${today}.csv`;
+}

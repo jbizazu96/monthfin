@@ -107,6 +107,20 @@ export function useCategories(hid: string): Category[] | undefined {
   );
 }
 
+/** Every category, archived ones too, in their saved order (for "Categories and budgets"). */
+export function useAllCategories(hid: string): Category[] | undefined {
+  return useListener<Category[]>(
+    `allCategories|${hid}`,
+    (onValue, onError) =>
+      onSnapshot(
+        refs.categories(hid),
+        (s) => onValue(s.docs.map((d) => d.data()).sort((a, b) => a.order - b.order)),
+        onError,
+      ),
+    [],
+  );
+}
+
 /** The household's goals, soonest target first. */
 export function useGoals(hid: string): Goal[] | undefined {
   return useListener<Goal[]>(

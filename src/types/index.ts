@@ -158,4 +158,16 @@ export interface ReminderSettings {
   checkin: boolean;
   /** On payday: "Did your paycheck come in?" */
   paydays: boolean;
+  /** "Food is at 80% of December's plan", and again when it goes over. */
+  budgetAlerts: boolean;
+  /** A push notification when someone else in the household logs a big expense. */
+  partner: boolean;
+  /** What counts as "big" for partner activity. */
+  partnerMinCents: Cents;
+  /** No notifications between these hours (24h, local time); they wait until the end. */
+  quiet: boolean;
+  quietStartHour: number;
+  quietEndHour: number;
+  /** The phone's time zone, e.g. "America/Chicago", so the server knows the quiet hours. */
+  timeZone: string;
 }

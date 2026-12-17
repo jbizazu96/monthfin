@@ -1,0 +1,172 @@
+// Pure rules for invites and joining (no Firebase here), so they can be tested on their own.
+
+/** Letters and digits that can't be mixed up when read aloud or typed (no 0/O, 1/I/L). */
+export const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+export const CODE_LENGTH = 6;
+/** How long an invite code works. */
+export const INVITE_HOURS = 48;
+/** A family household: plenty, and a cap stops a leaked code from filling a household. */
+export const MAX_MEMBERS = 8;
+
+/**
+ * A new invite code like "7KQ2PX". 6 characters from 31 gives about 887 million codes, so
+ * guessing one in its 48 hours is not practical. `random` returns whole numbers 0..max-1.
+ */
+export function makeCode(random: (max: number) => number): string {
+  let code = '';
+  for (let i = 0; i < CODE_LENGTH; i++) code += CODE_ALPHABET[random(CODE_ALPHABET.length)];
+  return code;
+}
+
+/** What someone typed, as a code: capitals, no spaces, dashes or "MF-" in front. */
+export function normalizeCode(typed: unknown): string | null {
+  if (typeof typed !== 'string') return null;
+  const code = typed
+    .toUpperCase()
+    .replace(/^MF-?/, '')
+    .replace(/[\s-]/g, '');
+  if (code.length !== CODE_LENGTH) return null;
+  for (const char of code) if (!CODE_ALPHABET.includes(char)) return null;
+  return code;
+}
+
+/** A first name to show in the household: trimmed, 1 to 60 characters. */
+export function cleanName(typed: unknown): string | null {
+  if (typeof typed !== 'string') return null;
+  const name = typed.trim().replace(/\s+/g, ' ');
+  return name.length >= 1 && name.length <= 60 ? name : null;
+}
+
+export interface InviteDoc {
+  householdId: string;
+  createdBy: string;
+  expiresAtMs: number;
+}
+
+export interface HouseholdDoc {
+  ownerId: string;
+  memberIds: string[];
+  members: Record<string, { name: string; role: string }>;
+}
+
+export type JoinProblem =
+  | 'not-found'
+  | 'expired'
+  | 'already-member'
+  | 'has-household'
+  | 'household-full';
+
+/** Why someone can't join with this invite, or null when they can. */
+export function joinProblem(input: {
+  uid: string;
+  nowMs: number;
+  invite: InviteDoc | null;
+  household: HouseholdDoc | null;
+  /** The household the person already belongs to, if any. */
+  currentHouseholdId: string | null;
+  /** Whether that household still exists with them in it. */
+  currentHouseholdActive: boolean;
+}): JoinProblem | null {
+  const { uid, nowMs, invite, household, currentHouseholdId, currentHouseholdActive } = input;
+  if (!invite || !household) return 'not-found';
+  if (invite.expiresAtMs <= nowMs) return 'expired';
+  if (household.memberIds.includes(uid)) return 'already-member';
+  if (currentHouseholdId && currentHouseholdActive) return 'has-household';
+  if (household.memberIds.length >= MAX_MEMBERS) return 'household-full';
+  return null;
+}
+
+export const JOIN_MESSAGES: Record<JoinProblem, string> = {
+  'not-found': 'That code doesn’t match an invite. Check it and try again.',
+  expired: 'That code has expired. Ask for a new one from Profile → Household members.',
+  'already-member': 'You’re already in this household.',
+  'has-household':
+    'You already have your own household. To join this one, delete your account first or use a different account.',
+  'household-full': 'This household is full.',
+};
+
+export interface LeavePlan {
+  /** Delete the whole household and everything in it (they were the only member). */
+  deleteHousehold: boolean;
+  memberIds: string[];
+  /** The owner after they leave (unchanged unless the owner leaves). */
+  ownerId: string;
+}
+
+/** What happens to a household when someone deletes their account. */
+export function leavePlan(household: HouseholdDoc, uid: string): LeavePlan {
+  const memberIds = household.memberIds.filter((id) => id !== uid);
+  if (memberIds.length === 0) return { deleteHousehold: true, memberIds, ownerId: household.ownerId };
+  const ownerId = household.ownerId === uid ? memberIds[0] : household.ownerId;
+  return { deleteHousehold: false, memberIds, ownerId };
+}
+
+/** One person's partner-activity choices (from users/{uid}/private/reminders). */
+export interface PartnerPrefs {
+  partner: boolean;
+  partnerMinCents: number;
+  quiet: boolean;
+  quietStartHour: number;
+  quietEndHour: number;
+  timeZone: string;
+}
+
+export function asPartnerPrefs(data: Record<string, unknown> | undefined): PartnerPrefs | null {
+  if (!data) return null;
+  const num = (value: unknown, fallback: number) =>
+    typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  return {
+    partner: data.partner === true,
+    partnerMinCents: num(data.partnerMinCents, 10000),
+    quiet: data.quiet !== false,
+    quietStartHour: num(data.quietStartHour, 22),
+    quietEndHour: num(data.quietEndHour, 7),
+    timeZone: typeof data.timeZone === 'string' ? data.timeZone : '',
+  };
+}
+
+/** The hour (0-23) right now where this person is. Unknown time zones use US Central. */
+export function localHour(nowMs: number, timeZone: string): number {
+  const read = (zone: string) =>
+    Number(
+      new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: zone }).format(
+        new Date(nowMs),
+      ),
+    );
+  try {
+    return read(timeZone || 'America/Chicago');
+  } catch {
+    return read('America/Chicago');
+  }
+}
+
+function quietNow(prefs: PartnerPrefs, hour: number): boolean {
+  const { quietStartHour: start, quietEndHour: end } = prefs;
+  if (!prefs.quiet || start === end) return false;
+  return start < end ? hour >= start && hour < end : hour >= start || hour < end;
+}
+
+/**
+ * Whether one household member hears about an entry: only someone else's expense, at or
+ * above the amount they chose, with partner activity on, and not during their quiet hours.
+ */
+export function shouldTellPartner(
+  entry: { type: unknown; amountCents: unknown; memberId: unknown },
+  uid: string,
+  prefs: PartnerPrefs | null,
+  nowMs: number,
+): boolean {
+  if (!prefs?.partner || entry.memberId === uid || entry.type !== 'expense') return false;
+  if (typeof entry.amountCents !== 'number' || entry.amountCents < prefs.partnerMinCents) {
+    return false;
+  }
+  return !quietNow(prefs, localHour(nowMs, prefs.timeZone));
+}
+
+/** The push text. No amount and no category: it goes through Apple's and Google's servers. */
+export function partnerMessage(name: string): { title: string; body: string } {
+  return {
+    title: `${name || 'Your partner'} logged a big expense`,
+    body: 'Open MonthFin to see it.',
+  };
+}

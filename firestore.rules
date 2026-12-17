@@ -56,7 +56,16 @@ service cloud.firestore {
       // Only the owner can see them.
       match /private/{docId} {
         allow read, delete: if signedIn() && me() == userId;
-        allow write: if signedIn() && me() == userId && docId in ['streak', 'reminders', 'checkin'];
+        allow write: if signedIn() && me() == userId
+          && docId in ['streak', 'reminders', 'checkin', 'alerts'];
+      }
+      // One document per phone for push notifications; the id is the phone's FCM token.
+      match /pushTokens/{token} {
+        allow read, delete: if signedIn() && me() == userId;
+        allow create, update: if signedIn() && me() == userId
+          && token.size() <= 1024
+          && data().keys().hasOnly(['platform', 'updatedAt'])
+          && data().platform in ['ios', 'android'];
       }
     }
 

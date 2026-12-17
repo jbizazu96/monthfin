@@ -1,18 +1,101 @@
+import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, ListRow, Screen } from '@/components';
-import { signOutUser } from '@/lib/firebase';
+import {
+  deleteAccount,
+  fetchAllEntries,
+  FunctionError,
+  signOutUser,
+  useAccounts,
+  useAllCategories,
+  useCategories,
+  useGoals,
+  useRecurring,
+  useReminderSettings,
+} from '@/lib/firebase';
+import { useToday } from '@/lib/hooks/useToday';
+import { DEFAULT_REMINDERS } from '@/lib/notifications';
 import { useHousehold } from '@/lib/session';
 import { colors, fonts, radius, space } from '@/theme';
 
-/** Mockup 14: Profile. Goals and bills open from here; more settings come in Milestone 12. */
+import { shareEntriesCsv } from '@/features/settings/exportCsv';
+import { remindersSummary } from '@/features/settings/logic';
+
+function byId<T extends { id: string; name: string }>(list: T[] | undefined) {
+  return Object.fromEntries((list ?? []).map((item) => [item.id, { name: item.name }]));
+}
+
+/** Mockup 14: Profile, the way into settings. Wins (badges) come with Milestone 13. */
 export function ProfileScreen() {
   const session = useHousehold();
+  const hid = session?.household.id ?? '';
+  const uid = session?.user.uid ?? '';
+  const categories = useCategories(hid);
+  const allCategories = useAllCategories(hid);
+  const accounts = useAccounts(hid);
+  const goals = useGoals(hid);
+  const recurring = useRecurring(hid);
+  const reminders = useReminderSettings(uid) ?? DEFAULT_REMINDERS;
+  const today = useToday();
+  const [exporting, setExporting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
   if (!session) return null;
   const { profile, household } = session;
-  const memberNames = Object.values(household.members).map((m) => m.name);
+  const memberNames = household.memberIds.map((id) => household.members[id]?.name ?? 'Member');
   const count = household.memberIds.length;
+  const alone = count <= 1;
+
+  async function exportData() {
+    setExporting(true);
+    try {
+      const entries = await fetchAllEntries(hid);
+      await shareEntriesCsv(
+        entries,
+        {
+          categories: byId(allCategories),
+          accounts: byId(accounts),
+          members: household.members,
+        },
+        today,
+      );
+    } catch {
+      Alert.alert('Export didn’t work', 'Please try again in a moment.');
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  function confirmDelete() {
+    Alert.alert(
+      'Delete your account?',
+      alone
+        ? 'This deletes your account and everything in this household: entries, budgets, debts, goals and bills. It can’t be undone.'
+        : `This deletes your account and removes you from ${household.name}. Your entries stay, so the budget still adds up for the others. It can’t be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: () => runDelete() },
+      ],
+    );
+  }
+
+  async function runDelete() {
+    setDeleting(true);
+    try {
+      await deleteAccount();
+      await Notifications.cancelAllScheduledNotificationsAsync().catch(() => undefined);
+      await signOutUser();
+    } catch (e) {
+      setDeleting(false);
+      Alert.alert(
+        'Your account wasn’t deleted',
+        e instanceof FunctionError ? e.message : 'Please try again in a moment.',
+      );
+    }
+  }
 
   return (
     <Screen edges={['top']}>
@@ -37,24 +120,64 @@ export function ProfileScreen() {
       </View>
 
       <Card flush>
-        <ListRow title="Household members" value={memberNames.join(', ')} />
-        <ListRow divider title="Signed in as" value={profile.email} />
-      </Card>
-
-      <Card flush>
-        <ListRow title="All entries" showChevron onPress={() => router.push('/entries')} />
-        <ListRow divider title="Goals" showChevron onPress={() => router.push('/goals')} />
+        <ListRow
+          title="Household members"
+          value={memberNames.join(', ')}
+          showChevron
+          accessibilityLabel={`Household members: ${memberNames.join(', ')}. Invite your partner`}
+          onPress={() => router.push('/settings/invite')}
+        />
         <ListRow
           divider
-          title="Bills and recurring"
+          title="Categories and budgets"
+          value={categories ? String(categories.length) : ''}
+          showChevron
+          onPress={() => router.push('/settings/categories')}
+        />
+        <ListRow
+          divider
+          title="Debts and savings"
+          value={accounts ? String(accounts.length) : ''}
+          showChevron
+          onPress={() => router.push('/accounts')}
+        />
+        <ListRow
+          divider
+          title="Goals"
+          value={goals ? String(goals.length) : ''}
+          showChevron
+          onPress={() => router.push('/goals')}
+        />
+        <ListRow
+          divider
+          title="Recurring bills and income"
+          value={recurring ? String(recurring.length) : ''}
           showChevron
           onPress={() => router.push('/bills')}
         />
+        <ListRow divider title="All entries" showChevron onPress={() => router.push('/entries')} />
         <ListRow
           divider
           title="Monthly check-in"
           showChevron
           onPress={() => router.push('/checkin/recap')}
+        />
+      </Card>
+
+      <Card flush>
+        <ListRow
+          title="Reminders"
+          value={remindersSummary(reminders)}
+          showChevron
+          onPress={() => router.push('/settings/reminders')}
+        />
+        <ListRow
+          divider
+          title="Export data"
+          value={exporting ? 'Preparing…' : 'CSV'}
+          showChevron
+          accessibilityLabel="Export data as a CSV file"
+          onPress={exporting ? undefined : exportData}
         />
       </Card>
 
@@ -69,7 +192,16 @@ export function ProfileScreen() {
         </Card>
       ) : null}
 
+      <AppText variant="caption" color="inkMuted">
+        Signed in as {profile.email}
+      </AppText>
       <Button variant="secondary" label="Log out" onPress={() => signOutUser()} />
+      <Button
+        variant="text"
+        label={deleting ? 'Deleting…' : 'Delete account'}
+        disabled={deleting}
+        onPress={confirmDelete}
+      />
       <AppText variant="caption" color="inkMuted">
         No bank connection. Your data is only what you type, and it is never sold.
       </AppText>

@@ -3,18 +3,10 @@ import { ChartNoAxesColumn, ChevronLeft, ChevronRight, TrendingDown } from 'luci
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import {
-  AppText,
-  Card,
-  CategoryIcon,
-  EmptyState,
-  IconButton,
-  Money,
-  ProgressBar,
-  Screen,
-} from '@/components';
+import { AppText, Card, EmptyState, IconButton, Money, ProgressBar, Screen } from '@/components';
 import { BalanceChart } from '@/features/debts/BalanceChart';
-import { debtRows, type DebtRow } from '@/features/debts/logic';
+import { DebtLine } from '@/features/debts/DebtLine';
+import { debtRows } from '@/features/debts/logic';
 import {
   useAccounts,
   useBalanceEntries,
@@ -229,40 +221,6 @@ function Legend({ color, label }: { color: string; label: string }) {
   );
 }
 
-/** One debt: what's left and when it'll be paid off. Opens Debt detail. */
-function DebtLine({ row, divider }: { row: DebtRow; divider: boolean }) {
-  const { account, leftCents, debtFreeMonth } = row;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${account.name}, ${formatMoney(leftCents, { whole: true })} left`}
-      accessibilityHint="Shows this debt"
-      onPress={() => router.push({ pathname: '/debts/[id]', params: { id: account.id } })}
-      style={({ pressed }) => [
-        styles.debtLine,
-        divider && styles.divider,
-        pressed && styles.pressed,
-      ]}
-    >
-      <CategoryIcon type="debt_payment" name={account.name} accountType={account.type} />
-      <View style={styles.flex}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
-          {account.name}
-        </AppText>
-        <AppText variant="caption" color="inkMuted">
-          {leftCents <= 0
-            ? 'Paid off'
-            : debtFreeMonth
-              ? `Debt-free ${formatMonth(debtFreeMonth, 'MMM yyyy')}`
-              : 'No payoff date yet'}
-        </AppText>
-      </View>
-      <Money cents={leftCents} whole />
-      <ChevronRight size={sizes.icon} color={colors.inkMuted} strokeWidth={sizes.iconStroke} />
-    </Pressable>
-  );
-}
-
 function CategoryLine({
   row,
   month,
@@ -322,13 +280,5 @@ const styles = StyleSheet.create({
   lineTop: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
   divider: { borderTopWidth: 1, borderTopColor: colors.divider },
   pressed: { backgroundColor: colors.mintWash },
-  debtLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    minHeight: 56,
-  },
   debt: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.lg },
 });

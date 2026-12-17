@@ -67,6 +67,10 @@ function RootNavigator({ ready }: { ready: boolean }) {
         <Stack.Screen name="bills/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="bills/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="loan-calculator" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="accounts" />
+        <Stack.Screen name="settings/categories" />
+        <Stack.Screen name="settings/reminders" />
+        <Stack.Screen name="settings/invite" />
         <Stack.Screen
           name="checkin"
           options={{ presentation: 'fullScreenModal', gestureEnabled: false }}

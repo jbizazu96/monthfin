@@ -1,0 +1,57 @@
+import { router } from 'expo-router';
+import { ChevronRight } from 'lucide-react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { AppText, CategoryIcon, Money } from '@/components';
+import { formatMoney, formatMonth } from '@/lib/money';
+import { colors, sizes, space } from '@/theme';
+
+import type { DebtRow } from './logic';
+
+/** One debt: what's left and when it'll be paid off. Opens Debt detail. */
+export function DebtLine({ row, divider }: { row: DebtRow; divider: boolean }) {
+  const { account, leftCents, debtFreeMonth } = row;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${account.name}, ${formatMoney(leftCents, { whole: true })} left`}
+      accessibilityHint="Shows this debt"
+      onPress={() => router.push({ pathname: '/debts/[id]', params: { id: account.id } })}
+      style={({ pressed }) => [
+        styles.debtLine,
+        divider && styles.divider,
+        pressed && styles.pressed,
+      ]}
+    >
+      <CategoryIcon type="debt_payment" name={account.name} accountType={account.type} />
+      <View style={styles.flex}>
+        <AppText variant="bodyStrong" numberOfLines={1}>
+          {account.name}
+        </AppText>
+        <AppText variant="caption" color="inkMuted">
+          {leftCents <= 0
+            ? 'Paid off'
+            : debtFreeMonth
+              ? `Debt-free ${formatMonth(debtFreeMonth, 'MMM yyyy')}`
+              : 'No payoff date yet'}
+        </AppText>
+      </View>
+      <Money cents={leftCents} whole />
+      <ChevronRight size={sizes.icon} color={colors.inkMuted} strokeWidth={sizes.iconStroke} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  divider: { borderTopWidth: 1, borderTopColor: colors.divider },
+  pressed: { backgroundColor: colors.mintWash },
+  debtLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    minHeight: 56,
+  },
+});

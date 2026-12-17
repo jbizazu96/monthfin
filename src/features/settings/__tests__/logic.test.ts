@@ -1,0 +1,141 @@
+import type { Entry } from '@/types';
+
+import {
+  cleanTypedCode,
+  codeLabel,
+  csvAmount,
+  csvCell,
+  csvFileName,
+  entriesCsv,
+  inviteMessage,
+  inviteTimeLeft,
+  move,
+  remindersSummary,
+  timeLabel,
+} from '../logic';
+
+const settings = {
+  daily: true,
+  dailyHour: 20,
+  dailyMinute: 0,
+  bills: true,
+  checkin: true,
+  paydays: true,
+  budgetAlerts: true,
+  partner: false,
+  partnerMinCents: 10000,
+  quiet: true,
+  quietStartHour: 22,
+  quietEndHour: 7,
+  timeZone: '',
+};
+
+describe('timeLabel', () => {
+  it('reads like a clock', () => {
+    expect(timeLabel(20, 0)).toBe('8:00 PM');
+    expect(timeLabel(0, 5)).toBe('12:05 AM');
+    expect(timeLabel(12, 30)).toBe('12:30 PM');
+    expect(timeLabel(9, 0)).toBe('9:00 AM');
+  });
+});
+
+describe('remindersSummary', () => {
+  it('shows the daily time, else on or off', () => {
+    expect(remindersSummary(settings)).toBe('Daily, 8:00 PM');
+    expect(remindersSummary({ ...settings, daily: false })).toBe('On');
+    expect(
+      remindersSummary({
+        ...settings,
+        daily: false,
+        bills: false,
+        checkin: false,
+        paydays: false,
+        budgetAlerts: false,
+      }),
+    ).toBe('Off');
+  });
+});
+
+describe('move', () => {
+  it('swaps with the neighbour, and stays put at the ends', () => {
+    expect(move(['a', 'b', 'c'], 1, -1)).toEqual(['b', 'a', 'c']);
+    expect(move(['a', 'b', 'c'], 1, 1)).toEqual(['a', 'c', 'b']);
+    const list = ['a', 'b'];
+    expect(move(list, 0, -1)).toBe(list);
+    expect(move(list, 1, 1)).toBe(list);
+    expect(move(list, 5, 1)).toBe(list);
+  });
+});
+
+describe('invites', () => {
+  it('says how long a code still works', () => {
+    const hour = 3_600_000;
+    expect(inviteTimeLeft(48 * hour, 0)).toBe('Works for 48 more hours');
+    expect(inviteTimeLeft(hour - 1, 0)).toBe('Works for 1 more hour');
+    expect(inviteTimeLeft(0, 0)).toBe('Expired');
+  });
+
+  it('shows and shares the code', () => {
+    expect(codeLabel('7KQ2PX')).toBe('MF-7KQ2PX');
+    expect(inviteMessage('Josue', '7KQ2PX')).toContain('enter MF-7KQ2PX');
+  });
+
+  it('cleans up a typed code', () => {
+    expect(cleanTypedCode('mf-7kq2px')).toBe('7KQ2PX');
+    expect(cleanTypedCode('7kq 2px9')).toBe('7KQ2PX');
+    expect(cleanTypedCode('MF7KQ')).toBe('7KQ');
+    expect(cleanTypedCode('0O1I')).toBe('');
+  });
+});
+
+describe('CSV', () => {
+  it('quotes cells only when needed and keeps formulas from running', () => {
+    expect(csvCell('Food')).toBe('Food');
+    expect(csvCell('Rent, December')).toBe('"Rent, December"');
+    expect(csvCell('5" pipe')).toBe('"5"" pipe"');
+    expect(csvCell('two\nlines')).toBe('"two\nlines"');
+    expect(csvCell('=SUM(A1)')).toBe("'=SUM(A1)");
+    expect(csvCell('-5')).toBe("'-5");
+  });
+
+  it('writes amounts as plain numbers', () => {
+    expect(csvAmount(245000)).toBe('2450.00');
+    expect(csvAmount(5)).toBe('0.05');
+    expect(csvAmount(-1500)).toBe('-15.00');
+  });
+
+  it('lists entries oldest first, with names', () => {
+    const entry = (changes: Partial<Entry>): Entry => ({
+      id: 'e',
+      type: 'expense',
+      amountCents: 2450,
+      date: '2026-12-02',
+      month: '2026-12',
+      memberId: 'u1',
+      createdAt: null,
+      updatedAt: null,
+      ...changes,
+    });
+    const csv = entriesCsv(
+      [
+        entry({ date: '2026-12-05', categoryId: 'food', note: 'Groceries, big shop' }),
+        entry({ type: 'debt_payment', amountCents: 35000, accountId: 'car', memberId: 'gone' }),
+      ],
+      {
+        categories: { food: { name: 'Food' } },
+        accounts: { car: { name: 'Car loan' } },
+        members: { u1: { name: 'Josue' } },
+      },
+    );
+    expect(csv.split('\r\n')).toEqual([
+      'Date,Type,Amount,Category,Account,Logged by,Note',
+      '2026-12-02,Debt payment,350.00,,Car loan,Former member,',
+      '2026-12-05,Expense,24.50,Food,,Josue,"Groceries, big shop"',
+      '',
+    ]);
+  });
+
+  it('names the file by date', () => {
+    expect(csvFileName('2026-12-17')).toBe('monthfin-entries-2026-12-17.csv');
+  });
+});

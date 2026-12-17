@@ -1,0 +1,85 @@
+import { alertLevels, alertText, nextAlerts } from '../budgetAlerts';
+import { hourLabel, inQuietHours, outOfQuietHours, quietLabel } from '../quiet';
+
+const night = { quiet: true, quietStartHour: 22, quietEndHour: 7 };
+
+describe('quiet hours', () => {
+  it('wraps past midnight', () => {
+    expect(inQuietHours(22, night)).toBe(true);
+    expect(inQuietHours(3, night)).toBe(true);
+    expect(inQuietHours(7, night)).toBe(false);
+    expect(inQuietHours(21, night)).toBe(false);
+  });
+
+  it('works for a window inside one day, and when off', () => {
+    const nap = { quiet: true, quietStartHour: 13, quietEndHour: 15 };
+    expect(inQuietHours(14, nap)).toBe(true);
+    expect(inQuietHours(15, nap)).toBe(false);
+    expect(inQuietHours(23, { ...night, quiet: false })).toBe(false);
+    expect(inQuietHours(5, { quiet: true, quietStartHour: 7, quietEndHour: 7 })).toBe(false);
+  });
+
+  it('moves a time in quiet hours to when they end', () => {
+    const late = outOfQuietHours(new Date(2026, 11, 17, 23, 30), night);
+    expect(late).toEqual(new Date(2026, 11, 18, 7, 0));
+    const early = outOfQuietHours(new Date(2026, 11, 31, 5, 0), night);
+    expect(early).toEqual(new Date(2026, 11, 31, 7, 0));
+    const fine = new Date(2026, 11, 17, 20, 0);
+    expect(outOfQuietHours(fine, night)).toBe(fine);
+  });
+
+  it('labels hours', () => {
+    expect(quietLabel(night)).toBe('10 PM to 7 AM');
+    expect(hourLabel(0)).toBe('12 AM');
+    expect(hourLabel(12)).toBe('12 PM');
+  });
+});
+
+describe('over budget heads-up', () => {
+  it('finds categories at 80% and over, ignoring unplanned ones', () => {
+    expect(
+      alertLevels(
+        { food: 10000, car: 10000, fun: 10000, zero: 0 },
+        { food: 8000, car: 10500, fun: 7900, zero: 500, other: 900 },
+      ),
+    ).toEqual({ food: 'near', car: 'over' });
+  });
+
+  it('starts quietly when there is no record yet', () => {
+    expect(nextAlerts('2026-12', { food: 'over' }, null)).toEqual({
+      send: [],
+      record: { month: '2026-12', levels: { food: 'over' } },
+    });
+  });
+
+  it('alerts each step once, and again after going back down', () => {
+    let record = { month: '2026-12', levels: {} };
+    let step = nextAlerts('2026-12', { food: 'near' }, record);
+    expect(step.send).toEqual([{ categoryId: 'food', level: 'near' }]);
+    record = step.record;
+    expect(nextAlerts('2026-12', { food: 'near' }, record).send).toEqual([]);
+    step = nextAlerts('2026-12', { food: 'over', car: 'over' }, record);
+    expect(step.send).toEqual([
+      { categoryId: 'food', level: 'over' },
+      { categoryId: 'car', level: 'over' },
+    ]);
+    // An entry was edited down, then it crossed again.
+    step = nextAlerts('2026-12', {}, step.record);
+    expect(nextAlerts('2026-12', { food: 'near' }, step.record).send).toHaveLength(1);
+  });
+
+  it('starts fresh in a new month', () => {
+    const old = { month: '2026-11', levels: { food: 'over' as const } };
+    expect(nextAlerts('2026-12', { food: 'near' }, old).send).toEqual([
+      { categoryId: 'food', level: 'near' },
+    ]);
+  });
+
+  it('words alerts without amounts', () => {
+    expect(alertText('Food', 'near', 'December')).toEqual({
+      title: 'Heads-up: Food',
+      body: 'Food is at 80% of December’s plan.',
+    });
+    expect(alertText('Food', 'over', 'December').body).not.toMatch(/\$/);
+  });
+});

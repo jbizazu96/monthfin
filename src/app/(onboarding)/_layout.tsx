@@ -21,6 +21,7 @@ export default function OnboardingLayout() {
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.linen } }}
       >
         <Stack.Screen name="household" />
+        <Stack.Screen name="join" />
         <Stack.Protected guard={hasHousehold} redirectTo="household">
           <Stack.Screen name="people" />
           <Stack.Screen name="income" />

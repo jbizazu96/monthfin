@@ -6,6 +6,17 @@ import { addDays } from 'date-fns';
 import { paydaysBetween, parseDateKey, toDateKey } from '@/lib/money';
 import type { DateKey, Frequency, ReminderSettings } from '@/types';
 
+import { outOfQuietHours, type QuietHours } from './quiet';
+
+export {
+  alertLevels,
+  alertText,
+  nextAlerts,
+  type AlertLevel,
+  type AlertRecord,
+} from './budgetAlerts';
+export { hourLabel, inQuietHours, outOfQuietHours, quietLabel, type QuietHours } from './quiet';
+
 // Local notifications only: scheduled on this phone, nothing is sent to a server.
 // Privacy: reminder text never includes amounts or balances, because it shows on the lock screen.
 
@@ -18,6 +29,13 @@ export const DEFAULT_REMINDERS: ReminderSettings = {
   bills: true,
   checkin: true,
   paydays: true,
+  budgetAlerts: true,
+  partner: false,
+  partnerMinCents: 10000,
+  quiet: true,
+  quietStartHour: 22,
+  quietEndHour: 7,
+  timeZone: '',
 };
 
 /** Where a tap on the check-in reminder goes. */
@@ -147,14 +165,16 @@ export async function scheduleReminders(
   if (!allowed) return;
 
   const jobs: Promise<string>[] = [];
+  const daily = quietTime(settings.dailyHour, settings.dailyMinute, settings);
+  const checkin = quietTime(19, 0, settings);
   if (settings.daily) {
     jobs.push(
       Notifications.scheduleNotificationAsync({
         content: { title: 'MonthFin', body: 'Anything spent today? It takes 5 seconds to log.' },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DAILY,
-          hour: settings.dailyHour,
-          minute: settings.dailyMinute,
+          hour: daily.hour,
+          minute: daily.minute,
           channelId: CHANNEL_ID,
         },
       }),
@@ -172,8 +192,8 @@ export async function scheduleReminders(
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.MONTHLY,
           day: 28,
-          hour: 19,
-          minute: 0,
+          hour: checkin.hour,
+          minute: checkin.minute,
           channelId: CHANNEL_ID,
         },
       }),
@@ -186,7 +206,7 @@ export async function scheduleReminders(
           content: { title: 'Bill due soon', body: `${reminder.name} is due in 2 days.` },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: reminder.date,
+            date: outOfQuietHours(reminder.date, settings),
             channelId: CHANNEL_ID,
           },
         }),
@@ -203,7 +223,7 @@ export async function scheduleReminders(
           },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date,
+            date: outOfQuietHours(date, settings),
             channelId: CHANNEL_ID,
           },
         }),
@@ -211,6 +231,44 @@ export async function scheduleReminders(
     }
   }
   await Promise.all(jobs);
+}
+
+/** A daily time of day, moved to the end of quiet hours when it falls inside them. */
+export function quietTime(
+  hour: number,
+  minute: number,
+  quiet: QuietHours,
+): { hour: number; minute: number } {
+  const moved = outOfQuietHours(new Date(2026, 0, 1, hour, minute), quiet);
+  return { hour: moved.getHours(), minute: moved.getMinutes() };
+}
+
+/**
+ * Show a notification now (or, during quiet hours, when they end). Used for alerts that
+ * come from what happens in the app, like the over-budget heads-up.
+ */
+export async function notifySoon(
+  content: { title: string; body: string; url?: string },
+  quiet: QuietHours,
+): Promise<void> {
+  if (!(await Notifications.getPermissionsAsync()).granted) return;
+  const now = new Date();
+  const at = outOfQuietHours(now, quiet);
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: content.title,
+      body: content.body,
+      data: content.url ? { url: content.url } : undefined,
+    },
+    trigger:
+      at === now
+        ? { channelId: CHANNEL_ID }
+        : {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: at,
+            channelId: CHANNEL_ID,
+          },
+  });
 }
 
 let lastSync = '';

@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import {
+  asPartnerPrefs,
+  localHour,
+  partnerMessage,
+  shouldTellPartner,
+  CODE_ALPHABET,
+  cleanName,
+  joinProblem,
+  leavePlan,
+  makeCode,
+  MAX_MEMBERS,
+  normalizeCode,
+  type HouseholdDoc,
+} from './logic';
+
+test('codes are 6 easy-to-read characters', () => {
+  assert.equal(makeCode(() => 0), '222222');
+  const code = makeCode((max) => Math.floor(Math.random() * max));
+  assert.equal(code.length, 6);
+  for (const char of code) assert.ok(CODE_ALPHABET.includes(char));
+  for (const confusing of ['0', 'O', '1', 'I', 'L']) assert.ok(!CODE_ALPHABET.includes(confusing));
+});
+
+test('typed codes are cleaned up', () => {
+  assert.equal(normalizeCode('7kq2px'), '7KQ2PX');
+  assert.equal(normalizeCode('MF-7KQ2PX'), '7KQ2PX');
+  assert.equal(normalizeCode(' 7KQ 2PX '), '7KQ2PX');
+  assert.equal(normalizeCode('7KQ-2PX'), '7KQ2PX');
+  assert.equal(normalizeCode('7KQ2P'), null);
+  assert.equal(normalizeCode('7KQ2P0'), null);
+  assert.equal(normalizeCode(42), null);
+});
+
+test('names are trimmed and limited', () => {
+  assert.equal(cleanName('  Maria  '), 'Maria');
+  assert.equal(cleanName('Ana   Lucia'), 'Ana Lucia');
+  assert.equal(cleanName('   '), null);
+  assert.equal(cleanName('x'.repeat(61)), null);
+  assert.equal(cleanName(undefined), null);
+});
+
+const household = (memberIds: string[]): HouseholdDoc => ({
+  ownerId: memberIds[0],
+  memberIds,
+  members: Object.fromEntries(memberIds.map((id) => [id, { name: id, role: 'member' }])),
+});
+const base = {
+  uid: 'maria',
+  nowMs: 1000,
+  invite: { householdId: 'h1', createdBy: 'josue', expiresAtMs: 2000 },
+  household: household(['josue']),
+  currentHouseholdId: null,
+  currentHouseholdActive: false,
+};
+
+test('who can join', () => {
+  assert.equal(joinProblem(base), null);
+  assert.equal(joinProblem({ ...base, invite: null }), 'not-found');
+  assert.equal(joinProblem({ ...base, household: null }), 'not-found');
+  assert.equal(joinProblem({ ...base, nowMs: 2000 }), 'expired');
+  assert.equal(joinProblem({ ...base, household: household(['josue', 'maria']) }), 'already-member');
+  assert.equal(
+    joinProblem({ ...base, currentHouseholdId: 'h2', currentHouseholdActive: true }),
+    'has-household',
+  );
+  // A household that was deleted (or removed them) doesn't count.
+  assert.equal(joinProblem({ ...base, currentHouseholdId: 'h2', currentHouseholdActive: false }), null);
+  const full = household(Array.from({ length: MAX_MEMBERS }, (_, i) => `m${i}`));
+  assert.equal(joinProblem({ ...base, household: full }), 'household-full');
+});
+
+test('leaving a household', () => {
+  assert.deepEqual(leavePlan(household(['josue']), 'josue'), {
+    deleteHousehold: true,
+    memberIds: [],
+    ownerId: 'josue',
+  });
+  assert.deepEqual(leavePlan(household(['josue', 'maria']), 'josue'), {
+    deleteHousehold: false,
+    memberIds: ['maria'],
+    ownerId: 'maria',
+  });
+  assert.deepEqual(leavePlan(household(['josue', 'maria']), 'maria'), {
+    deleteHousehold: false,
+    memberIds: ['josue'],
+    ownerId: 'josue',
+  });
+});
+
+test('partner activity: only others’ big expenses, outside quiet hours', () => {
+  const prefs = asPartnerPrefs({
+    partner: true,
+    partnerMinCents: 10000,
+    quietStartHour: 22,
+    quietEndHour: 7,
+    timeZone: 'America/New_York',
+  });
+  // 2026-12-17 15:00 UTC is 10 AM in New York; 04:00 UTC is 11 PM the night before.
+  const day = Date.UTC(2026, 11, 17, 15);
+  const night = Date.UTC(2026, 11, 17, 4);
+  const big = { type: 'expense', amountCents: 25000, memberId: 'ana' };
+  assert.equal(shouldTellPartner(big, 'josue', prefs, day), true);
+  assert.equal(shouldTellPartner(big, 'josue', prefs, night), false);
+  assert.equal(shouldTellPartner(big, 'ana', prefs, day), false);
+  assert.equal(shouldTellPartner({ ...big, amountCents: 9999 }, 'josue', prefs, day), false);
+  assert.equal(shouldTellPartner({ ...big, type: 'income' }, 'josue', prefs, day), false);
+  assert.equal(shouldTellPartner(big, 'josue', { ...prefs!, partner: false }, day), false);
+  assert.equal(shouldTellPartner(big, 'josue', null, day), false);
+  assert.equal(shouldTellPartner(big, 'josue', { ...prefs!, quiet: false }, night), true);
+});
+
+test('local hour falls back for unknown time zones; message has no amount', () => {
+  assert.equal(localHour(Date.UTC(2026, 11, 17, 15), 'Not/AZone'), 9);
+  assert.equal(localHour(Date.UTC(2026, 11, 17, 15), ''), 9);
+  assert.deepEqual(partnerMessage('Ana'), {
+    title: 'Ana logged a big expense',
+    body: 'Open MonthFin to see it.',
+  });
+});

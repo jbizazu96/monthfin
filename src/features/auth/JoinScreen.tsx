@@ -5,8 +5,9 @@ import { AppText, Button, Card, Logo, NavHeader, Screen } from '@/components';
 import { space } from '@/theme';
 
 /**
- * Mockup 29 (Join) placeholder. Joining needs a secure way to add someone to a household
- * (a Cloud Function, or the owner's phone approving). That choice comes in Milestone 12.
+ * From sign-in's "I have a code": joining needs your own account first, so this explains
+ * the two steps and sends people to Create account. The code itself is typed on the
+ * "Who is this budget for?" page ("I have an invite code").
  */
 export function JoinScreen() {
   return (
@@ -20,14 +21,14 @@ export function JoinScreen() {
           Joining with a code
         </AppText>
         <AppText color="inkMuted">
-          Invite codes are coming in a later update. For now, your partner can share their phone, or
-          you can create your own account.
+          First create your own account. Then, on “Who is this budget for?”, tap “I have an invite
+          code” and type the code your partner sent you.
         </AppText>
       </View>
       <Card tone="mint">
         <AppText variant="caption">
-          When invites arrive, you’ll both log from your own phones into the same household, and
-          every entry shows who added it.
+          You’ll both log from your own phones into the same household, and every entry shows who
+          added it. Already have an account? Sign in, and the same button is there.
         </AppText>
       </Card>
     </Screen>

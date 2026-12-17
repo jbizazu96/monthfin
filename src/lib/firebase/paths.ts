@@ -18,13 +18,15 @@ import {
 
 // Every Firestore path in the app comes from here, already typed with its converter.
 // Layout (see CLAUDE.md "Data model"):
-//   users/{uid}, users/{uid}/private/{streak|reminders|checkin}
+//   users/{uid}, users/{uid}/private/{streak|reminders|checkin|alerts}, users/{uid}/pushTokens
 //   households/{hid} and its subcollections
 
 export const paths = {
   user: (uid: string) => `users/${uid}`,
-  userPrivate: (uid: string, docId: 'streak' | 'reminders' | 'checkin') =>
+  userPrivate: (uid: string, docId: 'streak' | 'reminders' | 'checkin' | 'alerts') =>
     `users/${uid}/private/${docId}`,
+  /** One document per phone that gets push notifications; the id is the FCM token. */
+  pushTokens: (uid: string) => `users/${uid}/pushTokens`,
   household: (hid: string) => `households/${hid}`,
   households: () => 'households',
   sub: (hid: string, name: HouseholdCollection) => `households/${hid}/${name}`,

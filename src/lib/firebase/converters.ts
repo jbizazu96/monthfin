@@ -166,4 +166,11 @@ export const remindersConverter = makeConverter<ReminderSettings>((d) => ({
   bills: asBool(d.bills, true),
   checkin: asBool(d.checkin, true),
   paydays: asBool(d.paydays, true),
+  budgetAlerts: asBool(d.budgetAlerts, true),
+  partner: asBool(d.partner, false),
+  partnerMinCents: asNumber(d.partnerMinCents, 10000),
+  quiet: asBool(d.quiet, true),
+  quietStartHour: asNumber(d.quietStartHour, 22),
+  quietEndHour: asNumber(d.quietEndHour, 7),
+  timeZone: asString(d.timeZone),
 }));

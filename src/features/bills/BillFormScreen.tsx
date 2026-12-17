@@ -68,7 +68,8 @@ function kindOf(item: RecurringItem): Kind {
 
 /** Mockup 25: add a bill, paycheck or repeating debt payment. With an id: change or stop one. */
 export function BillFormScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  // `kind=debt` opens it on Debt payment (from Debts and savings → Add a debt).
+  const { id, kind } = useLocalSearchParams<{ id?: string; kind?: string }>();
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const recurring = useRecurring(hid);
@@ -82,16 +83,27 @@ export function BillFormScreen() {
       </Screen>
     );
   }
-  return <BillForm hid={hid} uid={session.user.uid} existing={existing} />;
+  const startKind: Kind = kind === 'debt' || kind === 'income' ? kind : 'bill';
+  return <BillForm hid={hid} uid={session.user.uid} existing={existing} startKind={startKind} />;
 }
 
-function BillForm({ hid, uid, existing }: { hid: string; uid: string; existing?: RecurringItem }) {
+function BillForm({
+  hid,
+  uid,
+  existing,
+  startKind,
+}: {
+  hid: string;
+  uid: string;
+  existing?: RecurringItem;
+  startKind: Kind;
+}) {
   const today = useToday();
   const categories = useCategories(hid) ?? [];
   const accounts = useAccounts(hid) ?? [];
   const reminders = useReminderSettings(uid);
 
-  const [kind, setKind] = useState<Kind>(existing ? kindOf(existing) : 'bill');
+  const [kind, setKind] = useState<Kind>(existing ? kindOf(existing) : startKind);
   const [name, setName] = useState(existing?.name ?? '');
   const [amount, setAmount] = useState<Cents | null>(existing?.template.amountCents ?? null);
   const [frequency, setFrequency] = useState<Frequency>(existing?.frequency ?? 'monthly');
@@ -166,7 +178,6 @@ function BillForm({ hid, uid, existing }: { hid: string; uid: string; existing?:
     return true;
   }
 
-  // Anything typed or changed since the form opened asks YES / NO before leaving.
   // Anything typed or changed since the form opened asks YES / NO before leaving.
   const fields = { name, amount, frequency, nextDate, picked, remind, debtForm };
   const [initial] = useState(fields);

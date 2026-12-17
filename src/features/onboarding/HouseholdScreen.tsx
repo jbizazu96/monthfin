@@ -147,6 +147,14 @@ export function HouseholdScreen() {
           {error}
         </AppText>
       ) : null}
+      {household ? null : (
+        <Button
+          variant="text"
+          label="I have an invite code"
+          accessibilityHint="Join your partner’s household instead of starting a new one"
+          onPress={() => router.push('/join')}
+        />
+      )}
     </Screen>
   );
 }

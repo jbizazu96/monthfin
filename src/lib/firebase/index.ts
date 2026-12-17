@@ -39,6 +39,19 @@ export {
   type NewDebt,
 } from './debts';
 export { createCategory } from './categories';
+export {
+  createInvite,
+  deleteAccount,
+  FunctionError,
+  joinHousehold,
+  type Invite,
+} from './functions';
+export {
+  fetchAllEntries,
+  saveCategories,
+  saveReminderSettings,
+  type CategoryChange,
+} from './settings';
 export { saveCheckin, snoozeCheckin, type CheckinInput } from './checkins';
 export { createGoal, setGoalMonthly, type NewGoal } from './goals';
 export {
@@ -55,6 +68,7 @@ export {
 } from './recurring';
 export {
   useAccounts,
+  useAllCategories,
   useBudgets,
   useBalanceEntries,
   useCategories,
@@ -70,3 +84,11 @@ export {
   useReminderSettings,
 } from './hooks';
 export { saveNewProfile } from './profile';
+export {
+  deletePushToken,
+  readAlertRecord,
+  resetAlertRecord,
+  saveAlertRecord,
+  savePushToken,
+} from './alerts';
+export { registerForPush } from './push';

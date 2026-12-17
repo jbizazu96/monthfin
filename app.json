@@ -53,7 +53,9 @@
         }
       ],
       "@react-native-google-signin/google-signin",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "expo-sharing",
+      "@react-native-firebase/messaging"
     ],
     "experiments": {
       "typedRoutes": true,
