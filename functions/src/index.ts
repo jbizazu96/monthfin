@@ -4,6 +4,8 @@
 
 import { randomInt } from 'node:crypto';
 
+import Anthropic from '@anthropic-ai/sdk';
+
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
@@ -12,6 +14,25 @@ import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { logger } from 'firebase-functions';
+import { defineSecret } from 'firebase-functions/params';
+
+import {
+  asCoachState,
+  askCoachInput,
+  claudeMessages,
+  coachDayKey,
+  COACH_ENFORCE_LIMITS,
+  COACH_HISTORY_MESSAGES,
+  COACH_MAX_TOKENS,
+  COACH_MODEL,
+  COACH_SYSTEM_PROMPT,
+  questionsLeft,
+  refundQuestion,
+  reserveQuestion,
+  summaryBlock,
+  threadTitle,
+  type StoredMessage,
+} from './coach';
 
 import {
   asPartnerPrefs,
@@ -49,7 +70,11 @@ function asHousehold(data: FirebaseFirestore.DocumentData | undefined): Househol
 function asInvite(data: FirebaseFirestore.DocumentData | undefined): InviteDoc | null {
   if (!data || typeof data.householdId !== 'string') return null;
   const expiresAt = data.expiresAt instanceof Timestamp ? data.expiresAt.toMillis() : 0;
-  return { householdId: data.householdId, createdBy: String(data.createdBy ?? ''), expiresAtMs: expiresAt };
+  return {
+    householdId: data.householdId,
+    createdBy: String(data.createdBy ?? ''),
+    expiresAtMs: expiresAt,
+  };
 }
 
 /**
@@ -60,7 +85,8 @@ export const createInvite = onCall(async (request) => {
   const uid = signedInUid(request.auth);
   const user = await db.doc(`users/${uid}`).get();
   const hid = user.get('householdId');
-  if (typeof hid !== 'string') throw new HttpsError('failed-precondition', 'Set up your household first.');
+  if (typeof hid !== 'string')
+    throw new HttpsError('failed-precondition', 'Set up your household first.');
   const household = asHousehold((await db.doc(`households/${hid}`).get()).data());
   if (!household?.memberIds.includes(uid)) {
     throw new HttpsError('permission-denied', 'You are not in this household.');
@@ -108,7 +134,8 @@ export const joinHousehold = onCall(async (request) => {
   const uid = signedInUid(request.auth);
   const code = normalizeCode(request.data?.code);
   const name = cleanName(request.data?.name);
-  if (!code) throw new HttpsError('invalid-argument', 'Enter the 6-character code from the invite.');
+  if (!code)
+    throw new HttpsError('invalid-argument', 'Enter the 6-character code from the invite.');
   if (!name) throw new HttpsError('invalid-argument', 'Add your first name.');
   const email = typeof request.auth?.token.email === 'string' ? request.auth.token.email : '';
 
@@ -122,7 +149,9 @@ export const joinHousehold = onCall(async (request) => {
     const currentHouseholdId = user.get('householdId');
     let currentActive = false;
     if (typeof currentHouseholdId === 'string') {
-      const current = asHousehold((await tx.get(db.doc(`households/${currentHouseholdId}`))).data());
+      const current = asHousehold(
+        (await tx.get(db.doc(`households/${currentHouseholdId}`))).data(),
+      );
       currentActive = !!current?.memberIds.includes(uid);
     }
 
@@ -202,59 +231,209 @@ export const deleteAccount = onCall(async (request) => {
  * (Profile -> Reminders). Each phone's token is in users/{uid}/pushTokens/{token}; tokens
  * that no longer work are deleted.
  */
-export const notifyPartner = onDocumentCreated('households/{hid}/entries/{entryId}', async (event) => {
-  const entry = event.data?.data();
-  if (!entry || entry.type !== 'expense') return;
-  const household = asHousehold((await db.doc(`households/${event.params.hid}`).get()).data());
-  if (!household) return;
-  const loggedBy = String(entry.memberId ?? '');
-  const message = partnerMessage(household.members[loggedBy]?.name ?? '');
-  const now = Date.now();
+export const notifyPartner = onDocumentCreated(
+  'households/{hid}/entries/{entryId}',
+  async (event) => {
+    const entry = event.data?.data();
+    if (!entry || entry.type !== 'expense') return;
+    const household = asHousehold((await db.doc(`households/${event.params.hid}`).get()).data());
+    if (!household) return;
+    const loggedBy = String(entry.memberId ?? '');
+    const message = partnerMessage(household.members[loggedBy]?.name ?? '');
+    const now = Date.now();
 
-  // Logs say why each member was or wasn't told; never amounts, names or categories.
-  const others = household.memberIds.filter((uid) => uid !== loggedBy);
-  if (others.length === 0) {
-    logger.info('notifyPartner: no other members in this household', { hid: event.params.hid });
-    return;
-  }
-  for (const uid of others) {
-    const prefs = asPartnerPrefs((await db.doc(`users/${uid}/private/reminders`).get()).data());
-    if (!shouldTellPartner(entry as Parameters<typeof shouldTellPartner>[0], uid, prefs, now)) {
-      logger.info('notifyPartner: skipped', {
-        uid,
-        reason: !prefs?.partner
-          ? 'partner activity is off'
-          : 'below their amount, or quiet hours',
+    // Logs say why each member was or wasn't told; never amounts, names or categories.
+    const others = household.memberIds.filter((uid) => uid !== loggedBy);
+    if (others.length === 0) {
+      logger.info('notifyPartner: no other members in this household', { hid: event.params.hid });
+      return;
+    }
+    for (const uid of others) {
+      const prefs = asPartnerPrefs((await db.doc(`users/${uid}/private/reminders`).get()).data());
+      if (!shouldTellPartner(entry as Parameters<typeof shouldTellPartner>[0], uid, prefs, now)) {
+        logger.info('notifyPartner: skipped', {
+          uid,
+          reason: !prefs?.partner
+            ? 'partner activity is off'
+            : 'below their amount, or quiet hours',
+        });
+        continue;
+      }
+      const tokens = (await db.collection(`users/${uid}/pushTokens`).get()).docs.map((d) => d.id);
+      if (tokens.length === 0) {
+        logger.info('notifyPartner: skipped', { uid, reason: 'no phone registered for push' });
+        continue;
+      }
+      const result = await getMessaging().sendEachForMulticast({
+        tokens,
+        notification: message,
+        // Tapping it opens All entries, newest first, so the new expense is at the top.
+        data: { url: '/entries' },
+        android: { notification: { channelId: 'reminders' } },
       });
-      continue;
-    }
-    const tokens = (await db.collection(`users/${uid}/pushTokens`).get()).docs.map((d) => d.id);
-    if (tokens.length === 0) {
-      logger.info('notifyPartner: skipped', { uid, reason: 'no phone registered for push' });
-      continue;
-    }
-    const result = await getMessaging().sendEachForMulticast({
-      tokens,
-      notification: message,
-      // Tapping it opens All entries, newest first, so the new expense is at the top.
-      data: { url: '/entries' },
-      android: { notification: { channelId: 'reminders' } },
-    });
-    const stale = result.responses
-      .map((response, i) => ({ response, token: tokens[i] }))
-      .filter(({ response }) =>
-        ['messaging/registration-token-not-registered', 'messaging/invalid-registration-token'].includes(
-          response.error?.code ?? '',
-        ),
+      const stale = result.responses
+        .map((response, i) => ({ response, token: tokens[i] }))
+        .filter(({ response }) =>
+          [
+            'messaging/registration-token-not-registered',
+            'messaging/invalid-registration-token',
+          ].includes(response.error?.code ?? ''),
+        );
+      logger.info('notifyPartner: sent', {
+        uid,
+        phones: tokens.length,
+        delivered: result.successCount,
+        failed: result.failureCount,
+      });
+      await Promise.all(
+        stale.map(({ token }) => db.doc(`users/${uid}/pushTokens/${token}`).delete()),
       );
-    logger.info('notifyPartner: sent', {
-      uid,
-      phones: tokens.length,
-      delivered: result.successCount,
-      failed: result.failureCount,
+    }
+  },
+);
+
+/** The Claude API key, kept in Secret Manager (never in the app or in git). */
+const anthropicKey = defineSecret('ANTHROPIC_API_KEY');
+
+const COACH_UNAVAILABLE = "Coach couldn't answer just now. Try again in a moment.";
+
+/**
+ * Coach: answer a question about the household's money. The app sends the month summary
+ * (totals only, from buildCoachSummary) and the question; earlier messages of the chat are
+ * read here. Only people who agreed in Meet Coach can ask. A question Coach can't answer is
+ * not counted. Logs keep token counts only: never questions, answers or summaries.
+ */
+export const askCoach = onCall(
+  { secrets: [anthropicKey], timeoutSeconds: 60, memory: '256MiB' },
+  async (request) => {
+    const uid = signedInUid(request.auth);
+    const parsed = askCoachInput.safeParse(request.data);
+    if (!parsed.success) {
+      throw new HttpsError('invalid-argument', 'Questions can be up to 500 characters.');
+    }
+    const input = parsed.data;
+
+    const user = await db.doc(`users/${uid}`).get();
+    if (!user.get('coachConsentAt')) {
+      throw new HttpsError('failed-precondition', 'Meet Coach first.');
+    }
+
+    const coachRef = db.doc(`coach/${uid}`);
+    const threads = coachRef.collection('threads');
+    const threadRef = input.threadId ? threads.doc(input.threadId) : threads.doc();
+    if (input.threadId && !(await threadRef.get()).exists) {
+      throw new HttpsError('not-found', 'That chat was deleted.');
+    }
+    const dayKey = coachDayKey(Date.now(), input.timeZone);
+
+    // Count the question first, so two at once can't both slip past a limit.
+    const reserved = await db.runTransaction(async (tx) => {
+      const state = asCoachState((await tx.get(coachRef)).data());
+      const result = reserveQuestion(state, dayKey, COACH_ENFORCE_LIMITS);
+      if (result.ok) tx.set(coachRef, result.state);
+      return result;
     });
-    await Promise.all(
-      stale.map(({ token }) => db.doc(`users/${uid}/pushTokens/${token}`).delete()),
-    );
-  }
-});
+    if (!reserved.ok) {
+      throw new HttpsError(
+        'resource-exhausted',
+        reserved.stop === 'paywall'
+          ? "You've used your free questions."
+          : "That's all the questions for today. Coach is back tomorrow.",
+        { reason: reserved.stop },
+      );
+    }
+    const refund = () =>
+      db.runTransaction(async (tx) => {
+        const state = asCoachState((await tx.get(coachRef)).data());
+        tx.set(coachRef, refundQuestion(state, dayKey));
+      });
+
+    const recent = input.threadId
+      ? await threadRef
+          .collection('messages')
+          .orderBy('createdAt', 'desc')
+          .limit(COACH_HISTORY_MESSAGES)
+          .get()
+      : null;
+    const history: StoredMessage[] = (recent?.docs ?? [])
+      .map(
+        (d) =>
+          ({
+            role: d.get('role') === 'coach' ? 'coach' : 'user',
+            text: String(d.get('text') ?? ''),
+          }) as StoredMessage,
+      )
+      .reverse();
+
+    let answer = '';
+    try {
+      const client = new Anthropic({
+        apiKey: anthropicKey.value(),
+        maxRetries: 2,
+        timeout: 45_000,
+      });
+      const response = await client.messages.create({
+        model: COACH_MODEL,
+        max_tokens: COACH_MAX_TOKENS,
+        thinking: { type: 'disabled' },
+        output_config: { effort: 'low' },
+        system: [
+          // Same for everyone: cached. The summary changes, so it comes after.
+          { type: 'text', text: COACH_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } },
+          { type: 'text', text: summaryBlock(input.summary) },
+        ],
+        messages: claudeMessages(history, input.question),
+      });
+      logger.info('askCoach: answered', {
+        stop: response.stop_reason,
+        inputTokens: response.usage.input_tokens,
+        cachedTokens: response.usage.cache_read_input_tokens ?? 0,
+        cacheWriteTokens: response.usage.cache_creation_input_tokens ?? 0,
+        outputTokens: response.usage.output_tokens,
+      });
+      if (response.stop_reason === 'end_turn') {
+        answer = response.content
+          .map((block) => (block.type === 'text' ? block.text : ''))
+          .join('')
+          .trim();
+      }
+    } catch (error) {
+      logger.warn('askCoach: Claude API error', {
+        status: error instanceof Anthropic.APIError ? error.status : undefined,
+        type: error instanceof Error ? error.name : typeof error,
+      });
+    }
+    // A decline, a cut-off answer, an empty one or an error: tell them, and don't count it.
+    if (!answer) {
+      await refund();
+      throw new HttpsError('unavailable', COACH_UNAVAILABLE);
+    }
+
+    const now = Date.now();
+    const batch = db.batch();
+    if (input.threadId) {
+      batch.update(threadRef, { updatedAt: Timestamp.fromMillis(now) });
+    } else {
+      batch.set(threadRef, {
+        title: threadTitle(input.question),
+        month: dayKey.slice(0, 7),
+        createdAt: Timestamp.fromMillis(now),
+        updatedAt: Timestamp.fromMillis(now),
+      });
+    }
+    const messages = threadRef.collection('messages');
+    batch.set(messages.doc(), {
+      role: 'user',
+      text: input.question,
+      createdAt: Timestamp.fromMillis(now),
+    });
+    batch.set(messages.doc(), {
+      role: 'coach',
+      text: answer,
+      createdAt: Timestamp.fromMillis(now + 1),
+    });
+    await batch.commit();
+
+    return { threadId: threadRef.id, answer, left: questionsLeft(reserved.state, dayKey) };
+  },
+);

@@ -25,7 +25,7 @@ Design source: `design/` folder (MonthFin-mockups.pdf and one PNG per mockup pag
 | Push | `@react-native-firebase/messaging` | Only "partner activity" (someone else logs a big expense). Sent by the `notifyPartner` function; never includes amounts or categories. Tapping it opens All entries (`data.url`, handled in `useNotificationLinks`). Works on the Android emulator (Google Play image); not on the iPhone simulator without an APNs key. iOS needs an APNs key in Firebase (paid Apple Developer account) |
 | AI (Coach) | Claude API, called **only** from the `askCoach` Cloud Function; key in Secret Manager (`ANTHROPIC_API_KEY`, already stored) | Model `claude-haiku-5-5` (cheap; move to `claude-sonnet-5-5` only if answers aren't good enough). See "Coach" |
 | Files and sharing | `expo-file-system`, `expo-sharing` | CSV export: write to the cache folder, open the share sheet |
-| Server code | Cloud Functions v2 in `functions/` (Node 22, TypeScript) | Callable: `createInvite`, `joinHousehold`, `deleteAccount` (and `askCoach`, being built). Trigger: `notifyPartner` (on new entries). Called with `fetch` from `src/lib/firebase/functions.ts` |
+| Server code | Cloud Functions v2 in `functions/` (Node 22, TypeScript) | Callable: `createInvite`, `joinHousehold`, `deleteAccount`, `askCoach`. Trigger: `notifyPartner` (on new entries). Called with `fetch` from `src/lib/firebase/functions.ts` |
 | Dates | `date-fns` | Months are `YYYY-MM` strings in the household's local time |
 | Fonts | `@expo-google-fonts/space-grotesk`, `@expo-google-fonts/inter` | |
 | Icons | `lucide-react-native` (stroke icons, 2px) | No emoji in UI |
@@ -109,7 +109,7 @@ src/
   lib/session/               # SessionProvider: user, profile, household, status
   theme/                     # tokens.ts (colors, type, spacing, radius), fonts
   types/                     # shared TypeScript types matching the data model
-functions/                   # Cloud Functions (Node 22, TypeScript): src/index.ts, pure rules in src/logic.ts + tests
+functions/                   # Cloud Functions (Node 22, TypeScript): src/index.ts, pure rules in src/logic.ts and src/coach.ts (Coach limits, system prompt) + tests
 firestore.rules              # security rules (the real ones; validated field by field)
 eas.json                     # EAS build profiles
 docs/                        # privacy-policy.md, store-listing.md (store text, privacy labels), store/feature-graphic.png
@@ -250,7 +250,7 @@ Joining a household (adding a uid to `memberIds` with an invite code) must not b
 
 Invite codes: 6 characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (no 0/O/1/I/L), shown as `MF-7KQ2PX`, valid 48 hours, max 8 members. The partner creates an account, then taps "I have an invite code" on "Who is this budget for?".
 
-Cloud Functions (`functions/`, Blaze plan, region us-central1): `createInvite`, `joinHousehold`, `deleteAccount` (callable over HTTPS with the user's ID token, from `src/lib/firebase/functions.ts`) and `notifyPartner` (Firestore trigger on new entries; sends FCM pushes to `users/{uid}/pushTokens`, deletes dead tokens). Being built: `askCoach` (callable; see "Coach"); `deleteAccount` must also delete `coach/{uid}` and everything under it. Pure rules in `functions/src/logic.ts` with `node:test` tests (`npm --prefix functions test` after `npm --prefix functions run build`). Deploy with `firebase deploy --only functions --project monthfin`. The app's Jest ignores `functions/`.
+Cloud Functions (`functions/`, Blaze plan, region us-central1): `createInvite`, `joinHousehold`, `deleteAccount` (callable over HTTPS with the user's ID token, from `src/lib/firebase/functions.ts`) and `notifyPartner` (Firestore trigger on new entries; sends FCM pushes to `users/{uid}/pushTokens`, deletes dead tokens). `askCoach` (callable, secret `ANTHROPIC_API_KEY`): checks `coachConsentAt` and the input (zod), counts the question in a transaction on `coach/{uid}` (refunded if Coach can't answer), reads the chat's last 6 messages, calls Claude, saves the thread and both messages, returns `{threadId, answer, left}`. Errors: `failed-precondition` (no consent), `resource-exhausted` with `details.reason` `paywall` / `daily-cap` (only when limits are on), `unavailable` (decline, cut-off, API error). Its pure rules and the system prompt are in `functions/src/coach.ts` (+ `coach.test.ts`); limits there must match `src/lib/coach/constants.ts`. To do (step 4): `deleteAccount` must also delete `coach/{uid}` and everything under it. Pure rules in `functions/src/logic.ts` with `node:test` tests (`npm --prefix functions test` after `npm --prefix functions run build`). Deploy with `firebase deploy --only functions --project monthfin`. The app's Jest ignores `functions/`.
 
 ---
 
@@ -314,7 +314,7 @@ Done: 1-13 (plus the extras listed under "Added beyond the mockups"). 14: code s
 13. **Streaks and badges.**
 14. **Polish and release**: empty states, loading and error states, accessibility pass, app icon and splash (done: Josue's logo, see Design system), EAS builds (`eas.json` ready; unused Android permissions blocked in `app.json`), store listings (drafts in `docs/`).
 
-15. **Coach** (AI chat tab, design `MonthFin-Coach-workflow.pdf`), one step at a time: 1 decisions (done), 2 CLAUDE.md, privacy texts and `buildCoachSummary` + `useCoachSummary` (done), 3 `askCoach` function, 4 rules and delete account, 5 Coach tab (Meet Coach, chat, Past chats, Coach Pro sheet; the Profile privacy line then mentions Coach), 6 Home card and Activity chips, 7 emulator and device tests, 8 RevenueCat (later).
+15. **Coach** (AI chat tab, design `MonthFin-Coach-workflow.pdf`), one step at a time: 1 decisions (done), 2 CLAUDE.md, privacy texts and `buildCoachSummary` + `useCoachSummary` (done), 3 `askCoach` function (written and tested, not deployed), 4 rules and delete account, 5 Coach tab (Meet Coach, chat, Past chats, Coach Pro sheet; the Profile privacy line then mentions Coach), 6 Home card and Activity chips, 7 emulator and device tests, 8 RevenueCat (later).
 
 Later (not MVP): CSV import; other currencies; monthfin.com website; drag-to-reorder categories (needs a new package).
 
