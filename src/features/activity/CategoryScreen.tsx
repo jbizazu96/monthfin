@@ -2,20 +2,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import {
-  AppText,
-  Button,
-  Card,
-  Money,
-  MoneyInput,
-  NavHeader,
-  ProgressBar,
-  Screen,
-} from '@/components';
+import { AppText, Button, Card, Money, NavHeader, ProgressBar, Screen } from '@/components';
 import { EntryRow, entryNames } from '@/features/entries/EntryRow';
 import {
-  reportWriteError,
-  setPlannedAmount,
   useAccounts,
   useBudgets,
   useCategories,
@@ -27,14 +16,15 @@ import { categoryStatus, formatMoney, formatMonth, isValidMonthKey, toMonthKey }
 import { useHousehold } from '@/lib/session';
 import { space } from '@/theme';
 
-import { categoryAverage, daysLeftInMonth, planForMonth, suggestedPlan } from './logic';
+import { categoryAverage, daysLeftInMonth, planForMonth } from './logic';
 
 /** How many entries show before "See all". */
 const FIRST_ENTRIES = 5;
 
 /**
- * Mockup 26: Category detail. Spent vs plan for one month, a gentle note when over (amber,
- * never red), the category's entries, and changing the plan for this month.
+ * Mockup 26: Category detail, opened from Activity. Read only, like all of Activity: spent vs
+ * plan for one month, a gentle note when over (amber, never red), and the category's entries.
+ * Plans change in the monthly check-in; entries change from Home.
  */
 export function CategoryScreen() {
   const params = useLocalSearchParams<{ id: string; month?: string }>();
@@ -49,8 +39,6 @@ export function CategoryScreen() {
   const months = useMonths(hid);
   const budgets = useBudgets(hid);
   const entries = useEntriesInMonth(hid, month, categoryId);
-  const [editing, setEditing] = useState(false);
-  const [newPlan, setNewPlan] = useState<number | null>(null);
   const [showAll, setShowAll] = useState(false);
 
   if (!session) return null;
@@ -60,21 +48,10 @@ export function CategoryScreen() {
   const status = categoryStatus(plan[categoryId] ?? 0, spent);
   const daysLeft = daysLeftInMonth(month, today);
   const average = categoryAverage(categoryId, month, months ?? {});
-  const suggestion =
-    average !== null && average > status.plannedCents ? suggestedPlan(average) : null;
   const names = entryNames(categories ?? [], accounts ?? [], session.household.members);
   const list = entries ?? [];
   const shown = showAll ? list : list.slice(0, FIRST_ENTRIES);
   const name = category?.name ?? 'Category';
-
-  function savePlan(cents: number) {
-    // Not awaited: saved on the phone at once, sent when online.
-    setPlannedAmount(hid, month, plan, categoryId, cents).catch(
-      reportWriteError('setPlannedAmount'),
-    );
-    setEditing(false);
-    setNewPlan(null);
-  }
 
   const over = status.state === 'over' && status.plannedCents > 0;
   const statusLine = over
@@ -88,7 +65,6 @@ export function CategoryScreen() {
       <NavHeader
         title={`${name} · ${formatMonth(month, 'MMMM')}`}
         left={{ label: 'Activity', onPress: () => router.back() }}
-        right={{ label: editing ? 'Cancel' : 'Edit', onPress: () => setEditing(!editing) }}
       />
 
       <Card style={styles.summary}>
@@ -113,39 +89,7 @@ export function CategoryScreen() {
         {average !== null ? (
           <AppText variant="caption" color="inkMuted">
             Average for {name}: {formatMoney(average, { whole: true })} a month.
-            {suggestion
-              ? ` A plan of ${formatMoney(suggestion, { whole: true })} may fit better.`
-              : ''}
           </AppText>
-        ) : null}
-        {suggestion && !editing ? (
-          <Button
-            variant="secondary"
-            label={`Change plan to ${formatMoney(suggestion, { whole: true })}`}
-            onPress={() => savePlan(suggestion)}
-            style={styles.suggest}
-          />
-        ) : null}
-        {editing ? (
-          <View style={styles.editRow}>
-            <View style={styles.flex}>
-              <AppText variant="label" color="inkMuted">
-                Plan for {formatMonth(month, 'MMMM')}
-              </AppText>
-              <MoneyInput
-                size="field"
-                cents={newPlan ?? status.plannedCents}
-                placeholder="$500"
-                onChange={setNewPlan}
-                accessibilityLabel={`Plan for ${name}`}
-              />
-            </View>
-            <Button
-              label="Save"
-              onPress={() => savePlan(newPlan ?? status.plannedCents)}
-              style={styles.saveButton}
-            />
-          </View>
         ) : null}
       </Card>
 
@@ -164,7 +108,14 @@ export function CategoryScreen() {
       ) : (
         <Card flush>
           {shown.map((entry, index) => (
-            <EntryRow key={entry.id} entry={entry} names={names} divider={index > 0} showDate />
+            <EntryRow
+              key={entry.id}
+              entry={entry}
+              names={names}
+              divider={index > 0}
+              showDate
+              readOnly
+            />
           ))}
           {list.length > FIRST_ENTRIES && !showAll ? (
             <Button
@@ -182,9 +133,6 @@ export function CategoryScreen() {
 const styles = StyleSheet.create({
   summary: { gap: space.md },
   topLine: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  suggest: { alignSelf: 'flex-start' },
-  editRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md },
   flex: { flex: 1, gap: space.xs + 2 },
-  saveButton: { minWidth: 96 },
   header: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
 });

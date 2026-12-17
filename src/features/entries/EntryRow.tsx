@@ -35,22 +35,19 @@ interface Props {
   divider: boolean;
   /** Start the subtitle with the date ("Dec 16 · Maria"), for lists that span days. */
   showDate?: boolean;
+  /** Show only, no tapping (Activity is read only). */
+  readOnly?: boolean;
 }
 
-/** One entry in a card list. Tap to change or delete it (Edit entry). */
-export function EntryRow({ entry, names, divider, showDate }: Props) {
+/** One entry in a card list. Tap to change or delete it (Edit entry), unless read only. */
+export function EntryRow({ entry, names, divider, showDate, readOnly }: Props) {
   const { title, subtitle } = entryLabels(entry, names);
   const category = entry.categoryId ? names.categories[entry.categoryId] : undefined;
   const account = entry.accountId ? names.accounts[entry.accountId] : undefined;
   const amount = signedAmount(entry);
   const line = showDate ? `${format(parseDateKey(entry.date), 'MMM d')} · ${subtitle}` : subtitle;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityHint="Opens the entry to change or delete it"
-      onPress={() => router.push({ pathname: '/entry/[id]', params: { id: entry.id } })}
-      style={({ pressed }) => [styles.row, divider && styles.divider, pressed && styles.pressed]}
-    >
+  const content = (
+    <>
       <CategoryIcon
         type={entry.type}
         icon={category?.icon}
@@ -66,6 +63,23 @@ export function EntryRow({ entry, names, divider, showDate }: Props) {
         </AppText>
       </View>
       <Money cents={amount} signed variant="bodyStrong" color={amount >= 0 ? 'evergreen' : 'ink'} />
+    </>
+  );
+  if (readOnly) {
+    return (
+      <View style={[styles.row, divider && styles.divider]} accessible>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="Opens the entry to change or delete it"
+      onPress={() => router.push({ pathname: '/entry/[id]', params: { id: entry.id } })}
+      style={({ pressed }) => [styles.row, divider && styles.divider, pressed && styles.pressed]}
+    >
+      {content}
     </Pressable>
   );
 }
