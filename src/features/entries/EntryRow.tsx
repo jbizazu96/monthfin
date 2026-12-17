@@ -1,0 +1,85 @@
+import { format } from 'date-fns';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { AppText, CategoryIcon, Money } from '@/components';
+import { entryLabels, signedAmount } from '@/features/home/logic';
+import { parseDateKey } from '@/lib/money';
+import { colors, space } from '@/theme';
+import type { Account, Category, Entry } from '@/types';
+
+/** Names for showing entries: categories, accounts and household members by id. */
+export interface EntryNames {
+  categories: Record<string, Category>;
+  accounts: Record<string, Account>;
+  members: Record<string, { name: string }>;
+}
+
+/** Build EntryNames from the lists the screen already has. */
+export function entryNames(
+  categories: Category[],
+  accounts: Account[],
+  members: Record<string, { name: string }>,
+): EntryNames {
+  return {
+    categories: Object.fromEntries(categories.map((c) => [c.id, c])),
+    accounts: Object.fromEntries(accounts.map((a) => [a.id, a])),
+    members,
+  };
+}
+
+interface Props {
+  entry: Entry;
+  names: EntryNames;
+  /** Draw the divider line above this row (all rows but the first in a card). */
+  divider: boolean;
+  /** Start the subtitle with the date ("Dec 16 · Maria"), for lists that span days. */
+  showDate?: boolean;
+}
+
+/** One entry in a card list. Tap to change or delete it (Edit entry). */
+export function EntryRow({ entry, names, divider, showDate }: Props) {
+  const { title, subtitle } = entryLabels(entry, names);
+  const category = entry.categoryId ? names.categories[entry.categoryId] : undefined;
+  const account = entry.accountId ? names.accounts[entry.accountId] : undefined;
+  const amount = signedAmount(entry);
+  const line = showDate ? `${format(parseDateKey(entry.date), 'MMM d')} · ${subtitle}` : subtitle;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="Opens the entry to change or delete it"
+      onPress={() => router.push({ pathname: '/entry/[id]', params: { id: entry.id } })}
+      style={({ pressed }) => [styles.row, divider && styles.divider, pressed && styles.pressed]}
+    >
+      <CategoryIcon
+        type={entry.type}
+        icon={category?.icon}
+        name={category?.name ?? account?.name}
+        accountType={account?.type}
+      />
+      <View style={styles.text}>
+        <AppText variant="bodyStrong" numberOfLines={1}>
+          {title}
+        </AppText>
+        <AppText variant="caption" color="inkMuted" numberOfLines={1}>
+          {line}
+        </AppText>
+      </View>
+      <Money cents={amount} signed variant="bodyStrong" color={amount >= 0 ? 'evergreen' : 'ink'} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    minHeight: 56,
+  },
+  divider: { borderTopWidth: 1, borderTopColor: colors.divider },
+  pressed: { backgroundColor: colors.mintWash },
+  text: { flex: 1, gap: 2 },
+});

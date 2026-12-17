@@ -1,15 +1,18 @@
 import {
+  collection,
+  deleteField,
+  doc,
   increment,
   serverTimestamp,
   writeBatch,
   type WriteBatch,
 } from '@react-native-firebase/firestore';
 
-import { entryDelta, monthOfDateKey, type MonthDelta } from '@/lib/money';
-import type { Entry } from '@/types';
+import { entryDelta, monthDeltasForChange, monthOfDateKey, type MonthDelta } from '@/lib/money';
+import type { Cents, Entry, MonthKey } from '@/types';
 
 import { db } from './app';
-import { refs } from './paths';
+import { paths, refs } from './paths';
 
 // The one place entries are written. Every create (and later edit and delete) also updates
 // households/{hid}/months/{YYYY-MM} in the SAME batch with increment(), so Home and Activity
@@ -68,9 +71,93 @@ export function addEntryToBatch(batch: WriteBatch, hid: string, entry: NewEntry)
   return ref.id;
 }
 
+/**
+ * Put money toward a savings goal that has no savings account yet (goals made before goals
+ * got one): create the account, link the goal to it, and save the entry, all in one batch.
+ */
+export function createEntryForNewGoalSavings(
+  hid: string,
+  goal: { id: string; name: string },
+  entry: Omit<NewEntry, 'accountId'>,
+): Promise<void> {
+  const batch = writeBatch(db);
+  const account = doc(collection(db, paths.sub(hid, 'accounts')));
+  batch.set(account, {
+    name: goal.name.trim().slice(0, 40),
+    type: 'savings',
+    openingBalanceCents: 0,
+    openedOn: entry.date,
+  });
+  batch.update(doc(db, paths.sub(hid, 'goals'), goal.id), { accountId: account.id });
+  addEntryToBatch(batch, hid, { ...entry, accountId: account.id });
+  return batch.commit();
+}
+
 /** Create one entry. Not awaited by screens: it applies locally at once and syncs when online. */
 export function createEntry(hid: string, entry: NewEntry): Promise<void> {
   const batch = writeBatch(db);
   addEntryToBatch(batch, hid, entry);
+  return batch.commit();
+}
+
+/**
+ * Change an entry. The month totals move with it in the same batch: the old values come off
+ * its old month and the new values go on its new month (both months when the date moved).
+ * Who logged it never changes. Not awaited by screens.
+ */
+export function updateEntry(
+  hid: string,
+  before: Entry,
+  after: Omit<NewEntry, 'memberId'>,
+): Promise<void> {
+  const batch = writeBatch(db);
+  const month = monthOfDateKey(after.date);
+  batch.update(doc(db, paths.sub(hid, 'entries'), before.id), {
+    type: after.type,
+    amountCents: after.amountCents,
+    date: after.date,
+    month,
+    // A field cleared in the edit is removed, not left behind.
+    categoryId: after.categoryId ?? deleteField(),
+    accountId: after.accountId ?? deleteField(),
+    note: after.note ? after.note.slice(0, 500) : deleteField(),
+    updatedAt: serverTimestamp(),
+  });
+  const deltas = monthDeltasForChange(before, { ...after, month });
+  for (const [key, delta] of Object.entries(deltas)) {
+    const increments = monthIncrements(delta);
+    if (Object.keys(increments).length > 0) {
+      batch.set(refs.monthRaw(hid, key), increments, { merge: true });
+    }
+  }
+  return batch.commit();
+}
+
+/** Delete an entry and take it off its month's totals, in one batch. Not awaited by screens. */
+export function deleteEntry(hid: string, entry: Entry): Promise<void> {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, paths.sub(hid, 'entries'), entry.id));
+  for (const [key, delta] of Object.entries(monthDeltasForChange(entry, null))) {
+    batch.set(refs.monthRaw(hid, key), monthIncrements(delta), { merge: true });
+  }
+  return batch.commit();
+}
+
+/**
+ * Set one category's plan for a month. The month may not have its own plan yet (plans carry
+ * forward from the last month that has one), so the whole plan is written: `basePlan` plus
+ * the change. Not awaited by screens.
+ */
+export function setPlannedAmount(
+  hid: string,
+  month: MonthKey,
+  basePlan: Record<string, Cents>,
+  categoryId: string,
+  cents: Cents,
+): Promise<void> {
+  const batch = writeBatch(db);
+  batch.set(doc(db, paths.sub(hid, 'budgets'), month), {
+    plannedCents: { ...basePlan, [categoryId]: cents },
+  });
   return batch.commit();
 }

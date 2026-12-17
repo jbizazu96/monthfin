@@ -44,9 +44,9 @@ import {
 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
-import { colors, radius, sizes } from '@/theme';
+import { categoryColors, radius, sizes } from '@/theme';
 
-import { iconKeyFor, type IconInput, type IconKey } from './iconKeys';
+import { colorKeyFor, iconKeyFor, type IconInput, type IconKey } from './iconKeys';
 
 const ICONS: Record<IconKey, LucideIcon> = {
   house: House,
@@ -92,25 +92,22 @@ const ICONS: Record<IconKey, LucideIcon> = {
   wallet: Wallet,
 };
 
-export interface CategoryIconProps extends IconInput {
-  /** Money coming in gets a green box; money going out a warm one. */
-  moneyIn: boolean;
-}
+export type CategoryIconProps = IconInput;
 
-/** The small rounded box with a category's icon, at the start of an entry row. Decorative. */
-export function CategoryIcon({ moneyIn, ...input }: CategoryIconProps) {
+/**
+ * The small rounded box with a category's icon, at the start of an entry row. Decorative.
+ * Each category has its own color, so Food, Rent and Car are easy to tell apart.
+ */
+export function CategoryIcon(input: CategoryIconProps) {
   const Icon = ICONS[iconKeyFor(input)];
+  const color = categoryColors[colorKeyFor(input)];
   return (
     <View
-      style={[styles.box, moneyIn ? styles.in : styles.out]}
+      style={[styles.box, { backgroundColor: color.bg }]}
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
     >
-      <Icon
-        size={sizes.iconSmall}
-        color={moneyIn ? colors.evergreen : colors.amberInk}
-        strokeWidth={sizes.iconStroke}
-      />
+      <Icon size={sizes.iconSmall} color={color.fg} strokeWidth={sizes.iconStroke} />
     </View>
   );
 }
@@ -123,6 +120,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  in: { backgroundColor: colors.mintWash },
-  out: { backgroundColor: colors.amberWash },
 });

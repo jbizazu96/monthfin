@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Plus } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, CategoryIcon, Card, EmptyState, Money, ProgressBar, Screen } from '@/components';
+import { AppText, Card, EmptyState, Money, ProgressBar, Screen } from '@/components';
 import {
   markBillPaid,
   reportWriteError,
@@ -10,12 +10,14 @@ import {
   useBalanceEntries,
   useCategories,
   useEntriesOn,
+  useGoals,
   useMonth,
   useRecurring,
 } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
 import {
   emptySummary,
+  formatMoney,
   formatMonth,
   isDebtAccount,
   monthOfDateKey,
@@ -25,9 +27,18 @@ import {
 } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
-import type { Account, Category, Entry, RecurringItem } from '@/types';
+import type { Goal, RecurringItem } from '@/types';
 
-import { billsDueSoon, dateBadge, dueLabel, entryLabels, signedAmount, spentShare } from './logic';
+import { EntryRow, entryNames } from '@/features/entries/EntryRow';
+
+import {
+  billsDueSoon,
+  dateBadge,
+  dueLabel,
+  goalProgress,
+  spentShare,
+  type GoalProgress,
+} from './logic';
 
 export function greeting(hour: number): string {
   if (hour < 12) return 'Good morning';
@@ -53,6 +64,7 @@ export function HomeScreen() {
   const categories = useCategories(hid);
   const accounts = useAccounts(hid);
   const balanceEntries = useBalanceEntries(hid);
+  const goals = useGoals(hid);
 
   if (!session) return null;
   const uid = session.user.uid;
@@ -62,11 +74,7 @@ export function HomeScreen() {
   const hasDebts = (accounts ?? []).some(isDebtAccount);
   const debtLeft = totalDebt(accounts ?? [], balanceEntries ?? []);
   const bills = billsDueSoon(recurring ?? [], today).slice(0, MAX_BILLS);
-  const names = {
-    categories: Object.fromEntries((categories ?? []).map((c) => [c.id, c])),
-    accounts: Object.fromEntries((accounts ?? []).map((a) => [a.id, a])),
-    members: session.household.members,
-  };
+  const names = entryNames(categories ?? [], accounts ?? [], session.household.members);
   const nothingYet = totals.entryCount === 0 && (todays ?? []).length === 0;
 
   function markPaid(item: RecurringItem) {
@@ -148,7 +156,47 @@ export function HomeScreen() {
           )}
         </View>
       )}
+
+      {(goals ?? []).length > 0 ? (
+        <View style={styles.section}>
+          <AppText variant="h2" accessibilityRole="header">
+            Goals
+          </AppText>
+          {(goals ?? []).map((goal) => (
+            <GoalCard
+              key={goal.id}
+              goal={goal}
+              progress={goalProgress(goal, accounts ?? [], balanceEntries ?? [])}
+            />
+          ))}
+        </View>
+      ) : null}
     </Screen>
+  );
+}
+
+function GoalCard({ goal, progress }: { goal: Goal; progress: GoalProgress }) {
+  const verb = goal.type === 'pay_off' ? 'paid' : 'saved';
+  const label = `${goal.name}: ${formatMoney(progress.doneCents, { whole: true })} ${verb} of ${formatMoney(progress.targetCents, { whole: true })}`;
+  return (
+    <Card tone="mint" style={styles.goal}>
+      <View style={styles.goalTop} accessible accessibilityLabel={label}>
+        <AppText variant="bodyStrong" style={styles.flex} numberOfLines={1}>
+          {goal.name}
+        </AppText>
+        <AppText variant="label">
+          {formatMoney(progress.doneCents, { whole: true })}
+          <AppText variant="caption" color="inkMuted">
+            {' '}
+            of {formatMoney(progress.targetCents, { whole: true })}
+          </AppText>
+        </AppText>
+      </View>
+      <ProgressBar value={progress.share} tone="evergreen" />
+      <AppText variant="caption" color="inkMuted">
+        {progress.share >= 1 ? 'Goal reached!' : `By ${formatMonth(goal.targetDate, 'MMM yyyy')}`}
+      </AppText>
+    </Card>
   );
 }
 
@@ -209,45 +257,6 @@ function BillRow({
   );
 }
 
-function EntryRow({
-  entry,
-  names,
-  divider,
-}: {
-  entry: Entry;
-  names: {
-    categories: Record<string, Category>;
-    accounts: Record<string, Account>;
-    members: Record<string, { name: string }>;
-  };
-  divider: boolean;
-}) {
-  const { title, subtitle } = entryLabels(entry, names);
-  const category = entry.categoryId ? names.categories[entry.categoryId] : undefined;
-  const account = entry.accountId ? names.accounts[entry.accountId] : undefined;
-  const amount = signedAmount(entry);
-  return (
-    <View style={[styles.entry, divider && styles.divider]} accessible>
-      <CategoryIcon
-        moneyIn={amount >= 0}
-        type={entry.type}
-        icon={category?.icon}
-        name={category?.name ?? account?.name}
-        accountType={account?.type}
-      />
-      <View style={styles.flex}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
-          {title}
-        </AppText>
-        <AppText variant="caption" color="inkMuted" numberOfLines={1}>
-          {subtitle}
-        </AppText>
-      </View>
-      <Money cents={amount} signed variant="bodyStrong" color={amount >= 0 ? 'evergreen' : 'ink'} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   // Room at the bottom so the + button never covers the last row.
   content: { paddingBottom: sizes.fab + space.xxl },
@@ -255,6 +264,8 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', marginTop: space.xs },
   stat: { flex: 1, gap: 2 },
   section: { gap: space.sm },
+  goal: { gap: space.sm },
+  goalTop: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
   flex: { flex: 1, gap: 2 },
   billRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   badge: {
@@ -277,12 +288,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   paidPressed: { backgroundColor: colors.mintWash },
-  entry: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-  },
-  divider: { borderTopWidth: 1, borderTopColor: colors.divider },
 });

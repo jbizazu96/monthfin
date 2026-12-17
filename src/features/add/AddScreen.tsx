@@ -13,7 +13,14 @@ import {
   SegmentedControl,
   TextField,
 } from '@/components';
-import { createEntry, reportWriteError, useAccounts, useCategories } from '@/lib/firebase';
+import {
+  createEntry,
+  createEntryForNewGoalSavings,
+  reportWriteError,
+  useAccounts,
+  useCategories,
+  useGoals,
+} from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
 import { amountTextToCents, formatMoney, isDebtAccount } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
@@ -48,6 +55,9 @@ const DIRECTIONS: Partial<Record<Kind, { value: EntryType; label: string }[]>> =
   ],
 };
 
+/** Marks a savings goal that has no savings account yet, among the Savings choices. */
+const GOAL_PREFIX = 'goal:';
+
 /** How many days back the date chips go. */
 const DAYS_BACK = 31;
 
@@ -68,6 +78,7 @@ export function AddScreen() {
   const uid = session?.user.uid ?? '';
   const categories = useCategories(hid) ?? [];
   const accounts = useAccounts(hid) ?? [];
+  const goals = useGoals(hid) ?? [];
   const today = useToday();
 
   const [kind, setKind] = useState<Kind>('expense');
@@ -89,11 +100,20 @@ export function AddScreen() {
       ? categories
           .filter((category) => category.kind === kind)
           .map((category) => ({ id: category.id, label: category.name, quick: category.quick }))
-      : accounts
-          .filter((account) =>
-            kind === 'debt' ? isDebtAccount(account) : account.type === 'savings',
-          )
-          .map((account) => ({ id: account.id, label: account.name, quick: true }));
+      : [
+          ...accounts
+            .filter((account) =>
+              kind === 'debt' ? isDebtAccount(account) : account.type === 'savings',
+            )
+            .map((account) => ({ id: account.id, label: account.name, quick: true })),
+          // Savings goals made before goals had their own savings account: picking one
+          // creates that account on save (see createEntryForNewGoalSavings).
+          ...(kind === 'savings'
+            ? goals
+                .filter((goal) => goal.type === 'save' && !goal.accountId)
+                .map((goal) => ({ id: `${GOAL_PREFIX}${goal.id}`, label: goal.name, quick: true }))
+            : []),
+        ];
   const selectedId =
     picked[kind] && choices.some((c) => c.id === picked[kind]) ? picked[kind] : choices[0]?.id;
   const { shown, hasMore } = visibleChoices(choices, selectedId, showAll);
@@ -121,16 +141,20 @@ export function AddScreen() {
       return false;
     }
     const isCategory = kind === 'expense' || kind === 'income';
+    const base = { type, amountCents, date: day, memberId: uid, note: note?.trim() || undefined };
     // Not awaited: Firestore saves it on the phone at once and sends it when online.
-    createEntry(hid, {
-      type,
-      amountCents,
-      date: day,
-      categoryId: isCategory ? selectedId : undefined,
-      accountId: isCategory ? undefined : selectedId,
-      memberId: uid,
-      note: note?.trim() || undefined,
-    }).catch(reportWriteError('createEntry'));
+    const goal = selectedId?.startsWith(GOAL_PREFIX)
+      ? goals.find((g) => `${GOAL_PREFIX}${g.id}` === selectedId)
+      : undefined;
+    if (goal) {
+      createEntryForNewGoalSavings(hid, goal, base).catch(reportWriteError('createEntry'));
+    } else {
+      createEntry(hid, {
+        ...base,
+        categoryId: isCategory ? selectedId : undefined,
+        accountId: isCategory ? undefined : selectedId,
+      }).catch(reportWriteError('createEntry'));
+    }
     return true;
   }
 
@@ -199,7 +223,7 @@ export function AddScreen() {
     kind === 'debt'
       ? 'No debts yet. You can add them in Profile.'
       : kind === 'savings'
-        ? 'Saved to your savings. Savings accounts come with goals.'
+        ? 'Saved to your savings. Add a savings goal to track it.'
         : null;
 
   return (

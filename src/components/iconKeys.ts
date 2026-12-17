@@ -94,6 +94,83 @@ const KEYWORDS: [RegExp, IconKey][] = [
 
 const KNOWN = new Set<string>(ICON_KEYS);
 
+/** The names of the category colors (see categoryColors in the theme). */
+export const COLOR_KEYS = [
+  'green',
+  'amber',
+  'blue',
+  'pink',
+  'purple',
+  'teal',
+  'clay',
+  'olive',
+] as const;
+export type ColorKey = (typeof COLOR_KEYS)[number];
+
+/** Each icon's color, so a category always looks the same (Food green, Rent blue, ...). */
+const ICON_COLORS: Record<IconKey, ColorKey> = {
+  house: 'blue',
+  'shopping-cart': 'green',
+  utensils: 'clay',
+  coffee: 'clay',
+  fuel: 'amber',
+  car: 'teal',
+  bus: 'teal',
+  smartphone: 'purple',
+  wifi: 'purple',
+  plug: 'amber',
+  droplet: 'blue',
+  'paw-print': 'olive',
+  'graduation-cap': 'blue',
+  baby: 'pink',
+  dumbbell: 'teal',
+  stethoscope: 'pink',
+  pill: 'pink',
+  shield: 'olive',
+  gift: 'pink',
+  church: 'purple',
+  'hand-heart': 'pink',
+  'heart-handshake': 'clay',
+  shirt: 'purple',
+  plane: 'blue',
+  film: 'purple',
+  'gamepad-2': 'teal',
+  music: 'purple',
+  tv: 'purple',
+  'book-open': 'olive',
+  scissors: 'pink',
+  wrench: 'olive',
+  sofa: 'clay',
+  briefcase: 'green',
+  'hand-coins': 'green',
+  banknote: 'green',
+  shapes: 'purple',
+  'piggy-bank': 'pink',
+  landmark: 'olive',
+  'credit-card': 'clay',
+  receipt: 'amber',
+  wallet: 'green',
+};
+
+/** A steady number from a name, so the same name always gets the same color. */
+function nameHash(text: string): number {
+  let hash = 0;
+  for (const char of text) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash;
+}
+
+/**
+ * The category's color: from its icon when there is a matching one, else picked from its name
+ * (a category people added, like "Lottery", still gets its own steady color).
+ */
+export function colorKeyFor(input: IconInput): ColorKey {
+  const key = iconKeyFor(input);
+  const generic = key === 'receipt' || key === 'wallet' || key === 'landmark';
+  const name = input.name?.trim().toLowerCase();
+  if (generic && name) return COLOR_KEYS[nameHash(name) % COLOR_KEYS.length];
+  return ICON_COLORS[key];
+}
+
 export interface IconInput {
   /** The icon saved on the category (e.g. 'shopping-cart'); 'circle' means none chosen. */
   icon?: string;

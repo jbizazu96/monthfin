@@ -26,6 +26,21 @@ export const colors = {
   overRed: '#FF8A80',
 } as const;
 
+/**
+ * One soft color per category, so entries are easy to tell apart at a glance.
+ * `fg` (the icon) on `bg` (the box) is at least 4.5:1 for every pair.
+ */
+export const categoryColors = {
+  green: { bg: '#E4EFE9', fg: '#1F5F4A' },
+  amber: { bg: '#FFF3D6', fg: '#A35F00' },
+  blue: { bg: '#E3EEFA', fg: '#2D5F99' },
+  pink: { bg: '#F7E4EE', fg: '#9A3B6B' },
+  purple: { bg: '#ECE8F7', fg: '#5B4A99' },
+  teal: { bg: '#DFF1F1', fg: '#1E6B6B' },
+  clay: { bg: '#FBE7DF', fg: '#A2482A' },
+  olive: { bg: '#ECEFDC', fg: '#5A6820' },
+} as const;
+
 /** Third-party brand colors, only for their official sign-in marks. */
 export const brandColors = {
   googleBlue: '#4285F4',

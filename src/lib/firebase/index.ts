@@ -20,14 +20,28 @@ export {
 } from './households';
 export { paths, refs, type HouseholdCollection } from './paths';
 export { reportWriteError } from './errors';
-export { addEntryToBatch, createEntry, monthIncrements, type NewEntry } from './entries';
+export {
+  addEntryToBatch,
+  createEntry,
+  createEntryForNewGoalSavings,
+  deleteEntry,
+  setPlannedAmount,
+  updateEntry,
+  monthIncrements,
+  type NewEntry,
+} from './entries';
 export { markBillPaid, recordPayday, skipPayday, type PaydayActual } from './recurring';
 export {
   useAccounts,
+  useBudgets,
   useBalanceEntries,
   useCategories,
+  useEntriesInMonth,
   useEntriesOn,
+  useEntry,
+  useGoals,
   useMonth,
+  useMonths,
   useRecurring,
   useReminderSettings,
 } from './hooks';

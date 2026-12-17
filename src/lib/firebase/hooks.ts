@@ -3,10 +3,12 @@ import { useEffect, useState } from 'react';
 
 import type {
   Account,
+  Budget,
   Category,
   DateKey,
   Entry,
   EntryType,
+  Goal,
   MonthKey,
   MonthSummary,
   RecurringItem,
@@ -104,6 +106,27 @@ export function useCategories(hid: string): Category[] | undefined {
   );
 }
 
+/** The household's goals, soonest target first. */
+export function useGoals(hid: string): Goal[] | undefined {
+  return useListener<Goal[]>(
+    `goals|${hid}`,
+    (onValue, onError) =>
+      onSnapshot(
+        refs.goals(hid),
+        (s) =>
+          onValue(
+            s.docs
+              .map((d) => d.data())
+              .sort(
+                (a, b) => a.targetDate.localeCompare(b.targetDate) || a.name.localeCompare(b.name),
+              ),
+          ),
+        onError,
+      ),
+    [],
+  );
+}
+
 /** Debts, credit cards and savings accounts. */
 export function useAccounts(hid: string): Account[] | undefined {
   return useListener<Account[]>(
@@ -159,6 +182,73 @@ export function useBalanceEntries(hid: string): Entry[] | undefined {
         onError,
       ),
     [],
+  );
+}
+
+/** Every month summary of the household, by month key (a few dozen small docs at most). */
+export function useMonths(hid: string): Record<MonthKey, MonthSummary> | undefined {
+  return useListener<Record<MonthKey, MonthSummary>>(
+    `months|${hid}`,
+    (onValue, onError) =>
+      onSnapshot(
+        refs.months(hid),
+        (s) => onValue(Object.fromEntries(s.docs.map((d) => [d.id, d.data()]))),
+        onError,
+      ),
+    {},
+  );
+}
+
+/** Every monthly plan of the household (one doc per month that has its own plan). */
+export function useBudgets(hid: string): Budget[] | undefined {
+  return useListener<Budget[]>(
+    `budgets|${hid}`,
+    (onValue, onError) =>
+      onSnapshot(refs.budgets(hid), (s) => onValue(s.docs.map((d) => d.data())), onError),
+    [],
+  );
+}
+
+/** Entries in one month, optionally of one category, newest date first. */
+export function useEntriesInMonth(
+  hid: string,
+  month: MonthKey,
+  categoryId?: string,
+): Entry[] | undefined {
+  return useListener<Entry[]>(
+    `entriesIn|${hid}|${month}|${categoryId ?? ''}`,
+    (onValue, onError) =>
+      onSnapshot(
+        categoryId
+          ? query(
+              refs.entries(hid),
+              where('month', '==', month),
+              where('categoryId', '==', categoryId),
+            )
+          : query(refs.entries(hid), where('month', '==', month)),
+        (s) =>
+          onValue(
+            s.docs
+              .map((d) => d.data())
+              .sort((a, b) => b.date.localeCompare(a.date) || newestFirst(a, b)),
+          ),
+        onError,
+      ),
+    [],
+  );
+}
+
+/** One entry; null when it does not exist (for example, just deleted). */
+export function useEntry(hid: string, id: string): Entry | null | undefined {
+  return useListener<Entry | null>(
+    `entry|${hid}|${id}`,
+    (onValue, onError) =>
+      onSnapshot(
+        refs.entry(hid, id),
+        (s) => onValue(s.exists() ? (s.data() ?? null) : null),
+        onError,
+      ),
+    null,
   );
 }
 

@@ -1,6 +1,14 @@
 import type { RecurringItem } from '@/types';
 
-import { billsDueSoon, dateBadge, dueLabel, entryLabels, signedAmount, spentShare } from '../logic';
+import {
+  billsDueSoon,
+  dateBadge,
+  dueLabel,
+  entryLabels,
+  goalProgress,
+  signedAmount,
+  spentShare,
+} from '../logic';
 
 const item = (over: Partial<RecurringItem>): RecurringItem => ({
   id: 'x',
@@ -104,5 +112,44 @@ describe('spentShare', () => {
     expect(spentShare(100000, 250000)).toBe(1);
     expect(spentShare(0, 0)).toBe(0);
     expect(spentShare(0, 500)).toBe(1);
+  });
+});
+
+describe('goalProgress', () => {
+  const accounts = [
+    { id: 'fund', openingBalanceCents: 0 },
+    { id: 'car', openingBalanceCents: 1000000 },
+  ];
+  const entries = [
+    { type: 'savings_deposit' as const, amountCents: 240000, accountId: 'fund' },
+    { type: 'debt_payment' as const, amountCents: 250000, accountId: 'car' },
+  ];
+
+  it('counts the savings balance toward a savings goal', () => {
+    expect(
+      goalProgress({ type: 'save', targetCents: 500000, accountId: 'fund' }, accounts, entries),
+    ).toEqual({
+      doneCents: 240000,
+      targetCents: 500000,
+      share: 0.48,
+    });
+  });
+  it('counts what is paid toward a pay-off goal', () => {
+    expect(
+      goalProgress({ type: 'pay_off', targetCents: 1000000, accountId: 'car' }, accounts, entries)
+        .doneCents,
+    ).toBe(250000);
+  });
+  it('is $0 without an account, and never more than the target or below zero', () => {
+    expect(goalProgress({ type: 'save', targetCents: 500000 }, accounts, entries).share).toBe(0);
+    expect(
+      goalProgress({ type: 'save', targetCents: 100000, accountId: 'fund' }, accounts, entries)
+        .share,
+    ).toBe(1);
+    expect(
+      goalProgress({ type: 'pay_off', targetCents: 500000, accountId: 'car' }, accounts, entries)
+        .doneCents,
+    ).toBe(0);
+    expect(goalProgress({ type: 'save', targetCents: 0 }, [], []).share).toBe(0);
   });
 });

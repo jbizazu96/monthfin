@@ -1,4 +1,4 @@
-import { iconKeyFor } from '../iconKeys';
+import { colorKeyFor, COLOR_KEYS, iconKeyFor } from '../iconKeys';
 
 describe('iconKeyFor', () => {
   it('uses the icon saved on the category', () => {
@@ -46,5 +46,23 @@ describe('iconKeyFor', () => {
     expect(iconKeyFor({ type: 'new_debt' })).toBe('landmark');
     expect(iconKeyFor({ type: 'expense' })).toBe('receipt');
     expect(iconKeyFor({ type: 'adjustment', name: '  ' })).toBe('receipt');
+  });
+});
+
+describe('colorKeyFor', () => {
+  it('gives each default category its own color', () => {
+    const defaults = ['house', 'shopping-cart', 'plug', 'car', 'utensils', 'shapes'].map((icon) =>
+      colorKeyFor({ icon, type: 'expense' }),
+    );
+    expect(new Set(defaults).size).toBe(defaults.length);
+  });
+  it('keeps the same color for the same category every time', () => {
+    const a = colorKeyFor({ icon: 'circle', name: 'Lottery', type: 'expense' });
+    expect(colorKeyFor({ icon: 'circle', name: ' lottery ', type: 'expense' })).toBe(a);
+    expect(COLOR_KEYS).toContain(a);
+  });
+  it('colors by icon for guessed categories and by type without a name', () => {
+    expect(colorKeyFor({ icon: 'circle', name: 'Pets', type: 'expense' })).toBe('olive');
+    expect(colorKeyFor({ type: 'expense' })).toBe('amber');
   });
 });

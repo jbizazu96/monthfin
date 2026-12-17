@@ -42,6 +42,8 @@ export const refs = {
 
   categories: (hid: string) =>
     collection(db, paths.sub(hid, 'categories')).withConverter(categoryConverter),
+  budgets: (hid: string) =>
+    collection(db, paths.sub(hid, 'budgets')).withConverter(budgetConverter),
   budget: (hid: string, month: MonthKey) =>
     doc(db, paths.sub(hid, 'budgets'), month).withConverter(budgetConverter),
   accounts: (hid: string) =>
@@ -51,9 +53,12 @@ export const refs = {
   recurringItem: (hid: string, id: string) =>
     doc(db, paths.sub(hid, 'recurring'), id).withConverter(recurringConverter),
   entries: (hid: string) => collection(db, paths.sub(hid, 'entries')).withConverter(entryConverter),
+  entry: (hid: string, id: string) =>
+    doc(db, paths.sub(hid, 'entries'), id).withConverter(entryConverter),
   /** A new entry document with a generated id (not written yet). Raw data: see entries.ts. */
   newEntry: (hid: string) => doc(collection(db, paths.sub(hid, 'entries'))),
   goals: (hid: string) => collection(db, paths.sub(hid, 'goals')).withConverter(goalConverter),
+  months: (hid: string) => collection(db, paths.sub(hid, 'months')).withConverter(monthConverter),
   month: (hid: string, month: MonthKey) =>
     doc(db, paths.sub(hid, 'months'), month).withConverter(monthConverter),
   /** Raw month doc, for increment() writes the typed converter can't express. */

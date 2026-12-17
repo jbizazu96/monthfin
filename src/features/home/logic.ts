@@ -1,7 +1,13 @@
 import { addDays, differenceInCalendarDays, format } from 'date-fns';
 
-import { parseDateKey, toDateKey } from '@/lib/money';
-import type { Category, DateKey, Entry, EntryType, RecurringItem } from '@/types';
+import {
+  debtBalance,
+  parseDateKey,
+  savingsBalance,
+  toDateKey,
+  type BalanceEntry,
+} from '@/lib/money';
+import type { Account, Category, DateKey, Entry, EntryType, Goal, RecurringItem } from '@/types';
 
 /** How far ahead "Bills coming up" looks. */
 export const BILLS_AHEAD_DAYS = 14;
@@ -81,4 +87,35 @@ export function entryLabels(
 export function spentShare(incomeCents: number, spentCents: number): number {
   if (incomeCents <= 0) return spentCents > 0 ? 1 : 0;
   return Math.min(Math.max(spentCents / incomeCents, 0), 1);
+}
+
+export interface GoalProgress {
+  /** Saved so far (savings goal) or paid off so far (pay-off goal). */
+  doneCents: number;
+  targetCents: number;
+  /** 0 to 1. */
+  share: number;
+}
+
+/**
+ * How far along a goal is. A savings goal counts its savings account's balance; a pay-off goal
+ * counts how much of the target is already paid (target minus the debt left). A goal without
+ * an account yet has $0 so far.
+ */
+export function goalProgress(
+  goal: Pick<Goal, 'type' | 'targetCents' | 'accountId'>,
+  accounts: Pick<Account, 'id' | 'openingBalanceCents'>[],
+  entries: BalanceEntry[],
+): GoalProgress {
+  const account = accounts.find((a) => a.id === goal.accountId);
+  let done = 0;
+  if (account) {
+    done =
+      goal.type === 'save'
+        ? savingsBalance(account, entries)
+        : goal.targetCents - debtBalance(account, entries);
+  }
+  const doneCents = Math.max(0, Math.min(done, goal.targetCents));
+  const share = goal.targetCents > 0 ? doneCents / goal.targetCents : 0;
+  return { doneCents, targetCents: goal.targetCents, share };
 }
