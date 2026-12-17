@@ -27,6 +27,7 @@ import { formatMoney, formatMonth, isDebtAccount, monthOfDateKey } from '@/lib/m
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Account, Category, DateKey, Entry, EntryType } from '@/types';
+import { NewCategorySheet } from '@/features/categories/NewCategorySheet';
 
 const TYPE_NAMES: Record<EntryType, string> = {
   expense: 'Expense',
@@ -84,6 +85,7 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
   const [categoryId, setCategoryId] = useState(entry.categoryId);
   const [accountId, setAccountId] = useState(entry.accountId);
   const [picking, setPicking] = useState(false);
+  const [addingCategory, setAddingCategory] = useState(false);
   const [date, setDate] = useState<DateKey>(entry.date);
   const [note, setNote] = useState(entry.note ?? '');
   const [error, setError] = useState<string | null>(null);
@@ -265,11 +267,27 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
                 }}
               />
             ))}
+            {usesCategory ? (
+              <Chip label="+ Add category" onPress={() => setAddingCategory(true)} />
+            ) : null}
           </View>
         ) : null}
         <ListRow divider title="Logged by" value={who} />
       </Card>
 
+      {entry.type === 'expense' || entry.type === 'income' ? (
+        <NewCategorySheet
+          visible={addingCategory}
+          kind={entry.type}
+          onCancel={() => setAddingCategory(false)}
+          onDone={(id) => {
+            setCategoryId(id);
+            setAddingCategory(false);
+            setPicking(false);
+            setError(null);
+          }}
+        />
+      ) : null}
       <DateField
         label="Date"
         value={date}

@@ -33,6 +33,7 @@ import { colors, radius, space } from '@/theme';
 import type { DateKey, EntryType } from '@/types';
 
 import { billForPayment } from '@/features/bills/logic';
+import { NewCategorySheet } from '@/features/categories/NewCategorySheet';
 import { paymentCoversBill, repeatFrom, repeatingPayment, shortDate } from '@/features/debts/logic';
 
 import {
@@ -106,6 +107,7 @@ export function AddScreen() {
   // An expense in a bill's category, near its due date, pays that bill (unless unchecked).
   const [paysBill, setPaysBill] = useState(true);
   const [showAll, setShowAll] = useState(false);
+  const [addingCategory, setAddingCategory] = useState(false);
   const [date, setDate] = useState<DateKey | null>(null);
   const [pickingDate, setPickingDate] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -402,6 +404,11 @@ export function AddScreen() {
               </View>
             ))
           )}
+          {kind === 'expense' || kind === 'income' ? (
+            <View style={styles.row}>
+              <Chip label="+ Add category" onPress={() => setAddingCategory(true)} />
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.row}>
@@ -481,6 +488,19 @@ export function AddScreen() {
           />
         ) : null}
       </ScrollView>
+
+      {kind === 'expense' || kind === 'income' ? (
+        <NewCategorySheet
+          visible={addingCategory}
+          kind={kind}
+          onCancel={() => setAddingCategory(false)}
+          onDone={(id) => {
+            setPicked({ ...picked, [kind]: id });
+            setAddingCategory(false);
+            setError(null);
+          }}
+        />
+      ) : null}
 
       <View style={styles.pad}>
         <AmountPad
