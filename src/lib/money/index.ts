@@ -2,6 +2,7 @@
 export * from './balances';
 export * from './budget';
 export * from './dates';
+export * from './debts';
 export * from './format';
 export * from './goals';
 export * from './income';
