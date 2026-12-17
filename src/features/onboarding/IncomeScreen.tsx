@@ -20,10 +20,12 @@ import {
 import { firstPaydayToAsk, nextPayday, parseDateKey, toDateKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
+import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 
 import { newKey, type IncomeDraft, type IncomeFrequency } from './draft';
 import { useOnboarding } from './OnboardingContext';
 import { expectedMonthlyIncome, lastPaidWindowDays } from './plan';
+import { useStepChanged } from './useStepChanged';
 
 const FREQUENCIES: { value: IncomeFrequency; label: string }[] = [
   { value: 'weekly', label: 'Weekly' },
@@ -92,6 +94,12 @@ export function IncomeScreen() {
       },
     ]);
   }
+
+  // Going back with paychecks changed but not saved asks YES / NO to keep them.
+  useUnsavedChanges(useStepChanged(incomes, draft.incomes), () => {
+    update({ incomes });
+    return true;
+  });
 
   function next() {
     const filled = incomes.filter((income) => income.amountCents && income.amountCents > 0);

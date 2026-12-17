@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { askToSave } from '@/lib/hooks/useUnsavedChanges';
 import { amountTextToCents, formatMoney } from '@/lib/money';
 import { colors, radius, screenPadding, space } from '@/theme';
 import type { Cents } from '@/types';
@@ -26,33 +27,53 @@ export interface AmountSheetProps {
  * one. Cancel leaves the amount as it was.
  */
 export function AmountSheet({ visible, title = 'Amount', onSave, onCancel }: AmountSheetProps) {
+  // Android's back button closes through the sheet, so it can ask before losing a typed amount.
+  const leaveRef = useRef(onCancel);
   return (
     <Modal
       visible={visible}
       transparent
       animationType="slide"
       statusBarTranslucent
-      onRequestClose={onCancel}
+      onRequestClose={() => leaveRef.current()}
     >
       {/* Mounted only while open, so it starts at $0.00 each time. */}
-      {visible ? <Sheet title={title} onSave={onSave} onCancel={onCancel} /> : null}
+      {visible ? (
+        <Sheet title={title} onSave={onSave} onCancel={onCancel} leaveRef={leaveRef} />
+      ) : null}
     </Modal>
   );
 }
 
-function Sheet({ title, onSave, onCancel }: Omit<AmountSheetProps, 'visible'> & { title: string }) {
+interface SheetProps extends Omit<AmountSheetProps, 'visible'> {
+  title: string;
+  leaveRef: MutableRefObject<() => void>;
+}
+
+function Sheet({ title, onSave, onCancel, leaveRef }: SheetProps) {
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   const [error, setError] = useState(false);
   const cents = amountTextToCents(text);
 
-  function save() {
+  function save(): boolean {
     if (cents <= 0) {
       setError(true);
-      return;
+      return false;
     }
     onSave(cents);
+    return true;
   }
+
+  /** Cancel or back: with an amount typed, ask YES / NO to save it first. */
+  function leave() {
+    if (cents > 0) askToSave(save, onCancel, { title: 'Save this amount?' });
+    else onCancel();
+  }
+
+  useEffect(() => {
+    leaveRef.current = leave;
+  });
 
   return (
     <View style={styles.scrim}>
@@ -87,7 +108,7 @@ function Sheet({ title, onSave, onCancel }: Omit<AmountSheetProps, 'visible'> & 
           }}
         />
         <View style={styles.buttons}>
-          <Button label="Cancel" variant="secondary" onPress={onCancel} style={styles.button} />
+          <Button label="Cancel" variant="secondary" onPress={leave} style={styles.button} />
           <Button label="Save" onPress={save} style={styles.button} />
         </View>
       </View>

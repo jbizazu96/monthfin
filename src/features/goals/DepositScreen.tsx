@@ -25,10 +25,11 @@ import {
   useRecurring,
 } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
+import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { formatMoney, toMonthKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { space } from '@/theme';
-import type { Cents, DateKey } from '@/types';
+import type { Account, Cents, DateKey, Entry, Goal, RecurringItem } from '@/types';
 
 import { afterDepositLine, depositChoices, goalStatus, suggestedDeposit } from './logic';
 
@@ -46,10 +47,6 @@ export function DepositScreen() {
   const accounts = useAccounts(hid);
   const entries = useBalanceEntries(hid);
   const recurring = useRecurring(hid);
-  const today = useToday();
-  const [picked, setPicked] = useState<Cents | null>(null);
-  const [other, setOther] = useState(false);
-  const [date, setDate] = useState<DateKey | null>(null);
 
   if (!session || !goals || !accounts || !entries) return null;
   const goal = goals.find((g) => g.id === id);
@@ -62,8 +59,37 @@ export function DepositScreen() {
     );
   }
 
+  return (
+    <DepositForm
+      hid={hid}
+      uid={uid}
+      myName={session.household.members[uid]?.name ?? session.profile.name}
+      goal={goal}
+      accounts={accounts}
+      entries={entries}
+      recurring={recurring ?? []}
+    />
+  );
+}
+
+interface FormProps {
+  hid: string;
+  uid: string;
+  myName: string;
+  goal: Goal;
+  accounts: Account[];
+  entries: Entry[];
+  recurring: RecurringItem[];
+}
+
+function DepositForm({ hid, uid, myName, goal, accounts, entries, recurring }: FormProps) {
+  const today = useToday();
+  const [picked, setPicked] = useState<Cents | null>(null);
+  const [other, setOther] = useState(false);
+  const [date, setDate] = useState<DateKey | null>(null);
+
   const currentMonth = toMonthKey(new Date());
-  const status = goalStatus(goal, accounts, entries, recurring ?? [], currentMonth);
+  const status = goalStatus(goal, accounts, entries, recurring, currentMonth);
   const suggested = suggestedDeposit(status);
   const amount = picked ?? suggested;
   const choices = depositChoices(suggested);
@@ -71,10 +97,10 @@ export function DepositScreen() {
   const after = status.doneCents + amount;
   const account = accounts.find((a) => a.id === goal.accountId);
   const day = date ?? today;
-  const myName = session.household.members[uid]?.name ?? session.profile.name;
 
-  function save() {
-    if (amount <= 0 || !goal) return;
+  /** Put the money in (no navigation). */
+  function write(): boolean {
+    if (amount <= 0) return false;
     const entry = {
       type: 'savings_deposit' as const,
       amountCents: amount,
@@ -87,6 +113,18 @@ export function DepositScreen() {
     } else {
       createEntryForNewGoalSavings(hid, goal, entry).catch(reportWriteError('createEntry'));
     }
+    return true;
+  }
+
+  // Picking another amount or date counts as a change: leaving asks YES / NO first.
+  const allowLeaving = useUnsavedChanges(picked !== null || date !== null, write, {
+    title: 'Add this money?',
+    message: `You picked ${formatMoney(amount)} for ${goal.name}. Do you want to add it?`,
+  });
+
+  function save() {
+    if (!write()) return;
+    allowLeaving();
     if (!status.reached && after >= goal.targetCents) {
       router.replace({ pathname: '/goals/[id]/reached', params: { id: goal.id } });
     } else {

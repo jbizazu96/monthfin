@@ -6,8 +6,10 @@ import { StyleSheet, View } from 'react-native';
 import { AppText, Button, Card, CheckRow, NavHeader, Screen } from '@/components';
 import { requestNotificationPermission } from '@/lib/notifications';
 import { colors, radius, sizes, space } from '@/theme';
+import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 
 import { useOnboarding } from './OnboardingContext';
+import { useStepChanged } from './useStepChanged';
 
 /** Mockup 8: A little nudge helps. Asks for notification permission. */
 export function RemindersScreen() {
@@ -27,6 +29,14 @@ export function RemindersScreen() {
     update({ reminders: { ...settings, enabled: false } });
     router.push('/ready');
   }
+
+  // Going back with reminders switched but not saved asks YES / NO to keep the choices.
+  const { enabled: _shown, ...choices } = settings;
+  const { enabled, ...savedChoices } = draft.reminders;
+  useUnsavedChanges(useStepChanged(choices, savedChoices), () => {
+    update({ reminders: { ...settings, enabled } });
+    return true;
+  });
 
   const toggle = (key: 'daily' | 'paydays' | 'bills' | 'checkin') =>
     setSettings((s) => ({ ...s, [key]: !s[key] }));

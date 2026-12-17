@@ -211,6 +211,7 @@ Joining a household (adding a uid to `memberIds` with an invite code) must not b
 - All Firestore paths through helpers in `src/lib/firebase/paths.ts`.
 - Every write works offline (Firestore queues it). Never block the UI waiting for the server; do not `await` writes before navigating.
 - Accessibility: every touchable has `accessibilityRole` and a label; icon-only buttons need `accessibilityLabel`.
+- Unsaved changes (Josue's rule, everywhere): any form where the user typed or changed something must ask "Save ...?" with **YES** (save, then leave) and **NO** (discard, then leave) before it is left by Cancel, Back, swipe, Android back or switching tabs. Use `useUnsavedChanges` / `askToSave` from `src/lib/hooks/useUnsavedChanges.ts`; popups ask from their Cancel and `onRequestClose`. Just opening a form is not a change. Sign in / sign up are exempt.
 - Copy: plain, friendly, short. Say "money left", not "net cash flow". No guilt language.
 - Never log or send financial data to third parties. No analytics in the MVP.
 - Commits: small, one feature each, message in the imperative ("Add Quick add amount pad").

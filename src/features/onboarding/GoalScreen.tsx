@@ -28,11 +28,13 @@ import {
 } from '@/components';
 import { addMonthsToKey, formatMonth, formatMoney, monthsBetween, toMonthKey } from '@/lib/money';
 import { colors, radius, sizes, space } from '@/theme';
+import { askToSave, useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 
 import { newKey, type GoalDraft } from './draft';
 import { goalSuggestions, type GoalSuggestion } from './goals';
 import { useOnboarding } from './OnboardingContext';
 import { goalMonthly } from './plan';
+import { useStepChanged } from './useStepChanged';
 
 const ICONS: Record<string, LucideIcon> = {
   emergency: Shield,
@@ -66,7 +68,10 @@ export function GoalScreen() {
   const [goals, setGoals] = useState<GoalDraft[]>(draft.goals);
   const [form, setForm] = useState<GoalForm | null>(null);
   const [formKey, setFormKey] = useState(0);
+  // How the open form started, so just opening it (or tapping an idea) isn't a change.
+  const [formStart, setFormStart] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const typedForm = form && JSON.stringify(form) !== formStart ? form : null;
 
   const debtsByKey = Object.fromEntries(draft.debts.map((debt) => [debt.key, debt]));
   const suggestions = goalSuggestions(draft.debts, goals);
@@ -74,6 +79,7 @@ export function GoalScreen() {
   function open(next: GoalForm) {
     setError(null);
     setForm(next);
+    setFormStart(JSON.stringify(next));
     setFormKey((k) => k + 1);
   }
 
@@ -100,10 +106,17 @@ export function GoalScreen() {
     });
   }
 
-  function saveForm() {
-    if (!form) return;
-    if (!form.name.trim()) return setError('Give your goal a name.');
-    if (!form.targetCents) return setError('Add how much you want to reach.');
+  /** The list with the open form's goal in it, or null (reason shown) if it isn't complete. */
+  function withForm(): GoalDraft[] | null {
+    if (!form) return goals;
+    if (!form.name.trim()) {
+      setError('Give your goal a name.');
+      return null;
+    }
+    if (!form.targetCents) {
+      setError('Add how much you want to reach.');
+      return null;
+    }
     const goal: GoalDraft = {
       key: form.key ?? newKey('goal'),
       kind: form.kind,
@@ -112,12 +125,33 @@ export function GoalScreen() {
       targetMonth: form.targetMonth,
       ...(form.debtKey ? { debtKey: form.debtKey } : {}),
     };
-    setGoals((list) =>
-      form.key ? list.map((g) => (g.key === form.key ? goal : g)) : [...list, goal],
-    );
+    setError(null);
+    return form.key ? goals.map((g) => (g.key === form.key ? goal : g)) : [...goals, goal];
+  }
+
+  function saveForm(): boolean {
+    const list = withForm();
+    if (!list) return false;
+    setGoals(list);
+    setForm(null);
+    return true;
+  }
+
+  function closeForm() {
     setForm(null);
     setError(null);
   }
+
+  // Going back with goals changed (or a goal typed in the form) asks YES / NO to keep them.
+  useUnsavedChanges(
+    useStepChanged({ goals, form: typedForm }, { goals: draft.goals, form: null }),
+    () => {
+      const list = typedForm ? withForm() : goals;
+      if (!list) return false;
+      update({ goals: list });
+      return true;
+    },
+  );
 
   function next() {
     update({ goals });
@@ -267,10 +301,11 @@ export function GoalScreen() {
             <Button
               variant="secondary"
               label="Cancel"
-              onPress={() => {
-                setForm(null);
-                setError(null);
-              }}
+              onPress={() =>
+                typedForm
+                  ? askToSave(saveForm, closeForm, { title: 'Save this goal?' })
+                  : closeForm()
+              }
               style={styles.flex}
             />
             <Button

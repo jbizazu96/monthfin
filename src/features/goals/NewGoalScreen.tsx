@@ -23,6 +23,7 @@ import {
   useGoals,
 } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
+import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import {
   addMonthsToKey,
   debtBalance,
@@ -65,8 +66,8 @@ export function NewGoalScreen() {
   const [month, setMonth] = useState(addMonthsToKey(currentMonth, 12));
   const [debtId, setDebtId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [startMonth] = useState(month);
 
-  if (!session) return null;
   const taken = new Set(goals.map((g) => g.name.trim().toLowerCase()));
   const ideas = SAVINGS_SUGGESTIONS.filter((s) => !taken.has(s.name.toLowerCase()));
   const payingOff = new Set(goals.filter((g) => g.type === 'pay_off').map((g) => g.accountId));
@@ -79,10 +80,17 @@ export function NewGoalScreen() {
   const amount = type === 'save' ? (target ?? 0) : (debt?.balance ?? 0);
   const pace = type === 'save' && amount > 0 ? goalPace(amount, 0, months) : 0;
 
-  function save() {
-    if (type === 'save' && !name.trim()) return setError('Give your goal a name.');
-    if (type === 'pay_off' && !debt) return setError('Pick a debt.');
-    if (amount <= 0) return setError('How much is the goal?');
+  /** Show what's missing; always false. */
+  function fail(message: string): false {
+    setError(message);
+    return false;
+  }
+
+  /** Save the goal (no navigation). False, with the reason shown, if something's missing. */
+  function write(): boolean {
+    if (type === 'save' && !name.trim()) return fail('Give your goal a name.');
+    if (type === 'pay_off' && !debt) return fail('Pick a debt.');
+    if (amount <= 0) return fail('How much is the goal?');
     createGoal(
       hid,
       {
@@ -95,8 +103,24 @@ export function NewGoalScreen() {
       },
       today,
     ).catch(reportWriteError('createGoal'));
+    return true;
+  }
+
+  const dirty =
+    type !== 'save' ||
+    name.trim() !== '' ||
+    target !== null ||
+    debtId !== null ||
+    month !== startMonth;
+  const allowLeaving = useUnsavedChanges(dirty, write);
+
+  function save() {
+    if (!write()) return;
+    allowLeaving();
     router.back();
   }
+
+  if (!session) return null;
 
   return (
     <Screen

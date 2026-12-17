@@ -7,8 +7,10 @@ import { AppText, Button, IconButton, NavHeader, Screen, TextField } from '@/com
 import { reportWriteError, updateHouseholdPeople } from '@/lib/firebase';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
+import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 
 import { useOnboarding } from './OnboardingContext';
+import { useStepChanged } from './useStepChanged';
 
 const MAX_CHILDREN = 12;
 const CHILD_EXAMPLES = ['Sam', 'Mia', 'Leo', 'Ava'];
@@ -39,22 +41,30 @@ function PeopleForm({ householdId }: { householdId: string }) {
   );
   const [error, setError] = useState<string | null>(null);
 
-  function next() {
-    const partner = partnerName.trim();
+  const people = {
+    partnerName: partnerName.trim(),
+    children: isFamily ? children.map((c) => c.trim()).filter(Boolean) : [],
+  };
+
+  /** Keep the names (no navigation). False, with the reason shown, if one is missing. */
+  function write(): boolean {
     // A couple always has a partner. A family may be a single parent, so it's optional there.
-    if (!isFamily && !partner) {
+    if (!isFamily && !people.partnerName) {
       setError('Add your partner’s first name.');
-      return;
+      return false;
     }
-    const people = {
-      partnerName: partner,
-      children: isFamily ? children.map((c) => c.trim()).filter(Boolean) : [],
-    };
     setError(null);
     update({ people });
     // Not awaited: saved locally at once, synced when online.
     updateHouseholdPeople(householdId, people).catch(reportWriteError('updateHouseholdPeople'));
-    router.push('/income');
+    return true;
+  }
+
+  // Going back with names typed but not saved asks YES / NO first.
+  useUnsavedChanges(useStepChanged(people, draft.people ?? saved), write);
+
+  function next() {
+    if (write()) router.push('/income');
   }
 
   return (

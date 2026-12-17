@@ -14,10 +14,12 @@ import {
 } from '@/components';
 import { formatMoney } from '@/lib/money';
 import { space } from '@/theme';
+import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 
 import { newKey, type CategoryDraft } from './draft';
 import { useOnboarding } from './OnboardingContext';
 import { expectedMonthlyIncome, monthlyDebtPayments, plannedSpending } from './plan';
+import { useStepChanged } from './useStepChanged';
 
 /** Mockup 6: Plan your spending (step 3 of 4). */
 export function BudgetScreen() {
@@ -45,6 +47,34 @@ export function BudgetScreen() {
     ]);
     setNewName('');
   }
+
+  // Going back with plans changed (or a category name typed) asks YES / NO to keep them.
+  useUnsavedChanges(
+    useStepChanged(
+      { categories, newName: newName.trim() },
+      { categories: draft.categories, newName: '' },
+    ),
+    () => {
+      const name = newName.trim();
+      update({
+        categories: name
+          ? [
+              ...categories,
+              {
+                key: newKey('cat'),
+                name,
+                label: name,
+                icon: 'circle',
+                checked: true,
+                plannedCents: null,
+                quick: false,
+              },
+            ]
+          : categories,
+      });
+      return true;
+    },
+  );
 
   function next() {
     update({ categories });

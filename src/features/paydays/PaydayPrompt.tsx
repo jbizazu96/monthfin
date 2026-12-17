@@ -1,12 +1,13 @@
 import { format } from 'date-fns';
 import { Wallet } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText, Button, DayPicker, MoneyInput } from '@/components';
 import { recordPayday, reportWriteError, skipPayday, useRecurring } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
+import { askToSave } from '@/lib/hooks/useUnsavedChanges';
 import { parseDateKey } from '@/lib/money';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 import type { Cents, DateKey, RecurringItem } from '@/types';
@@ -39,6 +40,8 @@ export function PaydayPrompt({ householdId, uid }: Props) {
 
   const hide = (target: RecurringItem) =>
     setHidden((current) => new Set(current).add(occurrence(target)));
+  // Android's back button goes through the form, so it can ask before losing a changed amount.
+  const leaveRef = useRef<() => void>(() => item && hide(item));
 
   return (
     <Modal
@@ -46,7 +49,7 @@ export function PaydayPrompt({ householdId, uid }: Props) {
       transparent
       animationType="slide"
       statusBarTranslucent
-      onRequestClose={() => item && hide(item)}
+      onRequestClose={() => leaveRef.current()}
     >
       <KeyboardAvoidingView
         style={styles.scrim}
@@ -65,6 +68,7 @@ export function PaydayPrompt({ householdId, uid }: Props) {
               );
             }}
             onNotYet={() => hide(item)}
+            leaveRef={leaveRef}
             onSkip={() => {
               hide(item);
               skipPayday(householdId, item).catch(reportWriteError('skipPayday'));
@@ -83,22 +87,35 @@ interface FormProps {
   onSave: (amountCents: Cents, date: DateKey) => void;
   onNotYet: () => void;
   onSkip: () => void;
+  leaveRef: MutableRefObject<() => void>;
 }
 
-function PaydayForm({ item, today, position, onSave, onNotYet, onSkip }: FormProps) {
+function PaydayForm({ item, today, position, onSave, onNotYet, onSkip, leaveRef }: FormProps) {
   const insets = useSafeAreaInsets();
   const [amount, setAmount] = useState<Cents | null>(item.template.amountCents || null);
   const [date, setDate] = useState<DateKey>(item.nextDate);
   const [error, setError] = useState<string | null>(null);
   const expected = format(parseDateKey(item.nextDate), 'EEEE, MMM d');
 
-  function save() {
+  function save(): boolean {
     if (!amount || amount <= 0) {
       setError('Enter how much came in.');
-      return;
+      return false;
     }
     onSave(amount, date);
+    return true;
   }
+
+  /** "Not paid yet" or back: if the amount or date was changed, ask YES / NO to save it. */
+  function notYet() {
+    const changed = amount !== (item.template.amountCents || null) || date !== item.nextDate;
+    if (changed) askToSave(save, onNotYet, { title: 'Save this paycheck?' });
+    else onNotYet();
+  }
+
+  useEffect(() => {
+    leaveRef.current = notYet;
+  });
 
   return (
     <View
@@ -155,7 +172,7 @@ function PaydayForm({ item, today, position, onSave, onNotYet, onSkip }: FormPro
         ) : null}
         <Button label="Save paycheck" onPress={save} />
         <View style={styles.row}>
-          <Button variant="text" label="Not paid yet" onPress={onNotYet} style={styles.half} />
+          <Button variant="text" label="Not paid yet" onPress={notYet} style={styles.half} />
           <Button
             variant="text"
             label="No paycheck this time"

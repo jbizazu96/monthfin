@@ -16,9 +16,11 @@ import {
 import { useToday } from '@/lib/hooks/useToday';
 import { formatMoney } from '@/lib/money';
 import { colors, radius, sizes, space } from '@/theme';
+import { askToSave, useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 
 import { newKey, type DebtDraft } from './draft';
 import { useOnboarding } from './OnboardingContext';
+import { useStepChanged } from './useStepChanged';
 
 /** Mockup 5: What debts are you paying off? (step 2 of 4) */
 export function DebtsScreen() {
@@ -27,36 +29,70 @@ export function DebtsScreen() {
   const [debts, setDebts] = useState<DebtDraft[]>(draft.debts);
   const [form, setForm] = useState<DebtFormState | null>(null);
   const [formKey, setFormKey] = useState(0);
+  // How the open form started, so just opening it (or tapping a suggestion) isn't a change.
+  const [formStart, setFormStart] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const typedForm = form && JSON.stringify(form) !== formStart ? form : null;
 
-  function addDebt() {
-    if (!form) return;
+  /** The list with the open form's debt added, or null (reason shown) if it isn't complete. */
+  function withForm(): DebtDraft[] | null {
+    if (!form) return debts;
     const result = readDebtForm(form);
     if ('error' in result) {
       setError(result.error);
-      return;
+      return null;
     }
     setError(null);
-    setDebts((list) => [...list, { ...result.debt, key: newKey('debt') }]);
+    return [...debts, { ...result.debt, key: newKey('debt') }];
+  }
+
+  function addDebt(): boolean {
+    const list = withForm();
+    if (!list) return false;
+    setDebts(list);
     setForm(null);
+    return true;
+  }
+
+  function closeForm() {
+    setForm(null);
+    setError(null);
   }
 
   function openForm(suggestion?: DebtSuggestion) {
+    const start = debtFormFrom(suggestion);
     setError(null);
-    setForm(debtFormFrom(suggestion));
+    setForm(start);
+    setFormStart(JSON.stringify(start));
     setFormKey((k) => k + 1);
   }
+
+  /** Save the debts (and pay-off goals still pointing at one) to the draft. */
+  function keep(list: DebtDraft[]) {
+    // Drop pay-off goals whose debt was removed here.
+    const goals = draft.goals.filter(
+      (goal) => !goal.debtKey || list.some((d) => d.key === goal.debtKey),
+    );
+    update({ debts: list, goals });
+  }
+
+  // Going back with debts changed (or a debt typed in the form) asks YES / NO to keep them.
+  useUnsavedChanges(
+    useStepChanged({ debts, form: typedForm }, { debts: draft.debts, form: null }),
+    () => {
+      const list = typedForm ? withForm() : debts;
+      if (!list) return false;
+      keep(list);
+      return true;
+    },
+  );
 
   // Suggestions not added yet (by name, so "Car loan" disappears once there is one).
   const added = new Set(debts.map((debt) => debt.name.trim().toLowerCase()));
   const suggestions = DEBT_SUGGESTIONS.filter((s) => !added.has(s.name.toLowerCase()));
 
   function next() {
-    // Drop pay-off goals whose debt was removed here.
-    const goals = draft.goals.filter(
-      (goal) => !goal.debtKey || debts.some((d) => d.key === goal.debtKey),
-    );
-    update({ debts, goals });
+    keep(debts);
     router.push('/budget');
   }
 
@@ -114,10 +150,9 @@ export function DebtsScreen() {
             <Button
               variant="secondary"
               label="Cancel"
-              onPress={() => {
-                setForm(null);
-                setError(null);
-              }}
+              onPress={() =>
+                typedForm ? askToSave(addDebt, closeForm, { title: 'Add this debt?' }) : closeForm()
+              }
               style={styles.flex}
             />
             <Button label="Add debt" onPress={addDebt} style={styles.flex} />
