@@ -121,8 +121,8 @@ function PaydayForm({ item, today, position, onSave, onNotYet, onSkip }: FormPro
             Payday!
           </AppText>
           <AppText color="inkMuted">
-            {item.name} was expected {item.nextDate === today ? 'today' : `on ${expected}`}. Pay
-            can change, so enter what really came in.
+            {item.name} was expected {item.nextDate === today ? 'today' : `on ${expected}`}. Pay can
+            change, so enter what really came in.
           </AppText>
         </View>
         <View style={styles.field}>

@@ -72,10 +72,7 @@ export function isAppleSignInAvailable(): Promise<boolean> {
  */
 export async function signInWithApple(): Promise<SocialResult> {
   const rawNonce = Crypto.randomUUID() + Crypto.randomUUID();
-  const hashedNonce = await Crypto.digestStringAsync(
-    Crypto.CryptoDigestAlgorithm.SHA256,
-    rawNonce,
-  );
+  const hashedNonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce);
   let apple: AppleAuthentication.AppleAuthenticationCredential;
   try {
     apple = await AppleAuthentication.signInAsync({
