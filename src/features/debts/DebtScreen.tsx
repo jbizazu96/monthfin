@@ -2,8 +2,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, Money, NavHeader, Screen } from '@/components';
-import { useAccounts, useBalanceEntries, useRecurring } from '@/lib/firebase';
+import { AppText, Button, Card, LoadingScreen, Money, NavHeader, Screen } from '@/components';
+import { confirmDeleteGoal } from '@/features/goals/confirmDeleteGoal';
+import { useAccounts, useBalanceEntries, useGoals, useRecurring } from '@/lib/firebase';
 import {
   debtBalanceHistory,
   formatMoney,
@@ -40,9 +41,11 @@ export function DebtScreen() {
   const accounts = useAccounts(hid);
   const entries = useBalanceEntries(hid);
   const recurring = useRecurring(hid);
+  const goals = useGoals(hid);
   const [extra, setExtra] = useState(0);
 
-  if (!session || !accounts || !entries) return null;
+  if (!session) return null;
+  if (!accounts || !entries) return <LoadingScreen />;
   const account = accounts.find((a) => a.id === id);
   if (!account) {
     return (
@@ -63,6 +66,8 @@ export function DebtScreen() {
   const options = whatIfs(balance, account.interestRate, monthly, currentMonth);
   const chosen = options.find((o) => o.extraCents === extra) ?? options[0];
   const payments = paymentsFor(entries, account.id).slice(0, RECENT);
+  // Its pay-off goal, if there is one (Home opens this page from that goal).
+  const goal = (goals ?? []).find((g) => g.type === 'pay_off' && g.accountId === account.id);
   const sinceLabel = since.endsWith('-01-01')
     ? 'January'
     : formatMonth(toMonthKey(parseDateKey(since)), 'MMMM');
@@ -191,6 +196,23 @@ export function DebtScreen() {
           No payments logged yet.
         </AppText>
       )}
+
+      {goal ? (
+        <Card style={styles.goal}>
+          <View style={styles.flex}>
+            <AppText variant="bodyStrong">Pay-off goal</AppText>
+            <AppText variant="caption" color="inkMuted">
+              {goal.name} · by {formatMonth(goal.targetDate, 'MMM yyyy')}
+            </AppText>
+          </View>
+          <Button
+            variant="text"
+            label="Delete goal"
+            accessibilityHint="Asks first. The debt and its payments stay."
+            onPress={() => confirmDeleteGoal(hid, goal)}
+          />
+        </Card>
+      ) : null}
     </Screen>
   );
 }
@@ -212,6 +234,7 @@ function freeText(
 }
 
 const styles = StyleSheet.create({
+  goal: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   header: { gap: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   flex: { flex: 1 },

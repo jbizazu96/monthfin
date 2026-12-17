@@ -10,6 +10,7 @@ import {
   Chip,
   DateField,
   ListRow,
+  LoadingScreen,
   Money,
   NavHeader,
   ProgressBar,
@@ -27,10 +28,12 @@ import {
 import { useToday } from '@/lib/hooks/useToday';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { formatMoney, toMonthKey } from '@/lib/money';
+import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
 import { space } from '@/theme';
 import type { Account, Cents, DateKey, Entry, Goal, RecurringItem } from '@/types';
 
+import { confirmDeleteGoal } from './confirmDeleteGoal';
 import { afterDepositLine, depositChoices, goalStatus, suggestedDeposit } from './logic';
 
 /**
@@ -48,7 +51,8 @@ export function DepositScreen() {
   const entries = useBalanceEntries(hid);
   const recurring = useRecurring(hid);
 
-  if (!session || !goals || !accounts || !entries) return null;
+  if (!session) return null;
+  if (!goals || !accounts || !entries) return <LoadingScreen />;
   const goal = goals.find((g) => g.id === id);
   if (!goal) {
     return (
@@ -135,11 +139,24 @@ function DepositForm({ hid, uid, myName, goal, accounts, entries, recurring }: F
   return (
     <Screen
       footer={
-        <Button
-          label={amount > 0 ? `Add ${formatMoney(amount, { whole: amount % 100 === 0 })}` : 'Add'}
-          disabled={amount <= 0}
-          onPress={save}
-        />
+        <View style={styles.footer}>
+          <Button
+            label={amount > 0 ? `Add ${formatMoney(amount, { whole: amount % 100 === 0 })}` : 'Add'}
+            disabled={amount <= 0}
+            onPress={save}
+          />
+          <Button
+            variant="text"
+            label="Delete goal"
+            accessibilityHint="Asks first. Money already saved stays in your savings."
+            onPress={() =>
+              confirmDeleteGoal(hid, goal, () => {
+                allowLeaving();
+                goBack('/');
+              })
+            }
+          />
+        </View>
       }
     >
       <NavHeader
@@ -217,6 +234,7 @@ function DepositForm({ hid, uid, myName, goal, accounts, entries, recurring }: F
 }
 
 const styles = StyleSheet.create({
+  footer: { gap: space.xs },
   hero: { alignItems: 'center', gap: space.xs, marginVertical: space.sm },
   choices: { flexDirection: 'row', gap: space.sm },
   choice: { flex: 1 },

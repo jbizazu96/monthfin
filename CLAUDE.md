@@ -6,7 +6,7 @@ Owner: Josue (new to React Native and Expo; explain non-obvious choices briefly 
 
 Website: monthfin.com (later). App domain: monthfin.app. Bundle ID / package: `app.monthfin`.
 
-Design source: `design/` folder (MonthFin-mockups.pdf and one PNG per mockup page, `page-NN-<screens>.png`; each page holds 2-4 screens). When building a screen, open its page and match it.
+Design source: `design/` folder (MonthFin-mockups.pdf and one PNG per mockup page, `page-NN-<screens>.png`; each page holds 2-4 screens). When building a screen, open its page and match it. Later designs have their own PDF: `MonthFin-big-purchase-and-debt-payoff.pdf` (flow A Big purchase planner: done; flow B Debt payoff strategies: next).
 
 ---
 
@@ -29,7 +29,7 @@ Design source: `design/` folder (MonthFin-mockups.pdf and one PNG per mockup pag
 | Fonts | `@expo-google-fonts/space-grotesk`, `@expo-google-fonts/inter` | |
 | Icons | `lucide-react-native` (stroke icons, 2px) | No emoji in UI |
 | Tests | Jest + `@testing-library/react-native` | Required for everything in `src/lib/money/` |
-| Builds | Local `npx expo run:ios` / `run:android`; EAS for device and store builds | Expo Go does NOT work (native Firebase) |
+| Builds | Local `npx expo run:ios` / `run:android`; EAS for device and store builds (`eas.json`: `development`, `preview` = installable Android APK, `production` = store, build numbers kept by EAS) | Expo Go does NOT work (native Firebase) |
 
 Do not add: Redux, a UI kit (NativeBase, Tamagui, Paper), Plaid or any bank link, analytics SDKs, or a backend server. Ask before adding any dependency not listed here.
 
@@ -45,6 +45,10 @@ npx expo lint                  # ESLint
 npx prettier --write src       # format
 npx jest                       # tests
 npx expo-doctor                # dependency health
+
+npx eas-cli build --platform android --profile preview      # APK to install on a phone (EAS account: jbizazu)
+npx eas-cli build --platform all --profile production       # store builds (iOS needs the paid Apple account)
+npx eas-cli submit --platform android|ios                   # upload the last production build to the store
 
 npm --prefix functions run build && npm --prefix functions test     # Cloud Functions build + tests
 firebase deploy --only functions --project monthfin                  # deploy functions
@@ -75,24 +79,26 @@ src/app/                     # Expo Router routes only (thin: `export { XScreen 
   debts/[id]/index.tsx (detail), edit.tsx, paid.tsx
   accounts.tsx               # Debts and savings (from Profile)
   wins.tsx                   # Wins: streak + all badges (from Profile, Home streak tag, toast)
-  goals/index.tsx, new.tsx, [id]/deposit.tsx, [id]/reached.tsx
+  goals/index.tsx, new.tsx, [id]/deposit.tsx, [id]/reached.tsx   # Delete a goal (after asking; only the goal, saved money and debts stay): trash button on the Goals list, "Delete goal" on the goal page (deposit) and on the debt page for pay-off goals
   bills/index.tsx, new.tsx (?kind=debt|income opens on that type), [id].tsx
-  loan-calculator.tsx        # modal, from Home "Money tools"
+  loan-calculator.tsx        # modal, from Home "Plan ahead"
+  purchase/new.tsx, check.tsx, plan.tsx  # Big purchase planner: step 1, "Can we afford it?", step 2 (params carry the draft)
   settings/categories.tsx, reminders.tsx, invite.tsx
   dev/components.tsx         # component gallery + test notifications (dev builds only)
 src/
   components/                # shared UI: AppText, Button, Card, ListRow, CheckRow, Checkbox, Chip, IconButton, Money,
                              # MoneyInput (typed amounts with thousands commas), AmountPad, AmountSheet, DateField,
                              # DayPicker, ProgressBar, SegmentedControl, EmptyState, NavHeader, StepHeader, Screen,
-                             # TabBar, Fab, CategoryIcon, Logo, Toast (celebration banner)
+                             # TabBar, Fab, CategoryIcon, Logo, Toast (celebration banner), Loading / LoadingScreen
+                             # (spinner while data loads), ErrorScreen (shown by the root ErrorBoundary)
   features/<feature>/        # screens + hooks + pure logic.ts (tested in __tests__/): accounts, activity, add, alerts,
-                             # auth, bills, categories, checkin, debts, dev, entries, goals, home, loan, onboarding,
+                             # auth, bills, categories, checkin, debts, dev, entries, goals, home, loan, onboarding, purchase,
                              # paydays, profile, settings, wins
   lib/firebase/              # paths, converters, typed hooks (hooks.ts), writes per area (entries.ts, debts.ts,
                              # settings.ts, alerts.ts...), functions.ts (calls Cloud Functions), push.ts (FCM token)
   lib/money/                 # pure calculation functions + tests (no React, no Firebase), 100% coverage enforced
   lib/notifications/         # local reminders, quiet hours (quiet.ts), over-budget heads-up rules (budgetAlerts.ts)
-  lib/hooks/                 # useToday, useUnsavedChanges
+  lib/hooks/                 # useToday, useUnsavedChanges, useLargeText (phone text size >= 1.3)
   lib/streak/                # logging streak rules (logDay, liveStreak; one forgiven day a week) + tests
   lib/toast/                 # showToast(title, body): queue shown by <Toast />
   lib/navigation.ts          # goBack(fallback): use instead of router.back() on pages a link can open
@@ -101,6 +107,8 @@ src/
   types/                     # shared TypeScript types matching the data model
 functions/                   # Cloud Functions (Node 22, TypeScript): src/index.ts, pure rules in src/logic.ts + tests
 firestore.rules              # security rules (the real ones; validated field by field)
+eas.json                     # EAS build profiles
+docs/                        # privacy-policy.md, store-listing.md (store text, privacy labels), store/feature-graphic.png
 design/                      # mockup PDF + PNGs (reference only)
 ```
 
@@ -169,7 +177,8 @@ Rules:
 
 - **Onboarding "Who's in your household?"** (`people`): couples and families name the partner and children.
 - **Paycheck popup** (`features/paydays`): on payday, asks for the real amount and date of each estimated paycheck.
-- **Home**: Today shows up to 10 entries, then "View more" opens All entries. Below Today, a **"Money tools"** section with the **Loan calculator** (principal, interest, months; loan types; the result opens in a popup; switching type clears the form). New tools go in this section.
+- **Home**: right under the money card, a **"Plan ahead"** row of tool tiles (Big purchase, Loan calculator; Debt payoff plan comes next). New tools go in this row. Today shows up to 10 entries, then "View more" opens All entries. **Loan calculator**: principal, interest, months; loan types; the result opens in a popup; switching type clears the form.
+- **Big purchase planner** (`features/purchase`, design PDF flow A), Josue's choices: **Cash** saves the whole price, **Loan** borrows it all (nothing to save, so the check ends with Done), **Mix** saves a down payment and borrows the rest. Step 1: kind chips (car, home repair, trip, furniture, other), name, price, month, pay, loan rate and length (Loan calculator suggestions and `loanPayment`), optional new monthly costs. "Can we afford it?": verdict from the usual money left before saving (last 6 finished months of `income - spending`, or the next month's plan when there is no finished month), with savings goals' monthly amounts counted first; Comfortable < 40%, Doable < 75%, Tight otherwise (amber; "Not yet" when over 100%, with a better month if one exists); month chips (+0/+3/+6). Step 2: money left over up to the need (all of it when under 40%), plus up to 2 trims (15% of plan, $10 steps) to categories that use 90%+ of their plan; turning trims on **lowers next month's plan** for them (the plan carries forward). "Start the fund" makes a savings goal with `purchase` (and its savings account) and returns Home with a toast; goal badges (25/50/75%, reached) celebrate it. Leaving step 1 with something typed asks "Save this plan?" (YES saves it as a goal at the plain pace).
 - **All entries** page; **Edit debt**; debts can be added from the Bills form (Debt payment).
 - **Bills**: "Coming in <month>" list; each type (Bill, Income, Debt payment) starts empty.
 - **Activity is read-only** (no editing there).
@@ -193,7 +202,7 @@ households/{hid}/budgets/{YYYY-MM}  { plannedCents: { [categoryId]: number } }
 households/{hid}/accounts/{id}      { name, type: 'debt'|'credit_card'|'savings', openingBalanceCents, openedOn, interestRate?, minPaymentCents? }
 households/{hid}/entries/{id}       { type, amountCents, date: 'YYYY-MM-DD', month: 'YYYY-MM', categoryId?, accountId?, memberId, note?, recurringId?, createdAt, updatedAt }
 households/{hid}/recurring/{id}     { name, template: Entry fields, frequency: 'weekly'|'biweekly'|'monthly'|'yearly', dueDay?, nextDate, remind: boolean, estimate? }   # estimate: paychecks (popup asks the real amount)
-households/{hid}/goals/{id}         { name, type: 'save'|'pay_off', targetCents, targetDate: 'YYYY-MM', accountId?, monthlyCents? }
+households/{hid}/goals/{id}         { name, type: 'save'|'pay_off', targetCents, targetDate: 'YYYY-MM', accountId?, monthlyCents?, purchase? }   # purchase (savings goals from the Big purchase planner): { kind, priceCents, pay: 'cash'|'loan'|'mix', downPaymentCents, rateBps, termMonths, runningCents }
 households/{hid}/months/{YYYY-MM}   { incomeCents, spentCents, savedCents, debtPaidCents, newDebtCents, byCategory: {[id]: cents}, entryCount }   # spentCents = expenses only
 households/{hid}/checkins/{YYYY-MM} { memberId, createdAt }   # month-end check-in done
 households/{hid}/invites/{code}     { householdId, createdBy, expiresAt }   # a copy for members; the function uses the top-level one
@@ -237,6 +246,7 @@ Cloud Functions (`functions/`, Blaze plan, region us-central1): `createInvite`, 
 - `savingsRate = (income - spending) / income` (guard divide by zero).
 - Debt-free date: amortize with the account's optional interest rate and monthly payment; return `null` if the payment does not cover interest. Also support "what if I pay $X more" and avalanche vs snowball ordering.
 - Goal pace: `(target - saved) / monthsLeft`; on track if planned monthly contribution >= pace.
+- Affordability (`affordability.ts`): `usualMoneyLeft` (last 6 finished months, income - spending), `monthlyToSave` (rounded up to dollars, saving from next month through the target month), `checkAffordability` (share of what's left after other goals, the bigger of saving now and paying after), `firstDoableMonth`, `readyMonth`, `savingMilestones`.
 - Biweekly income: use real dates (some months have 3 paychecks), never "2 per month".
 - Format with `Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })`. Round only when displaying.
 
@@ -250,6 +260,9 @@ Cloud Functions (`functions/`, Blaze plan, region us-central1): `createInvite`, 
 - All Firestore paths through helpers in `src/lib/firebase/paths.ts`.
 - Every write works offline (Firestore queues it). Never block the UI waiting for the server; do not `await` writes before navigating.
 - Accessibility: every touchable has `accessibilityRole` and a label; icon-only buttons need `accessibilityLabel`.
+- Large text (checked at Android font size 2.0 and iOS largest accessibility size): rows never cut names or amounts. With `useLargeText()`, the amount or status moves under the name, side-by-side stats stack, and `numberOfLines={1}` is dropped. Shared parts already do it (ListRow, NavHeader puts the title on its own line, SegmentedControl wraps two per line).
+- Loading: a screen waiting for its data shows `<LoadingScreen />` (or `<Loading />` inside a list), never a blank page or a misleading $0. Hooks return `undefined` while loading.
+- Crashes: the root `_layout.tsx` exports `ErrorBoundary`, which shows `ErrorScreen` ("Something went wrong", Try again). Nothing is reported anywhere.
 - Back buttons on pages that a link or notification can open use `goBack()` from `src/lib/navigation.ts` (falls back to Profile/Home), not `router.back()`.
 - Notifications never show amounts (lock screen, and push goes through Apple/Google servers).
 - Unsaved changes (Josue's rule, everywhere): any form where the user typed or changed something must ask "Save ...?" with **YES** (save, then leave) and **NO** (discard, then leave) before it is left by Cancel, Back, swipe, Android back or switching tabs. Use `useUnsavedChanges` / `askToSave` from `src/lib/hooks/useUnsavedChanges.ts`; popups ask from their Cancel and `onRequestClose`. Just opening a form is not a change. Sign in / sign up are exempt.
@@ -263,7 +276,7 @@ Cloud Functions (`functions/`, Blaze plan, region us-central1): `createInvite`, 
 
 ## Build order (milestones)
 
-Done: 1-13 (plus the extras listed under "Added beyond the mockups"). Next: 14.
+Done: 1-13 (plus the extras listed under "Added beyond the mockups"). 14: code side done; store release waits on Josue (below).
 
 1. **Foundation**: theme tokens, fonts, Expo Router layout with the three tabs and the Fab, placeholder screens, ESLint/Prettier.
 2. **UI kit**: Button, Card, ListRow, Money, ProgressBar, Chip, SegmentedControl, AmountPad, EmptyState. A hidden `/dev/components` screen showing them all.
@@ -278,11 +291,11 @@ Done: 1-13 (plus the extras listed under "Added beyond the mockups"). Next: 14.
 11. **Monthly check-in**: recap, plan next month (copy budget forward, suggestions), done + badge; month-end notification.
 12. **Profile and settings**: categories management, reminders, invite partner / join household, export CSV, delete account.
 13. **Streaks and badges.**
-14. **Polish and release**: empty states, loading and error states, accessibility pass, app icon and splash (done: Josue's logo, see Design system), EAS builds, store listings.
+14. **Polish and release**: empty states, loading and error states, accessibility pass, app icon and splash (done: Josue's logo, see Design system), EAS builds (`eas.json` ready; unused Android permissions blocked in `app.json`), store listings (drafts in `docs/`).
 
 Later (not MVP): AI chat via a Cloud Function calling the Claude API with the month summary; CSV import; other currencies; monthfin.com website; drag-to-reorder categories (needs a new package).
 
-Waiting on Josue: an APNs key in Firebase (paid Apple Developer Program) so partner-activity push works on iPhone; real-device builds need the same account for signing.
+Waiting on Josue: an APNs key in Firebase (paid Apple Developer Program) so partner-activity push works on iPhone; real-device builds need the same account for signing. For the stores: run the first EAS Android build (it asks to create the signing keystore), a Google Play developer account, a contact email and a public privacy policy page (monthfin.com), and store screenshots from a demo account.
 
 ---
 

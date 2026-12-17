@@ -1,19 +1,32 @@
 import { router } from 'expo-router';
-import { ArrowUp, Target } from 'lucide-react-native';
+import { ArrowUp, Target, Trash2 } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Card, EmptyState, Money, NavHeader, ProgressBar, Screen } from '@/components';
+import {
+  AppText,
+  Card,
+  EmptyState,
+  IconButton,
+  Loading,
+  Money,
+  NavHeader,
+  ProgressBar,
+  Screen,
+} from '@/components';
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import { useAccounts, useBalanceEntries, useGoals, useRecurring } from '@/lib/firebase';
 import { formatMoney, toMonthKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Goal } from '@/types';
 
+import { confirmDeleteGoal } from './confirmDeleteGoal';
 import { goalStatus, totalSaved, type GoalStatus } from './logic';
 
 /**
  * Mockup 21: Goals. Each goal with how far along it is and whether it's on track. Tap a savings
- * goal to put money in; tap a pay-off goal to see its debt. "New" adds a goal.
+ * goal to put money in; tap a pay-off goal to see its debt. "New" adds a goal; the trash button
+ * deletes one (after asking).
  */
 export function GoalsScreen() {
   const session = useHousehold();
@@ -38,6 +51,7 @@ export function GoalsScreen() {
         left={{ label: 'Back', onPress: () => router.back() }}
         right={{ label: 'New', onPress: () => router.push('/goals/new') }}
       />
+      {goals === undefined ? <Loading /> : null}
       {goals && rows.length === 0 ? (
         <Card>
           <EmptyState
@@ -52,7 +66,12 @@ export function GoalsScreen() {
         </Card>
       ) : null}
       {rows.map(({ goal, status }) => (
-        <GoalCard key={goal.id} goal={goal} status={status} />
+        <GoalCard
+          key={goal.id}
+          goal={goal}
+          status={status}
+          onDelete={() => confirmDeleteGoal(hid, goal)}
+        />
       ))}
       {rows.some((r) => r.goal.type === 'save') ? (
         <Card tone="mint" style={styles.total}>
@@ -67,7 +86,16 @@ export function GoalsScreen() {
   );
 }
 
-function GoalCard({ goal, status }: { goal: Goal; status: GoalStatus }) {
+function GoalCard({
+  goal,
+  status,
+  onDelete,
+}: {
+  goal: Goal;
+  status: GoalStatus;
+  onDelete: () => void;
+}) {
+  const large = useLargeText();
   const payOff = goal.type === 'pay_off';
   const behind = !status.onTrack;
   function open() {
@@ -78,33 +106,49 @@ function GoalCard({ goal, status }: { goal: Goal; status: GoalStatus }) {
     }
   }
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${goal.name}. ${formatMoney(status.doneCents, { whole: true })} of ${formatMoney(status.targetCents, { whole: true })}. ${status.line}`}
-      accessibilityHint={payOff ? 'Shows this debt' : 'Put money toward this goal'}
-      onPress={open}
-      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-    >
-      <View style={styles.row}>
-        <AppText variant="bodyStrong" style={styles.flex} numberOfLines={1}>
-          {goal.name}
+    <View style={styles.card}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${goal.name}. ${formatMoney(status.doneCents, { whole: true })} of ${formatMoney(status.targetCents, { whole: true })}. ${status.line}`}
+        accessibilityHint={payOff ? 'Shows this debt' : 'Put money toward this goal'}
+        onPress={open}
+        style={({ pressed }) => [styles.content, pressed && styles.pressed]}
+      >
+        <View style={[large ? styles.stack : styles.row, styles.roomForDelete]}>
+          <AppText variant="bodyStrong" style={styles.flex} numberOfLines={large ? undefined : 1}>
+            {goal.name}
+          </AppText>
+          <AppText variant="caption" color="inkMuted">
+            {status.kindLabel}
+          </AppText>
+        </View>
+        <View style={large ? styles.stack : styles.amounts}>
+          <Money
+            cents={status.doneCents}
+            whole
+            variant="h1"
+            style={large ? undefined : styles.flex}
+          />
+          <AppText color="inkMuted">
+            of {formatMoney(status.targetCents, { whole: true })}
+            {payOff ? ' paid' : ''}
+          </AppText>
+        </View>
+        <ProgressBar value={status.share} tone={behind ? 'harvest' : 'evergreen'} />
+        <AppText variant="label" color={behind ? 'amberInk' : 'evergreen'}>
+          {status.line}
         </AppText>
-        <AppText variant="caption" color="inkMuted">
-          {status.kindLabel}
-        </AppText>
+      </Pressable>
+      <View style={styles.delete}>
+        <IconButton
+          accessibilityLabel={`Delete ${goal.name}`}
+          onPress={onDelete}
+          icon={
+            <Trash2 size={sizes.iconSmall} color={colors.inkMuted} strokeWidth={sizes.iconStroke} />
+          }
+        />
       </View>
-      <View style={styles.amounts}>
-        <Money cents={status.doneCents} whole variant="h1" style={styles.flex} />
-        <AppText color="inkMuted">
-          of {formatMoney(status.targetCents, { whole: true })}
-          {payOff ? ' paid' : ''}
-        </AppText>
-      </View>
-      <ProgressBar value={status.share} tone={behind ? 'harvest' : 'evergreen'} />
-      <AppText variant="label" color={behind ? 'amberInk' : 'evergreen'}>
-        {status.line}
-      </AppText>
-    </Pressable>
+    </View>
   );
 }
 
@@ -114,11 +158,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.lg,
-    padding: space.lg,
-    gap: space.sm,
+    overflow: 'hidden',
   },
+  content: { padding: space.lg, gap: space.sm },
   pressed: { backgroundColor: colors.mintWash },
+  // The trash button sits in the top-right corner, outside the tappable card.
+  delete: { position: 'absolute', top: space.xs, right: space.xs },
+  roomForDelete: { paddingRight: sizes.touchTarget - space.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  stack: { gap: space.xs },
   amounts: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
   flex: { flex: 1 },
   total: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.lg },
