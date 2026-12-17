@@ -126,6 +126,21 @@ export function HomeScreen() {
         </View>
       ) : null}
 
+      {(goals ?? []).length > 0 ? (
+        <View style={styles.section}>
+          <AppText variant="h2" accessibilityRole="header">
+            Goals
+          </AppText>
+          {(goals ?? []).map((goal) => (
+            <GoalCard
+              key={goal.id}
+              goal={goal}
+              progress={goalProgress(goal, accounts ?? [], balanceEntries ?? [])}
+            />
+          ))}
+        </View>
+      ) : null}
+
       {nothingYet ? (
         <Card>
           <EmptyState
@@ -156,21 +171,6 @@ export function HomeScreen() {
           )}
         </View>
       )}
-
-      {(goals ?? []).length > 0 ? (
-        <View style={styles.section}>
-          <AppText variant="h2" accessibilityRole="header">
-            Goals
-          </AppText>
-          {(goals ?? []).map((goal) => (
-            <GoalCard
-              key={goal.id}
-              goal={goal}
-              progress={goalProgress(goal, accounts ?? [], balanceEntries ?? [])}
-            />
-          ))}
-        </View>
-      ) : null}
     </Screen>
   );
 }
