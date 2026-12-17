@@ -1,0 +1,419 @@
+import { addDays, format } from 'date-fns';
+
+import {
+  addMonthsToKey,
+  expectedIncomeInMonth,
+  parseDateKey,
+  savingsBalance,
+  spending,
+  toDateKey,
+  totalDebtHistory,
+  type BalanceEntry,
+  type DatedBalanceEntry,
+} from '@/lib/money';
+import type {
+  Account,
+  Budget,
+  Category,
+  Cents,
+  DateKey,
+  Goal,
+  MonthKey,
+  MonthSummary,
+  RecurringItem,
+} from '@/types';
+
+import { categoryRows, planForMonth, suggestedPlan } from '@/features/activity/logic';
+import { dueDatesInMonth } from '@/features/bills/logic';
+
+// The monthly check-in (mockups 15-17): look back at a month, then plan the next one.
+
+/** From this day on, the check-in looks back at the current month (the reminder comes on the 28th). */
+export const CHECKIN_FROM_DAY = 25;
+/** Until this day of the next month, Home still offers the check-in for the month before. */
+export const CHECKIN_UNTIL_DAY = 10;
+/** The day of the month the check-in reminder comes. */
+export const CHECKIN_REMINDER_DAY = 28;
+
+/** The month a check-in today looks back at: this month near its end, else the month before. */
+export function checkinMonth(today: DateKey): MonthKey {
+  const month = today.slice(0, 7);
+  return Number(today.slice(8, 10)) >= CHECKIN_FROM_DAY ? month : addMonthsToKey(month, -1);
+}
+
+/** How long "Later" hides the check-in card on Home. */
+export const SNOOZE_DAYS = 2;
+
+/** The day the card comes back after "Later" today. */
+export function snoozeUntil(today: DateKey): DateKey {
+  return toDateKey(addDays(parseDateKey(today), SNOOZE_DAYS));
+}
+
+/**
+ * Whether Home shows the check-in card: near the end of a month (or early in the next) when
+ * that month has entries and nobody in the household has checked in for it yet. "Later" hides
+ * it until `snoozedUntil`.
+ */
+export function shouldOfferCheckin(
+  today: DateKey,
+  checkedIn: MonthKey[],
+  summaries: Record<MonthKey, MonthSummary>,
+  snoozedUntil: DateKey | null = null,
+): boolean {
+  const day = Number(today.slice(8, 10));
+  if (day < CHECKIN_FROM_DAY && day > CHECKIN_UNTIL_DAY) return false;
+  if (snoozedUntil && today < snoozedUntil) return false;
+  const month = checkinMonth(today);
+  return !checkedIn.includes(month) && (summaries[month]?.entryCount ?? 0) > 0;
+}
+
+/** How far back a late check-in can go. */
+export const CHECKIN_MONTHS_BACK = 12;
+
+/**
+ * The months a check-in can look back at, newest first: the usual one and up to a year before
+ * it, starting from the first month with entries. Missed months can be made up this way.
+ */
+export function checkinChoices(
+  today: DateKey,
+  summaries: Record<MonthKey, MonthSummary>,
+): MonthKey[] {
+  const latest = checkinMonth(today);
+  const used = Object.keys(summaries).filter((m) => summaries[m].entryCount > 0);
+  const first = used.sort()[0] ?? latest;
+  const months: MonthKey[] = [];
+  for (let back = 0; back <= CHECKIN_MONTHS_BACK; back++) {
+    const month = addMonthsToKey(latest, -back);
+    if (back > 0 && month < first) break;
+    months.push(month);
+  }
+  return months;
+}
+
+/** What the household kept: income minus spending (money moved to savings counts as kept). */
+export function keptCents(summary: MonthSummary): Cents {
+  return summary.incomeCents - spending(summary);
+}
+
+export type HighlightKind = 'best' | 'over' | 'debt' | 'saved';
+
+export interface Highlight {
+  kind: HighlightKind;
+  title: string;
+  body: string;
+}
+
+type Money = (cents: Cents) => string;
+
+/**
+ * Up to three short lines about the month: the category furthest under plan, the one furthest
+ * over plan, and how debt (or else savings) moved. Over plan is a nudge, never a scolding.
+ */
+export function recapHighlights(input: {
+  categories: Pick<Category, 'id' | 'name' | 'icon' | 'kind'>[];
+  planned: Record<string, Cents>;
+  summary: MonthSummary;
+  debt: DebtChange | null;
+  money: Money;
+}): Highlight[] {
+  const { categories, planned, summary, debt, money } = input;
+  const rows = categoryRows(categories, planned, summary.byCategory);
+  const highlights: Highlight[] = [];
+
+  const best = rows
+    .filter(
+      (row) =>
+        row.status.plannedCents > 0 && row.status.actualCents > 0 && row.status.diffCents < 0,
+    )
+    .sort((a, b) => a.status.diffCents - b.status.diffCents)[0];
+  if (best) {
+    highlights.push({
+      kind: 'best',
+      title: `${best.category.name}: ${money(-best.status.diffCents)} under plan`,
+      body: 'Your best category this month',
+    });
+  }
+
+  const over = rows
+    .filter((row) => row.status.diffCents > 0)
+    .sort((a, b) => b.status.diffCents - a.status.diffCents)[0];
+  if (over) {
+    highlights.push({
+      kind: 'over',
+      title:
+        over.status.plannedCents > 0
+          ? `${over.category.name}: ${money(over.status.diffCents)} over plan`
+          : `${over.category.name}: ${money(over.status.actualCents)} with no plan`,
+      body: 'You can plan for it in the next step',
+    });
+  }
+
+  if (debt && debt.changeCents === null) {
+    highlights.push({
+      kind: 'debt',
+      title: `Debt left: ${money(debt.nowCents)}`,
+      body: 'Your starting point. Next month shows how far it goes down',
+    });
+  } else if (debt && debt.changeCents !== null) {
+    highlights.push({
+      kind: 'debt',
+      title:
+        debt.changeCents <= 0
+          ? `Debt down to ${money(debt.nowCents)}`
+          : `Debt is ${money(debt.nowCents)}`,
+      body:
+        debt.changeCents < 0
+          ? `${money(-debt.changeCents)} less than a month before`
+          : debt.changeCents > 0
+            ? `${money(debt.changeCents)} more than a month before`
+            : 'The same as a month before',
+    });
+  } else if (summary.savedCents > 0) {
+    highlights.push({
+      kind: 'saved',
+      title: `${money(summary.savedCents)} put into savings`,
+      body: 'Money set aside for your goals',
+    });
+  }
+  return highlights;
+}
+
+export interface DebtChange {
+  nowCents: Cents;
+  /**
+   * Change since the end of the month before. Negative means debt went down. null when every
+   * debt was added this month (nothing to compare with yet).
+   */
+  changeCents: Cents | null;
+}
+
+/**
+ * Total debt at the end of `month` and how it changed during it; null without debts.
+ * Debts first added during the month count in the total but not in the change, so adding an
+ * old loan to the app doesn't read as "debt went up".
+ */
+export function debtChange(
+  accounts: Pick<Account, 'id' | 'type' | 'openingBalanceCents' | 'openedOn'>[],
+  entries: DatedBalanceEntry[],
+  month: MonthKey,
+): DebtChange | null {
+  if (!accounts.some((a) => a.type === 'debt' || a.type === 'credit_card')) return null;
+  const [nowCents] = totalDebtHistory(accounts, entries, [month]);
+  const older = accounts.filter(
+    (a) => (a.type === 'debt' || a.type === 'credit_card') && a.openedOn < `${month}-01`,
+  );
+  if (older.length === 0) return { nowCents, changeCents: null };
+  const [before, after] = totalDebtHistory(older, entries, [addMonthsToKey(month, -1), month]);
+  return { nowCents, changeCents: after - before };
+}
+
+export interface PlanSuggestion {
+  categoryId: string;
+  name: string;
+  direction: 'raise' | 'lower';
+  /** How many months in a row (up to 3) it went over (or stayed under) plan. */
+  months: number;
+  toCents: Cents;
+}
+
+/** Lowering a plan is only suggested when it frees up at least this much. */
+const MIN_LOWER_CENTS = 2500;
+
+/**
+ * Tips for the new plan, from the months up to `month`:
+ * - Raise: over plan in `month` (and in a row before it, up to 3 months). A friendly amount
+ *   (rounded up to $25) that covers their average, when the new plan has less.
+ * - Lower: under plan 3 months in a row. Enough for the highest of those months (rounded up to
+ *   $25), when that frees up at least $25. Not for categories with nothing logged (maybe
+ *   forgotten, not saved).
+ */
+export function planSuggestions(input: {
+  categories: Pick<Category, 'id' | 'name' | 'kind'>[];
+  budgets: Budget[];
+  summaries: Record<MonthKey, MonthSummary>;
+  month: MonthKey;
+  nextPlan: Record<string, Cents | null>;
+}): PlanSuggestion[] {
+  const { categories, budgets, summaries, month, nextPlan } = input;
+  const suggestions: PlanSuggestion[] = [];
+  const recent = [0, 1, 2].map((back) => addMonthsToKey(month, -back));
+  for (const category of categories) {
+    if (category.kind !== 'expense') continue;
+    const next = nextPlan[category.id] ?? 0;
+    const history = recent.map((m) => ({
+      planned: planForMonth(budgets, m)[category.id] ?? 0,
+      actual: summaries[m]?.byCategory[category.id] ?? 0,
+      logged: (summaries[m]?.entryCount ?? 0) > 0,
+    }));
+
+    const overRun: Cents[] = [];
+    for (const h of history) {
+      if (h.planned <= 0 || h.actual <= h.planned) break;
+      overRun.push(h.actual);
+    }
+    if (overRun.length > 0) {
+      const average = overRun.reduce((sum, c) => sum + c, 0) / overRun.length;
+      const toCents = suggestedPlan(Math.round(average));
+      if (toCents > next) {
+        suggestions.push({
+          categoryId: category.id,
+          name: category.name,
+          direction: 'raise',
+          months: overRun.length,
+          toCents,
+        });
+      }
+      continue;
+    }
+
+    const under = history.every((h) => h.logged && h.planned > 0 && h.actual < h.planned);
+    const highest = Math.max(...history.map((h) => h.actual));
+    if (under && highest > 0) {
+      const toCents = suggestedPlan(highest);
+      if (toCents <= next - MIN_LOWER_CENTS) {
+        suggestions.push({
+          categoryId: category.id,
+          name: category.name,
+          direction: 'lower',
+          months: history.length,
+          toCents,
+        });
+      }
+    }
+  }
+  return suggestions;
+}
+
+export function suggestionText(
+  suggestion: PlanSuggestion,
+  monthName: string,
+  money: Money,
+  currentCents: Cents,
+): string {
+  if (suggestion.direction === 'lower') {
+    return `${suggestion.name} stayed under plan ${suggestion.months} months in a row. Lower it to ${money(suggestion.toCents)} and free up ${money(currentCents - suggestion.toCents)}?`;
+  }
+  const when = suggestion.months > 1 ? `${suggestion.months} months in a row` : `in ${monthName}`;
+  return `${suggestion.name} went over plan ${when}. Raise it to ${money(suggestion.toCents)}?`;
+}
+
+/** "Raise to $900" or "Lower to $450". */
+export function suggestionButton(suggestion: PlanSuggestion, money: Money): string {
+  return `${suggestion.direction === 'raise' ? 'Raise' : 'Lower'} to ${money(suggestion.toCents)}`;
+}
+
+/** How many rows "Plan next month" shows before "Show all N categories". */
+export const PLAN_ROWS_SHOWN = 5;
+
+/**
+ * Expense categories for the plan list: those with a plan or with spending in the month looked
+ * at come first (in the household's order), then the rest.
+ */
+export function planCategories<C extends Pick<Category, 'id' | 'kind'>>(
+  categories: C[],
+  plan: Record<string, Cents | null>,
+  byCategory: Record<string, Cents>,
+): C[] {
+  const expense = categories.filter((c) => c.kind === 'expense');
+  const used = (c: C) => (plan[c.id] ?? 0) > 0 || (byCategory[c.id] ?? 0) > 0;
+  return [...expense.filter(used), ...expense.filter((c) => !used(c))];
+}
+
+/** The plan to save: amounts left empty or at $0 are left out. */
+export function cleanPlan(plan: Record<string, Cents | null>): Record<string, Cents> {
+  const result: Record<string, Cents> = {};
+  for (const [id, cents] of Object.entries(plan)) {
+    if (cents !== null && cents > 0) result[id] = cents;
+  }
+  return result;
+}
+
+export interface PlanTotals {
+  /** Category plans, debt payments due in the month, and money planned for savings goals. */
+  plannedCents: Cents;
+  debtCents: Cents;
+  goalCents: Cents;
+  incomeCents: Cents;
+  /** Income minus planned spending. Can be negative. */
+  leftCents: Cents;
+}
+
+/**
+ * Totals under the plan. Income is what the paychecks bring in that month (real paydays), or
+ * the month looked at's income when there are no paychecks set up.
+ */
+export function planTotals(input: {
+  plan: Record<string, Cents | null>;
+  recurring: RecurringItem[];
+  month: MonthKey;
+  fallbackIncomeCents: Cents;
+  /** What savings goals plan to put in that month (see goalsMonthlyIn). */
+  goalCents?: Cents;
+}): PlanTotals {
+  const { plan, recurring, month, fallbackIncomeCents, goalCents = 0 } = input;
+  const categoriesCents = Object.values(cleanPlan(plan)).reduce((sum, c) => sum + c, 0);
+  const debtCents = recurring
+    .filter((item) => item.template.type === 'debt_payment')
+    .reduce(
+      (sum, item) => sum + item.template.amountCents * dueDatesInMonth(item, month).length,
+      0,
+    );
+  const paychecks = expectedIncomeInMonth(
+    recurring
+      .filter((item) => item.template.type === 'income')
+      .map((item) => ({
+        amountCents: item.template.amountCents,
+        frequency: item.frequency,
+        nextDate: item.nextDate,
+      })),
+    month,
+  );
+  const incomeCents = paychecks > 0 ? paychecks : fallbackIncomeCents;
+  const plannedCents = categoriesCents + debtCents + goalCents;
+  return { plannedCents, debtCents, goalCents, incomeCents, leftCents: incomeCents - plannedCents };
+}
+
+/**
+ * What savings goals plan to put in during `month`: their monthly amounts, for goals not
+ * reached yet whose target month is not before it.
+ */
+export function goalsMonthlyIn(
+  goals: Pick<Goal, 'type' | 'targetCents' | 'targetDate' | 'accountId' | 'monthlyCents'>[],
+  accounts: Pick<Account, 'id' | 'openingBalanceCents'>[],
+  entries: BalanceEntry[],
+  month: MonthKey,
+): Cents {
+  return goals.reduce((sum, goal) => {
+    if (goal.type !== 'save' || !goal.monthlyCents || goal.targetDate < month) return sum;
+    const account = accounts.find((a) => a.id === goal.accountId);
+    const saved = account ? savingsBalance(account, entries) : 0;
+    return saved >= goal.targetCents ? sum : sum + goal.monthlyCents;
+  }, 0);
+}
+
+/** Check-ins in a row, ending with `month` (counted only if `month` itself is checked in). */
+export function checkinStreak(checkedIn: MonthKey[], month: MonthKey): number {
+  const done = new Set(checkedIn);
+  let count = 0;
+  while (done.has(addMonthsToKey(month, -count))) count++;
+  return count;
+}
+
+export interface Badge {
+  title: string;
+  body: string;
+}
+
+/** A small badge on the Done screen at the first check-in and at 3, 6 and 12 in a row. */
+export function checkinBadge(streak: number): Badge | null {
+  if (streak === 1) return { title: 'First check-in', body: 'Your first monthly check-in' };
+  if (streak === 3 || streak === 6 || streak === 12 || (streak > 12 && streak % 12 === 0)) {
+    return { title: 'Steady Planner', body: `${streak} monthly check-ins in a row` };
+  }
+  return null;
+}
+
+/** "Dec 28": when the reminder for the next check-in comes. */
+export function nextCheckinLabel(plannedMonth: MonthKey): string {
+  return format(parseDateKey(`${plannedMonth}-${CHECKIN_REMINDER_DAY}`), 'MMM d');
+}

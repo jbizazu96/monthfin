@@ -2,20 +2,25 @@ import { router } from 'expo-router';
 import { Plus } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Card, EmptyState, Money, ProgressBar, Screen } from '@/components';
+import { AppText, Button, Card, EmptyState, Money, ProgressBar, Screen } from '@/components';
 import {
   markBillPaid,
   reportWriteError,
+  snoozeCheckin,
   useAccounts,
   useBalanceEntries,
   useCategories,
+  useCheckins,
+  useCheckinSnooze,
   useEntriesOn,
   useGoals,
   useMonth,
+  useMonths,
   useRecurring,
 } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
 import {
+  addMonthsToKey,
   emptySummary,
   formatMoney,
   formatMonth,
@@ -29,6 +34,7 @@ import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Goal, RecurringItem } from '@/types';
 
+import { checkinMonth, shouldOfferCheckin, snoozeUntil } from '@/features/checkin/logic';
 import { EntryRow, entryNames } from '@/features/entries/EntryRow';
 import { useGoalPlanBackfill } from '@/features/goals/useGoalPlanBackfill';
 
@@ -66,6 +72,9 @@ export function HomeScreen() {
   const accounts = useAccounts(hid);
   const balanceEntries = useBalanceEntries(hid);
   const goals = useGoals(hid);
+  const months = useMonths(hid);
+  const checkins = useCheckins(hid);
+  const snoozedUntil = useCheckinSnooze(session?.user.uid ?? '');
   useGoalPlanBackfill(hid, goals, accounts, balanceEntries);
 
   if (!session) return null;
@@ -78,6 +87,11 @@ export function HomeScreen() {
   const bills = billsDueSoon(recurring ?? [], today).slice(0, MAX_BILLS);
   const names = entryNames(categories ?? [], accounts ?? [], session.household.members);
   const nothingYet = totals.entryCount === 0 && (todays ?? []).length === 0;
+  const offerCheckin =
+    months !== undefined &&
+    checkins !== undefined &&
+    snoozedUntil !== undefined &&
+    shouldOfferCheckin(today, checkins, months, snoozedUntil);
 
   function markPaid(item: RecurringItem) {
     // Not awaited: the bill disappears from the list as soon as the phone saves it.
@@ -116,6 +130,16 @@ export function HomeScreen() {
           )}
         </View>
       </Card>
+
+      {offerCheckin ? (
+        <CheckinCard
+          month={checkinMonth(today)}
+          today={today}
+          onLater={() =>
+            snoozeCheckin(uid, snoozeUntil(today)).catch(reportWriteError('snoozeCheckin'))
+          }
+        />
+      ) : null}
 
       {bills.length > 0 ? (
         <View style={styles.section}>
@@ -172,6 +196,41 @@ export function HomeScreen() {
         </View>
       )}
     </Screen>
+  );
+}
+
+/** Near the end of a month (and early in the next): look back and plan the next one. */
+function CheckinCard({
+  month,
+  today,
+  onLater,
+}: {
+  month: string;
+  today: string;
+  onLater: () => void;
+}) {
+  const name = formatMonth(month, 'MMMM');
+  const finished = month < today.slice(0, 7);
+  return (
+    <Card tone="mint" style={styles.checkin}>
+      <AppText variant="h2" accessibilityRole="header">
+        {name} is {finished ? 'done' : 'almost done'}
+      </AppText>
+      <AppText color="inkMuted">
+        See how it went and plan {formatMonth(addMonthsToKey(month, 1), 'MMMM')}. It takes 2
+        minutes.
+      </AppText>
+      <Button
+        label="Start check-in"
+        onPress={() => router.push({ pathname: '/checkin/recap', params: { month } })}
+      />
+      <Button
+        variant="text"
+        label="Later"
+        accessibilityHint="Hides this for 2 days"
+        onPress={onLater}
+      />
+    </Card>
   );
 }
 
@@ -309,6 +368,7 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', marginTop: space.xs },
   stat: { flex: 1, gap: 2 },
   section: { gap: space.sm },
+  checkin: { gap: space.sm },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   goalPressed: { opacity: 0.8 },
   goal: { gap: space.sm },

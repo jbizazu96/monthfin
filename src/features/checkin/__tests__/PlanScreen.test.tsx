@@ -1,0 +1,182 @@
+import { fireEvent, screen } from '@testing-library/react-native';
+import { Stack, router } from 'expo-router';
+import { renderRouter } from 'expo-router/testing-library';
+import { act } from 'react';
+import { Alert, Text } from 'react-native';
+
+import { saveCheckin } from '@/lib/firebase';
+
+import { PlanScreen } from '../PlanScreen';
+
+jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
+jest.mock('@/lib/session', () => ({
+  useHousehold: () => ({
+    household: { id: 'h1', members: { u1: { name: 'Josue' } } },
+    user: { uid: 'u1' },
+    profile: { name: 'Josue' },
+  }),
+}));
+jest.mock('@/lib/hooks/useToday', () => ({ useToday: () => '2026-12-03' }));
+
+const mockSummary = (byCategory: Record<string, number>) => ({
+  incomeCents: 400000,
+  spentCents: 0,
+  savedCents: 0,
+  debtPaidCents: 0,
+  newDebtCents: 0,
+  byCategory,
+  entryCount: 4,
+});
+
+const startCategories = () => [
+  { id: 'food', name: 'Food', kind: 'expense', icon: 'circle', order: 0 },
+  { id: 'misc', name: 'Misc', kind: 'expense', icon: 'circle', order: 1 },
+];
+let mockCategories = startCategories();
+let mockCheckins: string[] = [];
+jest.mock('@/lib/firebase', () => ({
+  useBudgets: () => [{ id: '2026-09', plannedCents: { misc: 80000, food: 50000 } }],
+  useCategories: () => mockCategories,
+  useMonths: () => ({
+    '2026-09': mockSummary({ misc: 90000, food: 40000 }),
+    '2026-10': mockSummary({ misc: 85000, food: 40000 }),
+    '2026-11': mockSummary({ misc: 98404, food: 45000 }),
+  }),
+  useRecurring: () => [],
+  useGoals: () => [
+    {
+      id: 'g1',
+      name: 'Trip',
+      type: 'save',
+      targetCents: 300000,
+      targetDate: '2027-06',
+      accountId: 'trip',
+      monthlyCents: 10000,
+    },
+  ],
+  useAccounts: () => [
+    { id: 'trip', name: 'Trip', type: 'savings', openingBalanceCents: 0, openedOn: '2026-09-01' },
+  ],
+  useBalanceEntries: () => [],
+  // Like the real listener: the new category shows up in the list right away.
+  createCategory: jest.fn((_hid: string, input: { name: string; order: number }) => {
+    mockCategories.push({
+      id: 'pets',
+      name: input.name,
+      kind: 'expense',
+      icon: 'circle',
+      order: input.order,
+    });
+    return { id: 'pets', saved: Promise.resolve() };
+  }),
+  useCheckins: () => mockCheckins,
+  saveCheckin: jest.fn(() => Promise.resolve()),
+  reportWriteError: () => () => undefined,
+}));
+
+async function openPlan() {
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      index: () => <Text>Recap</Text>,
+      'checkin/plan': PlanScreen,
+      'checkin/done': () => <Text>Done screen</Text>,
+    },
+    { initialUrl: '/' },
+  );
+  await act(async () => router.push('/checkin/plan?month=2026-11'));
+}
+
+describe('Plan next month', () => {
+  beforeEach(() => {
+    mockCheckins = [];
+    mockCategories = startCategories();
+    jest.clearAllMocks();
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('copies the plan, suggests a raise, and saves the plan with the check-in', async () => {
+    await openPlan();
+    expect(screen.getByText('Plan December')).toBeTruthy();
+    expect(
+      screen.getByText("We copied November's plan. Change any amount, or keep it as is."),
+    ).toBeTruthy();
+    expect(screen.getByLabelText('Misc plan for December').props.value).toBe('$800');
+    expect(
+      screen.getByText('Misc went over plan 3 months in a row. Raise it to $925?'),
+    ).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Raise to $925'));
+    expect(screen.getByLabelText('Misc plan for December').props.value).toBe('$925');
+    // The suggestion is done, so it goes away.
+    expect(screen.queryByText('Raise to $925')).toBeNull();
+    // Planned: $925 + $500 + $100 for the Trip goal; left to save: $4,000 - $1,525.
+    expect(screen.getByText('$1,525')).toBeTruthy();
+    expect(screen.getByText('incl. $100 for goals')).toBeTruthy();
+    expect(screen.getByText('$2,475')).toBeTruthy();
+
+    await fireEvent.press(screen.getByText('Save December plan'));
+    expect(saveCheckin).toHaveBeenCalledWith('h1', {
+      month: '2026-11',
+      plannedMonth: '2026-12',
+      plannedCents: { misc: 92500, food: 50000 },
+      memberId: 'u1',
+    });
+    expect(screen.getByText('Done screen')).toBeTruthy();
+  });
+
+  it('asks before Back drops changed amounts; YES saves and finishes', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await openPlan();
+    await fireEvent.changeText(screen.getByLabelText('Food plan for December'), '600');
+    await fireEvent.press(screen.getByText('Back'));
+    expect(alert).toHaveBeenCalledWith(
+      'Save the December plan?',
+      expect.any(String),
+      expect.any(Array),
+      expect.any(Object),
+    );
+    const buttons = alert.mock.calls[0][2] as { text: string; onPress: () => void }[];
+    await act(async () => buttons.find((b) => b.text === 'YES')?.onPress());
+    expect(saveCheckin).toHaveBeenCalledWith(
+      'h1',
+      expect.objectContaining({ plannedCents: { misc: 80000, food: 60000 } }),
+    );
+    expect(screen.getByText('Done screen')).toBeTruthy();
+  });
+
+  it('NO drops the changes and goes back', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await openPlan();
+    await fireEvent.changeText(screen.getByLabelText('Food plan for December'), '600');
+    await fireEvent.press(screen.getByText('Back'));
+    const buttons = alert.mock.calls[0][2] as { text: string; onPress: () => void }[];
+    await act(async () => buttons.find((b) => b.text === 'NO')?.onPress());
+    expect(saveCheckin).not.toHaveBeenCalled();
+    expect(screen.getByText('Recap')).toBeTruthy();
+  });
+
+  it('adds a category to the plan with "+ Add category"', async () => {
+    await openPlan();
+    await fireEvent.press(screen.getByText('+ Add category'));
+    const names = screen.getAllByLabelText('Name');
+    await fireEvent.changeText(names[names.length - 1], 'Pets');
+    await fireEvent.press(screen.getByText('Add category'));
+    expect(screen.getByLabelText('Pets plan for December')).toBeTruthy();
+  });
+
+  it('goes back without asking when nothing changed', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    await openPlan();
+    await fireEvent.press(screen.getByText('Back'));
+    expect(alert).not.toHaveBeenCalled();
+    expect(screen.getByText('Recap')).toBeTruthy();
+  });
+
+  it('only saves the plan when the month was already checked in', async () => {
+    mockCheckins = ['2026-11'];
+    await openPlan();
+    await fireEvent.press(screen.getByText('Save December plan'));
+    expect(saveCheckin).toHaveBeenCalledWith('h1', expect.objectContaining({ month: null }));
+  });
+});

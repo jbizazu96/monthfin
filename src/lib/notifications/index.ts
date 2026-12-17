@@ -20,6 +20,18 @@ export const DEFAULT_REMINDERS: ReminderSettings = {
   paydays: true,
 };
 
+/** Where a tap on the check-in reminder goes. */
+export const CHECKIN_URL = '/checkin/recap';
+
+/** The app screen a notification opens, if it names one. */
+export function notificationUrl(data: unknown): string | null {
+  if (data && typeof data === 'object' && 'url' in data) {
+    const url = (data as { url: unknown }).url;
+    if (typeof url === 'string' && url.startsWith('/')) return url;
+  }
+  return null;
+}
+
 /** Call once at startup: how notifications show while the app is open, and the Android channel. */
 export function configureNotifications(): void {
   Notifications.setNotificationHandler({
@@ -154,6 +166,8 @@ export async function scheduleReminders(
         content: {
           title: 'Monthly check-in',
           body: 'Your month is almost done. Take a look and plan the next one.',
+          // Tapping it opens the check-in (see useNotificationLinks).
+          data: { url: CHECKIN_URL },
         },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.MONTHLY,

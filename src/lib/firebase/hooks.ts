@@ -1,4 +1,4 @@
-import { onSnapshot, query, where } from '@react-native-firebase/firestore';
+import { doc, onSnapshot, query, where } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
 
 import type {
@@ -15,7 +15,8 @@ import type {
   ReminderSettings,
 } from '@/types';
 
-import { refs } from './paths';
+import { db } from './app';
+import { paths, refs } from './paths';
 
 // Small typed hooks that keep a Firestore listener open while a screen is mounted.
 // `undefined` means still loading. Listeners also see this phone's own writes right away,
@@ -205,6 +206,33 @@ export function useBudgets(hid: string): Budget[] | undefined {
     `budgets|${hid}`,
     (onValue, onError) =>
       onSnapshot(refs.budgets(hid), (s) => onValue(s.docs.map((d) => d.data())), onError),
+    [],
+  );
+}
+
+/** Until when this person hid the check-in card ("Later"); null when never. */
+export function useCheckinSnooze(uid: string): DateKey | null | undefined {
+  return useListener<DateKey | null>(
+    `checkinSnooze|${uid}`,
+    (onValue, onError) =>
+      onSnapshot(
+        doc(db, paths.userPrivate(uid, 'checkin')),
+        (s) => {
+          const until: unknown = s.data()?.snoozedUntil;
+          onValue(typeof until === 'string' ? until : null);
+        },
+        onError,
+      ),
+    null,
+  );
+}
+
+/** The months someone in the household has checked in for ('YYYY-MM'), oldest first. */
+export function useCheckins(hid: string): MonthKey[] | undefined {
+  return useListener<MonthKey[]>(
+    `checkins|${hid}`,
+    (onValue, onError) =>
+      onSnapshot(refs.checkins(hid), (s) => onValue(s.docs.map((d) => d.id).sort()), onError),
     [],
   );
 }

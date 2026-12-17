@@ -50,6 +50,12 @@ export function ProfileScreen() {
           showChevron
           onPress={() => router.push('/bills')}
         />
+        <ListRow
+          divider
+          title="Monthly check-in"
+          showChevron
+          onPress={() => router.push('/checkin/recap')}
+        />
       </Card>
 
       {__DEV__ ? (

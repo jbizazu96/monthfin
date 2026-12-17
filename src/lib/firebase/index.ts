@@ -39,6 +39,7 @@ export {
   type NewDebt,
 } from './debts';
 export { createCategory } from './categories';
+export { saveCheckin, snoozeCheckin, type CheckinInput } from './checkins';
 export { createGoal, setGoalMonthly, type NewGoal } from './goals';
 export {
   createPayment,
@@ -57,6 +58,8 @@ export {
   useBudgets,
   useBalanceEntries,
   useCategories,
+  useCheckins,
+  useCheckinSnooze,
   useEntriesInMonth,
   useEntriesOn,
   useEntry,

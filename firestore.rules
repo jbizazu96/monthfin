@@ -52,10 +52,11 @@ service cloud.firestore {
       allow create, update: if signedIn() && me() == userId && validUser();
       allow delete: if signedIn() && me() == userId;
 
-      // Per-person settings: streak and reminders. Only the owner can see them.
+      // Per-person settings: streak, reminders, and when "Later" hid the check-in card.
+      // Only the owner can see them.
       match /private/{docId} {
         allow read, delete: if signedIn() && me() == userId;
-        allow write: if signedIn() && me() == userId && docId in ['streak', 'reminders'];
+        allow write: if signedIn() && me() == userId && docId in ['streak', 'reminders', 'checkin'];
       }
     }
 
@@ -194,6 +195,18 @@ service cloud.firestore {
           && isMonthKey(data().targetDate)
           && optional('accountId', isText(data().accountId, 1, 128))
           && optional('monthlyCents', isCents(data().monthlyCents));
+      }
+
+      // One doc per monthly check-in, id = the month looked back at, written with the next
+      // month's plan; records who did it and when. Writing it again is allowed: two people may
+      // check in for the same month while offline, and the second plan must not be refused.
+      match /checkins/{month} {
+        allow read, delete: if isMember(hid);
+        allow create, update: if isMember(hid)
+          && isMonthKey(month)
+          && data().keys().hasOnly(['memberId', 'createdAt'])
+          && data().memberId == me()
+          && data().createdAt == request.time;
       }
 
       // Invites are designed in Milestone 12. Closed until then.

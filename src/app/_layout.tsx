@@ -66,6 +66,10 @@ function RootNavigator({ ready }: { ready: boolean }) {
         <Stack.Screen name="bills/index" />
         <Stack.Screen name="bills/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="bills/[id]" options={{ presentation: 'modal' }} />
+        <Stack.Screen
+          name="checkin"
+          options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={status === 'signedOut'}>
         <Stack.Screen name="(auth)" />

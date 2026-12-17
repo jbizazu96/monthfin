@@ -18,19 +18,28 @@ import {
 
 // Every Firestore path in the app comes from here, already typed with its converter.
 // Layout (see CLAUDE.md "Data model"):
-//   users/{uid}, users/{uid}/private/{streak|reminders}
+//   users/{uid}, users/{uid}/private/{streak|reminders|checkin}
 //   households/{hid} and its subcollections
 
 export const paths = {
   user: (uid: string) => `users/${uid}`,
-  userPrivate: (uid: string, docId: 'streak' | 'reminders') => `users/${uid}/private/${docId}`,
+  userPrivate: (uid: string, docId: 'streak' | 'reminders' | 'checkin') =>
+    `users/${uid}/private/${docId}`,
   household: (hid: string) => `households/${hid}`,
   households: () => 'households',
   sub: (hid: string, name: HouseholdCollection) => `households/${hid}/${name}`,
 };
 
 export type HouseholdCollection =
-  'categories' | 'budgets' | 'accounts' | 'entries' | 'recurring' | 'goals' | 'months' | 'invites';
+  | 'categories'
+  | 'budgets'
+  | 'accounts'
+  | 'entries'
+  | 'recurring'
+  | 'goals'
+  | 'months'
+  | 'checkins'
+  | 'invites';
 
 export const refs = {
   user: (uid: string) => doc(db, paths.user(uid)).withConverter(userConverter),
@@ -61,6 +70,9 @@ export const refs = {
   months: (hid: string) => collection(db, paths.sub(hid, 'months')).withConverter(monthConverter),
   month: (hid: string, month: MonthKey) =>
     doc(db, paths.sub(hid, 'months'), month).withConverter(monthConverter),
+  /** Monthly check-ins, one doc per month looked back at (id 'YYYY-MM'). Only ids are read. */
+  checkins: (hid: string) => collection(db, paths.sub(hid, 'checkins')),
+  checkin: (hid: string, month: MonthKey) => doc(db, paths.sub(hid, 'checkins'), month),
   /** Raw month doc, for increment() writes the typed converter can't express. */
   monthRaw: (hid: string, month: MonthKey) => doc(db, paths.sub(hid, 'months'), month),
 };
