@@ -42,7 +42,8 @@ export function ProfileScreen() {
       </Card>
 
       <Card flush>
-        <ListRow title="Goals" showChevron onPress={() => router.push('/goals')} />
+        <ListRow title="All entries" showChevron onPress={() => router.push('/entries')} />
+        <ListRow divider title="Goals" showChevron onPress={() => router.push('/goals')} />
         <ListRow
           divider
           title="Bills and recurring"

@@ -124,3 +124,34 @@ export function readDebtForm(form: DebtFormState): { debt: DebtInput } | { error
     },
   };
 }
+
+/** The form filled in from a debt that exists, for Edit debt. */
+export function debtFormForEdit(
+  account: { name: string; type: AccountType; interestRate?: number },
+  leftCents: Cents,
+  monthlyCents: Cents,
+  nextDue: DateKey | null,
+): DebtFormState {
+  return {
+    examples: DEFAULT_DEBT_EXAMPLES,
+    name: account.name,
+    type: account.type === 'credit_card' ? 'credit_card' : 'debt',
+    balanceCents: leftCents,
+    minPaymentCents: monthlyCents,
+    rate: account.interestRate !== undefined ? String(account.interestRate) : '',
+    nextDue,
+  };
+}
+
+/**
+ * The starting balance that makes "left to pay" what the person typed, keeping every payment
+ * logged so far. null when that would need a starting balance below $0.
+ */
+export function openingForLeft(
+  openingCents: Cents,
+  currentLeftCents: Cents,
+  newLeftCents: Cents,
+): Cents | null {
+  const opening = openingCents + (newLeftCents - currentLeftCents);
+  return opening >= 0 ? opening : null;
+}

@@ -30,7 +30,14 @@ export {
   monthIncrements,
   type NewEntry,
 } from './entries';
-export { addDebtToBatch, createDebt, type NewDebt } from './debts';
+export {
+  addDebtToBatch,
+  createDebt,
+  deleteDebt,
+  updateDebt,
+  type DebtChanges,
+  type NewDebt,
+} from './debts';
 export { createCategory } from './categories';
 export { createGoal, setGoalMonthly, type NewGoal } from './goals';
 export {

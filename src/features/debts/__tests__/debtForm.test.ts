@@ -1,4 +1,11 @@
-import { DEBT_SUGGESTIONS, EMPTY_DEBT_FORM, debtFormFrom, readDebtForm } from '../debtForm';
+import {
+  DEBT_SUGGESTIONS,
+  EMPTY_DEBT_FORM,
+  debtFormForEdit,
+  debtFormFrom,
+  openingForLeft,
+  readDebtForm,
+} from '../debtForm';
 
 const filled = {
   ...EMPTY_DEBT_FORM,
@@ -50,5 +57,36 @@ describe('debt form', () => {
     expect(readDebtForm({ ...filled, nextDue: null })).toEqual({
       error: 'Pick the next due date on the calendar.',
     });
+  });
+});
+
+describe('editing a debt', () => {
+  it('fills the form from the debt', () => {
+    expect(
+      debtFormForEdit(
+        { name: 'Visa', type: 'credit_card', interestRate: 24 },
+        50000,
+        2500,
+        '2026-12-20',
+      ),
+    ).toMatchObject({
+      name: 'Visa',
+      type: 'credit_card',
+      balanceCents: 50000,
+      minPaymentCents: 2500,
+      rate: '24',
+      nextDue: '2026-12-20',
+    });
+    expect(debtFormForEdit({ name: 'Car', type: 'savings' }, 0, 0, null)).toMatchObject({
+      type: 'debt',
+      rate: '',
+      nextDue: null,
+    });
+  });
+
+  it('moves the starting balance so "left to pay" matches', () => {
+    expect(openingForLeft(100000, 70000, 80000)).toBe(110000);
+    expect(openingForLeft(100000, 70000, 0)).toBe(30000);
+    expect(openingForLeft(10000, 70000, 0)).toBeNull();
   });
 });

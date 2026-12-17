@@ -153,9 +153,11 @@ export function HomeScreen() {
         </Card>
       ) : (
         <View style={styles.section}>
-          <AppText variant="h2" accessibilityRole="header">
-            Today
-          </AppText>
+          <SectionHeader
+            title="Today"
+            seeAllLabel="See all entries"
+            onSeeAll={() => router.push('/entries')}
+          />
           {(todays ?? []).length === 0 ? (
             <Card>
               <AppText color="inkMuted">Nothing logged today yet. Tap + to add.</AppText>
@@ -174,7 +176,15 @@ export function HomeScreen() {
 }
 
 /** A section title with "See all" on the right. */
-function SectionHeader({ title, onSeeAll }: { title: string; onSeeAll: () => void }) {
+function SectionHeader({
+  title,
+  seeAllLabel,
+  onSeeAll,
+}: {
+  title: string;
+  seeAllLabel?: string;
+  onSeeAll: () => void;
+}) {
   return (
     <View style={styles.sectionHeader}>
       <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
@@ -182,7 +192,7 @@ function SectionHeader({ title, onSeeAll }: { title: string; onSeeAll: () => voi
       </AppText>
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel={`See all ${title.toLowerCase()}`}
+        accessibilityLabel={seeAllLabel ?? `See all ${title.toLowerCase()}`}
         onPress={onSeeAll}
         hitSlop={10}
       >

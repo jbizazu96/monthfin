@@ -78,7 +78,13 @@ export function DebtScreen() {
         />
       }
     >
-      <NavHeader left={{ label: 'Activity', onPress: () => router.back() }} />
+      <NavHeader
+        left={{ label: 'Back', onPress: () => router.back() }}
+        right={{
+          label: 'Edit',
+          onPress: () => router.push({ pathname: '/debts/[id]/edit', params: { id: account.id } }),
+        }}
+      />
 
       <View style={styles.header}>
         <AppText color="inkMuted">
@@ -163,10 +169,21 @@ export function DebtScreen() {
       {payments.length > 0 ? (
         <Card flush>
           {payments.map((entry, index) => (
-            <View key={entry.id} style={[styles.payment, index > 0 && styles.divider]}>
+            <Pressable
+              key={entry.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${shortDate(entry.date)} payment, ${formatMoney(entry.amountCents)}`}
+              accessibilityHint="Change or delete this payment"
+              onPress={() => router.push({ pathname: '/entry/[id]', params: { id: entry.id } })}
+              style={({ pressed }) => [
+                styles.payment,
+                index > 0 && styles.divider,
+                pressed && styles.rowPressed,
+              ]}
+            >
               <AppText style={styles.flex}>{shortDate(entry.date)} · Payment</AppText>
               <Money cents={-entry.amountCents} signed />
-            </View>
+            </Pressable>
           ))}
         </Card>
       ) : (
@@ -221,4 +238,5 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   divider: { borderTopWidth: 1, borderTopColor: colors.divider },
+  rowPressed: { backgroundColor: colors.mintWash },
 });

@@ -13,13 +13,15 @@ interface Props {
   form: DebtFormState;
   onChange: (form: DebtFormState) => void;
   today: DateKey;
+  /** The earliest due date allowed (default today; editing a late payment allows its date). */
+  earliest?: DateKey;
 }
 
 /**
  * The debt fields, the same in onboarding (mockup 5) and when adding a debt later: name, loan
  * or credit card, left to pay, monthly payment, interest and the next due date.
  */
-export function DebtFields({ form, onChange, today }: Props) {
+export function DebtFields({ form, onChange, today, earliest = today }: Props) {
   return (
     <View style={styles.fields}>
       <TextField
@@ -80,7 +82,7 @@ export function DebtFields({ form, onChange, today }: Props) {
         label="Next due date"
         placeholder="Pick a date"
         value={form.nextDue}
-        min={today}
+        min={earliest}
         max={toDateKey(addMonths(parseDateKey(today), 3))}
         hint={
           form.nextDue
