@@ -6,7 +6,7 @@ Owner: Josue (new to React Native and Expo; explain non-obvious choices briefly 
 
 Website: monthfin.com (later). App domain: monthfin.app. Bundle ID / package: `app.monthfin`.
 
-Design source: `design/` folder (MonthFin-mockups.pdf and one PNG per screen). When building a screen, open its PNG and match it.
+Design source: `design/` folder (MonthFin-mockups.pdf and one PNG per mockup page, `page-NN-<screens>.png`; each page holds 2-4 screens). When building a screen, open its page and match it.
 
 ---
 
@@ -80,6 +80,8 @@ If the template put routes in `src/app/`, keep that location and adapt the paths
 
 Tone: warm, calm, encouraging. Over budget is **amber, never red**: a nudge, not a scolding. Wins get a small celebration.
 
+Exception (Josue's choice): money that goes **below zero** uses `overRed` with a "-": the shortfall on the onboarding Ready page, and negative "money left" on Home. Category over-budget and late bills stay amber.
+
 ```ts
 // src/theme/tokens.ts
 export const colors = {
@@ -99,7 +101,9 @@ export const colors = {
   track: '#ECE8DF',       // empty progress tracks, segmented control bg
   mintWash: '#E4EFE9',    // savings, selected states, info boxes
   onGreenMuted: '#CFE3DA',
+  overRed: '#FF8A80',     // below-zero money, ONLY on evergreen backgrounds (too light for linen/white)
 };
+// Also: categoryColors (8 bg/fg pairs, each 4.5:1) for category icons; see src/theme/tokens.ts.
 export const radius = { sm: 10, md: 14, lg: 16, xl: 20, xxl: 24, button: 18, pill: 999 };
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24 }; // screen side padding 20-24
 export const type = {
@@ -177,7 +181,7 @@ service cloud.firestore {
 }
 ```
 
-Joining a household (adding a uid to `memberIds` with an invite code) must not be possible for non-members under these rules. Implement join with a callable Cloud Function later (needs the Blaze plan), or for the MVP let the owner's phone accept the join request. Ask Josue before choosing.
+Joining a household (adding a uid to `memberIds` with an invite code) must not be possible for non-members under these rules. **Decided:** implement join with a callable Cloud Function (needs the Blaze plan) that checks the invite code and adds the member server-side.
 
 ---
 
