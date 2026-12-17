@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, CategoryIcon, Money } from '@/components';
 import { entryLabels, signedAmount } from '@/features/home/logic';
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import { parseDateKey } from '@/lib/money';
 import { colors, space } from '@/theme';
 import type { Account, Category, Entry } from '@/types';
@@ -45,6 +46,7 @@ export function EntryRow({ entry, names, divider, showDate, readOnly }: Props) {
   const category = entry.categoryId ? names.categories[entry.categoryId] : undefined;
   const account = entry.accountId ? names.accounts[entry.accountId] : undefined;
   const amount = signedAmount(entry);
+  const large = useLargeText();
   const line = showDate ? `${format(parseDateKey(entry.date), 'MMM d')} · ${subtitle}` : subtitle;
   const content = (
     <>
@@ -55,10 +57,10 @@ export function EntryRow({ entry, names, divider, showDate, readOnly }: Props) {
         accountType={account?.type}
       />
       <View style={styles.text}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
+        <AppText variant="bodyStrong" numberOfLines={large ? undefined : 1}>
           {title}
         </AppText>
-        <AppText variant="caption" color="inkMuted" numberOfLines={1}>
+        <AppText variant="caption" color="inkMuted" numberOfLines={large ? undefined : 1}>
           {line}
         </AppText>
       </View>

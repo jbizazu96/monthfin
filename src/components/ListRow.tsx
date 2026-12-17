@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import { colors, sizes, space } from '@/theme';
 
 import { AppText } from './AppText';
@@ -33,6 +34,9 @@ export function ListRow({
   divider,
   accessibilityLabel,
 }: ListRowProps) {
+  // With large text, the value goes under the title instead of squeezing it.
+  const large = useLargeText();
+  const side = right ?? (value ? <AppText color="inkMuted">{value}</AppText> : null);
   const content = (
     <>
       {left}
@@ -43,8 +47,9 @@ export function ListRow({
             {subtitle}
           </AppText>
         ) : null}
+        {large ? side : null}
       </View>
-      {right ?? (value ? <AppText color="inkMuted">{value}</AppText> : null)}
+      {large ? null : side}
       {showChevron ? (
         <ChevronRight
           size={sizes.iconSmall}

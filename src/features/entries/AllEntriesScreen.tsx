@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Card, IconButton, NavHeader, Screen } from '@/components';
+import { AppText, Card, IconButton, Loading, NavHeader, Screen } from '@/components';
 import { useAccounts, useCategories, useEntriesInMonth } from '@/lib/firebase';
 import { addMonthsToKey, formatMonth, parseDateKey, toMonthKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
@@ -58,6 +58,7 @@ export function AllEntriesScreen() {
         />
       </View>
 
+      {entries === undefined ? <Loading /> : null}
       {entries && days.length === 0 ? (
         <Card>
           <AppText color="inkMuted">Nothing logged in {formatMonth(month, 'MMMM')}.</AppText>

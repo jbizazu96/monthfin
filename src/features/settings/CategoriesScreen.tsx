@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   IconButton,
+  LoadingScreen,
   MoneyInput,
   NavHeader,
   Screen,
@@ -41,7 +42,8 @@ export function CategoriesScreen() {
   const categories = useAllCategories(hid);
   const budgets = useBudgets(hid);
   const month = useToday().slice(0, 7);
-  if (!session || !categories || !budgets) return null;
+  if (!session) return null;
+  if (!categories || !budgets) return <LoadingScreen />;
   return <CategoriesForm hid={hid} month={month} categories={categories} budgets={budgets} />;
 }
 

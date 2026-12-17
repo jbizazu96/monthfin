@@ -2,7 +2,16 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, Money, NavHeader, ProgressBar, Screen } from '@/components';
+import {
+  AppText,
+  Button,
+  Card,
+  LoadingScreen,
+  Money,
+  NavHeader,
+  ProgressBar,
+  Screen,
+} from '@/components';
 import { EntryRow, entryNames } from '@/features/entries/EntryRow';
 import {
   useAccounts,
@@ -24,7 +33,7 @@ const FIRST_ENTRIES = 5;
 
 /**
  * Mockup 26: Category detail, opened from Activity: spent vs plan for one month, a gentle note
- * when over (amber, never red), and the category's entries. The numbers here are read only
+ * when over (in red, like everywhere), and the category's entries. The numbers here are read only
  * (plans change in the monthly check-in), but tapping an entry opens Edit entry (mockup 27).
  */
 export function CategoryScreen() {
@@ -43,6 +52,7 @@ export function CategoryScreen() {
   const [showAll, setShowAll] = useState(false);
 
   if (!session) return null;
+  if (!categories || !months || !budgets) return <LoadingScreen />;
   const category = categories?.find((c) => c.id === categoryId);
   const plan = planForMonth(budgets ?? [], month);
   const spent = months?.[month]?.byCategory[categoryId] ?? 0;

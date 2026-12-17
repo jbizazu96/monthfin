@@ -10,6 +10,7 @@ import {
   Chip,
   DateField,
   ListRow,
+  LoadingScreen,
   MoneyInput,
   NavHeader,
   Screen,
@@ -73,7 +74,8 @@ export function BillFormScreen() {
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const recurring = useRecurring(hid);
-  if (!session || (id && !recurring)) return null;
+  if (!session) return null;
+  if (id && !recurring) return <LoadingScreen />;
   const existing = id ? recurring?.find((r) => r.id === id) : undefined;
   if (id && !existing) {
     return (
@@ -312,7 +314,7 @@ function BillForm({
             </AppText>
             <MoneyInput
               size="field"
-              placeholder="e.g. $148.00"
+              placeholder="$148.00"
               cents={amount}
               onChange={(cents) => {
                 setAmount(cents);

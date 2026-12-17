@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet } from 'react-native';
 
-import { AppText, Button, NavHeader, Screen } from '@/components';
+import { AppText, Button, LoadingScreen, NavHeader, Screen } from '@/components';
 import {
   deleteDebt,
   reportWriteError,
@@ -38,7 +38,8 @@ export function EditDebtScreen() {
   const recurring = useRecurring(hid);
   const goals = useGoals(hid);
 
-  if (!session || !accounts || !entries || !recurring || !goals) return null;
+  if (!session) return null;
+  if (!accounts || !entries || !recurring || !goals) return <LoadingScreen />;
   const account = accounts.find((a) => a.id === id);
   if (!account) return null;
   return (

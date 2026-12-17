@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Card, CheckRow, Chip, NavHeader, Screen } from '@/components';
+import { AppText, Card, CheckRow, Chip, LoadingScreen, NavHeader, Screen } from '@/components';
 import {
   reportWriteError,
   resetAlertRecord,
@@ -44,7 +44,8 @@ export function RemindersSettingsScreen() {
   const today = useToday();
   const [blocked, setBlocked] = useState(false);
 
-  if (!session || saved === undefined) return null;
+  if (!session) return null;
+  if (saved === undefined) return <LoadingScreen />;
   const settings = saved ?? DEFAULT_REMINDERS;
 
   function save(next: ReminderSettings) {

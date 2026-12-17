@@ -2,6 +2,7 @@ import { CalendarCheck, CreditCard, Flame, PiggyBank, Star, Trophy } from 'lucid
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components';
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import { colors, radius, sizes, space } from '@/theme';
 
 import type { Win, WinIcon } from './logic';
@@ -27,9 +28,10 @@ const BACKGROUNDS: Record<WinIcon, string> = {
 /** A badge: icon in a soft square, title under it. Locked ones are greyed out. */
 export function WinTile({ win, locked }: { win: Win; locked?: boolean }) {
   const Icon = ICONS[win.icon];
+  const large = useLargeText();
   return (
     <View
-      style={styles.tile}
+      style={[styles.tile, large && styles.tileLarge]}
       accessible
       accessibilityLabel={`${win.title}${locked ? ', not won yet' : ''}. ${win.body}`}
     >
@@ -48,7 +50,12 @@ export function WinTile({ win, locked }: { win: Win; locked?: boolean }) {
           strokeWidth={sizes.iconStroke}
         />
       </View>
-      <AppText variant="small" align="center" color={locked ? 'inkMuted' : 'ink'} numberOfLines={2}>
+      <AppText
+        variant="small"
+        align="center"
+        color={locked ? 'inkMuted' : 'ink'}
+        numberOfLines={large ? undefined : 2}
+      >
         {win.title}
       </AppText>
     </View>
@@ -57,6 +64,7 @@ export function WinTile({ win, locked }: { win: Win; locked?: boolean }) {
 
 const styles = StyleSheet.create({
   tile: { width: 76, alignItems: 'center', gap: space.xs },
+  tileLarge: { width: 128 },
   icon: {
     width: 48,
     height: 48,

@@ -3,6 +3,7 @@ import { ChevronRight } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, CategoryIcon, Money } from '@/components';
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import { formatMoney, formatMonth } from '@/lib/money';
 import { colors, sizes, space } from '@/theme';
 
@@ -10,6 +11,7 @@ import type { DebtRow } from './logic';
 
 /** One debt: what's left and when it'll be paid off. Opens Debt detail. */
 export function DebtLine({ row, divider }: { row: DebtRow; divider: boolean }) {
+  const large = useLargeText();
   const { account, leftCents, debtFreeMonth } = row;
   return (
     <Pressable
@@ -25,7 +27,7 @@ export function DebtLine({ row, divider }: { row: DebtRow; divider: boolean }) {
     >
       <CategoryIcon type="debt_payment" name={account.name} accountType={account.type} />
       <View style={styles.flex}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
+        <AppText variant="bodyStrong" numberOfLines={large ? undefined : 1}>
           {account.name}
         </AppText>
         <AppText variant="caption" color="inkMuted">
@@ -35,8 +37,9 @@ export function DebtLine({ row, divider }: { row: DebtRow; divider: boolean }) {
               ? `Debt-free ${formatMonth(debtFreeMonth, 'MMM yyyy')}`
               : 'No payoff date yet'}
         </AppText>
+        {large ? <Money cents={leftCents} whole /> : null}
       </View>
-      <Money cents={leftCents} whole />
+      {large ? null : <Money cents={leftCents} whole />}
       <ChevronRight size={sizes.icon} color={colors.inkMuted} strokeWidth={sizes.iconStroke} />
     </Pressable>
   );

@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Check, RefreshCw } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, Money, ProgressBar, Screen } from '@/components';
+import { AppText, Button, Card, LoadingScreen, Money, ProgressBar, Screen } from '@/components';
 import { useAccounts, useBalanceEntries } from '@/lib/firebase';
 import { formatMoney, isValidDateKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
@@ -24,7 +24,8 @@ export function PaymentSavedScreen() {
 
   const amount = Math.max(0, Math.round(Number(params.amount) || 0));
   const account = accounts?.find((a) => a.id === params.id);
-  if (!session || !accounts || !entries || !account) return null;
+  if (!session) return null;
+  if (!accounts || !entries || !account) return <LoadingScreen tone="green" />;
 
   const result = paymentResult(account, accounts, entries, amount);
   const percent = Math.round(result.share * 100);

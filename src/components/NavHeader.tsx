@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import { sizes } from '@/theme';
 
 import { AppText } from './AppText';
@@ -18,34 +19,45 @@ export interface NavHeaderProps {
 
 /** Top row used across flows: green text action on the left ("Back"), title, action on the right. */
 export function NavHeader({ title, left, right }: NavHeaderProps) {
+  // With large text the title gets its own line under the buttons, so it is never cut off.
+  const large = useLargeText();
+  const heading = title ? (
+    <AppText
+      variant="bodyStrong"
+      align="center"
+      accessibilityRole="header"
+      style={large ? undefined : styles.title}
+      numberOfLines={large ? undefined : 1}
+    >
+      {title}
+    </AppText>
+  ) : null;
   return (
-    <View style={styles.row}>
-      <View style={styles.side}>
-        {left ? (
-          <Button variant="text" label={left.label} onPress={left.onPress} style={styles.action} />
-        ) : null}
+    <View>
+      <View style={styles.row}>
+        <View style={styles.side}>
+          {left ? (
+            <Button
+              variant="text"
+              label={left.label}
+              onPress={left.onPress}
+              style={styles.action}
+            />
+          ) : null}
+        </View>
+        {large ? null : heading}
+        <View style={[styles.side, styles.right]}>
+          {right ? (
+            <Button
+              variant="text"
+              label={right.label}
+              onPress={right.onPress}
+              style={styles.action}
+            />
+          ) : null}
+        </View>
       </View>
-      {title ? (
-        <AppText
-          variant="bodyStrong"
-          align="center"
-          accessibilityRole="header"
-          style={styles.title}
-          numberOfLines={1}
-        >
-          {title}
-        </AppText>
-      ) : null}
-      <View style={[styles.side, styles.right]}>
-        {right ? (
-          <Button
-            variant="text"
-            label={right.label}
-            onPress={right.onPress}
-            style={styles.action}
-          />
-        ) : null}
-      </View>
+      {large ? heading : null}
     </View>
   );
 }

@@ -131,7 +131,12 @@ export function ProfileScreen() {
         <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
           Wins
         </AppText>
-        <Pressable accessibilityRole="link" onPress={() => router.push('/wins')} hitSlop={10}>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="See all wins"
+          onPress={() => router.push('/wins')}
+          hitSlop={10}
+        >
           <AppText variant="label" color="evergreen">
             See all
           </AppText>
@@ -252,6 +257,11 @@ const styles = StyleSheet.create({
   initial: { fontFamily: fonts.displaySemiBold, fontSize: 22 },
   flex: { flex: 1 },
   winsHeader: { flexDirection: 'row', alignItems: 'center' },
-  winsRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  winsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-around',
+    rowGap: space.md,
+  },
   name: { fontSize: 24 },
 });

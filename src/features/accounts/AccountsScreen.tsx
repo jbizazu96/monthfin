@@ -2,9 +2,10 @@ import { router } from 'expo-router';
 import { ChevronRight, PiggyBank } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, Money, NavHeader, Screen } from '@/components';
+import { AppText, Button, Card, LoadingScreen, Money, NavHeader, Screen } from '@/components';
 import { DebtLine } from '@/features/debts/DebtLine';
 import { debtRows } from '@/features/debts/logic';
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import { useAccounts, useBalanceEntries, useGoals, useRecurring } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
 import { formatMoney } from '@/lib/money';
@@ -26,7 +27,8 @@ export function AccountsScreen() {
   const recurring = useRecurring(hid);
   const goals = useGoals(hid);
   const month = useToday().slice(0, 7);
-  if (!session || !accounts || !entries || !recurring || !goals) return null;
+  if (!session) return null;
+  if (!accounts || !entries || !recurring || !goals) return <LoadingScreen />;
 
   const debts = debtRows(accounts, entries, recurring, month);
   const savings = savingsRows(accounts, entries, goals);
@@ -87,6 +89,7 @@ export function AccountsScreen() {
 
 function SavingsLine({ row, divider }: { row: SavingsRow; divider: boolean }) {
   const { account, balanceCents, goal } = row;
+  const large = useLargeText();
   return (
     <Pressable
       accessibilityRole="button"
@@ -99,14 +102,15 @@ function SavingsLine({ row, divider }: { row: SavingsRow; divider: boolean }) {
         <PiggyBank size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
       </View>
       <View style={styles.flex}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
+        <AppText variant="bodyStrong" numberOfLines={large ? undefined : 1}>
           {account.name}
         </AppText>
         <AppText variant="caption" color="inkMuted">
           {goal ? `Goal: ${formatMoney(goal.targetCents, { whole: true })}` : 'Savings account'}
         </AppText>
+        {large ? <Money cents={balanceCents} whole /> : null}
       </View>
-      <Money cents={balanceCents} whole />
+      {large ? null : <Money cents={balanceCents} whole />}
       <ChevronRight size={sizes.icon} color={colors.inkMuted} strokeWidth={sizes.iconStroke} />
     </Pressable>
   );

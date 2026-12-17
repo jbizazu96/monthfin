@@ -1,7 +1,7 @@
 import { Flame } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Card, NavHeader, Screen } from '@/components';
+import { AppText, Card, LoadingScreen, NavHeader, Screen } from '@/components';
 import { useToday } from '@/lib/hooks/useToday';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
@@ -19,7 +19,8 @@ export function WinsScreen() {
   const session = useHousehold();
   const today = useToday();
   const wins = useWins(session?.household.id ?? '', session?.user.uid ?? '');
-  if (!session || !wins) return null;
+  if (!session) return null;
+  if (!wins) return <LoadingScreen />;
   const { streak, liveDays } = wins;
   const doneToday = loggedToday(streak, today);
 

@@ -3,10 +3,20 @@ import { ChartNoAxesColumn, ChevronLeft, ChevronRight, TrendingDown } from 'luci
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Card, EmptyState, IconButton, Money, ProgressBar, Screen } from '@/components';
+import {
+  AppText,
+  Card,
+  EmptyState,
+  IconButton,
+  LoadingScreen,
+  Money,
+  ProgressBar,
+  Screen,
+} from '@/components';
 import { BalanceChart } from '@/features/debts/BalanceChart';
 import { DebtLine } from '@/features/debts/DebtLine';
 import { debtRows } from '@/features/debts/logic';
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import {
   useAccounts,
   useBalanceEntries,
@@ -53,8 +63,10 @@ export function ActivityScreen() {
   const accounts = useAccounts(hid);
   const balanceEntries = useBalanceEntries(hid);
   const recurring = useRecurring(hid);
+  const large = useLargeText();
 
   if (!session) return null;
+  if (!months || !categories || !budgets) return <LoadingScreen />;
   const summaries = months ?? {};
   const chartMonths = monthsEndingAt(month);
   const bars = chartBars(chartMonths, summaries);
@@ -124,7 +136,7 @@ export function ActivityScreen() {
         <>
           <Card style={styles.chartCard}>
             <View style={styles.chartHeader}>
-              <AppText variant="h2" style={styles.flex}>
+              <AppText variant="h2" style={large ? styles.fullWidth : styles.flex}>
                 Income vs spending
               </AppText>
               <Legend color={colors.evergreen} label="Income" />
@@ -270,7 +282,8 @@ const styles = StyleSheet.create({
   monthRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   monthTitle: { flex: 1, textAlign: 'center' },
   chartCard: { gap: space.md },
-  chartHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  chartHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md },
+  fullWidth: { flexBasis: '100%' },
   legend: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   swatch: { width: 10, height: 10, borderRadius: 3 },
   section: { gap: space.sm },

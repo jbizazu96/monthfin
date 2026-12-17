@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import { colors, radius, sizes, space } from '@/theme';
 
 import { AppText } from './AppText';
@@ -18,8 +19,14 @@ export function SegmentedControl<T extends string>({
   onChange,
   accessibilityLabel,
 }: SegmentedControlProps<T>) {
+  // With large text the choices wrap two to a line instead of being cut short.
+  const large = useLargeText();
   return (
-    <View accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} style={styles.track}>
+    <View
+      accessibilityRole="tablist"
+      accessibilityLabel={accessibilityLabel}
+      style={[styles.track, large && styles.wrap]}
+    >
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -29,9 +36,13 @@ export function SegmentedControl<T extends string>({
             accessibilityLabel={option.label}
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
-            style={[styles.segment, selected && styles.selected]}
+            style={[styles.segment, large && styles.half, selected && styles.selected]}
           >
-            <AppText variant="label" color={selected ? 'ink' : 'inkMuted'} numberOfLines={1}>
+            <AppText
+              variant="label"
+              color={selected ? 'ink' : 'inkMuted'}
+              numberOfLines={large ? undefined : 1}
+            >
               {option.label}
             </AppText>
           </Pressable>
@@ -48,6 +59,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     padding: space.xs,
   },
+  wrap: { flexWrap: 'wrap' },
+  half: { flexBasis: '45%' },
   segment: {
     flex: 1,
     minHeight: sizes.touchTarget - 4,

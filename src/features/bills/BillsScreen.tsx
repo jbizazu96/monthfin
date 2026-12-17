@@ -3,8 +3,9 @@ import { router } from 'expo-router';
 import { Check, ReceiptText, RefreshCw } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Card, EmptyState, Money, NavHeader, Screen } from '@/components';
+import { AppText, Card, EmptyState, Loading, Money, NavHeader, Screen } from '@/components';
 import { dateBadge } from '@/features/home/logic';
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import { markBillPaid, reportWriteError, useEntriesInMonth, useRecurring } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
 import { addMonthsToKey, formatMonth, monthOfDateKey, parseDateKey } from '@/lib/money';
@@ -70,6 +71,7 @@ export function BillsScreen() {
         </Card>
       </View>
 
+      {recurring === undefined ? <Loading /> : null}
       {recurring && lines.length === 0 && later.length === 0 ? (
         <Card>
           <EmptyState
@@ -160,6 +162,32 @@ function BillLineRow({
       ? styles.badgeDue
       : styles.badgeLater;
   const badgeColor = paid ? 'evergreen' : late || line.canPay ? 'amberInk' : 'inkMuted';
+  // With large text the status goes under the name instead of squeezing it.
+  const large = useLargeText();
+  const status = paid ? (
+    <View style={styles.status}>
+      <Check size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+      <AppText variant="label" color="evergreen">
+        Paid
+      </AppText>
+    </View>
+  ) : line.canPay ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Mark ${line.item.name} paid`}
+      onPress={onPaid}
+      hitSlop={6}
+      style={({ pressed }) => [styles.paidButton, pressed && styles.pressed]}
+    >
+      <AppText variant="label" color="evergreen">
+        Paid
+      </AppText>
+    </Pressable>
+  ) : (
+    <AppText variant="caption" color={late ? 'amberInk' : 'inkMuted'}>
+      {late ? 'Late' : 'Upcoming'}
+    </AppText>
+  );
   return (
     <Pressable
       accessibilityRole="button"
@@ -168,45 +196,23 @@ function BillLineRow({
       style={({ pressed }) => [styles.row, divider && styles.divider, pressed && styles.pressed]}
     >
       <View style={[styles.badge, badgeStyle]} importantForAccessibility="no-hide-descendants">
-        <AppText variant="small" color={badgeColor}>
+        <AppText variant="small" color={badgeColor} maxFontSizeMultiplier={1.3}>
           {badge.month}
         </AppText>
-        <AppText variant="bodyStrong" color={badgeColor}>
+        <AppText variant="bodyStrong" color={badgeColor} maxFontSizeMultiplier={1.3}>
           {badge.day.padStart(2, '0')}
         </AppText>
       </View>
       <View style={styles.flex}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
+        <AppText variant="bodyStrong" numberOfLines={large ? undefined : 1}>
           {line.item.name}
         </AppText>
-        <AppText variant="caption" color="inkMuted" numberOfLines={1}>
+        <AppText variant="caption" color="inkMuted" numberOfLines={large ? undefined : 1}>
           {billSubtitle(line.item, line.amountCents)}
         </AppText>
+        {large ? status : null}
       </View>
-      {paid ? (
-        <View style={styles.status}>
-          <Check size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-          <AppText variant="label" color="evergreen">
-            Paid
-          </AppText>
-        </View>
-      ) : line.canPay ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Mark ${line.item.name} paid`}
-          onPress={onPaid}
-          hitSlop={6}
-          style={({ pressed }) => [styles.paidButton, pressed && styles.pressed]}
-        >
-          <AppText variant="label" color="evergreen">
-            Paid
-          </AppText>
-        </Pressable>
-      ) : (
-        <AppText variant="caption" color={late ? 'amberInk' : 'inkMuted'}>
-          {late ? 'Late' : 'Upcoming'}
-        </AppText>
-      )}
+      {large ? null : status}
     </Pressable>
   );
 }
@@ -225,8 +231,9 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: 1, borderTopColor: colors.divider },
   pressed: { backgroundColor: colors.mintWash },
   badge: {
-    width: 48,
-    height: 48,
+    minWidth: 48,
+    minHeight: 48,
+    padding: space.xs,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',

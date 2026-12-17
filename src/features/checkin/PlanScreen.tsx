@@ -3,7 +3,7 @@ import { Lightbulb } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, MoneyInput, NavHeader, Screen } from '@/components';
+import { AppText, Button, Card, LoadingScreen, MoneyInput, NavHeader, Screen } from '@/components';
 import {
   reportWriteError,
   saveCheckin,
@@ -63,7 +63,8 @@ export function PlanScreen() {
   const accounts = useAccounts(hid);
   const balanceEntries = useBalanceEntries(hid);
 
-  if (!session || !budgets || !categories || !months || !recurring || !checkins) return null;
+  if (!session) return null;
+  if (!budgets || !categories || !months || !recurring || !checkins) return <LoadingScreen />;
   const plannedMonth = addMonthsToKey(month, 1);
   return (
     <PlanForm
