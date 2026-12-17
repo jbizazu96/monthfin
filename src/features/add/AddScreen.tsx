@@ -15,7 +15,7 @@ import {
   TextField,
 } from '@/components';
 import {
-  createDebtPayment,
+  createPayment,
   createEntry,
   createEntryForNewGoalSavings,
   reportWriteError,
@@ -32,6 +32,7 @@ import { useHousehold } from '@/lib/session';
 import { colors, radius, space } from '@/theme';
 import type { DateKey, EntryType } from '@/types';
 
+import { billForPayment } from '@/features/bills/logic';
 import { paymentCoversBill, repeatFrom, repeatingPayment, shortDate } from '@/features/debts/logic';
 
 import {
@@ -102,6 +103,8 @@ export function AddScreen() {
     params.account ? { [startKind]: params.account } : {},
   );
   const [repeat, setRepeat] = useState(false);
+  // An expense in a bill's category, near its due date, pays that bill (unless unchecked).
+  const [paysBill, setPaysBill] = useState(true);
   const [showAll, setShowAll] = useState(false);
   const [date, setDate] = useState<DateKey | null>(null);
   const [pickingDate, setPickingDate] = useState(false);
@@ -153,6 +156,10 @@ export function AddScreen() {
   const existingRepeat = debtAccount ? repeatingPayment(recurring, debtAccount.id) : undefined;
   const covers =
     existingRepeat && paymentCoversBill(existingRepeat, day) ? existingRepeat : undefined;
+  const bill =
+    kind === 'expense' && selectedId
+      ? billForPayment(recurring, 'expense', selectedId, day)
+      : undefined;
 
   /** What is missing before this can be saved, or null when it is ready. */
   function problem(): string | null {
@@ -180,7 +187,7 @@ export function AddScreen() {
     if (goal) {
       createEntryForNewGoalSavings(hid, goal, base).catch(reportWriteError('createEntry'));
     } else if (debtAccount) {
-      createDebtPayment(
+      createPayment(
         hid,
         { ...base, accountId: debtAccount.id },
         {
@@ -190,7 +197,11 @@ export function AddScreen() {
               ? { name: debtAccount.name, remind: reminders?.bills ?? true, ...repeatFrom(day) }
               : undefined,
         },
-      ).catch(reportWriteError('createDebtPayment'));
+      ).catch(reportWriteError('createPayment'));
+    } else if (bill && paysBill) {
+      createPayment(hid, { ...base, categoryId: selectedId }, { covers: bill }).catch(
+        reportWriteError('createPayment'),
+      );
     } else {
       createEntry(hid, {
         ...base,
@@ -207,6 +218,7 @@ export function AddScreen() {
     setNote(null);
     setDirection(null);
     setRepeat(false);
+    setPaysBill(true);
     setError(null);
   }
 
@@ -444,6 +456,17 @@ export function AddScreen() {
               />
             </View>
           )
+        ) : null}
+        {bill ? (
+          <View style={styles.repeat}>
+            <CheckRow
+              title={`This pays the ${bill.name} bill`}
+              subtitle={`Due ${shortDate(bill.nextDate)}. Bills then shows it as paid.`}
+              checked={paysBill}
+              onToggle={() => setPaysBill(!paysBill)}
+              checkboxSide="right"
+            />
+          </View>
         ) : null}
         {note !== null ? (
           <TextField

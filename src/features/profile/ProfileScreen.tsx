@@ -6,7 +6,7 @@ import { signOutUser } from '@/lib/firebase';
 import { useHousehold } from '@/lib/session';
 import { colors, fonts, radius, space } from '@/theme';
 
-/** Mockup 14: Profile. Settings rows come in Milestone 12; sign out works now. */
+/** Mockup 14: Profile. Goals and bills open from here; more settings come in Milestone 12. */
 export function ProfileScreen() {
   const session = useHousehold();
   if (!session) return null;
@@ -39,6 +39,16 @@ export function ProfileScreen() {
       <Card flush>
         <ListRow title="Household members" value={memberNames.join(', ')} />
         <ListRow divider title="Signed in as" value={profile.email} />
+      </Card>
+
+      <Card flush>
+        <ListRow title="Goals" showChevron onPress={() => router.push('/goals')} />
+        <ListRow
+          divider
+          title="Bills and recurring"
+          showChevron
+          onPress={() => router.push('/bills')}
+        />
       </Card>
 
       {__DEV__ ? (

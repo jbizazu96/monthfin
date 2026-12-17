@@ -1,7 +1,14 @@
-import { collection, doc, updateDoc, writeBatch } from '@react-native-firebase/firestore';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} from '@react-native-firebase/firestore';
 
 import { nextPayday } from '@/lib/money';
-import type { Cents, DateKey, RecurringItem } from '@/types';
+import type { Cents, DateKey, EntryTemplate, Frequency, RecurringItem } from '@/types';
 
 import { db } from './app';
 import { addEntryToBatch, type NewEntry } from './entries';
@@ -38,6 +45,7 @@ export function recordPayday(
     categoryId: item.template.categoryId,
     memberId: actual.memberId,
     note: item.name,
+    recurringId: item.id,
   });
   batch.update(refs.recurringItem(hid, item.id).withConverter(null), { nextDate: advanced(item) });
   return batch.commit();
@@ -68,29 +76,30 @@ export function markBillPaid(
     accountId: item.template.accountId,
     memberId: paid.memberId,
     note: item.name,
+    recurringId: item.id,
   });
   batch.update(refs.recurringItem(hid, item.id).withConverter(null), { nextDate: advanced(item) });
   return batch.commit();
 }
 
-export interface DebtPaymentOptions {
+export interface PaymentOptions {
   /** A repeating payment this one takes the place of: it moves on to its next due date. */
   covers?: RecurringItem;
-  /** "Repeat every month": set up a monthly repeating payment for this debt. */
+  /** Debts: "Repeat every month" sets up a monthly repeating payment for the debt. */
   repeat?: { name: string; dueDay: number; nextDate: DateKey; remind: boolean };
 }
 
 /**
- * Log a debt payment (Quick add or Debt detail), with its month totals, plus the repeating
- * payment changes it brings, all in one batch. Not awaited by screens.
+ * Log a payment from Quick add (a debt payment, or an expense that pays a bill), with its month
+ * totals and the repeating item changes it brings, all in one batch. Not awaited by screens.
  */
-export function createDebtPayment(
+export function createPayment(
   hid: string,
   entry: NewEntry,
-  options: DebtPaymentOptions,
+  options: PaymentOptions,
 ): Promise<void> {
   const batch = writeBatch(db);
-  addEntryToBatch(batch, hid, entry);
+  addEntryToBatch(batch, hid, { ...entry, recurringId: options.covers?.id });
   if (options.covers) {
     batch.update(refs.recurringItem(hid, options.covers.id).withConverter(null), {
       nextDate: advanced(options.covers),
@@ -113,4 +122,50 @@ export function createDebtPayment(
     });
   }
   return batch.commit();
+}
+
+/** A bill, income or repeating debt payment as the Bills form saves it. */
+export interface RecurringInput {
+  name: string;
+  template: EntryTemplate;
+  frequency: Frequency;
+  dueDay?: number;
+  nextDate: DateKey;
+  remind: boolean;
+  estimate?: boolean;
+}
+
+function recurringData(input: RecurringInput): Record<string, unknown> {
+  const template: Record<string, unknown> = {
+    type: input.template.type,
+    amountCents: input.template.amountCents,
+    memberId: input.template.memberId,
+  };
+  if (input.template.categoryId) template.categoryId = input.template.categoryId;
+  if (input.template.accountId) template.accountId = input.template.accountId;
+  const data: Record<string, unknown> = {
+    name: input.name.trim().slice(0, 60),
+    template,
+    frequency: input.frequency,
+    nextDate: input.nextDate,
+    remind: input.remind,
+  };
+  if (input.dueDay) data.dueDay = input.dueDay;
+  if (input.estimate !== undefined) data.estimate = input.estimate;
+  return data;
+}
+
+/** Add a bill or repeating item (mockup 25). Not awaited by screens. */
+export function createRecurring(hid: string, input: RecurringInput): Promise<void> {
+  return setDoc(doc(collection(db, paths.sub(hid, 'recurring'))), recurringData(input));
+}
+
+/** Change a bill or repeating item. Replaces it, so cleared fields go away. */
+export function updateRecurring(hid: string, id: string, input: RecurringInput): Promise<void> {
+  return setDoc(refs.recurringItem(hid, id).withConverter(null), recurringData(input));
+}
+
+/** Stop a bill or repeating item. Entries already logged for it stay. */
+export function deleteRecurring(hid: string, id: string): Promise<void> {
+  return deleteDoc(refs.recurringItem(hid, id).withConverter(null));
 }

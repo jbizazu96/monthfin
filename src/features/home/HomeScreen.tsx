@@ -117,9 +117,7 @@ export function HomeScreen() {
 
       {bills.length > 0 ? (
         <View style={styles.section}>
-          <AppText variant="h2" accessibilityRole="header">
-            Bills coming up
-          </AppText>
+          <SectionHeader title="Bills coming up" onSeeAll={() => router.push('/bills')} />
           {bills.map((bill) => (
             <BillRow key={bill.id} bill={bill} today={today} onPaid={() => markPaid(bill)} />
           ))}
@@ -128,9 +126,7 @@ export function HomeScreen() {
 
       {(goals ?? []).length > 0 ? (
         <View style={styles.section}>
-          <AppText variant="h2" accessibilityRole="header">
-            Goals
-          </AppText>
+          <SectionHeader title="Goals" onSeeAll={() => router.push('/goals')} />
           {(goals ?? []).map((goal) => (
             <GoalCard
               key={goal.id}
@@ -175,28 +171,65 @@ export function HomeScreen() {
   );
 }
 
+/** A section title with "See all" on the right. */
+function SectionHeader({ title, onSeeAll }: { title: string; onSeeAll: () => void }) {
+  return (
+    <View style={styles.sectionHeader}>
+      <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
+        {title}
+      </AppText>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`See all ${title.toLowerCase()}`}
+        onPress={onSeeAll}
+        hitSlop={10}
+      >
+        <AppText variant="label" color="evergreen">
+          See all
+        </AppText>
+      </Pressable>
+    </View>
+  );
+}
+
 function GoalCard({ goal, progress }: { goal: Goal; progress: GoalProgress }) {
   const verb = goal.type === 'pay_off' ? 'paid' : 'saved';
   const label = `${goal.name}: ${formatMoney(progress.doneCents, { whole: true })} ${verb} of ${formatMoney(progress.targetCents, { whole: true })}`;
+  function open() {
+    // A savings goal opens "Add to a goal"; a pay-off goal opens its debt.
+    if (goal.type === 'save') {
+      router.push({ pathname: '/goals/[id]/deposit', params: { id: goal.id } });
+    } else if (goal.accountId) {
+      router.push({ pathname: '/debts/[id]', params: { id: goal.accountId } });
+    }
+  }
   return (
-    <Card tone="mint" style={styles.goal}>
-      <View style={styles.goalTop} accessible accessibilityLabel={label}>
-        <AppText variant="bodyStrong" style={styles.flex} numberOfLines={1}>
-          {goal.name}
-        </AppText>
-        <AppText variant="label">
-          {formatMoney(progress.doneCents, { whole: true })}
-          <AppText variant="caption" color="inkMuted">
-            {' '}
-            of {formatMoney(progress.targetCents, { whole: true })}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={goal.type === 'save' ? 'Put money toward this goal' : 'Shows this debt'}
+      onPress={open}
+      style={({ pressed }) => pressed && styles.goalPressed}
+    >
+      <Card tone="mint" style={styles.goal}>
+        <View style={styles.goalTop}>
+          <AppText variant="bodyStrong" style={styles.flex} numberOfLines={1}>
+            {goal.name}
           </AppText>
+          <AppText variant="label">
+            {formatMoney(progress.doneCents, { whole: true })}
+            <AppText variant="caption" color="inkMuted">
+              {' '}
+              of {formatMoney(progress.targetCents, { whole: true })}
+            </AppText>
+          </AppText>
+        </View>
+        <ProgressBar value={progress.share} tone="evergreen" />
+        <AppText variant="caption" color="inkMuted">
+          {progress.share >= 1 ? 'Goal reached!' : `By ${formatMonth(goal.targetDate, 'MMM yyyy')}`}
         </AppText>
-      </View>
-      <ProgressBar value={progress.share} tone="evergreen" />
-      <AppText variant="caption" color="inkMuted">
-        {progress.share >= 1 ? 'Goal reached!' : `By ${formatMonth(goal.targetDate, 'MMM yyyy')}`}
-      </AppText>
-    </Card>
+      </Card>
+    </Pressable>
   );
 }
 
@@ -264,6 +297,8 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', marginTop: space.xs },
   stat: { flex: 1, gap: 2 },
   section: { gap: space.sm },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  goalPressed: { opacity: 0.8 },
   goal: { gap: space.sm },
   goalTop: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
   flex: { flex: 1, gap: 2 },

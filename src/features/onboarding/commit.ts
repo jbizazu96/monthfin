@@ -1,12 +1,18 @@
 import { collection, doc, serverTimestamp, writeBatch } from '@react-native-firebase/firestore';
 
-import { db, paths, reportWriteError, type HouseholdCollection } from '@/lib/firebase';
+import {
+  addDebtToBatch,
+  db,
+  paths,
+  reportWriteError,
+  type HouseholdCollection,
+} from '@/lib/firebase';
 import { scheduleReminders, type BillReminder, type PaydayReminder } from '@/lib/notifications';
 import { firstPaydayToAsk, monthOfDateKey, parseDateKey } from '@/lib/money';
 import type { DateKey } from '@/types';
 
 import { INCOME_CATEGORIES, type OnboardingDraft } from './draft';
-import { nextMonthlyDate } from './plan';
+import { goalMonthly, nextMonthlyDate } from './plan';
 
 interface CommitInput {
   householdId: string;
@@ -90,34 +96,16 @@ export function commitOnboarding({ householdId: hid, uid, draft, today }: Commit
   const accountIdByKey: Record<string, string> = {};
   const bills: BillReminder[] = [];
   for (const debt of draft.debts) {
-    const ref = newDoc('accounts');
-    accountIdByKey[debt.key] = ref.id;
-    batch.set(ref, {
-      name: debt.name.trim(),
-      type: debt.type,
-      openingBalanceCents: debt.balanceCents,
-      openedOn: today,
-      ...(debt.interestRate !== undefined ? { interestRate: debt.interestRate } : {}),
-      minPaymentCents: debt.minPaymentCents,
-    });
+    // The picked date, unless it already passed (onboarding left open for days).
+    const nextDate = debt.nextDue >= today ? debt.nextDue : nextMonthlyDate(today, debt.dueDay);
+    accountIdByKey[debt.key] = addDebtToBatch(
+      batch,
+      hid,
+      { ...debt, nextDate },
+      { uid, today, remind: draft.reminders.bills },
+    );
     if (debt.minPaymentCents > 0) {
-      const dueDay = debt.dueDay;
-      // The picked date, unless it already passed (onboarding left open for days).
-      const nextDate = debt.nextDue >= today ? debt.nextDue : nextMonthlyDate(today, dueDay);
-      batch.set(newDoc('recurring'), {
-        name: debt.name.trim(),
-        template: {
-          type: 'debt_payment',
-          amountCents: debt.minPaymentCents,
-          accountId: ref.id,
-          memberId: uid,
-        },
-        frequency: 'monthly',
-        dueDay,
-        nextDate,
-        remind: draft.reminders.bills,
-      });
-      bills.push({ name: debt.name.trim(), dueDay });
+      bills.push({ name: debt.name.trim(), nextDate, frequency: 'monthly', dueDay: debt.dueDay });
     }
   }
 
@@ -143,6 +131,7 @@ export function commitOnboarding({ householdId: hid, uid, draft, today }: Commit
       targetCents: goal.targetCents,
       targetDate: goal.targetMonth,
       ...(accountId ? { accountId } : {}),
+      ...(goal.kind === 'save' ? { monthlyCents: goalMonthly(goal, month) } : {}),
     });
   }
 

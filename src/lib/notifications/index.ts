@@ -50,17 +50,40 @@ export async function requestNotificationPermission(): Promise<boolean> {
 
 export interface BillReminder {
   name: string;
-  /** Day of the month the bill is due, 1-31. */
-  dueDay: number;
+  /** The next due date (the item's nextDate). */
+  nextDate: DateKey;
+  frequency: Frequency;
+  /** Monthly bills: the day of the month it is due, 1-31. */
+  dueDay?: number;
 }
 
+/** How far ahead bill reminders are scheduled. They are refreshed each time the app opens. */
+const BILL_HORIZON_DAYS = 45;
+/** Bills and paydays share iOS's 64 scheduled notifications with the daily and check-in ones. */
+const MAX_BILL_REMINDERS = 36;
+const BILL_DAYS_BEFORE = 2;
+const BILL_HOUR = 9;
+
 /**
- * Day of the month to remind for a bill "2 days before". Monthly triggers need a fixed day,
- * so bills due on the 1st or 2nd (or late in the month) remind on the 28th, a day every month has.
+ * "Bill due soon" reminders: 9 AM two days before each due date in the next 45 days, for any
+ * frequency, earliest first. Times already past are left out (late bills show in the app).
  */
-export function billReminderDay(dueDay: number): number {
-  const day = dueDay - 2;
-  return day >= 1 ? Math.min(day, 28) : 28;
+export function billReminderTimes(
+  bills: BillReminder[],
+  now: Date,
+): { name: string; date: Date }[] {
+  const until = toDateKey(addDays(now, BILL_HORIZON_DAYS));
+  const out: { name: string; date: Date }[] = [];
+  for (const bill of bills) {
+    for (const day of paydaysBetween(bill.nextDate, bill.frequency, until, bill.dueDay)) {
+      const date = addDays(parseDateKey(day), -BILL_DAYS_BEFORE);
+      date.setHours(BILL_HOUR, 0, 0, 0);
+      if (date > now) out.push({ name: bill.name, date });
+    }
+  }
+  return out
+    .sort((a, b) => a.date.getTime() - b.date.getTime() || a.name.localeCompare(b.name))
+    .slice(0, MAX_BILL_REMINDERS);
 }
 
 export interface PaydayReminder {
@@ -73,7 +96,7 @@ export interface PaydayReminder {
 /** How far ahead payday reminders are scheduled. They are refreshed each time the app opens. */
 const PAYDAY_HORIZON_DAYS = 60;
 /** iOS keeps at most 64 scheduled notifications per app; leave room for the others. */
-const MAX_PAYDAY_REMINDERS = 40;
+const MAX_PAYDAY_REMINDERS = 24;
 const PAYDAY_HOUR = 9;
 
 /**
@@ -143,15 +166,13 @@ export async function scheduleReminders(
     );
   }
   if (settings.bills) {
-    for (const bill of bills) {
+    for (const reminder of billReminderTimes(bills, new Date())) {
       jobs.push(
         Notifications.scheduleNotificationAsync({
-          content: { title: 'Bill due soon', body: `${bill.name} is due in 2 days.` },
+          content: { title: 'Bill due soon', body: `${reminder.name} is due in 2 days.` },
           trigger: {
-            type: Notifications.SchedulableTriggerInputTypes.MONTHLY,
-            day: billReminderDay(bill.dueDay),
-            hour: 9,
-            minute: 0,
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: reminder.date,
             channelId: CHANNEL_ID,
           },
         }),

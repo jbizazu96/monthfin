@@ -1,0 +1,355 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+
+import {
+  AppText,
+  Button,
+  Card,
+  CheckRow,
+  Chip,
+  DateField,
+  ListRow,
+  MoneyInput,
+  NavHeader,
+  Screen,
+  SegmentedControl,
+  TextField,
+} from '@/components';
+import { DebtFields } from '@/features/debts/DebtFields';
+import {
+  DEBT_SUGGESTIONS,
+  debtFormFrom,
+  readDebtForm,
+  type DebtFormState,
+} from '@/features/debts/debtForm';
+import {
+  createDebt,
+  createRecurring,
+  deleteRecurring,
+  reportWriteError,
+  updateRecurring,
+  useAccounts,
+  useCategories,
+  useRecurring,
+  useReminderSettings,
+} from '@/lib/firebase';
+import { useToday } from '@/lib/hooks/useToday';
+import { isDebtAccount, parseDateKey } from '@/lib/money';
+import { useHousehold } from '@/lib/session';
+import { colors, radius, sizes, space } from '@/theme';
+import type { Cents, DateKey, EntryType, Frequency, RecurringItem } from '@/types';
+
+import { FREQUENCY_LABELS, repeatHint } from './logic';
+
+type Kind = 'bill' | 'income' | 'debt';
+
+const KINDS: { value: Kind; label: string }[] = [
+  { value: 'bill', label: 'Bill' },
+  { value: 'income', label: 'Income' },
+  { value: 'debt', label: 'Debt payment' },
+];
+
+const ENTRY_TYPE: Record<Kind, EntryType> = {
+  bill: 'expense',
+  income: 'income',
+  debt: 'debt_payment',
+};
+
+const FREQUENCIES: Frequency[] = ['weekly', 'biweekly', 'monthly', 'yearly'];
+
+function kindOf(item: RecurringItem): Kind {
+  if (item.template.type === 'income') return 'income';
+  if (item.template.type === 'debt_payment') return 'debt';
+  return 'bill';
+}
+
+/** Mockup 25: add a bill, paycheck or repeating debt payment. With an id: change or stop one. */
+export function BillFormScreen() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const session = useHousehold();
+  const hid = session?.household.id ?? '';
+  const recurring = useRecurring(hid);
+  if (!session || (id && !recurring)) return null;
+  const existing = id ? recurring?.find((r) => r.id === id) : undefined;
+  if (id && !existing) {
+    return (
+      <Screen>
+        <NavHeader left={{ label: 'Back', onPress: () => router.back() }} />
+        <AppText color="inkMuted">This bill isn’t here anymore.</AppText>
+      </Screen>
+    );
+  }
+  return <BillForm hid={hid} uid={session.user.uid} existing={existing} />;
+}
+
+function BillForm({ hid, uid, existing }: { hid: string; uid: string; existing?: RecurringItem }) {
+  const today = useToday();
+  const categories = useCategories(hid) ?? [];
+  const accounts = useAccounts(hid) ?? [];
+  const reminders = useReminderSettings(uid);
+
+  const [kind, setKind] = useState<Kind>(existing ? kindOf(existing) : 'bill');
+  const [name, setName] = useState(existing?.name ?? '');
+  const [amount, setAmount] = useState<Cents | null>(existing?.template.amountCents ?? null);
+  const [frequency, setFrequency] = useState<Frequency>(existing?.frequency ?? 'monthly');
+  const [nextDate, setNextDate] = useState<DateKey | null>(existing?.nextDate ?? null);
+  const [picked, setPicked] = useState<string | undefined>(
+    existing?.template.categoryId ?? existing?.template.accountId,
+  );
+  const [remind, setRemind] = useState(existing?.remind ?? reminders?.bills ?? true);
+  const [error, setError] = useState<string | null>(null);
+  // Adding a debt payment means adding the debt itself, like in onboarding.
+  const [debtForm, setDebtForm] = useState<DebtFormState>(debtFormFrom());
+  const newDebt = kind === 'debt' && !existing;
+
+  const choices =
+    kind === 'debt'
+      ? accounts.filter(isDebtAccount).map((a) => ({ id: a.id, label: a.name }))
+      : categories
+          .filter((c) => c.kind === (kind === 'income' ? 'income' : 'expense'))
+          .map((c) => ({ id: c.id, label: c.name }));
+  const chosen = choices.find((c) => c.id === picked)?.id;
+  const debtName = kind === 'debt' ? choices.find((c) => c.id === chosen)?.label : undefined;
+
+  function saveNewDebt() {
+    const result = readDebtForm(debtForm);
+    if ('error' in result) return setError(result.error);
+    if (result.debt.minPaymentCents <= 0) return setError('Add the monthly payment.');
+    const { nextDue, ...debt } = result.debt;
+    // Not awaited: saved on the phone at once and sent when online.
+    createDebt(hid, { ...debt, nextDate: nextDue }, { uid, today, remind }).catch(
+      reportWriteError('createDebt'),
+    );
+    router.back();
+  }
+
+  function save() {
+    if (newDebt) return saveNewDebt();
+    const finalName = name.trim() || debtName || '';
+    if (!finalName) return setError('Give it a name.');
+    if (!amount || amount <= 0) return setError('Type the amount.');
+    if (!nextDate) return setError('Pick when it’s due next.');
+    if (!chosen) return setError(kind === 'debt' ? 'Pick the debt.' : 'Pick a category.');
+    const input = {
+      name: finalName,
+      template: {
+        type: ENTRY_TYPE[kind],
+        amountCents: amount,
+        memberId: existing?.template.memberId ?? uid,
+        categoryId: kind === 'debt' ? undefined : chosen,
+        accountId: kind === 'debt' ? chosen : undefined,
+      },
+      frequency,
+      dueDay: frequency === 'monthly' ? parseDateKey(nextDate).getDate() : undefined,
+      nextDate,
+      remind,
+      // Paychecks: the app asks for the real amount on payday.
+      estimate: kind === 'income' ? true : undefined,
+    };
+    // Not awaited: saved on the phone at once and sent when online.
+    if (existing) {
+      updateRecurring(hid, existing.id, input).catch(reportWriteError('updateRecurring'));
+    } else {
+      createRecurring(hid, input).catch(reportWriteError('createRecurring'));
+    }
+    router.back();
+  }
+
+  function confirmDelete() {
+    if (!existing) return;
+    Alert.alert(
+      `Stop “${existing.name}”?`,
+      'It won’t show in bills or send reminders anymore. Payments already logged stay.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Stop it',
+          style: 'destructive',
+          onPress: () => {
+            deleteRecurring(hid, existing.id).catch(reportWriteError('deleteRecurring'));
+            router.back();
+          },
+        },
+      ],
+    );
+  }
+
+  const remindTitle = kind === 'income' ? 'Ask me on payday' : 'Remind 2 days before';
+
+  return (
+    <Screen
+      footer={
+        <>
+          {error ? (
+            <AppText color="amberInk" align="center" accessibilityLiveRegion="polite">
+              {error}
+            </AppText>
+          ) : null}
+          <Button label={newDebt ? 'Add debt' : 'Save'} onPress={save} />
+        </>
+      }
+    >
+      <NavHeader
+        title={existing ? 'Edit recurring item' : 'New recurring item'}
+        left={{ label: 'Cancel', onPress: () => router.back() }}
+      />
+      <SegmentedControl
+        options={KINDS}
+        value={kind}
+        onChange={(value) => {
+          setKind(value);
+          setPicked(undefined);
+          setError(null);
+        }}
+        accessibilityLabel="What repeats"
+      />
+      {newDebt ? (
+        <>
+          <View style={styles.chips}>
+            {DEBT_SUGGESTIONS.map((suggestion) => (
+              <Chip
+                key={suggestion.name}
+                label={suggestion.name}
+                selected={debtForm.name === suggestion.name}
+                onPress={() => {
+                  setDebtForm({ ...debtFormFrom(suggestion), nextDue: debtForm.nextDue });
+                  setError(null);
+                }}
+              />
+            ))}
+          </View>
+          <DebtFields
+            form={debtForm}
+            onChange={(form) => {
+              setDebtForm(form);
+              setError(null);
+            }}
+            today={today}
+          />
+        </>
+      ) : (
+        <>
+          <TextField
+            label="Name"
+            placeholder={
+              kind === 'income'
+                ? 'e.g. Paycheck'
+                : kind === 'debt'
+                  ? 'e.g. Car loan'
+                  : 'e.g. Car insurance'
+            }
+            value={name}
+            maxLength={60}
+            onChangeText={(text) => {
+              setName(text);
+              setError(null);
+            }}
+          />
+          <View style={styles.field}>
+            <AppText variant="label" color="inkMuted">
+              {kind === 'income' ? 'About how much' : 'Amount'}
+            </AppText>
+            <MoneyInput
+              size="field"
+              placeholder="e.g. $148.00"
+              cents={amount}
+              onChange={(cents) => {
+                setAmount(cents);
+                setError(null);
+              }}
+              accessibilityLabel="Amount"
+            />
+          </View>
+          <View style={styles.field}>
+            <AppText variant="label" color="inkMuted">
+              How often
+            </AppText>
+            <View style={styles.chips} accessibilityRole="radiogroup">
+              {FREQUENCIES.map((f) => (
+                <Chip
+                  key={f}
+                  label={FREQUENCY_LABELS[f]}
+                  selected={frequency === f}
+                  onPress={() => setFrequency(f)}
+                />
+              ))}
+            </View>
+          </View>
+          <DateField
+            label="Next due"
+            value={nextDate}
+            min={existing ? undefined : today}
+            hint={nextDate ? repeatHint(frequency, nextDate) : undefined}
+            onChange={(date) => {
+              setNextDate(date);
+              setError(null);
+            }}
+          />
+          <View style={styles.field}>
+            <AppText variant="label" color="inkMuted">
+              {kind === 'debt' ? 'Which debt' : 'Category'}
+            </AppText>
+            {kind === 'debt' && existing ? (
+              <Card flush>
+                <ListRow title={debtName ?? 'Debt'} subtitle="This payment goes to this debt." />
+              </Card>
+            ) : choices.length === 0 ? (
+              <AppText variant="caption" color="inkMuted">
+                {kind === 'debt' ? 'No debts yet.' : 'No categories yet.'}
+              </AppText>
+            ) : (
+              <View style={styles.chips} accessibilityRole="radiogroup">
+                {choices.map((choice) => (
+                  <Chip
+                    key={choice.id}
+                    label={choice.label}
+                    selected={choice.id === chosen}
+                    onPress={() => {
+                      setPicked(choice.id);
+                      setError(null);
+                    }}
+                  />
+                ))}
+              </View>
+            )}
+          </View>
+        </>
+      )}
+      <Card flush>
+        <CheckRow
+          title={remindTitle}
+          checked={remind}
+          onToggle={() => setRemind(!remind)}
+          checkboxSide="right"
+        />
+      </Card>
+      {existing ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Stop ${existing.name}`}
+          onPress={confirmDelete}
+          style={({ pressed }) => [styles.delete, pressed && styles.deletePressed]}
+        >
+          <AppText variant="bodyStrong" color="amberInk">
+            Stop this {kind === 'income' ? 'income' : kind === 'debt' ? 'payment' : 'bill'}
+          </AppText>
+        </Pressable>
+      ) : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: { gap: space.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  delete: {
+    minHeight: sizes.buttonHeight,
+    borderRadius: radius.button,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deletePressed: { backgroundColor: colors.amberWash },
+});

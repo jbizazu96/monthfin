@@ -1,0 +1,233 @@
+import type { Entry, RecurringItem } from '@/types';
+
+import {
+  billForPayment,
+  billSubtitle,
+  billTotals,
+  billsForMonth,
+  laterBills,
+  dueDatesInMonth,
+  nextPaycheckLine,
+  ordinal,
+  paidThisItem,
+  previousDue,
+  repeatHint,
+} from '../logic';
+
+function item(partial: Partial<RecurringItem>): RecurringItem {
+  return {
+    id: 'rent',
+    name: 'Rent',
+    template: { type: 'expense', amountCents: 98404, categoryId: 'rent', memberId: 'u' },
+    frequency: 'monthly',
+    dueDay: 1,
+    nextDate: '2027-01-01',
+    remind: true,
+    ...partial,
+  };
+}
+
+function entry(partial: Partial<Entry>): Entry {
+  return {
+    id: 'e',
+    type: 'expense',
+    amountCents: 98404,
+    date: '2026-12-01',
+    month: '2026-12',
+    memberId: 'u',
+    createdAt: null,
+    updatedAt: null,
+    ...partial,
+  };
+}
+
+describe('due dates', () => {
+  it('steps back one period', () => {
+    expect(previousDue('2026-12-19', 'weekly')).toBe('2026-12-12');
+    expect(previousDue('2026-12-19', 'biweekly')).toBe('2026-12-05');
+    expect(previousDue('2027-03-31', 'monthly', 31)).toBe('2027-02-28');
+    expect(previousDue('2027-03-15', 'monthly')).toBe('2027-02-15');
+    expect(previousDue('2027-06-01', 'yearly')).toBe('2026-06-01');
+  });
+
+  it('lists the due dates in a month', () => {
+    expect(dueDatesInMonth(item({}), '2026-12')).toEqual(['2026-12-01']);
+    expect(
+      dueDatesInMonth(item({ frequency: 'weekly', nextDate: '2026-12-19' }), '2026-12'),
+    ).toEqual(['2026-12-05', '2026-12-12', '2026-12-19', '2026-12-26']);
+    expect(
+      dueDatesInMonth(item({ frequency: 'yearly', nextDate: '2027-06-01' }), '2026-12'),
+    ).toEqual([]);
+  });
+});
+
+describe('which entries paid a bill', () => {
+  const rent = item({});
+  it('matches by link, or by name for older entries', () => {
+    expect(paidThisItem(entry({ recurringId: 'rent' }), rent)).toBe(true);
+    expect(
+      paidThisItem(entry({ recurringId: 'other', note: 'Rent', categoryId: 'rent' }), rent),
+    ).toBe(false);
+    expect(paidThisItem(entry({ note: 'Rent', categoryId: 'rent' }), rent)).toBe(true);
+    expect(paidThisItem(entry({ note: 'Rent', categoryId: 'food' }), rent)).toBe(false);
+  });
+});
+
+describe('bills this month', () => {
+  const today = '2026-12-16';
+
+  it('marks paid, late, due soon and upcoming bills', () => {
+    const lines = billsForMonth(
+      [
+        item({}),
+        item({ id: 'net', name: 'Internet', dueDay: 18, nextDate: '2026-12-18' }),
+        item({ id: 'phone', name: 'Phones', dueDay: 28, nextDate: '2026-12-28' }),
+        item({ id: 'gym', name: 'Gym', dueDay: 10, nextDate: '2026-12-10' }),
+        item({ id: 'old', name: 'Water', dueDay: 2, nextDate: '2027-01-02' }),
+        item({ id: 'late', name: 'Card', dueDay: 25, nextDate: '2026-11-25' }),
+        item({
+          id: 'pay',
+          name: 'Paycheck',
+          template: { type: 'income', amountCents: 1, memberId: 'u' },
+        }),
+      ],
+      [entry({ recurringId: 'rent', amountCents: 98000 })],
+      '2026-12',
+      today,
+    );
+    expect(lines.map((l) => [l.item.name, l.date, l.state, l.canPay, l.amountCents])).toEqual([
+      ['Card', '2026-11-25', 'late', true, 98404],
+      ['Rent', '2026-12-01', 'paid', false, 98000],
+      ['Gym', '2026-12-10', 'late', true, 98404],
+      ['Internet', '2026-12-18', 'due', true, 98404],
+      ['Card', '2026-12-25', 'upcoming', false, 98404],
+      ['Phones', '2026-12-28', 'upcoming', false, 98404],
+    ]);
+    expect(billTotals(lines)).toEqual({ paidCents: 98000, leftCents: 98404 * 5 });
+  });
+
+  it('fills a weekly bill’s past dates with this month’s payments, earliest first', () => {
+    const lines = billsForMonth(
+      [
+        item({
+          id: 'sit',
+          name: 'Sitter',
+          frequency: 'weekly',
+          dueDay: undefined,
+          nextDate: '2026-12-19',
+        }),
+      ],
+      [
+        entry({ recurringId: 'sit', amountCents: 200, date: '2026-12-12' }),
+        entry({ recurringId: 'sit', amountCents: 100, date: '2026-12-05' }),
+      ],
+      '2026-12',
+      today,
+    );
+    expect(lines.map((l) => [l.date, l.state, l.amountCents])).toEqual([
+      ['2026-12-05', 'paid', 100],
+      ['2026-12-12', 'paid', 200],
+      ['2026-12-19', 'due', 98404],
+      ['2026-12-26', 'upcoming', 98404],
+    ]);
+  });
+
+  it('sorts same-day bills by name', () => {
+    const lines = billsForMonth(
+      [
+        item({ id: 'b', name: 'B', nextDate: '2026-12-20', dueDay: 20 }),
+        item({ id: 'a', name: 'A', nextDate: '2026-12-20', dueDay: 20 }),
+      ],
+      [],
+      '2026-12',
+      today,
+    );
+    expect(lines.map((l) => l.item.name)).toEqual(['A', 'B']);
+  });
+
+  it('skips items without a template', () => {
+    const broken = { ...item({}), template: undefined } as unknown as RecurringItem;
+    expect(billsForMonth([broken], [], '2026-12', today)).toEqual([]);
+  });
+});
+
+describe('the bill a payment pays', () => {
+  it('picks the soonest bill of that type and category due within two weeks', () => {
+    const rent = item({ nextDate: '2027-01-01' });
+    const rentLater = item({ id: 'rent2', nextDate: '2027-01-05' });
+    const far = item({ id: 'far', nextDate: '2027-02-01' });
+    expect(billForPayment([rentLater, rent, far], 'expense', 'rent', '2026-12-20')).toBe(rent);
+    expect(billForPayment([far], 'expense', 'rent', '2026-12-20')).toBeUndefined();
+    expect(billForPayment([rent], 'expense', 'food', '2026-12-20')).toBeUndefined();
+    expect(billForPayment([rent], 'income', 'rent', '2026-12-20')).toBeUndefined();
+  });
+});
+
+describe('bills coming later', () => {
+  it('lists bills with nothing this month, by next due date', () => {
+    const rent = item({ nextDate: '2027-01-01' });
+    const car = item({ id: 'car', name: 'Car', nextDate: '2026-12-27', dueDay: 27 });
+    const ins = item({ id: 'ins', name: 'Insurance', frequency: 'yearly', nextDate: '2027-06-01' });
+    const tax = item({ id: 'tax', name: 'Tax', frequency: 'yearly', nextDate: '2027-01-01' });
+    const pay = item({ id: 'pay', template: { type: 'income', amountCents: 1, memberId: 'u' } });
+    const lines = billsForMonth([rent, car, ins, tax, pay], [], '2026-12', '2026-12-16');
+    expect(lines.map((l) => l.item.id)).toEqual(['car']);
+    expect(laterBills([ins, rent, car, tax, pay], lines).map((i) => i.name)).toEqual([
+      'Rent',
+      'Tax',
+      'Insurance',
+    ]);
+  });
+});
+
+describe('labels', () => {
+  it('describes a bill', () => {
+    expect(billSubtitle(item({}), 98404)).toBe('Monthly · $984.04');
+    expect(
+      billSubtitle(
+        item({
+          frequency: 'monthly',
+          template: { type: 'debt_payment', amountCents: 1, memberId: 'u' },
+        }),
+        35000,
+      ),
+    ).toBe('Debt · monthly · $350.00');
+  });
+
+  it('mentions the next paycheck', () => {
+    const fmt = (d: string) => d.slice(5);
+    const pay = (nextDate: string, estimate?: boolean) =>
+      item({
+        nextDate,
+        estimate,
+        template: { type: 'income', amountCents: 259600, memberId: 'u' },
+      });
+    expect(nextPaycheckLine([item({}), pay('2026-12-26'), pay('2026-12-19', true)], fmt)).toBe(
+      'Paychecks repeat too: next one 12-19, about $2,596.',
+    );
+    expect(nextPaycheckLine([pay('2026-12-19')], fmt)).toBe(
+      'Paychecks repeat too: next one 12-19, $2,596.',
+    );
+    expect(nextPaycheckLine([item({})], fmt)).toBeNull();
+  });
+
+  it('writes ordinals and repeat hints', () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31].map(ordinal)).toEqual([
+      '1st',
+      '2nd',
+      '3rd',
+      '4th',
+      '11th',
+      '12th',
+      '13th',
+      '21st',
+      '22nd',
+      '23rd',
+      '31st',
+    ]);
+    expect(repeatHint('monthly', '2026-12-20')).toBe('Then the 20th of each month.');
+    expect(repeatHint('weekly', '2026-12-20')).toBe('Then every week on the same day.');
+    expect(repeatHint('biweekly', '2026-12-20')).toBe('Then every 2 weeks on the same day.');
+    expect(repeatHint('yearly', '2026-12-20')).toBe('Then once a year on the same date.');
+  });
+});

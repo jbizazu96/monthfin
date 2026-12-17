@@ -1,0 +1,214 @@
+import { addDays, addMonths, addYears, getDaysInMonth, setDate, startOfMonth } from 'date-fns';
+
+import { formatMoney, nextPayday, parseDateKey, toDateKey } from '@/lib/money';
+import { paymentCoversBill } from '@/features/debts/logic';
+import type { Cents, DateKey, Entry, EntryType, Frequency, MonthKey, RecurringItem } from '@/types';
+
+/**
+ * The bill an entry logged in Quick add pays: the soonest one of that type in that category
+ * that is due within two weeks of the entry's date (or late). Rent logged as an expense in
+ * Rent pays the Rent bill, so it isn't still shown as due.
+ */
+export function billForPayment(
+  items: RecurringItem[],
+  type: EntryType,
+  categoryId: string,
+  date: DateKey,
+): RecurringItem | undefined {
+  return items
+    .filter(
+      (item) =>
+        item.template?.type === type &&
+        item.template.categoryId === categoryId &&
+        paymentCoversBill(item, date),
+    )
+    .sort((a, b) => a.nextDate.localeCompare(b.nextDate))[0];
+}
+
+/** A Paid button shows for bills due within this many days (and late ones). */
+export const PAY_SOON_DAYS = 7;
+
+export const FREQUENCY_LABELS: Record<Frequency, string> = {
+  weekly: 'Weekly',
+  biweekly: 'Every 2 weeks',
+  monthly: 'Monthly',
+  yearly: 'Yearly',
+};
+
+/** The due date before `date` for a repeating item (the opposite of nextPayday). */
+export function previousDue(date: DateKey, frequency: Frequency, dueDay?: number): DateKey {
+  const current = parseDateKey(date);
+  switch (frequency) {
+    case 'weekly':
+      return toDateKey(addDays(current, -7));
+    case 'biweekly':
+      return toDateKey(addDays(current, -14));
+    case 'monthly': {
+      const prev = addMonths(startOfMonth(current), -1);
+      return toDateKey(setDate(prev, Math.min(dueDay ?? current.getDate(), getDaysInMonth(prev))));
+    }
+    case 'yearly':
+      return toDateKey(addYears(current, -1));
+  }
+}
+
+/** Every due date of an item that falls in `month`, earliest first. */
+export function dueDatesInMonth(item: RecurringItem, month: MonthKey): DateKey[] {
+  const first = `${month}-01`;
+  const last = `${month}-31`;
+  const dates: DateKey[] = [];
+  // Never more than 6 a month (weekly); the cap just guards against bad data.
+  for (
+    let d = item.nextDate, i = 0;
+    d <= last && i < 400;
+    d = nextPayday(d, item.frequency, item.dueDay), i++
+  ) {
+    if (d >= first) dates.push(d);
+  }
+  for (
+    let d = previousDue(item.nextDate, item.frequency, item.dueDay), i = 0;
+    d >= first && i < 10;
+    d = previousDue(d, item.frequency, item.dueDay), i++
+  ) {
+    if (d <= last) dates.unshift(d);
+  }
+  return dates;
+}
+
+/** Whether an entry paid this item: linked to it, or (older entries) logged by "Paid" with its name. */
+export function paidThisItem(entry: Entry, item: RecurringItem): boolean {
+  if (entry.recurringId) return entry.recurringId === item.id;
+  return (
+    entry.note === item.name &&
+    entry.type === item.template.type &&
+    entry.categoryId === item.template.categoryId &&
+    entry.accountId === item.template.accountId
+  );
+}
+
+export type BillState = 'paid' | 'late' | 'due' | 'upcoming';
+
+export interface BillLine {
+  item: RecurringItem;
+  date: DateKey;
+  amountCents: Cents;
+  state: BillState;
+  /** Only the next due one can be marked paid (marking moves the item to its next date). */
+  canPay: boolean;
+}
+
+/**
+ * Mockup 24: this month's bills and repeating payments (not income). Due dates already behind
+ * the item's next date are paid when a payment for it was logged this month; ones from before
+ * the item was tracked are left out. A bill still due from last month shows as late.
+ */
+export function billsForMonth(
+  items: RecurringItem[],
+  entries: Entry[],
+  month: MonthKey,
+  today: DateKey,
+): BillLine[] {
+  const soon = toDateKey(addDays(parseDateKey(today), PAY_SOON_DAYS));
+  const lines: BillLine[] = [];
+  for (const item of items) {
+    if (!item.template || item.template.type === 'income') continue;
+    const payments = entries
+      .filter((e) => e.month === month && paidThisItem(e, item))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const dates = dueDatesInMonth(item, month);
+    if (item.nextDate < `${month}-01`) dates.unshift(item.nextDate);
+    let paidIndex = 0;
+    for (const date of dates) {
+      if (date < item.nextDate) {
+        const payment = payments[paidIndex++];
+        if (payment) {
+          lines.push({
+            item,
+            date,
+            amountCents: payment.amountCents,
+            state: 'paid',
+            canPay: false,
+          });
+        }
+        continue;
+      }
+      const isNext = date === item.nextDate;
+      const state: BillState = date < today ? 'late' : date <= soon ? 'due' : 'upcoming';
+      lines.push({
+        item,
+        date,
+        amountCents: item.template.amountCents,
+        state,
+        canPay: isNext && state !== 'upcoming',
+      });
+    }
+  }
+  return lines.sort(
+    (a, b) => a.date.localeCompare(b.date) || a.item.name.localeCompare(b.item.name),
+  );
+}
+
+/**
+ * Bills with nothing due this month (rent due on the 1st once this month's is past, yearly
+ * bills), so every bill shows somewhere: each with its next due date, earliest first.
+ */
+export function laterBills(items: RecurringItem[], thisMonth: BillLine[]): RecurringItem[] {
+  const shown = new Set(thisMonth.map((line) => line.item.id));
+  return items
+    .filter((item) => item.template && item.template.type !== 'income' && !shown.has(item.id))
+    .sort((a, b) => a.nextDate.localeCompare(b.nextDate) || a.name.localeCompare(b.name));
+}
+
+export function billTotals(lines: BillLine[]): { paidCents: Cents; leftCents: Cents } {
+  let paidCents = 0;
+  let leftCents = 0;
+  for (const line of lines) {
+    if (line.state === 'paid') paidCents += line.amountCents;
+    else leftCents += line.amountCents;
+  }
+  return { paidCents, leftCents };
+}
+
+/** "Monthly · $984.04" or "Debt · monthly · $350.00". */
+export function billSubtitle(item: RecurringItem, amountCents: Cents): string {
+  const often = FREQUENCY_LABELS[item.frequency];
+  const prefix = item.template.type === 'debt_payment' ? `Debt · ${often.toLowerCase()}` : often;
+  return `${prefix} · ${formatMoney(amountCents)}`;
+}
+
+/** "Paychecks repeat too: next one Dec 19, $2,596." or null with no paychecks. */
+export function nextPaycheckLine(
+  items: RecurringItem[],
+  format: (date: DateKey) => string,
+): string | null {
+  const next = items
+    .filter((item) => item.template?.type === 'income')
+    .sort((a, b) => a.nextDate.localeCompare(b.nextDate))[0];
+  if (!next) return null;
+  const about = next.estimate ? 'about ' : '';
+  return `Paychecks repeat too: next one ${format(next.nextDate)}, ${about}${formatMoney(next.template.amountCents, { whole: true })}.`;
+}
+
+/** "20th", "1st", "22nd", "13th". */
+export function ordinal(day: number): string {
+  const teen = day % 100 >= 11 && day % 100 <= 13;
+  const suffix = teen
+    ? 'th'
+    : (({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[day % 10] ?? 'th');
+  return `${day}${suffix}`;
+}
+
+/** "Then the 20th of each month", "Then every 2 weeks", … for the new-bill form. */
+export function repeatHint(frequency: Frequency, firstDue: DateKey): string {
+  const date = parseDateKey(firstDue);
+  switch (frequency) {
+    case 'monthly':
+      return `Then the ${ordinal(date.getDate())} of each month.`;
+    case 'weekly':
+      return 'Then every week on the same day.';
+    case 'biweekly':
+      return 'Then every 2 weeks on the same day.';
+    case 'yearly':
+      return 'Then once a year on the same date.';
+  }
+}

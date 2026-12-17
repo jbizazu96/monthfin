@@ -1,0 +1,196 @@
+import {
+  addMonthsToKey,
+  debtBalance,
+  formatMoney,
+  formatMonth,
+  goalOnTrack,
+  goalPace,
+  monthsBetween,
+  payoffMonth,
+  savingsBalance,
+} from '@/lib/money';
+import { monthlyPayment } from '@/features/debts/logic';
+import type { Account, Cents, Entry, Goal, MonthKey, MonthSummary, RecurringItem } from '@/types';
+
+/** Everything a goal card shows (mockup 21). */
+export interface GoalStatus {
+  /** Saved so far (save goals) or paid off so far (pay-off goals), 0 to target. */
+  doneCents: Cents;
+  targetCents: Cents;
+  share: number;
+  reached: boolean;
+  /** "Save · by Dec 2027" or "Debt · Jan 2030". */
+  kindLabel: string;
+  /** "On track · $417 a month", "Behind · add $80 more a month to catch up", … */
+  line: string;
+  onTrack: boolean;
+  /** Savings goals: what to put in this month, and what they planned each month. */
+  paceCents: Cents;
+  plannedCents: Cents;
+  /** Put in this month so far. */
+  thisMonthCents: Cents;
+}
+
+type DatedEntry = Pick<Entry, 'type' | 'amountCents' | 'accountId' | 'date'>;
+
+export function goalStatus(
+  goal: Goal,
+  accounts: Account[],
+  entries: DatedEntry[],
+  recurring: RecurringItem[],
+  currentMonth: MonthKey,
+): GoalStatus {
+  const account = accounts.find((a) => a.id === goal.accountId);
+  return goal.type === 'save'
+    ? saveStatus(goal, account, entries, currentMonth)
+    : payOffStatus(goal, account, entries, recurring, currentMonth);
+}
+
+function saveStatus(
+  goal: Goal,
+  account: Account | undefined,
+  entries: DatedEntry[],
+  currentMonth: MonthKey,
+): GoalStatus {
+  const saved = account ? Math.max(0, savingsBalance(account, entries)) : 0;
+  // The pace is set from what was saved before this month, so it holds still all month.
+  const before = account
+    ? Math.max(
+        0,
+        savingsBalance(
+          account,
+          entries.filter((e) => e.date < `${currentMonth}-01`),
+        ),
+      )
+    : 0;
+  const pace = goalPace(goal.targetCents, before, monthsBetween(currentMonth, goal.targetDate));
+  const planned = goal.monthlyCents ?? pace;
+  const reached = saved >= goal.targetCents;
+  const onTrack = reached || goalOnTrack(planned, pace);
+  const line = reached
+    ? 'Goal reached!'
+    : onTrack
+      ? `On track · ${formatMoney(planned, { whole: true })} a month`
+      : `Behind · add ${formatMoney(pace - planned, { whole: true })} more a month to catch up`;
+  return {
+    doneCents: Math.min(saved, goal.targetCents),
+    targetCents: goal.targetCents,
+    share: goal.targetCents > 0 ? Math.min(1, saved / goal.targetCents) : 1,
+    reached,
+    kindLabel: `Save · by ${formatMonth(goal.targetDate, 'MMM yyyy')}`,
+    line,
+    onTrack,
+    paceCents: pace,
+    plannedCents: planned,
+    thisMonthCents: Math.max(0, saved - before),
+  };
+}
+
+function payOffStatus(
+  goal: Goal,
+  account: Account | undefined,
+  entries: DatedEntry[],
+  recurring: RecurringItem[],
+  currentMonth: MonthKey,
+): GoalStatus {
+  const balance = account ? Math.max(0, debtBalance(account, entries)) : goal.targetCents;
+  const monthly = account ? monthlyPayment(account, recurring) : 0;
+  const done = Math.max(0, Math.min(goal.targetCents, goal.targetCents - balance));
+  const reached = account !== undefined && balance <= 0;
+  const month = payoffMonth(
+    { balanceCents: balance, apr: account?.interestRate, monthlyCents: monthly },
+    currentMonth,
+  );
+  const onTrack = reached || (month !== null && month <= goal.targetDate);
+  const line = reached
+    ? 'Paid off!'
+    : month === null
+      ? 'Add a monthly payment to see your pace'
+      : onTrack
+        ? `On track · ${formatMoney(monthly, { whole: true })} a month`
+        : `Behind · paid off ${formatMonth(month, 'MMM yyyy')} at this pace`;
+  return {
+    doneCents: done,
+    targetCents: goal.targetCents,
+    share: goal.targetCents > 0 ? done / goal.targetCents : 1,
+    reached,
+    kindLabel: `Debt · ${formatMonth(month ?? goal.targetDate, 'MMM yyyy')}`,
+    line,
+    onTrack,
+    paceCents: 0,
+    plannedCents: monthly,
+    thisMonthCents: 0,
+  };
+}
+
+/**
+ * What "Add to a goal" starts with: what is still planned for this month (the pace when
+ * behind), or the usual monthly amount once this month's is in.
+ */
+export function suggestedDeposit(status: GoalStatus): Cents {
+  const want = Math.max(status.plannedCents, status.paceCents);
+  const left = want - status.thisMonthCents;
+  return left > 0 ? left : status.plannedCents;
+}
+
+/** The quick amounts: $100, the suggestion, $500 (no repeats), smallest first. */
+export function depositChoices(suggested: Cents): Cents[] {
+  return [...new Set([10000, suggested, 50000].filter((c) => c > 0))].sort((a, b) => a - b);
+}
+
+/** "56% there · on track for Dec 2027" after putting `afterCents` in. */
+export function afterDepositLine(
+  goal: Pick<Goal, 'targetCents' | 'targetDate'>,
+  afterCents: Cents,
+  plannedCents: Cents,
+  currentMonth: MonthKey,
+): string {
+  const percent = Math.min(100, Math.floor((afterCents / Math.max(goal.targetCents, 1)) * 100));
+  if (afterCents >= goal.targetCents) return 'That reaches your goal!';
+  if (plannedCents <= 0) return `${percent}% there`;
+  const finish = addMonthsToKey(
+    currentMonth,
+    Math.ceil((goal.targetCents - afterCents) / plannedCents),
+  );
+  const word = finish <= goal.targetDate ? 'on track for' : 'at this pace,';
+  return `${percent}% there · ${word} ${formatMonth(finish, 'MMM yyyy')}`;
+}
+
+/** "You did it 2 months early." on the Goal reached screen. */
+export function reachedLine(targetDate: MonthKey, currentMonth: MonthKey): string {
+  const early = monthsBetween(currentMonth, targetDate);
+  if (early > 1) return `You did it ${early} months early.`;
+  if (early === 1) return 'You did it a month early.';
+  if (early === 0) return 'You did it right on time.';
+  return 'You did it!';
+}
+
+/**
+ * How many weeks of usual spending a saved amount covers, from the last 3 months with entries
+ * before this one (or this month if there are none yet). null without spending to compare.
+ */
+export function weeksOfSpending(
+  savedCents: Cents,
+  months: Record<MonthKey, MonthSummary>,
+  currentMonth: MonthKey,
+): number | null {
+  const past = Object.keys(months)
+    .filter((m) => m < currentMonth && months[m].entryCount > 0)
+    .sort()
+    .slice(-3);
+  const used = past.length > 0 ? past : months[currentMonth] ? [currentMonth] : [];
+  const spent = used
+    .map((m) => months[m].spentCents + months[m].debtPaidCents)
+    .filter((c) => c > 0);
+  if (spent.length === 0) return null;
+  const monthly = spent.reduce((a, b) => a + b, 0) / spent.length;
+  const weeks = Math.round(savedCents / ((monthly * 12) / 52));
+  return weeks >= 1 ? weeks : null;
+}
+
+/** Total saved across savings goals (mockup 21's footer). */
+export function totalSaved(statuses: { goal: Goal; status: GoalStatus }[]): Cents {
+  return statuses
+    .filter(({ goal }) => goal.type === 'save')
+    .reduce((sum, { status }) => sum + status.doneCents, 0);
+}

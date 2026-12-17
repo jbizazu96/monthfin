@@ -40,7 +40,7 @@ describe('paidOnDays', () => {
 });
 
 describe('reminderInputs', () => {
-  it('splits paydays and monthly bills, skipping ones without reminders', () => {
+  it('splits paydays and bills, skipping ones without reminders', () => {
     const result = reminderInputs([
       item({ id: 'pay', dueDay: undefined }),
       item({
@@ -55,6 +55,8 @@ describe('reminderInputs', () => {
     expect(result.paydays).toEqual([
       { nextDate: '2026-12-18', frequency: 'biweekly', dueDay: undefined },
     ]);
-    expect(result.bills).toEqual([{ name: 'Car loan', dueDay: 15 }]);
+    expect(result.bills).toEqual([
+      { name: 'Car loan', nextDate: '2026-12-18', frequency: 'monthly', dueDay: 15 },
+    ]);
   });
 });

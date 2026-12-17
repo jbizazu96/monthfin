@@ -28,8 +28,13 @@ export function reminderInputs(items: RecurringItem[]): {
     if (!item.remind || !item.template) continue;
     if (item.template.type === 'income') {
       paydays.push({ nextDate: item.nextDate, frequency: item.frequency, dueDay: item.dueDay });
-    } else if (item.frequency === 'monthly' && item.dueDay) {
-      bills.push({ name: item.name, dueDay: item.dueDay });
+    } else {
+      bills.push({
+        name: item.name,
+        nextDate: item.nextDate,
+        frequency: item.frequency,
+        dueDay: item.dueDay,
+      });
     }
   }
   return { bills, paydays };

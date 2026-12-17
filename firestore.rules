@@ -135,7 +135,7 @@ service cloud.firestore {
 
       match /entries/{id} {
         function validEntry() {
-          return data().keys().hasOnly(['type', 'amountCents', 'date', 'month', 'categoryId', 'accountId', 'memberId', 'note', 'createdAt', 'updatedAt'])
+          return data().keys().hasOnly(['type', 'amountCents', 'date', 'month', 'categoryId', 'accountId', 'memberId', 'note', 'recurringId', 'createdAt', 'updatedAt'])
             && data().type in ['expense', 'income', 'debt_payment', 'savings_deposit', 'savings_withdrawal', 'new_debt', 'adjustment']
             // Only adjustments may be negative (a correction can go either way).
             && (data().type == 'adjustment' ? isSignedCents(data().amountCents) : isCents(data().amountCents))
@@ -144,6 +144,7 @@ service cloud.firestore {
             && optional('categoryId', isText(data().categoryId, 1, 128))
             && optional('accountId', isText(data().accountId, 1, 128))
             && optional('note', isText(data().note, 0, 500))
+            && optional('recurringId', isText(data().recurringId, 1, 128))
             && data().memberId is string;
         }
         allow read, delete: if isMember(hid);
@@ -186,12 +187,13 @@ service cloud.firestore {
       match /goals/{id} {
         allow read, delete: if isMember(hid);
         allow create, update: if isMember(hid)
-          && data().keys().hasOnly(['name', 'type', 'targetCents', 'targetDate', 'accountId'])
+          && data().keys().hasOnly(['name', 'type', 'targetCents', 'targetDate', 'accountId', 'monthlyCents'])
           && isText(data().name, 1, 60)
           && data().type in ['save', 'pay_off']
           && isCents(data().targetCents)
           && isMonthKey(data().targetDate)
-          && optional('accountId', isText(data().accountId, 1, 128));
+          && optional('accountId', isText(data().accountId, 1, 128))
+          && optional('monthlyCents', isCents(data().monthlyCents));
       }
 
       // Invites are designed in Milestone 12. Closed until then.

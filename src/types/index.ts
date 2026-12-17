@@ -96,6 +96,8 @@ export interface Entry {
   accountId?: string;
   memberId: string;
   note?: string;
+  /** The bill or repeating payment this entry paid (set by "Paid" and by debt payments). */
+  recurringId?: string;
   createdAt: Date | null;
   updatedAt: Date | null;
 }
@@ -131,6 +133,8 @@ export interface Goal {
   targetCents: Cents;
   targetDate: MonthKey;
   accountId?: string;
+  /** What they plan to put in each month (savings goals); "on track" compares the pace to it. */
+  monthlyCents?: Cents;
 }
 
 /** households/{hid}/months/{YYYY-MM}: kept in step with entries by batched increments. */

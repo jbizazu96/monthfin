@@ -108,13 +108,7 @@ export function CategoryScreen() {
       ) : (
         <Card flush>
           {shown.map((entry, index) => (
-            <EntryRow
-              key={entry.id}
-              entry={entry}
-              names={names}
-              divider={index > 0}
-              showDate
-            />
+            <EntryRow key={entry.id} entry={entry} names={names} divider={index > 0} showDate />
           ))}
           {list.length > FIRST_ENTRIES && !showAll ? (
             <Button

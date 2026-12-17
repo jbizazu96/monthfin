@@ -54,6 +54,16 @@ function RootNavigator({ ready }: { ready: boolean }) {
           name="debts/[id]/paid"
           options={{ presentation: 'modal', gestureEnabled: false }}
         />
+        <Stack.Screen name="goals/index" />
+        <Stack.Screen name="goals/new" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="goals/[id]/deposit" options={{ presentation: 'modal' }} />
+        <Stack.Screen
+          name="goals/[id]/reached"
+          options={{ presentation: 'modal', gestureEnabled: false }}
+        />
+        <Stack.Screen name="bills/index" />
+        <Stack.Screen name="bills/new" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="bills/[id]" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={status === 'signedOut'}>
         <Stack.Screen name="(auth)" />

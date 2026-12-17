@@ -20,7 +20,7 @@ import { paths, refs } from './paths';
 
 export type NewEntry = Pick<
   Entry,
-  'type' | 'amountCents' | 'date' | 'categoryId' | 'accountId' | 'memberId' | 'note'
+  'type' | 'amountCents' | 'date' | 'categoryId' | 'accountId' | 'memberId' | 'note' | 'recurringId'
 >;
 
 /** A month delta as Firestore increments, leaving out zeros so the write stays small. */
@@ -61,6 +61,7 @@ export function addEntryToBatch(batch: WriteBatch, hid: string, entry: NewEntry)
   if (entry.categoryId) data.categoryId = entry.categoryId;
   if (entry.accountId) data.accountId = entry.accountId;
   if (entry.note) data.note = entry.note.slice(0, 500);
+  if (entry.recurringId) data.recurringId = entry.recurringId;
   batch.set(ref, data);
   batch.set(
     refs.monthRaw(hid, month),

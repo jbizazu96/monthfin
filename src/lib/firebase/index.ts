@@ -30,12 +30,18 @@ export {
   monthIncrements,
   type NewEntry,
 } from './entries';
+export { addDebtToBatch, createDebt, type NewDebt } from './debts';
+export { createGoal, type NewGoal } from './goals';
 export {
-  createDebtPayment,
+  createPayment,
+  createRecurring,
+  deleteRecurring,
+  updateRecurring,
+  type RecurringInput,
   markBillPaid,
   recordPayday,
   skipPayday,
-  type DebtPaymentOptions,
+  type PaymentOptions,
   type PaydayActual,
 } from './recurring';
 export {

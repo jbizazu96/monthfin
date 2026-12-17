@@ -131,6 +131,7 @@ export const goalConverter = makeConverter<Goal>((d, id) => ({
   targetCents: asNumber(d.targetCents),
   targetDate: asString(d.targetDate),
   accountId: typeof d.accountId === 'string' ? d.accountId : undefined,
+  monthlyCents: typeof d.monthlyCents === 'number' ? d.monthlyCents : undefined,
 }));
 
 export const entryConverter = makeConverter<Entry>((d, id) => ({
@@ -143,6 +144,7 @@ export const entryConverter = makeConverter<Entry>((d, id) => ({
   accountId: typeof d.accountId === 'string' ? d.accountId : undefined,
   memberId: asString(d.memberId),
   note: typeof d.note === 'string' ? d.note : undefined,
+  recurringId: typeof d.recurringId === 'string' ? d.recurringId : undefined,
   createdAt: toDate(d.createdAt),
   updatedAt: toDate(d.updatedAt),
 }));
