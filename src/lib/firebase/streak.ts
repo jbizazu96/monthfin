@@ -3,7 +3,7 @@ import { setDoc, writeBatch, type WriteBatch } from '@react-native-firebase/fire
 import { toDateKey } from '@/lib/money';
 import { EMPTY_STREAK, logDay, type Streak } from '@/lib/streak';
 
-import { db } from './app';
+import { auth, db } from './app';
 import { refs } from './paths';
 
 // The signed-in person's streak, kept fresh by useStreak (mounted in the tabs). Entry saves
@@ -48,5 +48,8 @@ export function logNothingSpent(uid: string): Promise<void> {
 
 /** Remember badges as seen, so each is celebrated once. Not awaited. */
 export function saveEarnedWins(uid: string, earned: Record<string, string>): Promise<void> {
+  // Signing out or switching accounts: the tabs can still be on screen for a moment, and the
+  // write would only be refused.
+  if (auth.currentUser?.uid !== uid) return Promise.resolve();
   return setDoc(refs.wins(uid), { earned }, { merge: true });
 }

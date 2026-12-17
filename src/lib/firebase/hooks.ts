@@ -38,10 +38,11 @@ type Listen<T> = (onValue: (value: T) => void, onError: () => void) => () => voi
 /**
  * Keep one listener open for `key`. `key` must change whenever what `listen` reads changes
  * (it is built from the same ids and dates), so the listener restarts then.
- * A result for an older key is never returned. On an error, `whenError` is used.
+ * A result for an older key is never returned. On an error, `whenError` is used (undefined
+ * keeps it "still loading", for data where a wrong "none" would cause a write).
  */
-function useListener<T>(key: string, listen: Listen<T>, whenError: T): T | undefined {
-  const [state, setState] = useState<Keyed<T> | null>(null);
+function useListener<T>(key: string, listen: Listen<T>, whenError: T | undefined): T | undefined {
+  const [state, setState] = useState<Keyed<T | undefined> | null>(null);
   useEffect(
     () =>
       listen(
@@ -75,13 +76,16 @@ export function useStreak(uid: string): Streak | null | undefined {
   );
 }
 
-/** Badges this person has already seen; null before the first. */
+/**
+ * Badges this person has already seen; null before the first. Stays undefined when it can't be
+ * read (signing out, account deleted): a null there would look like a first run and save again.
+ */
 export function useWinsRecord(uid: string): WinsRecord | null | undefined {
   return useListener<WinsRecord | null>(
     `wins|${uid}`,
     (onValue, onError) =>
       onSnapshot(refs.wins(uid), (s) => onValue(s.exists() ? (s.data() ?? null) : null), onError),
-    null,
+    undefined,
   );
 }
 
