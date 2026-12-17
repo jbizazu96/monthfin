@@ -3,7 +3,7 @@
 import { format } from 'date-fns';
 
 import { COACH_DAILY_LIMIT, COACH_FREE_QUESTIONS, COACH_QUESTION_MAX_CHARS } from '@/lib/coach';
-import { formatMonth, monthOfDateKey } from '@/lib/money';
+import { addMonthsToKey, formatMonth, monthOfDateKey } from '@/lib/money';
 import type { Category, CoachState, DateKey, MonthKey } from '@/types';
 
 /** Why a question can't be sent now. */
@@ -126,4 +126,45 @@ export function suggestions(overCategory: string | null, hasDebts: boolean): str
     hasDebts ? 'When will I be debt-free?' : 'How much could I save each month?',
     'Can I afford a $1,200 purchase?',
   ];
+}
+
+/** Finished months the summary sends with a question (useCoachSummary's PAST_MONTHS). */
+const SUMMARY_PAST_MONTHS = 3;
+
+/**
+ * "Ask Coach about December" chips on Activity: up to two questions about the month shown.
+ * Only for months Coach can see (this month and the last 3 finished ones) that have entries.
+ */
+export function activityQuestions({
+  month,
+  currentMonth,
+  overCategory,
+  hasEntries,
+  previousHasEntries,
+}: {
+  month: MonthKey;
+  currentMonth: MonthKey;
+  overCategory: string | null;
+  hasEntries: boolean;
+  previousHasEntries: boolean;
+}): string[] {
+  const oldest = addMonthsToKey(currentMonth, -SUMMARY_PAST_MONTHS);
+  if (!hasEntries || month > currentMonth || month < oldest) return [];
+  const name = formatMonth(month, 'MMMM');
+  const previous = addMonthsToKey(month, -1);
+  const previousName = formatMonth(previous, 'MMMM');
+  const current = month === currentMonth;
+  const questions = [
+    current
+      ? overCategory
+        ? `Why am I over on ${overCategory}?`
+        : 'How am I doing this month?'
+      : overCategory
+        ? `Why was I over on ${overCategory} in ${name}?`
+        : `How did ${name} go?`,
+  ];
+  if (previousHasEntries && previous >= oldest) {
+    questions.push(current ? `Compare to ${previousName}` : `Compare ${name} to ${previousName}`);
+  }
+  return questions;
 }

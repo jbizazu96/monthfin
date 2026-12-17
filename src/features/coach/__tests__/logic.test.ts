@@ -1,6 +1,7 @@
 import type { CoachState } from '@/types';
 
 import {
+  activityQuestions,
   answerNote,
   canSend,
   coachLimit,
@@ -112,4 +113,35 @@ it('suggests four questions that fit the household', () => {
     'How much could I save each month?',
     'Can I afford a $1,200 purchase?',
   ]);
+});
+
+describe('Activity chips', () => {
+  const base = {
+    currentMonth: '2026-12',
+    overCategory: null,
+    hasEntries: true,
+    previousHasEntries: true,
+  };
+  it('asks about this month, and compares it to the last one', () => {
+    expect(activityQuestions({ ...base, month: '2026-12', overCategory: 'Food' })).toEqual([
+      'Why am I over on Food?',
+      'Compare to November',
+    ]);
+    expect(activityQuestions({ ...base, month: '2026-12', previousHasEntries: false })).toEqual([
+      'How am I doing this month?',
+    ]);
+  });
+  it('asks about a finished month Coach can still see', () => {
+    expect(activityQuestions({ ...base, month: '2026-11', overCategory: 'Car' })).toEqual([
+      'Why was I over on Car in November?',
+      'Compare November to October',
+    ]);
+    // September is the oldest month Coach sees, so there is nothing to compare it to.
+    expect(activityQuestions({ ...base, month: '2026-09' })).toEqual(['How did September go?']);
+  });
+  it('has no chips for older months, future months or empty months', () => {
+    expect(activityQuestions({ ...base, month: '2026-08' })).toEqual([]);
+    expect(activityQuestions({ ...base, month: '2027-01' })).toEqual([]);
+    expect(activityQuestions({ ...base, month: '2026-12', hasEntries: false })).toEqual([]);
+  });
 });

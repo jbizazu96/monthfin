@@ -1,0 +1,60 @@
+import { Sparkles } from 'lucide-react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { AppText } from '@/components';
+import { formatMonth } from '@/lib/money';
+import { colors, radius, sizes, space } from '@/theme';
+import type { MonthKey } from '@/types';
+
+import { openCoach } from './openCoach';
+
+/** Activity: "Ask Coach about December" with question chips. A chip opens Coach and sends it. */
+export function CoachChips({ month, questions }: { month: MonthKey; questions: string[] }) {
+  if (questions.length === 0) return null;
+  return (
+    <View style={styles.box}>
+      <View style={styles.title}>
+        <Sparkles size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+        <AppText variant="label" color="evergreen" accessibilityRole="header">
+          Ask Coach about {formatMonth(month, 'MMMM')}
+        </AppText>
+      </View>
+      <View style={styles.chips}>
+        {questions.map((question) => (
+          <Pressable
+            key={question}
+            accessibilityRole="button"
+            accessibilityLabel={question}
+            accessibilityHint="Opens Coach and asks this"
+            onPress={() => openCoach(question)}
+            style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+          >
+            <AppText variant="label">{question}</AppText>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  box: {
+    backgroundColor: colors.mintWash,
+    borderRadius: radius.lg,
+    padding: space.lg,
+    gap: space.md,
+  },
+  title: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  chip: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    minHeight: sizes.touchTarget,
+    justifyContent: 'center',
+  },
+  pressed: { opacity: 0.7 },
+});

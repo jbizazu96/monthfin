@@ -36,6 +36,9 @@ import {
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 
+import { CoachChips } from '@/features/coach/CoachChips';
+import { activityQuestions, mostOverCategory } from '@/features/coach/logic';
+
 import { IncomeSpendingChart } from './IncomeSpendingChart';
 import {
   averageLeftOver,
@@ -170,6 +173,20 @@ export function ActivityScreen() {
                 ))}
               </Card>
             )}
+            <CoachChips
+              month={month}
+              questions={activityQuestions({
+                month,
+                currentMonth,
+                overCategory: mostOverCategory(
+                  categories,
+                  summaries[month]?.byCategory ?? {},
+                  planForMonth(budgets, month),
+                ),
+                hasEntries: (summaries[month]?.entryCount ?? 0) > 0,
+                previousHasEntries: (summaries[addMonthsToKey(month, -1)]?.entryCount ?? 0) > 0,
+              })}
+            />
           </View>
 
           {debts ? (

@@ -73,7 +73,11 @@ export function CoachScreen() {
           consentSaved.current = saveCoachConsent(uid);
           setAgreed(true);
         }}
-        onNotNow={() => router.navigate('/')}
+        onNotNow={() => {
+          // Drop a question carried from a chip, so it isn't sent later.
+          router.setParams({ q: '' });
+          router.navigate('/');
+        }}
       />
     );
   }
@@ -354,11 +358,15 @@ function CoachChat({
 
 const styles = StyleSheet.create({
   page: { paddingHorizontal: 0, paddingBottom: 0, gap: space.sm },
+  // A thin line under the title, so the chat doesn't scroll right up against it.
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: space.sm,
     paddingHorizontal: screenPadding,
+    paddingBottom: space.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
   },
   titles: { flex: 1, gap: 2 },
   pill: {

@@ -55,6 +55,7 @@ import { liveStreak, loggedToday } from '@/lib/streak';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Goal, RecurringItem } from '@/types';
 
+import { AskCoachCard } from '@/features/coach/AskCoachCard';
 import { nextWin, type NextWin } from '@/features/debtPlan/logic';
 import { checkinMonth, shouldOfferCheckin, snoozeUntil } from '@/features/checkin/logic';
 import { EntryRow, entryNames } from '@/features/entries/EntryRow';
@@ -185,6 +186,8 @@ export function HomeScreen() {
           )}
         </View>
       </Card>
+
+      <AskCoachCard />
 
       <View style={styles.section}>
         <AppText variant="h2" accessibilityRole="header">
