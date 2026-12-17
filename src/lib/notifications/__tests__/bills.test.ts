@@ -36,4 +36,13 @@ describe('billReminderTimes', () => {
     );
     expect(keys(times)).toEqual(['A 2026-12-18 9:00', 'B 2026-12-18 9:00']);
   });
+
+  it('can remind earlier: 5 days before', () => {
+    const times = billReminderTimes(
+      [{ name: 'Rent', nextDate: '2027-01-01', frequency: 'monthly', dueDay: 1 }],
+      now,
+      5,
+    );
+    expect(keys(times)).toEqual(['Rent 2026-12-27 9:00']);
+  });
 });

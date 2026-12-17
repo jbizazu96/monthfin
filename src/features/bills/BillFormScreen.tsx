@@ -235,7 +235,8 @@ function BillForm({
     );
   }
 
-  const remindTitle = kind === 'income' ? 'Ask me on payday' : 'Remind 2 days before';
+  const remindTitle =
+    kind === 'income' ? 'Ask me on payday' : `Remind ${reminders?.billDaysBefore ?? 2} days before`;
 
   return (
     <Screen

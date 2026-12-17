@@ -155,6 +155,8 @@ export interface ReminderSettings {
   dailyHour: number;
   dailyMinute: number;
   bills: boolean;
+  /** How many days before a due date the bill reminder comes: 2, 3 or 5. */
+  billDaysBefore: number;
   checkin: boolean;
   /** On payday: "Did your paycheck come in?" */
   paydays: boolean;

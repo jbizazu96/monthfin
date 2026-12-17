@@ -27,6 +27,7 @@ export const DEFAULT_REMINDERS: ReminderSettings = {
   dailyHour: 20,
   dailyMinute: 0,
   bills: true,
+  billDaysBefore: 2,
   checkin: true,
   paydays: true,
   budgetAlerts: true,
@@ -91,22 +92,24 @@ export interface BillReminder {
 const BILL_HORIZON_DAYS = 45;
 /** Bills and paydays share iOS's 64 scheduled notifications with the daily and check-in ones. */
 const MAX_BILL_REMINDERS = 30;
-const BILL_DAYS_BEFORE = 2;
+/** The choices for how early the bill reminder comes; 2 is the default. */
+export const BILL_DAYS_CHOICES = [2, 3, 5];
 const BILL_HOUR = 9;
 
 /**
- * "Bill due soon" reminders: 9 AM two days before each due date in the next 45 days, for any
- * frequency, earliest first. Times already past are left out (late bills show in the app).
+ * "Bill due soon" reminders: 9 AM, `daysBefore` days before each due date in the next 45 days,
+ * for any frequency, earliest first. Times already past are left out (late bills show in the app).
  */
 export function billReminderTimes(
   bills: BillReminder[],
   now: Date,
+  daysBefore = 2,
 ): { name: string; date: Date }[] {
   const until = toDateKey(addDays(now, BILL_HORIZON_DAYS));
   const out: { name: string; date: Date }[] = [];
   for (const bill of bills) {
     for (const day of paydaysBetween(bill.nextDate, bill.frequency, until, bill.dueDay)) {
-      const date = addDays(parseDateKey(day), -BILL_DAYS_BEFORE);
+      const date = addDays(parseDateKey(day), -daysBefore);
       date.setHours(BILL_HOUR, 0, 0, 0);
       if (date > now) out.push({ name: bill.name, date });
     }
@@ -177,6 +180,32 @@ export function dailyReminderTimes(
   return out;
 }
 
+/** What each reminder says, and the page a tap opens. Never amounts. */
+export const reminderContent = {
+  daily: () => ({
+    title: 'MonthFin',
+    body: 'Anything spent today? It takes 5 seconds to log.',
+    data: { url: '/add' },
+  }),
+  checkin: () => ({
+    title: 'Monthly check-in',
+    body: 'Your month is almost done. Take a look and plan the next one.',
+    data: { url: CHECKIN_URL },
+  }),
+  bill: (name: string, daysBefore: number) => ({
+    title: 'Bill due soon',
+    body: `${name} is due in ${daysBefore} days.`,
+    data: { url: '/bills' },
+  }),
+  // No link: the payday popup shows on any tab once the app opens.
+  payday: () => ({
+    title: 'Payday',
+    body: 'Did your paycheck come in? Tap to log the real amount.',
+  }),
+};
+
+// Taps open the page in `data.url` (see useNotificationLinks).
+
 /** Replace all scheduled reminders with the ones these settings ask for. */
 export async function scheduleReminders(
   settings: ReminderSettings,
@@ -194,7 +223,7 @@ export async function scheduleReminders(
     for (const date of dailyReminderTimes(settings, new Date(), loggedToday)) {
       jobs.push(
         Notifications.scheduleNotificationAsync({
-          content: { title: 'MonthFin', body: 'Anything spent today? It takes 5 seconds to log.' },
+          content: reminderContent.daily(),
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
             date,
@@ -207,12 +236,7 @@ export async function scheduleReminders(
   if (settings.checkin) {
     jobs.push(
       Notifications.scheduleNotificationAsync({
-        content: {
-          title: 'Monthly check-in',
-          body: 'Your month is almost done. Take a look and plan the next one.',
-          // Tapping it opens the check-in (see useNotificationLinks).
-          data: { url: CHECKIN_URL },
-        },
+        content: reminderContent.checkin(),
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.MONTHLY,
           day: 28,
@@ -224,10 +248,11 @@ export async function scheduleReminders(
     );
   }
   if (settings.bills) {
-    for (const reminder of billReminderTimes(bills, new Date())) {
+    const daysBefore = settings.billDaysBefore;
+    for (const reminder of billReminderTimes(bills, new Date(), daysBefore)) {
       jobs.push(
         Notifications.scheduleNotificationAsync({
-          content: { title: 'Bill due soon', body: `${reminder.name} is due in 2 days.` },
+          content: reminderContent.bill(reminder.name, daysBefore),
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
             date: outOfQuietHours(reminder.date, settings),
@@ -241,10 +266,7 @@ export async function scheduleReminders(
     for (const date of paydayReminderTimes(paydays, new Date())) {
       jobs.push(
         Notifications.scheduleNotificationAsync({
-          content: {
-            title: 'Payday',
-            body: 'Did your paycheck come in? Tap to log the real amount.',
-          },
+          content: reminderContent.payday(),
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
             date: outOfQuietHours(date, settings),
@@ -316,4 +338,22 @@ export function syncReminders(
   syncQueue = syncQueue
     .then(() => scheduleReminders(settings, bills, paydays, loggedToday))
     .catch(onError);
+}
+
+/** Dev builds only: show one reminder in 5 seconds, to check how it looks and where a tap goes. */
+export async function sendTestReminder(content: {
+  title: string;
+  body: string;
+  data?: Record<string, string>;
+}): Promise<boolean> {
+  if (!(await requestNotificationPermission())) return false;
+  await Notifications.scheduleNotificationAsync({
+    content,
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+      seconds: 5,
+      channelId: CHANNEL_ID,
+    },
+  });
+  return true;
 }

@@ -29,6 +29,7 @@ import {
 import { useToday } from '@/lib/hooks/useToday';
 import { amountTextToCents, debtBalance, formatMoney, isDebtAccount } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
+import { goBack } from '@/lib/navigation';
 import { colors, radius, space } from '@/theme';
 import type { DateKey, EntryType } from '@/types';
 
@@ -274,7 +275,7 @@ export function AddScreen() {
     allowLeaving();
     // A debt payment is a win: show what it did (mockup 20). Anything else just closes.
     if (paid) router.replace({ pathname: '/debts/[id]/paid', params: paid });
-    else router.back();
+    else goBack('/');
   }
 
   if (!session) return null;
@@ -302,7 +303,7 @@ export function AddScreen() {
     >
       <NavHeader
         title={isPayment ? 'Debt payment' : 'New entry'}
-        left={{ label: 'Cancel', onPress: () => router.back() }}
+        left={{ label: 'Cancel', onPress: () => goBack('/') }}
       />
       <SegmentedControl
         options={KINDS}

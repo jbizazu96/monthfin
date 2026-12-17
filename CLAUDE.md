@@ -21,8 +21,8 @@ Design source: `design/` folder (MonthFin-mockups.pdf and one PNG per mockup pag
 | State | React Context for session/household; Firestore listeners (`onSnapshot`) for data via small hooks | Add Zustand only if Context becomes painful |
 | Forms | Controlled inputs + `zod` for validation | |
 | Charts | `victory-native` (Skia) | Bar: income vs spending. Line: debt and savings balance |
-| Notifications | `expo-notifications` (local, scheduled on device) | Daily nudge (dated for the next 10 days, skipping days already logged), bill due, month-end check-in, over-budget heads-up. Quiet hours move them to the end of the quiet window |
-| Push | `@react-native-firebase/messaging` | Only "partner activity" (someone else logs a big expense). Sent by the `notifyPartner` function; never includes amounts or categories. iOS needs an APNs key in Firebase (paid Apple Developer account) |
+| Notifications | `expo-notifications` (local, scheduled on device) | Daily nudge (dated for the next 10 days, skipping days already logged), bill due (2, 3 or 5 days before; 2 by default), payday, month-end check-in, over-budget heads-up. Quiet hours move them to the end of the quiet window. Text lives in `reminderContent`; a tap opens `data.url` (daily → Quick add, bill → Bills, check-in → recap, heads-up → that category). Test each from `/dev/components` ("Test notifications") |
+| Push | `@react-native-firebase/messaging` | Only "partner activity" (someone else logs a big expense). Sent by the `notifyPartner` function; never includes amounts or categories. Tapping it opens All entries (`data.url`, handled in `useNotificationLinks`). Works on the Android emulator (Google Play image); not on the iPhone simulator without an APNs key. iOS needs an APNs key in Firebase (paid Apple Developer account) |
 | Files and sharing | `expo-file-system`, `expo-sharing` | CSV export: write to the cache folder, open the share sheet |
 | Server code | Cloud Functions v2 in `functions/` (Node 22, TypeScript) | Callable: `createInvite`, `joinHousehold`, `deleteAccount`. Trigger: `notifyPartner` (on new entries). Called with `fetch` from `src/lib/firebase/functions.ts` |
 | Dates | `date-fns` | Months are `YYYY-MM` strings in the household's local time |
@@ -79,7 +79,7 @@ src/app/                     # Expo Router routes only (thin: `export { XScreen 
   bills/index.tsx, new.tsx (?kind=debt|income opens on that type), [id].tsx
   loan-calculator.tsx        # modal, from Home "Money tools"
   settings/categories.tsx, reminders.tsx, invite.tsx
-  dev/components.tsx         # component gallery (dev builds only)
+  dev/components.tsx         # component gallery + test notifications (dev builds only)
 src/
   components/                # shared UI: AppText, Button, Card, ListRow, CheckRow, Checkbox, Chip, IconButton, Money,
                              # MoneyInput (typed amounts with thousands commas), AmountPad, AmountSheet, DateField,
@@ -175,7 +175,7 @@ Rules:
 - **Activity is read-only** (no editing there).
 - **Debts and savings** page (Profile): every debt with what's left and debt-free date, every savings account; "Add a debt", "New savings goal".
 - **Categories and budgets**: reorder with up/down arrows (not drag), the top 4 spending categories are Quick add buttons; add spending and income categories; rename, archive, restore.
-- **Reminders**: Over budget heads-up (80% and 100%, once per month per category, while the app runs), Partner activity push (expense at or over $50/$100/$250/$500; off by default), Quiet hours (default 10 PM to 7 AM; reminders move to the end, partner pushes are skipped).
+- **Reminders**: Bill due soon lets each person pick 2, 3 or 5 days before (2 preselected). Over budget heads-up (80% and 100%, once per month per category, while the app runs), Partner activity push (expense at or over $50/$100/$250/$500; off by default), Quiet hours (default 10 PM to 7 AM; reminders move to the end, partner pushes are skipped).
 - **Streaks and badges (Milestone 13)**, Josue's choices: the streak is **per person** (days in a row they logged anything, counted on the day they log, not the entry date); **"Nothing spent today"** on Home counts; **one missed day a week is forgiven**; debt, savings and month badges come from the household's shared data, so both partners earn them. Badges: 7/30/100-day streak, first check-in, steady planner (3/6/12 months), first debt paid off, cards paid off, debt-free, goal 25/50/75% and reached, best month (after 2 finished months), under plan (every planned category within plan). Rules in `src/features/wins/logic.ts`; a new badge shows a "New win" banner once (`WinsWatcher`); the first run saves what's already true quietly. Home shows a "N-day streak" tag (2+ days); Profile shows a Wins row (4 newest, then greyed ones to win); the daily reminder skips days already logged.
 - **CSV export** of all entries through the share sheet (Files, Mail...). **Delete account** (last member deletes the household; otherwise only leaves it and entries stay).
 
@@ -201,7 +201,7 @@ invites/{code}                      { householdId, createdBy, expiresAt }   # lo
 users/{uid}/private/streak          { current, best, lastLoggedOn, freeDayOn }   # written in the same batch as each entry (addStreakToBatch)
 users/{uid}/private/wins            { earned: {[badgeId]: 'YYYY-MM-DD'} }   # badges already celebrated
 users/{uid}/private/checkin         { snoozedUntil }   # "Later" on the Home check-in card
-users/{uid}/private/reminders       { daily, dailyHour, dailyMinute, bills, checkin, paydays, budgetAlerts, partner, partnerMinCents, quiet, quietStartHour, quietEndHour, timeZone }
+users/{uid}/private/reminders       { daily, dailyHour, dailyMinute, bills, billDaysBefore, checkin, paydays, budgetAlerts, partner, partnerMinCents, quiet, quietStartHour, quietEndHour, timeZone }
 users/{uid}/private/alerts          { month, levels: {[categoryId]: 'near'|'over'} }   # heads-ups already sent
 users/{uid}/pushTokens/{fcmToken}   { platform, updatedAt }
 ```

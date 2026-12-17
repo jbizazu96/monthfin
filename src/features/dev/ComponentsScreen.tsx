@@ -23,7 +23,20 @@ import {
   StepHeader,
   TextField,
 } from '@/components';
+import { alertText, reminderContent, sendTestReminder } from '@/lib/notifications';
 import { colors, sizes, space } from '@/theme';
+
+const TEST_REMINDERS = [
+  { label: 'Daily check (opens Quick add)', content: reminderContent.daily() },
+  { label: 'Bill due soon (opens Bills)', content: reminderContent.bill('Rent', 2) },
+  { label: 'Payday', content: reminderContent.payday() },
+  { label: 'Monthly check-in (opens the check-in)', content: reminderContent.checkin() },
+  {
+    // The real one opens that category's page; with no category here, Activity.
+    label: 'Over budget heads-up (opens Activity)',
+    content: { ...alertText('Food', 'over', 'December'), data: { url: '/activity' } },
+  },
+];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -48,6 +61,22 @@ export function ComponentsScreen() {
     <Screen>
       <NavHeader title="Components" left={{ label: 'Back', onPress: () => router.back() }} />
 
+      <Section title="Test notifications">
+        <AppText variant="caption" color="inkMuted">
+          Each one shows in 5 seconds. Go to the Home screen of the phone to see it, then tap it.
+        </AppText>
+        {TEST_REMINDERS.map((test) => (
+          <Button
+            key={test.label}
+            variant="secondary"
+            label={test.label}
+            onPress={() => {
+              sendTestReminder(test.content).catch(() => undefined);
+            }}
+          />
+        ))}
+      </Section>
+
       <Section title="Type">
         <AppText variant="display">$1,412.80</AppText>
         <AppText variant="h1">Heading one</AppText>
@@ -56,8 +85,8 @@ export function ComponentsScreen() {
         <AppText variant="caption" color="inkMuted">
           Caption, muted
         </AppText>
-        <AppText variant="label" color="amberInk">
-          $112 over (amber, never red)
+        <AppText variant="label" color="overInk">
+          $112 over (red)
         </AppText>
       </Section>
 

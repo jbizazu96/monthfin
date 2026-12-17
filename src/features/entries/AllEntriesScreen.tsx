@@ -1,5 +1,4 @@
 import { format } from 'date-fns';
-import { router } from 'expo-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -8,6 +7,7 @@ import { AppText, Card, IconButton, NavHeader, Screen } from '@/components';
 import { useAccounts, useCategories, useEntriesInMonth } from '@/lib/firebase';
 import { addMonthsToKey, formatMonth, parseDateKey, toMonthKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
+import { goBack } from '@/lib/navigation';
 import { colors, sizes, space } from '@/theme';
 
 import { EntryRow, entryNames } from './EntryRow';
@@ -33,7 +33,7 @@ export function AllEntriesScreen() {
 
   return (
     <Screen>
-      <NavHeader title="All entries" left={{ label: 'Back', onPress: () => router.back() }} />
+      <NavHeader title="All entries" left={{ label: 'Back', onPress: () => goBack('/') }} />
       <View style={styles.monthRow}>
         <IconButton
           bordered

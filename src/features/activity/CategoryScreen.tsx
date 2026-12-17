@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -14,6 +14,7 @@ import {
 import { useToday } from '@/lib/hooks/useToday';
 import { categoryStatus, formatMoney, formatMonth, isValidMonthKey, toMonthKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
+import { goBack } from '@/lib/navigation';
 import { space } from '@/theme';
 
 import { budgetColors, categoryAverage, daysLeftInMonth, planForMonth } from './logic';
@@ -65,7 +66,7 @@ export function CategoryScreen() {
     <Screen>
       <NavHeader
         title={`${name} · ${formatMonth(month, 'MMMM')}`}
-        left={{ label: 'Activity', onPress: () => router.back() }}
+        left={{ label: 'Activity', onPress: () => goBack('/activity') }}
       />
 
       <Card style={styles.summary}>

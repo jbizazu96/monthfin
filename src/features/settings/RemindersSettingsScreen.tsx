@@ -11,6 +11,7 @@ import {
 import { useToday } from '@/lib/hooks/useToday';
 import { addMonthsToKey, formatMoney } from '@/lib/money';
 import {
+  BILL_DAYS_CHOICES,
   DEFAULT_REMINDERS,
   hourLabel,
   inQuietHours,
@@ -99,10 +100,26 @@ export function RemindersSettingsScreen() {
         <CheckRow
           divider
           title="Bill due soon"
-          subtitle="2 days before each due date"
+          subtitle={`${settings.billDaysBefore} days before each due date`}
           checked={settings.bills}
           onToggle={() => toggle('bills')}
         />
+        {settings.bills ? (
+          <View
+            style={styles.times}
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Days before"
+          >
+            {BILL_DAYS_CHOICES.map((days) => (
+              <Chip
+                key={days}
+                label={`${days} days`}
+                selected={settings.billDaysBefore === days}
+                onPress={() => save({ ...settings, billDaysBefore: days })}
+              />
+            ))}
+          </View>
+        ) : null}
         <CheckRow
           divider
           title="Paydays"

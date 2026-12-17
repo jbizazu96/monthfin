@@ -4,6 +4,7 @@ import {
   getToken,
   onMessage,
   onTokenRefresh,
+  setBackgroundMessageHandler,
 } from '@react-native-firebase/messaging';
 import * as Notifications from 'expo-notifications';
 
@@ -11,6 +12,11 @@ import { deletePushToken, savePushToken } from './alerts';
 
 // Push notifications (only "partner activity" for now). The server sends them through
 // Firebase Cloud Messaging; they never include amounts. Everything else is local reminders.
+
+// Pushes that arrive while MonthFin is closed or in the background: the phone shows them by
+// itself, so there is nothing to do here. Registering it at load (outside React) is what
+// Firebase asks for on Android.
+setBackgroundMessageHandler(getMessaging(), async () => undefined);
 
 let current: { uid: string; token: string } | null = null;
 let stopListening: (() => void) | null = null;
@@ -38,7 +44,8 @@ export async function registerForPush(uid: string): Promise<void> {
       const { title, body } = message.notification ?? {};
       if (!title && !body) return;
       Notifications.scheduleNotificationAsync({
-        content: { title: title ?? 'MonthFin', body: body ?? '' },
+        // Keep the link, so tapping it opens the same page as the push would.
+        content: { title: title ?? 'MonthFin', body: body ?? '', data: message.data ?? {} },
         trigger: null,
       }).catch(() => undefined);
     });

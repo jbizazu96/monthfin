@@ -19,6 +19,7 @@ const settings = {
   dailyHour: 20,
   dailyMinute: 0,
   bills: true,
+  billDaysBefore: 2,
   checkin: true,
   paydays: true,
   budgetAlerts: true,

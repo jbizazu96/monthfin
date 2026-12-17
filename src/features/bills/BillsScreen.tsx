@@ -9,6 +9,7 @@ import { markBillPaid, reportWriteError, useEntriesInMonth, useRecurring } from 
 import { useToday } from '@/lib/hooks/useToday';
 import { addMonthsToKey, formatMonth, monthOfDateKey, parseDateKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
+import { goBack } from '@/lib/navigation';
 import { colors, radius, sizes, space } from '@/theme';
 
 import {
@@ -46,7 +47,7 @@ export function BillsScreen() {
     <Screen>
       <NavHeader
         title="Bills and recurring"
-        left={{ label: 'Back', onPress: () => router.back() }}
+        left={{ label: 'Back', onPress: () => goBack('/') }}
         right={{ label: 'Add', onPress: () => router.push('/bills/new') }}
       />
       <View style={styles.tiles}>

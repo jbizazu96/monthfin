@@ -23,6 +23,7 @@ import {
   spending,
 } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
+import { goBack } from '@/lib/navigation';
 import { colors, radius, sizes, space } from '@/theme';
 
 import { planForMonth } from '@/features/activity/logic';
@@ -111,7 +112,7 @@ export function RecapScreen() {
           onPress={() => {
             // Not awaited: hides the Home card for a couple of days, on every phone of yours.
             snoozeCheckin(uid, snoozeUntil(today)).catch(reportWriteError('snoozeCheckin'));
-            router.back();
+            goBack('/');
           }}
         />
       </View>

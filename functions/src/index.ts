@@ -11,6 +11,7 @@ import { getMessaging } from 'firebase-admin/messaging';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { setGlobalOptions } from 'firebase-functions/v2';
+import { logger } from 'firebase-functions';
 
 import {
   asPartnerPrefs,
@@ -210,15 +211,33 @@ export const notifyPartner = onDocumentCreated('households/{hid}/entries/{entryI
   const message = partnerMessage(household.members[loggedBy]?.name ?? '');
   const now = Date.now();
 
-  for (const uid of household.memberIds) {
-    if (uid === loggedBy) continue;
+  // Logs say why each member was or wasn't told; never amounts, names or categories.
+  const others = household.memberIds.filter((uid) => uid !== loggedBy);
+  if (others.length === 0) {
+    logger.info('notifyPartner: no other members in this household', { hid: event.params.hid });
+    return;
+  }
+  for (const uid of others) {
     const prefs = asPartnerPrefs((await db.doc(`users/${uid}/private/reminders`).get()).data());
-    if (!shouldTellPartner(entry as Parameters<typeof shouldTellPartner>[0], uid, prefs, now)) continue;
+    if (!shouldTellPartner(entry as Parameters<typeof shouldTellPartner>[0], uid, prefs, now)) {
+      logger.info('notifyPartner: skipped', {
+        uid,
+        reason: !prefs?.partner
+          ? 'partner activity is off'
+          : 'below their amount, or quiet hours',
+      });
+      continue;
+    }
     const tokens = (await db.collection(`users/${uid}/pushTokens`).get()).docs.map((d) => d.id);
-    if (tokens.length === 0) continue;
+    if (tokens.length === 0) {
+      logger.info('notifyPartner: skipped', { uid, reason: 'no phone registered for push' });
+      continue;
+    }
     const result = await getMessaging().sendEachForMulticast({
       tokens,
       notification: message,
+      // Tapping it opens All entries, newest first, so the new expense is at the top.
+      data: { url: '/entries' },
       android: { notification: { channelId: 'reminders' } },
     });
     const stale = result.responses
@@ -228,6 +247,12 @@ export const notifyPartner = onDocumentCreated('households/{hid}/entries/{entryI
           response.error?.code ?? '',
         ),
       );
+    logger.info('notifyPartner: sent', {
+      uid,
+      phones: tokens.length,
+      delivered: result.successCount,
+      failed: result.failureCount,
+    });
     await Promise.all(
       stale.map(({ token }) => db.doc(`users/${uid}/pushTokens/${token}`).delete()),
     );
