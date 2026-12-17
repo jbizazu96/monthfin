@@ -13,6 +13,7 @@ import type { Cents, Entry, MonthKey } from '@/types';
 
 import { db } from './app';
 import { paths, refs } from './paths';
+import { addStreakToBatch } from './streak';
 
 // The one place entries are written. Every create (and later edit and delete) also updates
 // households/{hid}/months/{YYYY-MM} in the SAME batch with increment(), so Home and Activity
@@ -69,6 +70,8 @@ export function addEntryToBatch(batch: WriteBatch, hid: string, entry: NewEntry)
     // merge: creates the month doc the first time, and keeps byCategory's other keys.
     { merge: true },
   );
+  // Logging keeps the person's streak going (only the first entry of the day changes it).
+  addStreakToBatch(batch, entry.memberId);
   return ref.id;
 }
 

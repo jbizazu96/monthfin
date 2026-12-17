@@ -1,14 +1,15 @@
 import { useEffect } from 'react';
 
-import { reportWriteError, useReminderSettings } from '@/lib/firebase';
+import { reportWriteError, useReminderSettings, useStreak } from '@/lib/firebase';
 import { syncReminders } from '@/lib/notifications';
+import { loggedToday } from '@/lib/streak';
 import type { DateKey, RecurringItem } from '@/types';
 
 import { reminderInputs } from './logic';
 
 /**
  * Keep scheduled reminders (paydays, bills, daily, check-in) up to date while the app is open:
- * after a payday is logged, a bill is added, or a new day starts.
+ * after a payday is logged, a bill is added, today is logged, or a new day starts.
  */
 export function useReminderSync(
   uid: string,
@@ -16,9 +17,11 @@ export function useReminderSync(
   today: DateKey,
 ): void {
   const settings = useReminderSettings(uid);
+  // Once they log today, today's daily reminder is dropped.
+  const logged = loggedToday(useStreak(uid), today);
   useEffect(() => {
     if (!items || !settings) return;
     const { bills, paydays } = reminderInputs(items);
-    syncReminders(settings, bills, paydays, reportWriteError('syncReminders'));
-  }, [items, settings, today]);
+    syncReminders(settings, bills, paydays, reportWriteError('syncReminders'), logged);
+  }, [items, settings, today, logged]);
 }

@@ -1,3 +1,4 @@
+import type { Streak } from '@/lib/streak';
 import type {
   DocumentData,
   FirestoreDataConverter,
@@ -158,6 +159,26 @@ export const monthConverter = makeConverter<MonthSummary>((d) => ({
   byCategory: asCentsMap(d.byCategory),
   entryCount: asNumber(d.entryCount),
 }));
+
+export const streakConverter = makeConverter<Streak>((d) => ({
+  current: asNumber(d.current),
+  best: asNumber(d.best),
+  lastLoggedOn: typeof d.lastLoggedOn === 'string' ? d.lastLoggedOn : null,
+  freeDayOn: typeof d.freeDayOn === 'string' ? d.freeDayOn : null,
+}));
+
+/** users/{uid}/private/wins: when each badge was first seen, so it is celebrated once. */
+export interface WinsRecord {
+  earned: Record<string, string>;
+}
+
+export const winsConverter = makeConverter<WinsRecord>((d) => {
+  const earned: Record<string, string> = {};
+  for (const [id, day] of Object.entries((d.earned ?? {}) as Record<string, unknown>)) {
+    if (typeof day === 'string') earned[id] = day;
+  }
+  return { earned };
+});
 
 export const remindersConverter = makeConverter<ReminderSettings>((d) => ({
   daily: asBool(d.daily, true),

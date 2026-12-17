@@ -4,10 +4,8 @@ import {
   getToken,
   onMessage,
   onTokenRefresh,
-  registerDeviceForRemoteMessages,
 } from '@react-native-firebase/messaging';
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
 
 import { deletePushToken, savePushToken } from './alerts';
 
@@ -26,7 +24,6 @@ export async function registerForPush(uid: string): Promise<void> {
   if (current?.uid === uid) return;
   try {
     const messaging = getMessaging();
-    if (Platform.OS === 'ios') await registerDeviceForRemoteMessages(messaging);
     const token = await getToken(messaging);
     current = { uid, token };
     await savePushToken(uid, token);

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Calculator, ChevronRight, Plus } from 'lucide-react-native';
+import { Calculator, ChevronRight, Flame, Plus } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, EmptyState, Money, ProgressBar, Screen } from '@/components';
@@ -17,6 +17,8 @@ import {
   useMonth,
   useMonths,
   useRecurring,
+  logNothingSpent,
+  useStreak,
 } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
 import {
@@ -31,6 +33,7 @@ import {
   totalDebt,
 } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
+import { liveStreak, loggedToday } from '@/lib/streak';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Goal, RecurringItem } from '@/types';
 
@@ -77,6 +80,7 @@ export function HomeScreen() {
   const months = useMonths(hid);
   const checkins = useCheckins(hid);
   const snoozedUntil = useCheckinSnooze(session?.user.uid ?? '');
+  const streak = useStreak(session?.user.uid ?? '');
   useGoalPlanBackfill(hid, goals, accounts, balanceEntries);
 
   if (!session) return null;
@@ -95,6 +99,9 @@ export function HomeScreen() {
     snoozedUntil !== undefined &&
     shouldOfferCheckin(today, checkins, months, snoozedUntil);
 
+  const streakDays = streak ? liveStreak(streak, today) : 0;
+  const doneToday = loggedToday(streak, today);
+
   function markPaid(item: RecurringItem) {
     // Not awaited: the bill disappears from the list as soon as the phone saves it.
     markBillPaid(hid, item, { date: today, memberId: uid }).catch(reportWriteError('markBillPaid'));
@@ -102,13 +109,29 @@ export function HomeScreen() {
 
   return (
     <Screen edges={['top']} contentStyle={styles.content}>
-      <View>
-        <AppText variant="caption" color="inkMuted">
-          {greeting(new Date().getHours())}, {session.profile.name}
-        </AppText>
-        <AppText variant="h2" accessibilityRole="header">
-          {formatMonth(month, 'MMMM')}
-        </AppText>
+      <View style={styles.headerRow}>
+        <View style={styles.flex}>
+          <AppText variant="caption" color="inkMuted">
+            {greeting(new Date().getHours())}, {session.profile.name}
+          </AppText>
+          <AppText variant="h2" accessibilityRole="header">
+            {formatMonth(month, 'MMMM')}
+          </AppText>
+        </View>
+        {streakDays >= 2 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${streakDays}-day streak`}
+            accessibilityHint="Opens your wins"
+            onPress={() => router.push('/wins')}
+            style={styles.streakChip}
+          >
+            <Flame size={14} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
+            <AppText variant="label" color="amberInk">
+              {streakDays}-day streak
+            </AppText>
+          </Pressable>
+        ) : null}
       </View>
 
       <Card tone="green" style={styles.hero}>
@@ -185,8 +208,20 @@ export function HomeScreen() {
             onSeeAll={() => router.push('/entries')}
           />
           {(todays ?? []).length === 0 ? (
-            <Card>
-              <AppText color="inkMuted">Nothing logged today yet. Tap + to add.</AppText>
+            <Card style={styles.emptyToday}>
+              <AppText color="inkMuted">
+                {doneToday
+                  ? 'Nothing spent today. Your streak is safe.'
+                  : 'Nothing logged today yet. Tap + to add.'}
+              </AppText>
+              {doneToday ? null : (
+                <Button
+                  variant="secondary"
+                  label="Nothing spent today"
+                  accessibilityHint="Keeps your streak going on a day with nothing to log"
+                  onPress={() => logNothingSpent(uid).catch(reportWriteError('logNothingSpent'))}
+                />
+              )}
             </Card>
           ) : (
             <Card flush>
@@ -413,6 +448,17 @@ function BillRow({
 const styles = StyleSheet.create({
   // Room at the bottom so the + button never covers the last row.
   content: { paddingBottom: sizes.fab + space.xxl },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  streakChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    backgroundColor: colors.amberWash,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.md,
+    minHeight: sizes.touchTarget,
+  },
+  emptyToday: { gap: space.md },
   hero: { gap: space.sm },
   stats: { flexDirection: 'row', marginTop: space.xs },
   stat: { flex: 1, gap: 2 },

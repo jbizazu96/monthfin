@@ -21,7 +21,7 @@ Design source: `design/` folder (MonthFin-mockups.pdf and one PNG per mockup pag
 | State | React Context for session/household; Firestore listeners (`onSnapshot`) for data via small hooks | Add Zustand only if Context becomes painful |
 | Forms | Controlled inputs + `zod` for validation | |
 | Charts | `victory-native` (Skia) | Bar: income vs spending. Line: debt and savings balance |
-| Notifications | `expo-notifications` (local, scheduled on device) | Daily nudge, bill due, month-end check-in, over-budget heads-up. Quiet hours move them to the end of the quiet window |
+| Notifications | `expo-notifications` (local, scheduled on device) | Daily nudge (dated for the next 10 days, skipping days already logged), bill due, month-end check-in, over-budget heads-up. Quiet hours move them to the end of the quiet window |
 | Push | `@react-native-firebase/messaging` | Only "partner activity" (someone else logs a big expense). Sent by the `notifyPartner` function; never includes amounts or categories. iOS needs an APNs key in Firebase (paid Apple Developer account) |
 | Files and sharing | `expo-file-system`, `expo-sharing` | CSV export: write to the cache folder, open the share sheet |
 | Server code | Cloud Functions v2 in `functions/` (Node 22, TypeScript) | Callable: `createInvite`, `joinHousehold`, `deleteAccount`. Trigger: `notifyPartner` (on new entries). Called with `fetch` from `src/lib/firebase/functions.ts` |
@@ -66,7 +66,7 @@ src/app/                     # Expo Router routes only (thin: `export { XScreen 
   (auth)/sign-in.tsx, sign-up.tsx, join.tsx (explains: create an account, then "I have an invite code")
   (onboarding)/household.tsx (Who is it for; "I have an invite code"), join.tsx (type the code), people.tsx,
                income.tsx, debts.tsx, budget.tsx, goal.tsx, reminders.tsx, ready.tsx
-  (tabs)/_layout.tsx (tab bar, payday popup, AlertsWatcher), index.tsx (Home), activity.tsx, profile.tsx
+  (tabs)/_layout.tsx (tab bar, payday popup, AlertsWatcher, WinsWatcher, Toast), index.tsx (Home), activity.tsx, profile.tsx
   add.tsx                    # Quick add (modal)
   entries.tsx                # all entries
   entry/[id].tsx             # edit entry (modal)
@@ -74,6 +74,7 @@ src/app/                     # Expo Router routes only (thin: `export { XScreen 
   checkin/recap.tsx, plan.tsx, done.tsx
   debts/[id]/index.tsx (detail), edit.tsx, paid.tsx
   accounts.tsx               # Debts and savings (from Profile)
+  wins.tsx                   # Wins: streak + all badges (from Profile, Home streak tag, toast)
   goals/index.tsx, new.tsx, [id]/deposit.tsx, [id]/reached.tsx
   bills/index.tsx, new.tsx (?kind=debt|income opens on that type), [id].tsx
   loan-calculator.tsx        # modal, from Home "Money tools"
@@ -83,15 +84,17 @@ src/
   components/                # shared UI: AppText, Button, Card, ListRow, CheckRow, Checkbox, Chip, IconButton, Money,
                              # MoneyInput (typed amounts with thousands commas), AmountPad, AmountSheet, DateField,
                              # DayPicker, ProgressBar, SegmentedControl, EmptyState, NavHeader, StepHeader, Screen,
-                             # TabBar, Fab, CategoryIcon, Logo
+                             # TabBar, Fab, CategoryIcon, Logo, Toast (celebration banner)
   features/<feature>/        # screens + hooks + pure logic.ts (tested in __tests__/): accounts, activity, add, alerts,
                              # auth, bills, categories, checkin, debts, dev, entries, goals, home, loan, onboarding,
-                             # paydays, profile, settings
+                             # paydays, profile, settings, wins
   lib/firebase/              # paths, converters, typed hooks (hooks.ts), writes per area (entries.ts, debts.ts,
                              # settings.ts, alerts.ts...), functions.ts (calls Cloud Functions), push.ts (FCM token)
   lib/money/                 # pure calculation functions + tests (no React, no Firebase), 100% coverage enforced
   lib/notifications/         # local reminders, quiet hours (quiet.ts), over-budget heads-up rules (budgetAlerts.ts)
   lib/hooks/                 # useToday, useUnsavedChanges
+  lib/streak/                # logging streak rules (logDay, liveStreak; one forgiven day a week) + tests
+  lib/toast/                 # showToast(title, body): queue shown by <Toast />
   lib/navigation.ts          # goBack(fallback): use instead of router.back() on pages a link can open
   lib/session/               # SessionProvider: user, profile, household, status
   theme/                     # tokens.ts (colors, type, spacing, radius), fonts
@@ -173,6 +176,7 @@ Rules:
 - **Debts and savings** page (Profile): every debt with what's left and debt-free date, every savings account; "Add a debt", "New savings goal".
 - **Categories and budgets**: reorder with up/down arrows (not drag), the top 4 spending categories are Quick add buttons; add spending and income categories; rename, archive, restore.
 - **Reminders**: Over budget heads-up (80% and 100%, once per month per category, while the app runs), Partner activity push (expense at or over $50/$100/$250/$500; off by default), Quiet hours (default 10 PM to 7 AM; reminders move to the end, partner pushes are skipped).
+- **Streaks and badges (Milestone 13)**, Josue's choices: the streak is **per person** (days in a row they logged anything, counted on the day they log, not the entry date); **"Nothing spent today"** on Home counts; **one missed day a week is forgiven**; debt, savings and month badges come from the household's shared data, so both partners earn them. Badges: 7/30/100-day streak, first check-in, steady planner (3/6/12 months), first debt paid off, cards paid off, debt-free, goal 25/50/75% and reached, best month (after 2 finished months), under plan (every planned category within plan). Rules in `src/features/wins/logic.ts`; a new badge shows a "New win" banner once (`WinsWatcher`); the first run saves what's already true quietly. Home shows a "N-day streak" tag (2+ days); Profile shows a Wins row (4 newest, then greyed ones to win); the daily reminder skips days already logged.
 - **CSV export** of all entries through the share sheet (Files, Mail...). **Delete account** (last member deletes the household; otherwise only leaves it and entries stay).
 
 ---
@@ -194,7 +198,8 @@ households/{hid}/months/{YYYY-MM}   { incomeCents, spentCents, savedCents, debtP
 households/{hid}/checkins/{YYYY-MM} { memberId, createdAt }   # month-end check-in done
 households/{hid}/invites/{code}     { householdId, createdBy, expiresAt }   # a copy for members; the function uses the top-level one
 invites/{code}                      { householdId, createdBy, expiresAt }   # lookup by code; functions only
-users/{uid}/private/streak          { current, best, lastLoggedOn }
+users/{uid}/private/streak          { current, best, lastLoggedOn, freeDayOn }   # written in the same batch as each entry (addStreakToBatch)
+users/{uid}/private/wins            { earned: {[badgeId]: 'YYYY-MM-DD'} }   # badges already celebrated
 users/{uid}/private/checkin         { snoozedUntil }   # "Later" on the Home check-in card
 users/{uid}/private/reminders       { daily, dailyHour, dailyMinute, bills, checkin, paydays, budgetAlerts, partner, partnerMinCents, quiet, quietStartHour, quietEndHour, timeZone }
 users/{uid}/private/alerts          { month, levels: {[categoryId]: 'near'|'over'} }   # heads-ups already sent
@@ -209,7 +214,7 @@ Account balances: computed from `openingBalanceCents` plus that account's entrie
 
 ### Firestore security rules
 
-The real rules are in `firestore.rules`: members-only access to a household and its data, plus field-by-field validation of every document (types, allowed keys, cents as integers, entries only by members, month totals only through increments, private user docs limited to `streak`, `reminders`, `checkin`, `alerts`, and `pushTokens`). **Any new collection, document or field needs a rule change**, otherwise writes fail with `permission-denied` (shown as a Metro warning from `reportWriteError`). Test rule changes in the Firestore emulator before deploying (`firebase emulators:exec --only firestore --project demo-monthfin "<test script>"`), then `firebase deploy --only firestore:rules --project monthfin`.
+The real rules are in `firestore.rules`: members-only access to a household and its data, plus field-by-field validation of every document (types, allowed keys, cents as integers, entries only by members, month totals only through increments, private user docs limited to `streak`, `reminders`, `checkin`, `alerts`, `wins`, and `pushTokens`). **Any new collection, document or field needs a rule change**, otherwise writes fail with `permission-denied` (shown as a Metro warning from `reportWriteError`). Test rule changes in the Firestore emulator before deploying (`firebase emulators:exec --only firestore --project demo-monthfin "<test script>"`), then `firebase deploy --only firestore:rules --project monthfin`.
 
 Joining a household (adding a uid to `memberIds` with an invite code) must not be possible for non-members under these rules. **Done:** a callable Cloud Function (Blaze plan) checks the invite code and adds the member server-side.
 
@@ -258,7 +263,7 @@ Cloud Functions (`functions/`, Blaze plan, region us-central1): `createInvite`, 
 
 ## Build order (milestones)
 
-Done: 1-12 (plus the extras listed under "Added beyond the mockups"). Next: 13.
+Done: 1-13 (plus the extras listed under "Added beyond the mockups"). Next: 14.
 
 1. **Foundation**: theme tokens, fonts, Expo Router layout with the three tabs and the Fab, placeholder screens, ESLint/Prettier.
 2. **UI kit**: Button, Card, ListRow, Money, ProgressBar, Chip, SegmentedControl, AmountPad, EmptyState. A hidden `/dev/components` screen showing them all.

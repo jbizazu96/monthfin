@@ -1,3 +1,4 @@
+import type { Streak } from '@/lib/streak';
 import { doc, onSnapshot, query, where } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
 
@@ -16,6 +17,7 @@ import type {
 } from '@/types';
 
 import { db } from './app';
+import type { WinsRecord } from './converters';
 import { paths, refs } from './paths';
 
 // Small typed hooks that keep a Firestore listener open while a screen is mounted.
@@ -56,6 +58,26 @@ export function useRecurring(hid: string): RecurringItem[] | undefined {
     (onValue, onError) =>
       onSnapshot(refs.recurring(hid), (s) => onValue(s.docs.map((d) => d.data())), onError),
     [],
+  );
+}
+
+/** This person's logging streak; null before their first log. */
+export function useStreak(uid: string): Streak | null | undefined {
+  return useListener<Streak | null>(
+    `streak|${uid}`,
+    (onValue, onError) =>
+      onSnapshot(refs.streak(uid), (s) => onValue(s.exists() ? (s.data() ?? null) : null), onError),
+    null,
+  );
+}
+
+/** Badges this person has already seen; null before the first. */
+export function useWinsRecord(uid: string): WinsRecord | null | undefined {
+  return useListener<WinsRecord | null>(
+    `wins|${uid}`,
+    (onValue, onError) =>
+      onSnapshot(refs.wins(uid), (s) => onValue(s.exists() ? (s.data() ?? null) : null), onError),
+    null,
   );
 }
 

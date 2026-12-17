@@ -20,6 +20,7 @@ import { auth } from './app';
 import { reportWriteError } from './errors';
 import { saveNewProfile } from './profile';
 import { forgetPush } from './push';
+import { forgetStreak } from './streak';
 
 /**
  * The "Web client" OAuth id from google-services.json (client_type 3). Firebase needs an ID
@@ -133,6 +134,7 @@ export async function sendPasswordReset(email: string): Promise<void> {
 
 export async function signOutUser(): Promise<void> {
   await forgetPush();
+  forgetStreak();
   // Also forget the Google account on this phone, so the next sign-in can pick another one.
   GoogleSignin.signOut().catch(() => undefined);
   await signOut(auth);

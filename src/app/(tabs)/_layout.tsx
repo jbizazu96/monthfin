@@ -1,7 +1,8 @@
 import { router, Tabs } from 'expo-router';
 
-import { TabBar } from '@/components';
+import { TabBar, Toast } from '@/components';
 import { AlertsWatcher } from '@/features/alerts/useAlerts';
+import { WinsWatcher } from '@/features/wins/WinsWatcher';
 import { PaydayPrompt } from '@/features/paydays';
 import { useNotificationLinks } from '@/lib/notifications/useNotificationLinks';
 import { useHousehold } from '@/lib/session';
@@ -29,8 +30,10 @@ export default function TabsLayout() {
         <>
           <PaydayPrompt householdId={session.household.id} uid={session.user.uid} />
           <AlertsWatcher hid={session.household.id} uid={session.user.uid} />
+          <WinsWatcher hid={session.household.id} uid={session.user.uid} />
         </>
       ) : null}
+      <Toast />
     </>
   );
 }

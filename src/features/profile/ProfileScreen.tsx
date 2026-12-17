@@ -1,7 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, ListRow, Screen } from '@/components';
 import {
@@ -23,6 +23,8 @@ import { colors, fonts, radius, space } from '@/theme';
 
 import { shareEntriesCsv } from '@/features/settings/exportCsv';
 import { remindersSummary } from '@/features/settings/logic';
+import { useWins } from '@/features/wins/useWins';
+import { WinTile } from '@/features/wins/WinTile';
 
 function byId<T extends { id: string; name: string }>(list: T[] | undefined) {
   return Object.fromEntries((list ?? []).map((item) => [item.id, { name: item.name }]));
@@ -42,12 +44,18 @@ export function ProfileScreen() {
   const today = useToday();
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const wins = useWins(hid, uid);
 
   if (!session) return null;
   const { profile, household } = session;
   const memberNames = household.memberIds.map((id) => household.members[id]?.name ?? 'Member');
   const count = household.memberIds.length;
   const alone = count <= 1;
+  // The 4 newest badges; until there are 4, the next ones to win, greyed out.
+  const shownWins = [
+    ...(wins?.earned ?? []).map((win) => ({ win, locked: false })),
+    ...(wins?.locked ?? []).map((win) => ({ win, locked: true })),
+  ].slice(0, 4);
 
   async function exportData() {
     setExporting(true);
@@ -119,6 +127,28 @@ export function ProfileScreen() {
         </View>
       </View>
 
+      <View style={styles.winsHeader}>
+        <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
+          Wins
+        </AppText>
+        <Pressable accessibilityRole="link" onPress={() => router.push('/wins')} hitSlop={10}>
+          <AppText variant="label" color="evergreen">
+            See all
+          </AppText>
+        </Pressable>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Your wins"
+        accessibilityHint="Opens all your streaks and badges"
+        onPress={() => router.push('/wins')}
+      >
+        <Card style={styles.winsRow}>
+          {shownWins.map(({ win, locked }) => (
+            <WinTile key={win.id} win={win} locked={locked} />
+          ))}
+        </Card>
+      </Pressable>
       <Card flush>
         <ListRow
           title="Household members"
@@ -221,5 +251,7 @@ const styles = StyleSheet.create({
   },
   initial: { fontFamily: fonts.displaySemiBold, fontSize: 22 },
   flex: { flex: 1 },
+  winsHeader: { flexDirection: 'row', alignItems: 'center' },
+  winsRow: { flexDirection: 'row', justifyContent: 'space-between' },
   name: { fontSize: 24 },
 });

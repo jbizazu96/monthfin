@@ -23,3 +23,4 @@ export { SegmentedControl } from './SegmentedControl';
 export { StepHeader } from './StepHeader';
 export { TabBar } from './TabBar';
 export { TextField } from './TextField';
+export { Toast } from './Toast';

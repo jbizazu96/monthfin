@@ -90,7 +90,7 @@ export interface BillReminder {
 /** How far ahead bill reminders are scheduled. They are refreshed each time the app opens. */
 const BILL_HORIZON_DAYS = 45;
 /** Bills and paydays share iOS's 64 scheduled notifications with the daily and check-in ones. */
-const MAX_BILL_REMINDERS = 36;
+const MAX_BILL_REMINDERS = 30;
 const BILL_DAYS_BEFORE = 2;
 const BILL_HOUR = 9;
 
@@ -126,7 +126,7 @@ export interface PaydayReminder {
 /** How far ahead payday reminders are scheduled. They are refreshed each time the app opens. */
 const PAYDAY_HORIZON_DAYS = 60;
 /** iOS keeps at most 64 scheduled notifications per app; leave room for the others. */
-const MAX_PAYDAY_REMINDERS = 24;
+const MAX_PAYDAY_REMINDERS = 20;
 const PAYDAY_HOUR = 9;
 
 /**
@@ -154,31 +154,55 @@ export function paydayReminderTimes(paydays: PaydayReminder[], now: Date): Date[
     .slice(0, MAX_PAYDAY_REMINDERS);
 }
 
+/** Daily reminders are scheduled this many days ahead (refreshed whenever the app opens). */
+const DAILY_DAYS = 10;
+
+/**
+ * The daily "anything spent today?" times: one a day at the chosen time for the next 10 days,
+ * skipping today when they already logged (or the time has passed), and moved out of quiet
+ * hours. Dated one by one (not a repeating trigger) so a logged day can be skipped.
+ */
+export function dailyReminderTimes(
+  settings: Pick<ReminderSettings, 'dailyHour' | 'dailyMinute'> & QuietHours,
+  now: Date,
+  loggedToday: boolean,
+): Date[] {
+  const out: Date[] = [];
+  for (let day = loggedToday ? 1 : 0; out.length < DAILY_DAYS; day++) {
+    const time = addDays(now, day);
+    time.setHours(settings.dailyHour, settings.dailyMinute, 0, 0);
+    const moved = outOfQuietHours(time, settings);
+    if (moved > now) out.push(moved);
+  }
+  return out;
+}
+
 /** Replace all scheduled reminders with the ones these settings ask for. */
 export async function scheduleReminders(
   settings: ReminderSettings,
   bills: BillReminder[],
   paydays: PaydayReminder[] = [],
+  loggedToday = false,
 ): Promise<void> {
   const allowed = (await Notifications.getPermissionsAsync()).granted;
   await Notifications.cancelAllScheduledNotificationsAsync();
   if (!allowed) return;
 
   const jobs: Promise<string>[] = [];
-  const daily = quietTime(settings.dailyHour, settings.dailyMinute, settings);
   const checkin = quietTime(19, 0, settings);
   if (settings.daily) {
-    jobs.push(
-      Notifications.scheduleNotificationAsync({
-        content: { title: 'MonthFin', body: 'Anything spent today? It takes 5 seconds to log.' },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DAILY,
-          hour: daily.hour,
-          minute: daily.minute,
-          channelId: CHANNEL_ID,
-        },
-      }),
-    );
+    for (const date of dailyReminderTimes(settings, new Date(), loggedToday)) {
+      jobs.push(
+        Notifications.scheduleNotificationAsync({
+          content: { title: 'MonthFin', body: 'Anything spent today? It takes 5 seconds to log.' },
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date,
+            channelId: CHANNEL_ID,
+          },
+        }),
+      );
+    }
   }
   if (settings.checkin) {
     jobs.push(
@@ -284,9 +308,12 @@ export function syncReminders(
   bills: BillReminder[],
   paydays: PaydayReminder[],
   onError: (error: unknown) => void,
+  loggedToday = false,
 ): void {
-  const key = JSON.stringify([toDateKey(new Date()), settings, bills, paydays]);
+  const key = JSON.stringify([toDateKey(new Date()), settings, bills, paydays, loggedToday]);
   if (key === lastSync) return;
   lastSync = key;
-  syncQueue = syncQueue.then(() => scheduleReminders(settings, bills, paydays)).catch(onError);
+  syncQueue = syncQueue
+    .then(() => scheduleReminders(settings, bills, paydays, loggedToday))
+    .catch(onError);
 }

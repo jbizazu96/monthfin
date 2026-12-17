@@ -92,3 +92,6 @@ export {
   savePushToken,
 } from './alerts';
 export { registerForPush } from './push';
+export { forgetStreak, logNothingSpent, rememberStreak, saveEarnedWins } from './streak';
+export { useStreak, useWinsRecord } from './hooks';
+export type { WinsRecord } from './converters';

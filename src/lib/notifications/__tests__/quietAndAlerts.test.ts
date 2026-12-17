@@ -1,4 +1,5 @@
 import { alertLevels, alertText, nextAlerts } from '../budgetAlerts';
+import { dailyReminderTimes } from '../index';
 import { hourLabel, inQuietHours, outOfQuietHours, quietLabel } from '../quiet';
 
 const night = { quiet: true, quietStartHour: 22, quietEndHour: 7 };
@@ -81,5 +82,26 @@ describe('over budget heads-up', () => {
       body: 'Food is at 80% of December’s plan.',
     });
     expect(alertText('Food', 'over', 'December').body).not.toMatch(/\$/);
+  });
+});
+
+describe('daily reminder times', () => {
+  const settings = { dailyHour: 20, dailyMinute: 0, ...night };
+
+  it('starts today, or tomorrow once today is logged', () => {
+    const now = new Date(2026, 11, 17, 9, 0);
+    const notLogged = dailyReminderTimes(settings, now, false);
+    expect(notLogged).toHaveLength(10);
+    expect(notLogged[0]).toEqual(new Date(2026, 11, 17, 20, 0));
+    expect(dailyReminderTimes(settings, now, true)[0]).toEqual(new Date(2026, 11, 18, 20, 0));
+  });
+
+  it('skips a time already past and moves quiet ones', () => {
+    const late = new Date(2026, 11, 17, 21, 0);
+    expect(dailyReminderTimes(settings, late, false)[0]).toEqual(new Date(2026, 11, 18, 20, 0));
+    const quietTime = { ...settings, dailyHour: 22 };
+    expect(dailyReminderTimes(quietTime, new Date(2026, 11, 17, 9, 0), false)[0]).toEqual(
+      new Date(2026, 11, 18, 7, 0),
+    );
   });
 });
