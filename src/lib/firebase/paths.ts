@@ -7,6 +7,7 @@ import {
   accountConverter,
   budgetConverter,
   categoryConverter,
+  entryConverter,
   goalConverter,
   householdConverter,
   monthConverter,
@@ -49,6 +50,7 @@ export const refs = {
     collection(db, paths.sub(hid, 'recurring')).withConverter(recurringConverter),
   recurringItem: (hid: string, id: string) =>
     doc(db, paths.sub(hid, 'recurring'), id).withConverter(recurringConverter),
+  entries: (hid: string) => collection(db, paths.sub(hid, 'entries')).withConverter(entryConverter),
   /** A new entry document with a generated id (not written yet). Raw data: see entries.ts. */
   newEntry: (hid: string) => doc(collection(db, paths.sub(hid, 'entries'))),
   goals: (hid: string) => collection(db, paths.sub(hid, 'goals')).withConverter(goalConverter),

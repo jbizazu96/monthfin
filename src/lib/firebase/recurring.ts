@@ -25,7 +25,11 @@ export interface PaydayActual {
  * the recurring item to its next predicted payday, all in one batch.
  * Not awaited by screens: works offline and syncs later.
  */
-export function recordPayday(hid: string, item: RecurringItem, actual: PaydayActual): Promise<void> {
+export function recordPayday(
+  hid: string,
+  item: RecurringItem,
+  actual: PaydayActual,
+): Promise<void> {
   const batch = writeBatch(db);
   addEntryToBatch(batch, hid, {
     type: 'income',
@@ -44,4 +48,27 @@ export function skipPayday(hid: string, item: RecurringItem): Promise<void> {
   return updateDoc(refs.recurringItem(hid, item.id).withConverter(null), {
     nextDate: advanced(item),
   });
+}
+
+/**
+ * "Paid" on a bill or debt payment: record it as an entry (its usual amount, on `date`) and
+ * move the item to its next due date, in one batch. Not awaited by screens.
+ */
+export function markBillPaid(
+  hid: string,
+  item: RecurringItem,
+  paid: { date: DateKey; memberId: string },
+): Promise<void> {
+  const batch = writeBatch(db);
+  addEntryToBatch(batch, hid, {
+    type: item.template.type,
+    amountCents: item.template.amountCents,
+    date: paid.date,
+    categoryId: item.template.categoryId,
+    accountId: item.template.accountId,
+    memberId: paid.memberId,
+    note: item.name,
+  });
+  batch.update(refs.recurringItem(hid, item.id).withConverter(null), { nextDate: advanced(item) });
+  return batch.commit();
 }

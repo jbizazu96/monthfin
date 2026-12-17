@@ -8,6 +8,7 @@ import type {
   Account,
   Budget,
   Category,
+  Entry,
   Goal,
   Household,
   MonthSummary,
@@ -15,6 +16,7 @@ import type {
   ReminderSettings,
   UserProfile,
 } from '@/types';
+import { ENTRY_TYPES } from '@/types';
 
 // Converters turn raw Firestore data into typed objects (and back), so screens never
 // deal with `any`. Timestamps become Dates; missing optional fields get safe defaults.
@@ -129,6 +131,20 @@ export const goalConverter = makeConverter<Goal>((d, id) => ({
   targetCents: asNumber(d.targetCents),
   targetDate: asString(d.targetDate),
   accountId: typeof d.accountId === 'string' ? d.accountId : undefined,
+}));
+
+export const entryConverter = makeConverter<Entry>((d, id) => ({
+  id,
+  type: ENTRY_TYPES.find((type) => type === d.type) ?? 'expense',
+  amountCents: asNumber(d.amountCents),
+  date: asString(d.date),
+  month: asString(d.month),
+  categoryId: typeof d.categoryId === 'string' ? d.categoryId : undefined,
+  accountId: typeof d.accountId === 'string' ? d.accountId : undefined,
+  memberId: asString(d.memberId),
+  note: typeof d.note === 'string' ? d.note : undefined,
+  createdAt: toDate(d.createdAt),
+  updatedAt: toDate(d.updatedAt),
 }));
 
 export const monthConverter = makeConverter<MonthSummary>((d) => ({

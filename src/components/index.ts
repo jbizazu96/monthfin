@@ -4,6 +4,7 @@ export { Button } from './Button';
 export { Card } from './Card';
 export { Checkbox } from './Checkbox';
 export { CheckRow } from './CheckRow';
+export { CategoryIcon } from './CategoryIcon';
 export { Chip } from './Chip';
 export { DateField } from './DateField';
 export { DayPicker } from './DayPicker';

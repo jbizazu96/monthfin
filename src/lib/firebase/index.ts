@@ -21,6 +21,14 @@ export {
 export { paths, refs, type HouseholdCollection } from './paths';
 export { reportWriteError } from './errors';
 export { addEntryToBatch, createEntry, monthIncrements, type NewEntry } from './entries';
-export { recordPayday, skipPayday, type PaydayActual } from './recurring';
-export { useRecurring, useReminderSettings } from './hooks';
+export { markBillPaid, recordPayday, skipPayday, type PaydayActual } from './recurring';
+export {
+  useAccounts,
+  useBalanceEntries,
+  useCategories,
+  useEntriesOn,
+  useMonth,
+  useRecurring,
+  useReminderSettings,
+} from './hooks';
 export { saveNewProfile } from './profile';
