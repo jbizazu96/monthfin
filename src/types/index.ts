@@ -127,6 +127,19 @@ export interface RecurringItem {
 export type GoalType = 'save' | 'pay_off';
 
 /** Big purchase planner: what kind of thing it is. */
+/** Debt payoff plan: which debt gets the extra money first. */
+export type DebtStrategy = 'snowball' | 'avalanche';
+
+/**
+ * households/{hid}/debtPlan/current: the chosen payoff plan. The order is computed from the
+ * debts, never stored. `startedOn` lets payments of debts paid off since then roll over.
+ */
+export interface DebtPlan {
+  strategy: DebtStrategy;
+  extraCents: Cents;
+  startedOn: DateKey;
+}
+
 export type PurchaseKind = 'car' | 'home_repair' | 'trip' | 'furniture' | 'other';
 /** Cash: save the whole price. Loan: borrow all of it. Mix: save a down payment, borrow the rest. */
 export type PurchasePay = 'cash' | 'loan' | 'mix';

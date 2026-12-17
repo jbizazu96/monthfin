@@ -7,6 +7,7 @@ import type {
 
 import type {
   Account,
+  DebtPlan,
   Budget,
   Category,
   Entry,
@@ -201,6 +202,12 @@ export const winsConverter = makeConverter<WinsRecord>((d) => {
   }
   return { earned };
 });
+
+export const debtPlanConverter = makeConverter<DebtPlan>((d) => ({
+  strategy: d.strategy === 'avalanche' ? 'avalanche' : 'snowball',
+  extraCents: asNumber(d.extraCents),
+  startedOn: asString(d.startedOn),
+}));
 
 export const remindersConverter = makeConverter<ReminderSettings>((d) => ({
   daily: asBool(d.daily, true),

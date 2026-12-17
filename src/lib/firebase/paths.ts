@@ -7,6 +7,7 @@ import {
   accountConverter,
   budgetConverter,
   categoryConverter,
+  debtPlanConverter,
   entryConverter,
   goalConverter,
   householdConverter,
@@ -43,6 +44,7 @@ export type HouseholdCollection =
   | 'goals'
   | 'months'
   | 'checkins'
+  | 'debtPlan'
   | 'invites';
 
 export const refs = {
@@ -76,6 +78,9 @@ export const refs = {
   months: (hid: string) => collection(db, paths.sub(hid, 'months')).withConverter(monthConverter),
   month: (hid: string, month: MonthKey) =>
     doc(db, paths.sub(hid, 'months'), month).withConverter(monthConverter),
+  /** The household's debt payoff plan (one doc, id 'current'). */
+  debtPlan: (hid: string) =>
+    doc(db, paths.sub(hid, 'debtPlan'), 'current').withConverter(debtPlanConverter),
   /** Monthly check-ins, one doc per month looked back at (id 'YYYY-MM'). Only ids are read. */
   checkins: (hid: string) => collection(db, paths.sub(hid, 'checkins')),
   checkin: (hid: string, month: MonthKey) => doc(db, paths.sub(hid, 'checkins'), month),

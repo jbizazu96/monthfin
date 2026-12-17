@@ -79,6 +79,8 @@ function RootNavigator({ ready }: { ready: boolean }) {
         <Stack.Screen name="purchase/new" />
         <Stack.Screen name="purchase/check" />
         <Stack.Screen name="purchase/plan" />
+        <Stack.Screen name="debt-plan/index" />
+        <Stack.Screen name="debt-plan/compare" />
         <Stack.Screen name="accounts" />
         <Stack.Screen name="wins" />
         <Stack.Screen name="settings/categories" />

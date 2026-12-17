@@ -8,6 +8,8 @@ import { formatMoney, isValidDateKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 
+import { DebtGoneView } from '@/features/debtPlan/DebtGoneView';
+
 import { paymentResult, shortDate } from './logic';
 
 /**
@@ -28,6 +30,10 @@ export function PaymentSavedScreen() {
   if (!accounts || !entries || !account) return <LoadingScreen tone="green" />;
 
   const result = paymentResult(account, accounts, entries, amount);
+  // The payment finished this debt: celebrate it (and the rollover) instead.
+  if (result.afterCents <= 0 && result.beforeCents > 0) {
+    return <DebtGoneView account={account} beforeCents={result.beforeCents} />;
+  }
   const percent = Math.round(result.share * 100);
   const name = account.name.toLowerCase();
   const repeatOn = params.repeat && isValidDateKey(params.repeat) ? params.repeat : null;

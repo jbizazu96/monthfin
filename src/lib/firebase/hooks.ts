@@ -7,6 +7,7 @@ import type {
   Budget,
   Category,
   DateKey,
+  DebtPlan,
   Entry,
   EntryType,
   Goal,
@@ -88,6 +89,20 @@ export function useReminderSettings(uid: string): ReminderSettings | null | unde
     (onValue, onError) =>
       onSnapshot(
         refs.reminders(uid),
+        (s) => onValue(s.exists() ? (s.data() ?? null) : null),
+        onError,
+      ),
+    null,
+  );
+}
+
+/** The household's debt payoff plan; null when none was picked yet. */
+export function useDebtPlan(hid: string): DebtPlan | null | undefined {
+  return useListener<DebtPlan | null>(
+    `debtPlan|${hid}`,
+    (onValue, onError) =>
+      onSnapshot(
+        refs.debtPlan(hid),
         (s) => onValue(s.exists() ? (s.data() ?? null) : null),
         onError,
       ),

@@ -232,6 +232,18 @@ service cloud.firestore {
           && data().createdAt == request.time;
       }
 
+      // The debt payoff plan: one doc, id 'current'. The payoff order is computed, never stored.
+      match /debtPlan/{docId} {
+        allow read, delete: if isMember(hid);
+        allow create, update: if isMember(hid)
+          && docId == 'current'
+          && data().keys().hasOnly(['strategy', 'extraCents', 'startedOn'])
+          && data().keys().hasAll(['strategy', 'extraCents', 'startedOn'])
+          && data().strategy in ['snowball', 'avalanche']
+          && isCents(data().extraCents)
+          && isDateKey(data().startedOn);
+      }
+
       // Invites are designed in Milestone 12. Closed until then.
       match /invites/{code} {
         allow read, write: if false;

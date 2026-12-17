@@ -52,6 +52,7 @@ export {
   saveReminderSettings,
   type CategoryChange,
 } from './settings';
+export { deleteDebtPlan, saveDebtPlan } from './debtPlan';
 export { saveCheckin, snoozeCheckin, type CheckinInput } from './checkins';
 export { createGoal, deleteGoal, setGoalMonthly, startPurchaseFund, type NewGoal } from './goals';
 export {
@@ -74,6 +75,7 @@ export {
   useCategories,
   useCheckins,
   useCheckinSnooze,
+  useDebtPlan,
   useEntriesInMonth,
   useEntriesOn,
   useEntry,

@@ -1,5 +1,12 @@
 import { router } from 'expo-router';
-import { Calculator, Flame, Plus, ShoppingBag, type LucideIcon } from 'lucide-react-native';
+import {
+  Calculator,
+  Flame,
+  Plus,
+  ShoppingBag,
+  TrendingDown,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -22,6 +29,7 @@ import {
   useCategories,
   useCheckins,
   useCheckinSnooze,
+  useDebtPlan,
   useEntriesOn,
   useGoals,
   useMonth,
@@ -47,6 +55,7 @@ import { liveStreak, loggedToday } from '@/lib/streak';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Goal, RecurringItem } from '@/types';
 
+import { nextWin, type NextWin } from '@/features/debtPlan/logic';
 import { checkinMonth, shouldOfferCheckin, snoozeUntil } from '@/features/checkin/logic';
 import { EntryRow, entryNames } from '@/features/entries/EntryRow';
 import { useGoalPlanBackfill } from '@/features/goals/useGoalPlanBackfill';
@@ -87,6 +96,7 @@ export function HomeScreen() {
   const accounts = useAccounts(hid);
   const balanceEntries = useBalanceEntries(hid);
   const goals = useGoals(hid);
+  const debtPlan = useDebtPlan(hid);
   const months = useMonths(hid);
   const checkins = useCheckins(hid);
   const snoozedUntil = useCheckinSnooze(session?.user.uid ?? '');
@@ -111,6 +121,11 @@ export function HomeScreen() {
     checkins !== undefined &&
     snoozedUntil !== undefined &&
     shouldOfferCheckin(today, checkins, months, snoozedUntil);
+
+  const win =
+    debtPlan && accounts && balanceEntries && recurring
+      ? nextWin(debtPlan, accounts, balanceEntries, recurring, month)
+      : null;
 
   const streakDays = streak ? liveStreak(streak, today) : 0;
   const doneToday = loggedToday(streak, today);
@@ -181,12 +196,19 @@ export function HomeScreen() {
             onPress={() => router.push('/purchase/new')}
           />
           <PlanTool
+            label="Debt payoff plan"
+            hint="Compare snowball and avalanche, and see which debt to pay off first"
+            icon={TrendingDown}
+            onPress={() => router.push('/debt-plan/compare')}
+          />
+          <PlanTool
             label="Loan calculator"
             hint="Work out the monthly payment for a car, home or other loan"
             icon={Calculator}
             onPress={() => router.push('/loan-calculator')}
           />
         </View>
+        {win ? <NextWinCard win={win} /> : null}
       </View>
 
       {offerCheckin ? (
@@ -337,6 +359,37 @@ function PlanTool({
       <Card style={styles.tool}>
         <Icon size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
         <AppText variant="label">{label}</AppText>
+      </Card>
+    </Pressable>
+  );
+}
+
+/** "Next win: Percy paid off", with a months countdown. Opens the payoff order. */
+function NextWinCard({ win }: { win: NextWin }) {
+  const away = win.monthsAway === 1 ? '1 month' : `${win.monthsAway} months`;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Next win: ${win.name} paid off in ${away}. ${win.detail}`}
+      accessibilityHint="Opens your payoff plan"
+      onPress={() => router.push('/debt-plan')}
+      style={({ pressed }) => pressed && styles.goalPressed}
+    >
+      <Card style={styles.billRow}>
+        <View style={styles.badge}>
+          <AppText variant="bodyStrong" color="evergreen" maxFontSizeMultiplier={1.3}>
+            {win.monthsAway}
+          </AppText>
+          <AppText variant="small" color="evergreen" maxFontSizeMultiplier={1.3}>
+            mo
+          </AppText>
+        </View>
+        <View style={styles.flex}>
+          <AppText variant="bodyStrong">Next win: {win.name} paid off</AppText>
+          <AppText variant="caption" color="inkMuted">
+            {win.detail}
+          </AppText>
+        </View>
       </Card>
     </Pressable>
   );
