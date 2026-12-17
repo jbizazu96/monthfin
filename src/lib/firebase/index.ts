@@ -31,7 +31,7 @@ export {
   type NewEntry,
 } from './entries';
 export { addDebtToBatch, createDebt, type NewDebt } from './debts';
-export { createGoal, type NewGoal } from './goals';
+export { createGoal, setGoalMonthly, type NewGoal } from './goals';
 export {
   createPayment,
   createRecurring,

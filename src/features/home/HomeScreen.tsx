@@ -30,6 +30,7 @@ import { colors, radius, sizes, space } from '@/theme';
 import type { Goal, RecurringItem } from '@/types';
 
 import { EntryRow, entryNames } from '@/features/entries/EntryRow';
+import { useGoalPlanBackfill } from '@/features/goals/useGoalPlanBackfill';
 
 import {
   billsDueSoon,
@@ -65,6 +66,7 @@ export function HomeScreen() {
   const accounts = useAccounts(hid);
   const balanceEntries = useBalanceEntries(hid);
   const goals = useGoals(hid);
+  useGoalPlanBackfill(hid, goals, accounts, balanceEntries);
 
   if (!session) return null;
   const uid = session.user.uid;

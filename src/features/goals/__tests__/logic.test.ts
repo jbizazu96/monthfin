@@ -4,6 +4,7 @@ import {
   afterDepositLine,
   depositChoices,
   goalStatus,
+  goalsMissingPlan,
   reachedLine,
   suggestedDeposit,
   totalSaved,
@@ -220,5 +221,14 @@ describe('goal reached', () => {
         { goal: payOff, status: { ...p, doneCents: 999 } },
       ]),
     ).toBe(30000);
+  });
+});
+
+describe('goals saved without a monthly plan', () => {
+  it('gets this month’s pace as its plan, for savings goals only', () => {
+    const old = { ...save, id: 'old', monthlyCents: undefined };
+    expect(goalsMissingPlan([save, old, payOff], [fund], [], '2026-12')).toEqual([
+      { id: 'old', monthlyCents: 10000 },
+    ]);
   });
 });

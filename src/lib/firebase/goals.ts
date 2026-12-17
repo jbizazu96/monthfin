@@ -1,4 +1,4 @@
-import { collection, doc, writeBatch } from '@react-native-firebase/firestore';
+import { collection, doc, updateDoc, writeBatch } from '@react-native-firebase/firestore';
 
 import type { Cents, DateKey, GoalType, MonthKey } from '@/types';
 
@@ -45,4 +45,9 @@ export function createGoal(hid: string, goal: NewGoal, today: DateKey): Promise<
     data.monthlyCents = goal.monthlyCents;
   batch.set(doc(collection(db, paths.sub(hid, 'goals'))), data);
   return batch.commit();
+}
+
+/** Set a goal's planned monthly amount. Not awaited by screens. */
+export function setGoalMonthly(hid: string, goalId: string, monthlyCents: Cents): Promise<void> {
+  return updateDoc(doc(db, paths.sub(hid, 'goals'), goalId), { monthlyCents });
 }

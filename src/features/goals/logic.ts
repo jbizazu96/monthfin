@@ -194,3 +194,21 @@ export function totalSaved(statuses: { goal: Goal; status: GoalStatus }[]): Cent
     .filter(({ goal }) => goal.type === 'save')
     .reduce((sum, { status }) => sum + status.doneCents, 0);
 }
+
+/**
+ * Savings goals saved before goals stored a monthly plan (onboarding before Milestone 9): give
+ * each one its pace this month as its plan, so "on track" can compare against it from now on.
+ */
+export function goalsMissingPlan(
+  goals: Goal[],
+  accounts: Account[],
+  entries: DatedEntry[],
+  currentMonth: MonthKey,
+): { id: string; monthlyCents: Cents }[] {
+  return goals
+    .filter((goal) => goal.type === 'save' && goal.monthlyCents === undefined)
+    .map((goal) => ({
+      id: goal.id,
+      monthlyCents: goalStatus(goal, accounts, entries, [], currentMonth).paceCents,
+    }));
+}
