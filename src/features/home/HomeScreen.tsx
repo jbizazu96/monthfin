@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Plus } from 'lucide-react-native';
+import { Calculator, ChevronRight, Plus } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, EmptyState, Money, ProgressBar, Screen } from '@/components';
@@ -55,6 +55,8 @@ export function greeting(hour: number): string {
 
 /** How many bills Home lists before "the rest are in Bills". */
 const MAX_BILLS = 3;
+/** How many of today's entries Home lists before "View more" (All entries has the rest). */
+const MAX_TODAY = 10;
 
 /**
  * Mockup 11: Home. Reads the month summary doc (not every entry) for the green card,
@@ -188,13 +190,25 @@ export function HomeScreen() {
             </Card>
           ) : (
             <Card flush>
-              {(todays ?? []).map((entry, index) => (
+              {(todays ?? []).slice(0, MAX_TODAY).map((entry, index) => (
                 <EntryRow key={entry.id} entry={entry} names={names} divider={index > 0} />
               ))}
+              {(todays ?? []).length > MAX_TODAY ? (
+                <View style={styles.viewMore}>
+                  <Button
+                    variant="text"
+                    label={`View more (${(todays ?? []).length - MAX_TODAY} more today)`}
+                    accessibilityHint="Opens all entries"
+                    onPress={() => router.push('/entries')}
+                  />
+                </View>
+              ) : null}
             </Card>
           )}
         </View>
       )}
+
+      <LoanCalculatorCard />
     </Screen>
   );
 }
@@ -231,6 +245,36 @@ function CheckinCard({
         onPress={onLater}
       />
     </Card>
+  );
+}
+
+/** Opens the loan calculator: what a car, home or other loan would cost each month. */
+function LoanCalculatorCard() {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Loan calculator"
+      accessibilityHint="Work out the monthly payment for a car, home or other loan"
+      onPress={() => router.push('/loan-calculator')}
+      style={({ pressed }) => pressed && styles.goalPressed}
+    >
+      <Card style={styles.tool}>
+        <View style={styles.toolIcon} importantForAccessibility="no-hide-descendants">
+          <Calculator size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+        </View>
+        <View style={styles.flex}>
+          <AppText variant="bodyStrong">Loan calculator</AppText>
+          <AppText variant="caption" color="inkMuted">
+            See the monthly payment for a car, home or other loan before you borrow.
+          </AppText>
+        </View>
+        <ChevronRight
+          size={sizes.iconSmall}
+          color={colors.inkMuted}
+          strokeWidth={sizes.iconStroke}
+        />
+      </Card>
+    </Pressable>
   );
 }
 
@@ -369,6 +413,16 @@ const styles = StyleSheet.create({
   stat: { flex: 1, gap: 2 },
   section: { gap: space.sm },
   checkin: { gap: space.sm },
+  viewMore: { borderTopWidth: 1, borderTopColor: colors.divider },
+  tool: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  toolIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.mintWash,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   goalPressed: { opacity: 0.8 },
   goal: { gap: space.sm },
