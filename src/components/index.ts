@@ -1,4 +1,5 @@
 export { AmountPad } from './AmountPad';
+export { AmountSheet } from './AmountSheet';
 export { AppText } from './AppText';
 export { Button } from './Button';
 export { Card } from './Card';

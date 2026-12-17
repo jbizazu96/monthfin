@@ -22,9 +22,9 @@ import { categoryAverage, daysLeftInMonth, planForMonth } from './logic';
 const FIRST_ENTRIES = 5;
 
 /**
- * Mockup 26: Category detail, opened from Activity. Read only, like all of Activity: spent vs
- * plan for one month, a gentle note when over (amber, never red), and the category's entries.
- * Plans change in the monthly check-in; entries change from Home.
+ * Mockup 26: Category detail, opened from Activity: spent vs plan for one month, a gentle note
+ * when over (amber, never red), and the category's entries. The numbers here are read only
+ * (plans change in the monthly check-in), but tapping an entry opens Edit entry (mockup 27).
  */
 export function CategoryScreen() {
   const params = useLocalSearchParams<{ id: string; month?: string }>();
@@ -114,7 +114,6 @@ export function CategoryScreen() {
               names={names}
               divider={index > 0}
               showDate
-              readOnly
             />
           ))}
           {list.length > FIRST_ENTRIES && !showAll ? (

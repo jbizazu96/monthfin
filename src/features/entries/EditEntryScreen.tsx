@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import {
-  AmountPad,
+  AmountSheet,
   AppText,
   Card,
   Chip,
@@ -23,14 +23,7 @@ import {
   useEntry,
 } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
-import {
-  amountTextToCents,
-  centsToInput,
-  formatMoney,
-  formatMonth,
-  isDebtAccount,
-  monthOfDateKey,
-} from '@/lib/money';
+import { formatMoney, formatMonth, isDebtAccount, monthOfDateKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Account, Category, DateKey, Entry, EntryType } from '@/types';
@@ -86,7 +79,7 @@ interface FormProps {
 
 function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
   const today = useToday();
-  const [amount, setAmount] = useState(centsToInput(entry.amountCents));
+  const [amountCents, setAmountCents] = useState(entry.amountCents);
   const [showPad, setShowPad] = useState(false);
   const [categoryId, setCategoryId] = useState(entry.categoryId);
   const [accountId, setAccountId] = useState(entry.accountId);
@@ -95,7 +88,6 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
   const [note, setNote] = useState(entry.note ?? '');
   const [error, setError] = useState<string | null>(null);
 
-  const amountCents = amountTextToCents(amount);
   const usesCategory = entry.type === 'expense' || entry.type === 'income';
   const usesAccount = !usesCategory && entry.type !== 'adjustment';
   const choices: { id: string; label: string }[] = usesCategory
@@ -220,8 +212,8 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Amount ${formatMoney(amountCents)}. ${showPad ? 'Hide' : 'Change'} amount`}
-        onPress={() => setShowPad(!showPad)}
+        accessibilityLabel={`Amount ${formatMoney(amountCents)}. Change amount`}
+        onPress={() => setShowPad(true)}
       >
         <AppText
           variant="display"
@@ -233,18 +225,19 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
           {formatMoney(amountCents)}
         </AppText>
         <AppText variant="caption" color="evergreen" align="center">
-          {showPad ? 'Done' : 'Tap to change'}
+          Tap to change
         </AppText>
       </Pressable>
-      {showPad ? (
-        <AmountPad
-          value={amount}
-          onChange={(value) => {
-            setAmount(value);
-            setError(null);
-          }}
-        />
-      ) : null}
+      {/* The amount changes in its own popup; Save there updates it here, Cancel keeps it. */}
+      <AmountSheet
+        visible={showPad}
+        onCancel={() => setShowPad(false)}
+        onSave={(cents) => {
+          setAmountCents(cents);
+          setShowPad(false);
+          setError(null);
+        }}
+      />
 
       <Card flush>
         <ListRow title="Type" value={TYPE_NAMES[entry.type]} />
