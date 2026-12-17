@@ -1,10 +1,10 @@
-import { router } from 'expo-router';
 import { Send } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, ListRow, NavHeader, Screen } from '@/components';
 import { createInvite, FunctionError, type Invite } from '@/lib/firebase';
+import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
 import { colors, fonts, radius, sizes, space } from '@/theme';
 
@@ -71,7 +71,7 @@ export function InviteScreen() {
         />
       }
     >
-      <NavHeader left={{ label: 'Profile', onPress: () => router.back() }} />
+      <NavHeader left={{ label: 'Profile', onPress: () => goBack() }} />
       <View style={styles.intro}>
         <AppText variant="h1" accessibilityRole="header">
           Add your partner to the household

@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -18,6 +17,7 @@ import {
   quietLabel,
   requestNotificationPermission,
 } from '@/lib/notifications';
+import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
 import { space } from '@/theme';
 import type { ReminderSettings } from '@/types';
@@ -72,7 +72,7 @@ export function RemindersSettingsScreen() {
 
   return (
     <Screen>
-      <NavHeader title="Reminders" left={{ label: 'Profile', onPress: () => router.back() }} />
+      <NavHeader title="Reminders" left={{ label: 'Profile', onPress: () => goBack() }} />
       <Card flush>
         <CheckRow
           title="Daily check"

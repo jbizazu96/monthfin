@@ -8,6 +8,7 @@ import { debtRows } from '@/features/debts/logic';
 import { useAccounts, useBalanceEntries, useGoals, useRecurring } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
 import { formatMoney } from '@/lib/money';
+import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 
@@ -34,10 +35,7 @@ export function AccountsScreen() {
 
   return (
     <Screen>
-      <NavHeader
-        title="Debts and savings"
-        left={{ label: 'Profile', onPress: () => router.back() }}
-      />
+      <NavHeader title="Debts and savings" left={{ label: 'Profile', onPress: () => goBack() }} />
 
       <View style={styles.heading}>
         <AppText variant="h2" accessibilityRole="header" style={styles.flex}>

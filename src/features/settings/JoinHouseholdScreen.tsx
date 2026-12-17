@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { Check } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -6,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText, Button, Card, Logo, NavHeader, Screen, TextField } from '@/components';
 import { FunctionError, joinHousehold } from '@/lib/firebase';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
+import { goBack } from '@/lib/navigation';
 import { useSession } from '@/lib/session';
 import { colors, sizes, space } from '@/theme';
 
@@ -61,7 +61,7 @@ export function JoinHouseholdScreen() {
 
   return (
     <Screen footer={<Button label="Join household" onPress={join} loading={busy} />}>
-      <NavHeader left={{ label: 'Back', onPress: () => router.back() }} />
+      <NavHeader left={{ label: 'Back', onPress: () => goBack('/household') }} />
       <Logo size={56} />
       <View style={styles.intro}>
         <AppText variant="h1" accessibilityRole="header">

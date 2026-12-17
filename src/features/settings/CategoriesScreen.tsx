@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -24,6 +23,7 @@ import {
 import { askToSave, useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { useToday } from '@/lib/hooks/useToday';
 import { formatMoney, formatMonth } from '@/lib/money';
+import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 import type { Budget, Category, Cents, MonthKey } from '@/types';
@@ -124,7 +124,7 @@ function CategoriesForm({
   function done() {
     if (changed) save();
     allowLeaving();
-    router.back();
+    goBack();
   }
 
   function reorder(kind: 'spending' | 'income', index: number, step: -1 | 1) {
@@ -161,7 +161,7 @@ function CategoriesForm({
     <Screen footer={<Button label="Save" onPress={done} />}>
       <NavHeader
         title="Categories and budgets"
-        left={{ label: 'Profile', onPress: () => router.back() }}
+        left={{ label: 'Profile', onPress: () => goBack() }}
         right={{ label: 'Add', onPress: () => setAdding('expense') }}
       />
       <AppText color="inkMuted">
