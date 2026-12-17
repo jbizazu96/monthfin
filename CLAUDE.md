@@ -314,7 +314,7 @@ Done: 1-13 (plus the extras listed under "Added beyond the mockups"). 14: code s
 13. **Streaks and badges.**
 14. **Polish and release**: empty states, loading and error states, accessibility pass, app icon and splash (done: Josue's logo, see Design system), EAS builds (`eas.json` ready; unused Android permissions blocked in `app.json`), store listings (drafts in `docs/`).
 
-15. **Coach** (AI chat tab, design `MonthFin-Coach-workflow.pdf`), one step at a time: 1 decisions (done), 2 CLAUDE.md, privacy texts and `buildCoachSummary` + `useCoachSummary` (done), 3 `askCoach` function (written and tested, not deployed), 4 rules and delete account (done; rules not deployed yet), 5 Coach tab (Meet Coach, chat, Past chats, Coach Pro sheet; the Profile privacy line then mentions Coach), 6 Home card and Activity chips, 7 emulator and device tests, 8 RevenueCat (later).
+15. **Coach** (AI chat tab, design `MonthFin-Coach-workflow.pdf`), one step at a time: 1 decisions (done), 2 CLAUDE.md, privacy texts and `buildCoachSummary` + `useCoachSummary` (done), 3 `askCoach` function (done, deployed), 4 rules and delete account (done, deployed), 5 Coach tab (Meet Coach, chat, Past chats, Coach Pro sheet; the Profile privacy line then mentions Coach), 6 Home card and Activity chips, 7 emulator and device tests, 8 RevenueCat (later).
 
 Later (not MVP): CSV import; other currencies; monthfin.com website; drag-to-reorder categories (needs a new package).
 
