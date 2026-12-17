@@ -2,7 +2,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors, radius } from '@/theme';
 
-export type ProgressTone = 'evergreen' | 'harvest' | 'amber';
+export type ProgressTone = 'evergreen' | 'harvest' | 'amber' | 'over';
 
 export interface ProgressBarProps {
   /** 0 to 1. Values outside are clamped. */
@@ -21,6 +21,7 @@ const fill: Record<ProgressTone, string> = {
   evergreen: colors.evergreen,
   harvest: colors.harvest,
   amber: colors.amberBar,
+  over: colors.overBar,
 };
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));

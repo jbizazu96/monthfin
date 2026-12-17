@@ -29,6 +29,7 @@ import { colors, radius, sizes, space } from '@/theme';
 import { IncomeSpendingChart } from './IncomeSpendingChart';
 import {
   averageLeftOver,
+  budgetColors,
   categoryRows,
   chartBars,
   debtSummary,
@@ -133,7 +134,7 @@ export function ActivityScreen() {
             {average !== null ? (
               <AppText variant="caption" color="inkMuted">
                 Average left over:{' '}
-                <AppText variant="label" color={average >= 0 ? 'evergreen' : 'amberInk'}>
+                <AppText variant="label" color={average >= 0 ? 'evergreen' : 'overInk'}>
                   {formatMoney(average, { whole: true })} a month
                 </AppText>
               </AppText>
@@ -231,8 +232,9 @@ function CategoryLine({
   divider: boolean;
 }) {
   const { status, category } = row;
-  const over = status.state === 'over';
   const planned = status.plannedCents > 0;
+  const over = planned && status.actualCents > status.plannedCents;
+  const tone = budgetColors(status);
   return (
     <Pressable
       accessibilityRole="button"
@@ -246,8 +248,10 @@ function CategoryLine({
         <AppText variant="bodyStrong" style={styles.flex} numberOfLines={1}>
           {category.name}
         </AppText>
-        <AppText variant="bodyStrong">{formatMoney(status.actualCents, { whole: true })}</AppText>
-        <AppText variant="caption" color={over ? 'amberInk' : 'inkMuted'}>
+        <AppText variant="bodyStrong" color={tone.text}>
+          {formatMoney(status.actualCents, { whole: true })}
+        </AppText>
+        <AppText variant="caption" color={over ? 'overInk' : 'inkMuted'}>
           {!planned
             ? 'no plan'
             : over
@@ -255,12 +259,7 @@ function CategoryLine({
               : `of ${formatMoney(status.plannedCents, { whole: true })}`}
         </AppText>
       </View>
-      {planned ? (
-        <ProgressBar
-          value={status.ratio ?? 0}
-          tone={over ? 'amber' : status.state === 'heads_up' ? 'harvest' : 'evergreen'}
-        />
-      ) : null}
+      {planned ? <ProgressBar value={status.ratio ?? 0} tone={tone.bar} /> : null}
     </Pressable>
   );
 }

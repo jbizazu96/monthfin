@@ -3,6 +3,7 @@ import type { MonthSummary } from '@/types';
 
 import {
   averageLeftOver,
+  budgetColors,
   categoryAverage,
   categoryRows,
   chartBars,
@@ -119,5 +120,23 @@ describe('activity logic', () => {
     expect(debtSummary([accounts[1]], [], '2026-12')).toBeNull();
     const stuck = [{ ...accounts[0], interestRate: 99, minPaymentCents: 100 }];
     expect(debtSummary(stuck, [], '2026-12')?.debtFreeMonth).toBeNull();
+  });
+});
+
+describe('budgetColors', () => {
+  it('is red over the plan, green exactly at it, harvest below it', () => {
+    expect(budgetColors({ plannedCents: 10000, actualCents: 10001 })).toEqual({
+      bar: 'over',
+      text: 'overInk',
+    });
+    expect(budgetColors({ plannedCents: 10000, actualCents: 10000 })).toEqual({
+      bar: 'evergreen',
+      text: 'evergreen',
+    });
+    expect(budgetColors({ plannedCents: 10000, actualCents: 9000 })).toEqual({
+      bar: 'harvest',
+      text: 'ink',
+    });
+    expect(budgetColors({ plannedCents: 0, actualCents: 500 }).text).toBe('ink');
   });
 });

@@ -242,7 +242,7 @@ function PlanForm({
                   <AppText variant="bodyStrong" numberOfLines={2}>
                     {category.name}
                   </AppText>
-                  <AppText variant="caption" color={over ? 'amberInk' : 'inkMuted'}>
+                  <AppText variant="caption" color={over ? 'overInk' : 'inkMuted'}>
                     {name}: {formatMoney(actual)}
                     {over ? ` (plan ${money(before)})` : ''}
                   </AppText>
@@ -296,7 +296,7 @@ function PlanForm({
           <AppText variant="caption" color="inkMuted">
             {totals.leftCents >= 0 ? 'Left to save' : 'More than income'}
           </AppText>
-          <AppText variant="money" color={totals.leftCents >= 0 ? 'evergreen' : 'amberInk'}>
+          <AppText variant="money" color={totals.leftCents >= 0 ? 'evergreen' : 'overInk'}>
             {money(Math.abs(totals.leftCents))}
           </AppText>
         </View>

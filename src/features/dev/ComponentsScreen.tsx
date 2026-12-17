@@ -125,7 +125,7 @@ export function ComponentsScreen() {
       <Section title="Progress">
         <ProgressBar value={0.48} />
         <ProgressBar value={0.38} tone="harvest" />
-        <ProgressBar value={1} tone="amber" />
+        <ProgressBar value={1} tone="over" />
         <ProgressBar value={0.48} preview={0.08} />
         <StepHeader step={2} onBack={() => undefined} />
       </Section>

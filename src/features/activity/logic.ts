@@ -1,5 +1,8 @@
 import { differenceInCalendarDays, endOfMonth, format } from 'date-fns';
 
+import type { TextColor } from '@/components/AppText';
+import type { ProgressTone } from '@/components/ProgressBar';
+
 import {
   addMonthsToKey,
   categoryStatus,
@@ -147,4 +150,20 @@ export function debtSummary(
     leftCents,
     debtFreeMonth: plan ? addMonthsToKey(currentMonth, plan.months) : null,
   };
+}
+
+/**
+ * Colors for a category's spending against its plan (Josue's choice):
+ * over the plan is red, exactly at the plan is green, below it is harvest (yellow).
+ * Without a plan there is no bar and the amount stays plain.
+ */
+export function budgetColors(status: Pick<CategoryStatus, 'plannedCents' | 'actualCents'>): {
+  bar: ProgressTone;
+  text: TextColor;
+} {
+  const { plannedCents, actualCents } = status;
+  if (plannedCents <= 0) return { bar: 'harvest', text: 'ink' };
+  if (actualCents > plannedCents) return { bar: 'over', text: 'overInk' };
+  if (actualCents === plannedCents) return { bar: 'evergreen', text: 'evergreen' };
+  return { bar: 'harvest', text: 'ink' };
 }

@@ -140,7 +140,7 @@ export function BudgetScreen() {
           Planned{debts > 0 ? ` incl. ${formatMoney(debts, { whole: true })} debts` : ''}:{' '}
           {formatMoney(planned, { whole: true })}
         </AppText>
-        <AppText variant="label" color={left >= 0 ? 'evergreen' : 'amberInk'}>
+        <AppText variant="label" color={left >= 0 ? 'evergreen' : 'overInk'}>
           {left >= 0
             ? `${formatMoney(left, { whole: true })} left`
             : `${formatMoney(-left, { whole: true })} more than income`}

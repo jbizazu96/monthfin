@@ -16,7 +16,7 @@ import { categoryStatus, formatMoney, formatMonth, isValidMonthKey, toMonthKey }
 import { useHousehold } from '@/lib/session';
 import { space } from '@/theme';
 
-import { categoryAverage, daysLeftInMonth, planForMonth } from './logic';
+import { budgetColors, categoryAverage, daysLeftInMonth, planForMonth } from './logic';
 
 /** How many entries show before "See all". */
 const FIRST_ENTRIES = 5;
@@ -54,6 +54,7 @@ export function CategoryScreen() {
   const name = category?.name ?? 'Category';
 
   const over = status.state === 'over' && status.plannedCents > 0;
+  const tone = budgetColors(status);
   const statusLine = over
     ? `${formatMoney(status.diffCents, { whole: true })} over${daysLeft ? `, with ${daysLeft} days to go` : ''}`
     : status.plannedCents > 0
@@ -69,7 +70,7 @@ export function CategoryScreen() {
 
       <Card style={styles.summary}>
         <View style={styles.topLine}>
-          <Money cents={spent} whole variant="h1" />
+          <Money cents={spent} whole variant="h1" color={tone.text} />
           {status.plannedCents > 0 ? (
             <AppText color="inkMuted">
               of {formatMoney(status.plannedCents, { whole: true })} planned
@@ -79,11 +80,11 @@ export function CategoryScreen() {
         {status.plannedCents > 0 ? (
           <ProgressBar
             value={status.ratio ?? 0}
-            tone={over ? 'amber' : status.state === 'heads_up' ? 'harvest' : 'evergreen'}
+            tone={tone.bar}
             accessibilityLabel={`${name}: ${formatMoney(spent)} of ${formatMoney(status.plannedCents)}`}
           />
         ) : null}
-        <AppText variant="label" color={over ? 'amberInk' : 'evergreen'}>
+        <AppText variant="label" color={over ? 'overInk' : 'evergreen'}>
           {statusLine}
         </AppText>
         {average !== null ? (

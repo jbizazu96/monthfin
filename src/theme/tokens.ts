@@ -8,6 +8,10 @@ export const colors = {
   amberInk: '#A35F00', // over-budget TEXT (passes contrast)
   amberBar: '#C9861A', // over-budget bar fill
   amberWash: '#FFF3D6', // warning backgrounds
+  // Over budget (Josue's choice: red for anything over its plan). overInk is 6.5:1 on white.
+  overInk: '#B3261E', // over-budget TEXT
+  overBar: '#D93025', // over-budget bar fill
+  overWash: '#FDE7E5', // over-budget icon backgrounds
   ink: '#1C2421', // main text
   inkMuted: '#4A5651', // secondary text
   placeholder: '#677170', // example text in empty inputs: lighter than inkMuted, still 4.5:1

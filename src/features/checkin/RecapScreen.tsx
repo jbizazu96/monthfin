@@ -219,7 +219,7 @@ function HighlightRow({ highlight }: { highlight: Highlight }) {
         {highlight.kind === 'debt' ? <TrendingDown {...iconProps} /> : null}
         {highlight.kind === 'saved' ? <PiggyBank {...iconProps} /> : null}
         {over ? (
-          <AppText variant="bodyStrong" color="amberInk">
+          <AppText variant="bodyStrong" color="overInk">
             !
           </AppText>
         ) : null}
@@ -262,5 +262,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconOver: { backgroundColor: colors.amberWash },
+  iconOver: { backgroundColor: colors.overWash },
 });
