@@ -10,6 +10,9 @@ import type {
   DebtPlan,
   Budget,
   Category,
+  CoachMessage,
+  CoachState,
+  CoachThread,
   Entry,
   Goal,
   Household,
@@ -74,6 +77,7 @@ export const userConverter = makeConverter<UserProfile>((d) => ({
   householdId: typeof d.householdId === 'string' ? d.householdId : null,
   onboardedAt: toDate(d.onboardedAt),
   createdAt: toDate(d.createdAt),
+  coachConsentAt: toDate(d.coachConsentAt),
 }));
 
 export const householdConverter = makeConverter<Household>((d, id) => ({
@@ -224,4 +228,27 @@ export const remindersConverter = makeConverter<ReminderSettings>((d) => ({
   quietStartHour: asNumber(d.quietStartHour, 22),
   quietEndHour: asNumber(d.quietEndHour, 7),
   timeZone: asString(d.timeZone),
+}));
+
+export const coachStateConverter = makeConverter<CoachState>((d) => ({
+  plan: d.plan === 'pro' ? 'pro' : 'free',
+  freeUsed: asNumber(d.freeUsed),
+  dayKey: asString(d.dayKey),
+  dayCount: asNumber(d.dayCount),
+}));
+
+export const coachThreadConverter = makeConverter<CoachThread>((d, id) => ({
+  id,
+  title: asString(d.title, 'Chat'),
+  month: asString(d.month),
+  createdAt: toDate(d.createdAt),
+  updatedAt: toDate(d.updatedAt),
+  messageCount: asNumber(d.messageCount),
+}));
+
+export const coachMessageConverter = makeConverter<CoachMessage>((d, id) => ({
+  id,
+  role: d.role === 'coach' ? 'coach' : 'user',
+  text: asString(d.text),
+  createdAt: toDate(d.createdAt),
 }));

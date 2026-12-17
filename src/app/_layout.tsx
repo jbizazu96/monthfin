@@ -2,10 +2,12 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useEffect, useState } from 'react';
+import { StyleSheet } from 'react-native';
 import type { ErrorBoundaryProps } from 'expo-router';
 
-import { ErrorScreen } from '@/components';
+import { DialogHost, ErrorScreen } from '@/components';
 
 import { configureNotifications } from '@/lib/notifications';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -23,11 +25,15 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(fontAssets);
+  // The gesture root lets rows swipe (Past chats: swipe left to delete).
   return (
-    <SessionProvider>
-      <StatusBar style="dark" />
-      <RootNavigator ready={fontsLoaded || !!fontError} />
-    </SessionProvider>
+    <GestureHandlerRootView style={styles.root}>
+      <SessionProvider>
+        <StatusBar style="dark" />
+        <RootNavigator ready={fontsLoaded || !!fontError} />
+        <DialogHost fallback />
+      </SessionProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -65,6 +71,7 @@ function RootNavigator({ ready }: { ready: boolean }) {
         />
         <Stack.Screen name="debts/[id]/edit" options={{ presentation: 'modal' }} />
         <Stack.Screen name="entries" />
+        <Stack.Screen name="coach/history" />
         <Stack.Screen name="goals/index" />
         <Stack.Screen name="goals/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="goals/[id]/deposit" options={{ presentation: 'modal' }} />
@@ -103,3 +110,5 @@ function RootNavigator({ ready }: { ready: boolean }) {
     </Stack>
   );
 }
+
+const styles = StyleSheet.create({ root: { flex: 1 } });

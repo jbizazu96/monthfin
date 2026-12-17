@@ -7,6 +7,9 @@ import {
   accountConverter,
   budgetConverter,
   categoryConverter,
+  coachMessageConverter,
+  coachStateConverter,
+  coachThreadConverter,
   debtPlanConverter,
   entryConverter,
   goalConverter,
@@ -23,6 +26,7 @@ import {
 // Layout (see CLAUDE.md "Data model"):
 //   users/{uid}, users/{uid}/private/{streak|reminders|checkin|alerts|wins}, users/{uid}/pushTokens
 //   households/{hid} and its subcollections
+//   coach/{uid}, coach/{uid}/threads/{id}, coach/{uid}/threads/{id}/messages/{id}
 
 export const paths = {
   user: (uid: string) => `users/${uid}`,
@@ -33,6 +37,10 @@ export const paths = {
   household: (hid: string) => `households/${hid}`,
   households: () => 'households',
   sub: (hid: string, name: HouseholdCollection) => `households/${hid}/${name}`,
+  /** Coach: counters, chats and messages, private to the person (written by askCoach). */
+  coach: (uid: string) => `coach/${uid}`,
+  coachThreads: (uid: string) => `coach/${uid}/threads`,
+  coachMessages: (uid: string, threadId: string) => `coach/${uid}/threads/${threadId}/messages`,
 };
 
 export type HouseholdCollection =
@@ -86,4 +94,11 @@ export const refs = {
   checkin: (hid: string, month: MonthKey) => doc(db, paths.sub(hid, 'checkins'), month),
   /** Raw month doc, for increment() writes the typed converter can't express. */
   monthRaw: (hid: string, month: MonthKey) => doc(db, paths.sub(hid, 'months'), month),
+
+  coach: (uid: string) => doc(db, paths.coach(uid)).withConverter(coachStateConverter),
+  coachThreads: (uid: string) =>
+    collection(db, paths.coachThreads(uid)).withConverter(coachThreadConverter),
+  coachThread: (uid: string, threadId: string) => doc(db, paths.coachThreads(uid), threadId),
+  coachMessages: (uid: string, threadId: string) =>
+    collection(db, paths.coachMessages(uid, threadId)).withConverter(coachMessageConverter),
 };

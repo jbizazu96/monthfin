@@ -1,11 +1,14 @@
 import type { Streak } from '@/lib/streak';
-import { doc, onSnapshot, query, where } from '@react-native-firebase/firestore';
+import { doc, onSnapshot, orderBy, query, where } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
 
 import type {
   Account,
   Budget,
   Category,
+  CoachMessage,
+  CoachState,
+  CoachThread,
   DateKey,
   DebtPlan,
   Entry,
@@ -334,4 +337,47 @@ export function useEntry(hid: string, id: string): Entry | null | undefined {
 function newestFirst(a: Entry, b: Entry): number {
   const time = (entry: Entry) => entry.createdAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
   return time(b) - time(a);
+}
+
+/** This person's Coach counters; null before their first question. */
+export function useCoachState(uid: string): CoachState | null | undefined {
+  return useListener<CoachState | null>(
+    `coach|${uid}`,
+    (onValue, onError) =>
+      onSnapshot(refs.coach(uid), (s) => onValue(s.exists() ? (s.data() ?? null) : null), onError),
+    null,
+  );
+}
+
+/** This person's Coach chats, the most recent first. */
+export function useCoachThreads(uid: string): CoachThread[] | undefined {
+  return useListener<CoachThread[]>(
+    `coachThreads|${uid}`,
+    (onValue, onError) =>
+      onSnapshot(
+        query(refs.coachThreads(uid), orderBy('updatedAt', 'desc')),
+        (s) => onValue(s.docs.map((d) => d.data())),
+        onError,
+      ),
+    [],
+  );
+}
+
+/** The messages of one Coach chat, oldest first; [] with no chat open (threadId null). */
+export function useCoachMessages(uid: string, threadId: string | null): CoachMessage[] | undefined {
+  return useListener<CoachMessage[]>(
+    `coachMessages|${uid}|${threadId ?? ''}`,
+    (onValue, onError) => {
+      if (!threadId) {
+        onValue([]);
+        return () => undefined;
+      }
+      return onSnapshot(
+        query(refs.coachMessages(uid, threadId), orderBy('createdAt', 'asc')),
+        (s) => onValue(s.docs.map((d) => d.data())),
+        onError,
+      );
+    },
+    [],
+  );
 }

@@ -15,7 +15,7 @@ Design source: `design/` folder (MonthFin-mockups.pdf and one PNG per mockup pag
 | Area | Choice | Notes |
 | --- | --- | --- |
 | Framework | Expo (SDK 58+), React Native, TypeScript (strict) | Use `npx expo install` to add packages so versions match the SDK |
-| Navigation | Expo Router (file-based) | Tabs: Home, Activity, Coach, Profile (Coach is being built). Modals for Quick add and flows |
+| Navigation | Expo Router (file-based) | Tabs: Home, Activity, Coach, Profile (no Fab on Coach; on Android the tab bar hides while the keyboard is open there). `GestureHandlerRootView` wraps the app (swipe rows). Modals for Quick add and flows |
 | Auth | `@react-native-firebase/auth`, `expo-apple-authentication`, `@react-native-google-signin/google-signin` | Email/password, Sign in with Apple, Google |
 | Database | `@react-native-firebase/firestore` | Native offline cache is the local store. No SQLite |
 | State | React Context for session/household; Firestore listeners (`onSnapshot`) for data via small hooks | Add Zustand only if Context becomes painful |
@@ -72,7 +72,8 @@ src/app/                     # Expo Router routes only (thin: `export { XScreen 
   (onboarding)/household.tsx (Who is it for; "I have an invite code"), join.tsx (type the code), people.tsx,
                income.tsx, debts.tsx, budget.tsx, goal.tsx, reminders.tsx, ready.tsx
   (tabs)/_layout.tsx (tab bar, payday popup, AlertsWatcher, WinsWatcher, Toast), index.tsx (Home), activity.tsx, profile.tsx
-               coach.tsx (Coach tab, being built; Past chats and the Coach Pro sheet come with it)
+               coach.tsx (Coach tab: Meet Coach, then the chat; params q = send a question, thread = open a chat or 'new', at = makes each link unique)
+  coach/history.tsx          # Past chats (swipe left to delete; screen readers get a Delete action)
   add.tsx                    # Quick add (modal)
   entries.tsx                # all entries
   entry/[id].tsx             # edit entry (modal)
@@ -93,7 +94,8 @@ src/
                              # MoneyInput (typed amounts with thousands commas), AmountPad, AmountSheet, DateField,
                              # DayPicker, ProgressBar, SegmentedControl, EmptyState, NavHeader, StepHeader, Screen,
                              # TabBar, Fab, CategoryIcon, Logo, Toast (celebration banner), Loading / LoadingScreen
-                             # (spinner while data loads), ErrorScreen (shown by the root ErrorBoundary)
+                             # (spinner while data loads), ErrorScreen (shown by the root ErrorBoundary),
+                             # DialogHost (where popups show; already inside Screen and the sheets)
   features/<feature>/        # screens + hooks + pure logic.ts (tested in __tests__/): accounts, activity, add, alerts,
                              # auth, bills, categories, checkin, coach, debtPlan, debts, dev, entries, goals, home, loan, onboarding, purchase,
                              # paydays, profile, settings, wins
@@ -105,6 +107,7 @@ src/
   lib/coach/                 # Coach: limits and prices (constants.ts), buildCoachSummary (summary.ts) + tests, 100% coverage
   lib/streak/                # logging streak rules (logDay, liveStreak; one forgiven day a week) + tests
   lib/toast/                 # showToast(title, body): queue shown by <Toast />
+  lib/dialog/                # the one popup for questions, warnings and confirmations (see Conventions)
   lib/navigation.ts          # goBack(fallback): use instead of router.back() on pages a link can open
   lib/session/               # SessionProvider: user, profile, household, status
   theme/                     # tokens.ts (colors, type, spacing, radius), fonts
@@ -202,7 +205,7 @@ Josue's decisions:
 - **Plans:** 3 free questions per person, then Coach Pro: up to 30 questions a day (reset at local midnight). Pro is per person, with **Single, Couple and Family** plans (Single $6.99 a month or $49.99 a year; couple and family prices not decided). All in `src/lib/coach/constants.ts`.
 - **Limits are off for now** (`COACH_ENFORCE_LIMITS = false`): RevenueCat isn't in, so the counters and the Coach Pro sheet are built but nobody is stopped. Turn on with RevenueCat.
 - **Model:** `claude-haiku-5-5`, thinking off, effort `low`, max_tokens 400, answers of about 120 words; the system prompt is cached (it must be at least 512 tokens). Handle a decline (`stop_reason: "refusal"`) and a cut-off answer (`max_tokens`): "Coach couldn't answer just now", and the question isn't counted.
-- **Chats** are private to the person (not the household); they can delete a chat in Past chats (swipe left). **Delete account** deletes the person's Coach chats and counters along with everything else of theirs.
+- **Chats** are private to the person (not the household); they can delete a chat in Past chats (swipe left). **Leaving the Coach tab ends the chat on screen** (Josue's rule): coming back always shows a new chat; earlier ones are opened from Past chats (the history button). An answer that arrives after leaving is still saved there. **Delete account** deletes the person's Coach chats and counters along with everything else of theirs.
 - **Offline:** "Coach needs a connection. Your entries still save offline." Not counted.
 
 ---
@@ -232,7 +235,7 @@ users/{uid}/private/reminders       { daily, dailyHour, dailyMinute, bills, bill
 users/{uid}/private/alerts          { month, levels: {[categoryId]: 'near'|'over'} }   # heads-ups already sent
 users/{uid}/pushTokens/{fcmToken}   { platform, updatedAt }
 coach/{uid}                         { plan: 'free'|'pro', freeUsed, dayKey: 'YYYY-MM-DD', dayCount }   # Coach counters; written only by askCoach
-coach/{uid}/threads/{threadId}      { title, month, createdAt, updatedAt }   # one chat; private to the person
+coach/{uid}/threads/{threadId}      { title, month, createdAt, updatedAt, messageCount }   # one chat; private to the person
 coach/{uid}/threads/{threadId}/messages/{id}  { role: 'user'|'coach', text, createdAt }
 ```
 
@@ -286,7 +289,8 @@ Cloud Functions (`functions/`, Blaze plan, region us-central1): `createInvite`, 
 - Crashes: the root `_layout.tsx` exports `ErrorBoundary`, which shows `ErrorScreen` ("Something went wrong", Try again). Nothing is reported anywhere.
 - Back buttons on pages that a link or notification can open use `goBack()` from `src/lib/navigation.ts` (falls back to Profile/Home), not `router.back()`.
 - Notifications never show amounts (lock screen, and push goes through Apple/Google servers).
-- Unsaved changes (Josue's rule, everywhere): any form where the user typed or changed something must ask "Save ...?" with **YES** (save, then leave) and **NO** (discard, then leave) before it is left by Cancel, Back, swipe, Android back or switching tabs. Use `useUnsavedChanges` / `askToSave` from `src/lib/hooks/useUnsavedChanges.ts`; popups ask from their Cancel and `onRequestClose`. Just opening a form is not a change. Sign in / sign up are exempt.
+- **Popups (Josue's rule): one design everywhere, never React Native's `Alert.alert`.** Use `src/lib/dialog`: `askYesNo` (Save ...?, YES filled green on top, NO outlined; must be answered), `confirmDanger` (delete or stop something: red "Delete" or another label, then Cancel; tapping outside or Android back = Cancel), `showNotice` (something went wrong or FYI: one OK; tone `warning` or `info`), or `showDialog` for anything else. Look: centered white card, radius 24, a round icon by tone (question mint, danger red trash, warning amber, info mint), title, message, full-width stacked buttons. On iOS a popup must open from the screen on top, so `Screen` has a `ScreenDialogHost` (on top while focused) and every sheet (`Modal`) that can ask something renders `<DialogHost />` inside its content; the root layout has a fallback host. A new sheet that asks a question needs its own `<DialogHost />`. Tests: `pressDialogButton('NO')`, `shownDialogs()`, `resetDialogs()`.
+- Unsaved changes (Josue's rule, everywhere): any form where the user typed or changed something must ask "Save ...?" with **YES** (save, then leave) and **NO** (discard, then leave) before it is left by Cancel, Back, swipe, Android back or switching tabs. Use `useUnsavedChanges` / `askToSave` from `src/lib/hooks/useUnsavedChanges.ts` (they use `askYesNo`); popups ask from their Cancel and `onRequestClose`. Just opening a form is not a change. Sign in / sign up are exempt.
 - Copy: plain, friendly, short. Say "money left", not "net cash flow". No guilt language.
 - Never log or send financial data to third parties. No analytics in the MVP. **One exception, Coach:** after the person agrees in Meet Coach, `askCoach` sends the month summary (`buildCoachSummary`, totals and names only) and their question to Anthropic. Logs keep token counts only, never questions, answers or summaries.
 - Commits: small, one feature each, message in the imperative ("Add Quick add amount pad").
@@ -314,7 +318,7 @@ Done: 1-13 (plus the extras listed under "Added beyond the mockups"). 14: code s
 13. **Streaks and badges.**
 14. **Polish and release**: empty states, loading and error states, accessibility pass, app icon and splash (done: Josue's logo, see Design system), EAS builds (`eas.json` ready; unused Android permissions blocked in `app.json`), store listings (drafts in `docs/`).
 
-15. **Coach** (AI chat tab, design `MonthFin-Coach-workflow.pdf`), one step at a time: 1 decisions (done), 2 CLAUDE.md, privacy texts and `buildCoachSummary` + `useCoachSummary` (done), 3 `askCoach` function (done, deployed), 4 rules and delete account (done, deployed), 5 Coach tab (Meet Coach, chat, Past chats, Coach Pro sheet; the Profile privacy line then mentions Coach), 6 Home card and Activity chips, 7 emulator and device tests, 8 RevenueCat (later).
+15. **Coach** (AI chat tab, design `MonthFin-Coach-workflow.pdf`), one step at a time: 1 decisions (done), 2 CLAUDE.md, privacy texts and `buildCoachSummary` + `useCoachSummary` (done), 3 `askCoach` function (done, deployed), 4 rules and delete account (done, deployed), 5 Coach tab (written, checked on both simulators up to Meet Coach; not committed. Meet Coach, chat with snapshot and suggestions, typing dots, offline and failure cards, daily-cap card, Past chats, Coach Pro sheet with Single/Couple/Family and "Coming soon", also under /dev/components; the Profile privacy line mentions Coach), 6 Home card and Activity chips, 7 emulator and device tests, 8 RevenueCat (later).
 
 Later (not MVP): CSV import; other currencies; monthfin.com website; drag-to-reorder categories (needs a new package).
 

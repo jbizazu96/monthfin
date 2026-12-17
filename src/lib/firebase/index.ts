@@ -40,12 +40,16 @@ export {
 } from './debts';
 export { createCategory } from './categories';
 export {
+  askCoach,
   createInvite,
   deleteAccount,
   FunctionError,
   joinHousehold,
+  type CoachAnswer,
+  type CoachQuestion,
   type Invite,
 } from './functions';
+export { deleteCoachThread, saveCoachConsent } from './coach';
 export {
   fetchAllEntries,
   saveCategories,
@@ -103,5 +107,11 @@ export {
 } from './alerts';
 export { registerForPush } from './push';
 export { forgetStreak, logNothingSpent, rememberStreak, saveEarnedWins } from './streak';
-export { useStreak, useWinsRecord } from './hooks';
+export {
+  useCoachMessages,
+  useCoachState,
+  useCoachThreads,
+  useStreak,
+  useWinsRecord,
+} from './hooks';
 export type { WinsRecord } from './converters';

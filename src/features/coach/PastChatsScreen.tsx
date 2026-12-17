@@ -1,0 +1,157 @@
+import { router } from 'expo-router';
+import { ChevronRight, MessageCircle, Trash2 } from 'lucide-react-native';
+import { useRef } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import ReanimatedSwipeable, {
+  type SwipeableMethods,
+} from 'react-native-gesture-handler/ReanimatedSwipeable';
+
+import { AppText, Button, EmptyState, Loading, NavHeader, Screen } from '@/components';
+import { confirmDanger } from '@/lib/dialog';
+import { deleteCoachThread, useCoachThreads } from '@/lib/firebase';
+import { useToday } from '@/lib/hooks/useToday';
+import { goBack } from '@/lib/navigation';
+import { useHousehold } from '@/lib/session';
+import { colors, radius, sizes, space } from '@/theme';
+import type { CoachThread } from '@/types';
+
+import { threadSubtitle } from './logic';
+
+/** Open Coach on a chat ('new' starts one). `at` makes each tap a new link. */
+function openChat(thread: string) {
+  router.navigate({ pathname: '/coach', params: { thread, at: String(Date.now()) } });
+}
+
+/** Past chats: this person's Coach chats (never the partner's). Swipe left to delete one. */
+export function PastChatsScreen() {
+  const session = useHousehold();
+  const uid = session?.user.uid ?? '';
+  const threads = useCoachThreads(uid);
+  const today = useToday();
+  if (!session) return null;
+
+  function confirmDelete(thread: CoachThread, close?: () => void) {
+    confirmDanger({
+      title: 'Delete this chat?',
+      message: 'It goes away from Past chats. This can’t be undone.',
+      onConfirm: () => deleteCoachThread(uid, thread.id),
+      onCancel: close,
+    });
+  }
+
+  return (
+    <Screen
+      edges={['top', 'bottom']}
+      footer={<Button label="New chat" onPress={() => openChat('new')} />}
+    >
+      <NavHeader title="Past chats" left={{ label: 'Back', onPress: () => goBack('/coach') }} />
+      {threads === undefined ? (
+        <Loading />
+      ) : threads.length === 0 ? (
+        <EmptyState
+          icon={
+            <MessageCircle
+              size={sizes.icon}
+              color={colors.evergreen}
+              strokeWidth={sizes.iconStroke}
+            />
+          }
+          title="No chats yet"
+          body="Questions you ask Coach are saved here."
+        />
+      ) : (
+        <View style={styles.list}>
+          {threads.map((thread) => (
+            <ChatRow
+              key={thread.id}
+              thread={thread}
+              subtitle={threadSubtitle(thread.updatedAt, thread.messageCount, today)}
+              onDelete={(close) => confirmDelete(thread, close)}
+            />
+          ))}
+        </View>
+      )}
+      <AppText variant="caption" color="inkMuted">
+        Chats are saved to your account only. Your partner can’t see them. Delete a chat by swiping
+        left.
+      </AppText>
+    </Screen>
+  );
+}
+
+function ChatRow({
+  thread,
+  subtitle,
+  onDelete,
+}: {
+  thread: CoachThread;
+  subtitle: string;
+  onDelete: (close: () => void) => void;
+}) {
+  const swipe = useRef<SwipeableMethods>(null);
+  const close = () => swipe.current?.close();
+  return (
+    <ReanimatedSwipeable
+      ref={swipe}
+      friction={2}
+      rightThreshold={40}
+      overshootRight={false}
+      onSwipeableOpen={() => onDelete(close)}
+      renderRightActions={() => (
+        <View style={styles.action}>
+          <Trash2 size={sizes.icon} color={colors.white} strokeWidth={sizes.iconStroke} />
+        </View>
+      )}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${thread.title}, ${subtitle}`}
+        accessibilityHint="Opens this chat"
+        accessibilityActions={[{ name: 'delete', label: 'Delete' }]}
+        onAccessibilityAction={(event) => {
+          if (event.nativeEvent.actionName === 'delete') onDelete(close);
+        }}
+        onPress={() => openChat(thread.id)}
+        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      >
+        <View style={styles.text}>
+          <AppText variant="bodyStrong">{thread.title}</AppText>
+          <AppText variant="caption" color="inkMuted">
+            {subtitle}
+          </AppText>
+        </View>
+        <ChevronRight
+          size={sizes.iconSmall}
+          color={colors.inkMuted}
+          strokeWidth={sizes.iconStroke}
+        />
+      </Pressable>
+    </ReanimatedSwipeable>
+  );
+}
+
+const styles = StyleSheet.create({
+  list: { gap: space.sm },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    minHeight: sizes.touchTarget,
+  },
+  text: { flex: 1, gap: 2 },
+  action: {
+    width: 80,
+    marginLeft: space.sm,
+    borderRadius: radius.lg,
+    backgroundColor: colors.overBar,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: { opacity: 0.7 },
+});

@@ -41,6 +41,8 @@ export interface UserProfile {
   /** Set when this person finishes onboarding (or joins a household that already did). */
   onboardedAt: Date | null;
   createdAt: Date | null;
+  /** When this person agreed in Meet Coach; null until then (nothing goes to Coach before). */
+  coachConsentAt: Date | null;
 }
 
 export interface Household {
@@ -206,4 +208,32 @@ export interface ReminderSettings {
   quietEndHour: number;
   /** The phone's time zone, e.g. "America/Chicago", so the server knows the quiet hours. */
   timeZone: string;
+}
+
+/** coach/{uid}: this person's Coach counters. Written only by the askCoach function. */
+export interface CoachState {
+  plan: 'free' | 'pro';
+  /** Free questions used so far (3 free ones in all). */
+  freeUsed: number;
+  /** The day `dayCount` counts, 'YYYY-MM-DD' in the person's time zone. */
+  dayKey: string;
+  dayCount: number;
+}
+
+/** coach/{uid}/threads/{id}: one chat. Private to the person. */
+export interface CoachThread {
+  id: string;
+  title: string;
+  month: MonthKey;
+  createdAt: Date | null;
+  updatedAt: Date | null;
+  messageCount: number;
+}
+
+/** coach/{uid}/threads/{threadId}/messages/{id} */
+export interface CoachMessage {
+  id: string;
+  role: 'user' | 'coach';
+  text: string;
+  createdAt: Date | null;
 }

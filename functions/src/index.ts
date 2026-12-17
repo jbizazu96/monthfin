@@ -414,13 +414,17 @@ export const askCoach = onCall(
     const now = Date.now();
     const batch = db.batch();
     if (input.threadId) {
-      batch.update(threadRef, { updatedAt: Timestamp.fromMillis(now) });
+      batch.update(threadRef, {
+        updatedAt: Timestamp.fromMillis(now),
+        messageCount: FieldValue.increment(2),
+      });
     } else {
       batch.set(threadRef, {
         title: threadTitle(input.question),
         month: dayKey.slice(0, 7),
         createdAt: Timestamp.fromMillis(now),
         updatedAt: Timestamp.fromMillis(now),
+        messageCount: 2,
       });
     }
     const messages = threadRef.collection('messages');

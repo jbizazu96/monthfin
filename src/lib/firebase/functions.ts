@@ -9,7 +9,20 @@ import { auth } from './app';
 
 const REGION = 'us-central1';
 
-export class FunctionError extends Error {}
+/**
+ * A friendly message, plus what went wrong for screens that react to it: `status` is the
+ * function's error status (like 'RESOURCE_EXHAUSTED'), or 'OFFLINE' when it couldn't be reached;
+ * `reason` comes from the function's details (askCoach: 'paywall' or 'daily-cap').
+ */
+export class FunctionError extends Error {
+  constructor(
+    message: string,
+    readonly status: string = 'UNKNOWN',
+    readonly reason?: string,
+  ) {
+    super(message);
+  }
+}
 
 const OFFLINE = 'You need to be online for this. Check your connection and try again.';
 
@@ -26,7 +39,7 @@ async function callFunction<T>(name: string, data: Record<string, unknown> = {})
       body: JSON.stringify({ data }),
     });
   } catch {
-    throw new FunctionError(OFFLINE);
+    throw new FunctionError(OFFLINE, 'OFFLINE');
   }
   const body: unknown = await response.json().catch(() => null);
   return readAnswer<T>(body);
@@ -37,11 +50,20 @@ export function readAnswer<T>(body: unknown): T {
   if (body && typeof body === 'object') {
     if ('result' in body) return (body as { result: T }).result;
     if ('error' in body) {
-      const message = (body as { error?: { message?: unknown } }).error?.message;
+      const error = (body as { error?: { message?: unknown; status?: unknown; details?: unknown } })
+        .error;
+      const message = error?.message;
+      const details = error?.details;
+      const reason =
+        details && typeof details === 'object' && 'reason' in details
+          ? String((details as { reason: unknown }).reason)
+          : undefined;
       throw new FunctionError(
         typeof message === 'string' && message !== 'INTERNAL'
           ? message
           : 'Something went wrong. Please try again.',
+        typeof error?.status === 'string' ? error.status : 'UNKNOWN',
+        reason,
       );
     }
   }
@@ -70,4 +92,26 @@ export function joinHousehold(code: string, name: string): Promise<{ householdId
  */
 export function deleteAccount(): Promise<{ deleted: boolean }> {
   return callFunction('deleteAccount');
+}
+
+export interface CoachAnswer {
+  threadId: string;
+  answer: string;
+  /** Questions left: free ones, and today's (Coach Pro). */
+  left: { plan: 'free' | 'pro'; freeLeft: number; todayLeft: number };
+}
+
+export interface CoachQuestion {
+  /** The chat to add to; leave out to start a new one. */
+  threadId?: string;
+  question: string;
+  /** buildCoachSummary text: totals and names only. */
+  summary: string;
+  /** The phone's time zone, for "questions today". */
+  timeZone: string;
+}
+
+/** Ask Coach (the askCoach function sends the question and summary to Claude). */
+export function askCoach(question: CoachQuestion): Promise<CoachAnswer> {
+  return callFunction<CoachAnswer>('askCoach', { ...question });
 }

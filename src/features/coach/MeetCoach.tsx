@@ -1,0 +1,83 @@
+import { StyleSheet, View } from 'react-native';
+
+import { AppText, Button, Card, Screen } from '@/components';
+import { COACH_ENFORCE_LIMITS, COACH_FREE_QUESTIONS } from '@/lib/coach';
+import { colors, space } from '@/theme';
+
+import { CoachMark } from './ChatParts';
+
+/**
+ * First open only: what Coach sees and never sees, who answers, and that it isn't advice.
+ * Agreeing saves users/{uid}.coachConsentAt; nothing goes to Coach before that.
+ */
+export function MeetCoach({ onAgree, onNotNow }: { onAgree: () => void; onNotNow: () => void }) {
+  return (
+    <Screen
+      edges={['top']}
+      footer={
+        <>
+          <Button
+            label={
+              COACH_ENFORCE_LIMITS
+                ? `Try ${COACH_FREE_QUESTIONS} free questions`
+                : 'Start with Coach'
+            }
+            onPress={onAgree}
+          />
+          <Button variant="text" label="Not now" onPress={onNotNow} />
+        </>
+      }
+    >
+      <CoachMark />
+      <View style={styles.intro}>
+        <AppText variant="h1" accessibilityRole="header">
+          Meet Coach
+        </AppText>
+        <AppText color="inkMuted">
+          Ask anything about your money. Coach answers in plain words, using your own MonthFin
+          numbers.
+        </AppText>
+      </View>
+
+      <Card style={styles.card}>
+        <View style={styles.block}>
+          <AppText variant="label" color="evergreen">
+            What Coach sees
+          </AppText>
+          <AppText>
+            Your household’s totals for this month, plan vs actual per category, debt and savings
+            balances, your goals, and the last 3 months. That includes what your partner logs.
+          </AppText>
+        </View>
+        <View style={styles.divider} />
+        <View style={styles.block}>
+          <AppText variant="label" color="amberInk">
+            What it never sees
+          </AppText>
+          <AppText>
+            Single entries, notes, people’s names, emails, or bank details. MonthFin has no bank
+            connection.
+          </AppText>
+        </View>
+      </Card>
+
+      <Card tone="mint">
+        <AppText>
+          To answer, your question and these totals are sent to Claude, an AI model made by
+          Anthropic. MonthFin never sells your data.
+        </AppText>
+      </Card>
+
+      <AppText variant="caption" color="inkMuted">
+        Coach gives general guidance, not financial, tax or legal advice.
+      </AppText>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  intro: { gap: space.sm },
+  card: { gap: space.md },
+  block: { gap: space.xs },
+  divider: { height: 1, backgroundColor: colors.divider },
+});

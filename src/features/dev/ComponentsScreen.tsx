@@ -23,6 +23,7 @@ import {
   StepHeader,
   TextField,
 } from '@/components';
+import { CoachProSheet } from '@/features/coach/CoachProSheet';
 import { alertText, reminderContent, sendTestReminder } from '@/lib/notifications';
 import { colors, sizes, space } from '@/theme';
 
@@ -56,6 +57,7 @@ export function ComponentsScreen() {
   const [checked, setChecked] = useState(true);
   const [pad, setPad] = useState('24.50');
   const [cents, setCents] = useState<number | null>(98400);
+  const [proSheet, setProSheet] = useState(false);
 
   return (
     <Screen>
@@ -88,6 +90,14 @@ export function ComponentsScreen() {
         <AppText variant="label" color="overInk">
           $112 over (red)
         </AppText>
+      </Section>
+
+      <Section title="Coach">
+        <AppText variant="caption" color="inkMuted">
+          The paywall only opens by itself once limits are on (COACH_ENFORCE_LIMITS).
+        </AppText>
+        <Button variant="secondary" label="Coach Pro sheet" onPress={() => setProSheet(true)} />
+        <CoachProSheet visible={proSheet} onClose={() => setProSheet(false)} />
       </Section>
 
       <Section title="Logo">

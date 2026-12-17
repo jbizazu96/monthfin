@@ -1,0 +1,387 @@
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { History, SquarePen } from 'lucide-react-native';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+
+import { AppText, IconButton, LoadingScreen, Screen } from '@/components';
+import { COACH_ENFORCE_LIMITS } from '@/lib/coach';
+import {
+  askCoach,
+  FunctionError,
+  saveCoachConsent,
+  useAccounts,
+  useBalanceEntries,
+  useBudgets,
+  useCategories,
+  useCoachMessages,
+  useCoachState,
+  useMonth,
+} from '@/lib/firebase';
+import { useToday } from '@/lib/hooks/useToday';
+import {
+  emptySummary,
+  formatMonth,
+  isDebtAccount,
+  moneyLeft,
+  monthOfDateKey,
+  spending,
+  totalDebt,
+} from '@/lib/money';
+import { useHousehold } from '@/lib/session';
+import { colors, radius, screenPadding, sizes, space } from '@/theme';
+
+import { planForMonth } from '@/features/activity/logic';
+
+import { Bubble, DailyCapCard, InputBar, ProblemCard, SnapshotCard, TypingDots } from './ChatParts';
+import { CoachProSheet } from './CoachProSheet';
+import {
+  answerNote,
+  coachLimit,
+  coachProblem,
+  coachSubtitle,
+  mostOverCategory,
+  pillText,
+  PROBLEM_TEXT,
+  suggestions,
+  type CoachProblem,
+} from './logic';
+import { MeetCoach } from './MeetCoach';
+import { useCoachSummary } from './useCoachSummary';
+
+/**
+ * Links into Coach: `q` sends a question (Activity chips, Home card), `thread` opens a past chat
+ * ('new' starts a new one). `at` makes each link unique, so the same one can be used twice.
+ */
+export type CoachParams = { q?: string; thread?: string; at?: string };
+
+/** How long the first question waits for the consent to reach the server. */
+const CONSENT_WAIT_MS = 8000;
+
+/** The Coach tab: Meet Coach the first time, then the chat. */
+export function CoachScreen() {
+  const session = useHousehold();
+  const [agreed, setAgreed] = useState(false);
+  const consentSaved = useRef<Promise<void> | null>(null);
+  if (!session) return null;
+  const uid = session.user.uid;
+
+  // The profile only shows coachConsentAt once the server has set the time, so remember the tap.
+  if (!session.profile.coachConsentAt && !agreed) {
+    return (
+      <MeetCoach
+        onAgree={() => {
+          consentSaved.current = saveCoachConsent(uid);
+          setAgreed(true);
+        }}
+        onNotNow={() => router.navigate('/')}
+      />
+    );
+  }
+  return <CoachChat uid={uid} hid={session.household.id} consentSaved={consentSaved} />;
+}
+
+/** The question on its way: shown at once, with typing dots, until it is saved in the chat. */
+interface Echo {
+  threadId: string | null;
+  question: string;
+  answer: string | null;
+  /** Messages the chat had when it was sent: the echo hides once both new ones are there. */
+  before: number;
+}
+
+function CoachChat({
+  uid,
+  hid,
+  consentSaved,
+}: {
+  uid: string;
+  hid: string;
+  consentSaved: RefObject<Promise<void> | null>;
+}) {
+  const params = useLocalSearchParams<CoachParams>();
+  const today = useToday();
+  const month = monthOfDateKey(today);
+  const summary = useCoachSummary(hid);
+  const coachState = useCoachState(uid);
+  const totals = useMonth(hid, month);
+  const accounts = useAccounts(hid);
+  const entries = useBalanceEntries(hid);
+  const categories = useCategories(hid);
+  const budgets = useBudgets(hid);
+
+  const [threadId, setThreadId] = useState<string | null>(null);
+  const messages = useCoachMessages(uid, threadId);
+  const [draft, setDraft] = useState('');
+  const [echo, setEcho] = useState<Echo | null>(null);
+  const [problem, setProblem] = useState<{ kind: CoachProblem; question: string } | null>(null);
+  const [sheet, setSheet] = useState(false);
+  const busy = echo !== null && echo.answer === null;
+  const scroll = useRef<ScrollViewInstance>(null);
+
+  const limit = coachLimit(coachState ?? null, today, COACH_ENFORCE_LIMITS);
+
+  // Leaving Coach (another tab, Past chats, any page) ends the chat on screen: coming back
+  // always starts a new one (Josue's rule). Earlier chats are in Past chats. `visit` counts the
+  // times Coach was left, so an answer that arrives after leaving doesn't reopen its chat.
+  const focused = useIsFocused();
+  const [wasFocused, setWasFocused] = useState(focused);
+  const [visit, setVisit] = useState(0);
+  if (focused !== wasFocused) {
+    setWasFocused(focused);
+    if (!focused) {
+      setVisit(visit + 1);
+      setThreadId(null);
+      setEcho(null);
+      setProblem(null);
+      setDraft('');
+      setSheet(false);
+    }
+  }
+  const currentVisit = useRef(visit);
+  useEffect(() => {
+    currentVisit.current = visit;
+  }, [visit]);
+
+  /** Send a question to `chat` (the open chat by default; null starts a new one). */
+  async function send(text: string, chat: string | null = threadId) {
+    const question = text.trim();
+    if (!question || busy || summary === undefined) return;
+    if (limit === 'paywall') {
+      setSheet(true);
+      return;
+    }
+    if (limit === 'daily-cap') return;
+    const sentOn = currentVisit.current;
+    const before = chat === threadId ? (messages?.length ?? 0) : 0;
+    setThreadId(chat);
+    setProblem(null);
+    setDraft('');
+    setEcho({ threadId: chat, question, answer: null, before });
+    // Right after Meet Coach, let the consent reach the server first (askCoach checks it).
+    if (consentSaved.current) {
+      await Promise.race([
+        consentSaved.current.catch(() => undefined),
+        new Promise((resolve) => setTimeout(resolve, CONSENT_WAIT_MS)),
+      ]);
+    }
+    try {
+      const result = await askCoach({
+        threadId: chat ?? undefined,
+        question,
+        summary,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      });
+      if (currentVisit.current !== sentOn) return; // left Coach meanwhile: it's in Past chats
+      setEcho({ threadId: result.threadId, question, answer: result.answer, before });
+      setThreadId(result.threadId);
+    } catch (error) {
+      if (currentVisit.current !== sentOn) return;
+      const kind = coachProblem(error instanceof FunctionError ? error : null);
+      setEcho(null);
+      if (kind === 'paywall') setSheet(true);
+      if (kind === 'deleted') {
+        setThreadId(null);
+        setDraft(question);
+      }
+      setProblem({ kind, question });
+    }
+  }
+
+  // Links: open a past chat or start a new one (right away, while rendering), or send a
+  // question (in an effect, once the numbers are loaded). Each link is handled once.
+  const linkKey = `${params.at ?? ''}|${params.thread ?? ''}|${params.q ?? ''}`;
+  const linkChat = params.thread && params.thread !== 'new' ? params.thread : null;
+  const [openedLink, setOpenedLink] = useState<string | null>(null);
+  if (params.thread && !params.q && openedLink !== linkKey) {
+    setOpenedLink(linkKey);
+    setThreadId(linkChat);
+    setEcho(null);
+    setProblem(null);
+  }
+  const sentLink = useRef<string | null>(null);
+  useEffect(() => {
+    if (!params.q || sentLink.current === linkKey || summary === undefined) return;
+    sentLink.current = linkKey;
+    // A question from a link starts its own chat (or goes to the chat the link names).
+    void send(params.q, linkChat);
+    // send() reads the latest state; the link key is what matters here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkKey, summary]);
+
+  if (totals === undefined || coachState === undefined) return <LoadingScreen />;
+
+  // Once both new messages are in the chat, the saved ones replace the echo.
+  const saved = messages ?? [];
+  const showEcho =
+    echo && echo.threadId === threadId && saved.length < echo.before + 2 ? echo : null;
+  const empty = saved.length === 0 && !showEcho && !busy;
+  const lastCoach = showEcho?.answer
+    ? null
+    : [...saved].reverse().find((m) => m.role === 'coach')?.id;
+
+  const totalsNow = totals ?? emptySummary();
+  const debts = (accounts ?? []).filter(isDebtAccount);
+  const pill = pillText(coachState, today, COACH_ENFORCE_LIMITS);
+  const overCategory = mostOverCategory(
+    categories ?? [],
+    totalsNow.byCategory,
+    planForMonth(budgets ?? [], month),
+  );
+
+  function newChat() {
+    setThreadId(null);
+    setEcho(null);
+    setProblem(null);
+  }
+
+  return (
+    <Screen
+      edges={['top']}
+      scroll={false}
+      contentStyle={styles.page}
+      footer={
+        limit === 'daily-cap' ? (
+          <DailyCapCard />
+        ) : (
+          <InputBar
+            value={draft}
+            onChange={setDraft}
+            onSend={() => void send(draft)}
+            disabled={busy || summary === undefined}
+          />
+        )
+      }
+    >
+      <View style={styles.header}>
+        <View style={styles.titles}>
+          <AppText variant="h1" accessibilityRole="header">
+            Coach
+          </AppText>
+          <AppText variant="caption" color="inkMuted">
+            {coachSubtitle(today)}
+          </AppText>
+          {pill ? (
+            <View style={[styles.pill, coachState?.plan === 'pro' && styles.pillPro]}>
+              <AppText
+                variant="small"
+                color={coachState?.plan === 'pro' ? 'evergreen' : 'amberInk'}
+              >
+                {pill}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
+        <IconButton
+          bordered
+          accessibilityLabel="Past chats"
+          onPress={() => router.push('/coach/history')}
+          icon={
+            <History size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
+          }
+        />
+        <IconButton
+          bordered
+          accessibilityLabel="New chat"
+          onPress={newChat}
+          icon={
+            <SquarePen size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
+          }
+        />
+      </View>
+
+      <ScrollView
+        ref={scroll}
+        style={styles.list}
+        contentContainerStyle={[styles.listContent, empty && styles.listEmpty]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
+      >
+        {empty ? (
+          <>
+            <SnapshotCard
+              monthName={formatMonth(month, 'MMMM')}
+              leftCents={moneyLeft(totalsNow)}
+              spentCents={spending(totalsNow)}
+              debtCents={debts.length ? totalDebt(accounts ?? [], entries ?? []) : null}
+            />
+            <AppText variant="h2">Try asking</AppText>
+            {suggestions(overCategory, debts.length > 0).map((question) => (
+              <Pressable
+                key={question}
+                accessibilityRole="button"
+                accessibilityLabel={question}
+                disabled={busy || summary === undefined}
+                onPress={() => void send(question)}
+                style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}
+              >
+                <AppText variant="bodyStrong">{question}</AppText>
+              </Pressable>
+            ))}
+          </>
+        ) : null}
+
+        {saved.map((message) => (
+          <Bubble
+            key={message.id}
+            role={message.role}
+            text={message.text}
+            note={message.id === lastCoach ? answerNote(month) : undefined}
+          />
+        ))}
+        {showEcho ? (
+          <>
+            <Bubble role="user" text={showEcho.question} />
+            {showEcho.answer ? (
+              <Bubble role="coach" text={showEcho.answer} note={answerNote(month)} />
+            ) : (
+              <TypingDots />
+            )}
+          </>
+        ) : null}
+        {problem && problem.kind !== 'paywall' && problem.kind !== 'daily-cap' ? (
+          <ProblemCard
+            text={PROBLEM_TEXT[problem.kind]}
+            onRetry={problem.kind === 'deleted' ? undefined : () => void send(problem.question)}
+          />
+        ) : null}
+      </ScrollView>
+
+      <CoachProSheet visible={sheet} onClose={() => setSheet(false)} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { paddingHorizontal: 0, paddingBottom: 0, gap: space.sm },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space.sm,
+    paddingHorizontal: screenPadding,
+  },
+  titles: { flex: 1, gap: 2 },
+  pill: {
+    alignSelf: 'flex-start',
+    marginTop: space.xs,
+    backgroundColor: colors.amberWash,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.sm,
+    paddingVertical: 2,
+  },
+  pillPro: { backgroundColor: colors.mintWash },
+  list: { flex: 1 },
+  listContent: { paddingHorizontal: screenPadding, paddingVertical: space.md, gap: space.md },
+  listEmpty: { flexGrow: 1, justifyContent: 'flex-end' },
+  suggestion: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    minHeight: sizes.touchTarget,
+    justifyContent: 'center',
+  },
+  pressed: { opacity: 0.7 },
+});
