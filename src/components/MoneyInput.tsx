@@ -17,7 +17,7 @@ export interface MoneyInputProps {
 
 /**
  * A small money box. Keeps the typed text while editing and reports integer cents.
- * Anything that is not a valid amount reports null.
+ * Anything that is not a valid amount reports null. Follows `cents` when the form changes it.
  */
 export function MoneyInput({
   cents,
@@ -26,7 +26,18 @@ export function MoneyInput({
   placeholder = '$0',
   size = 'pill',
 }: MoneyInputProps) {
-  const [text, setText] = useState(cents === null ? '' : `$${centsToInput(cents)}`);
+  // Anything that isn't a real amount (null, or a missing value from saved data) shows empty.
+  const amount = typeof cents === 'number' && Number.isFinite(cents) ? cents : null;
+  const [text, setText] = useState(amountText(amount));
+  // When the form changes the amount itself (cleared on a type switch, or filled in),
+  // show the new amount. While typing, the amount matches the text, so "12." stays as typed.
+  const [shownAmount, setShownAmount] = useState(amount);
+  if (amount !== shownAmount) {
+    setShownAmount(amount);
+    if (amount !== parseAmountInput(text.replace(/[^0-9.]/g, ''))) {
+      setText(amountText(amount));
+    }
+  }
   return (
     <TextInput
       accessibilityLabel={accessibilityLabel}
@@ -47,6 +58,10 @@ export function MoneyInput({
       style={[styles.base, size === 'pill' ? styles.pill : styles.field]}
     />
   );
+}
+
+function amountText(amount: Cents | null): string {
+  return amount === null ? '' : `$${centsToInput(amount)}`;
 }
 
 const styles = StyleSheet.create({
