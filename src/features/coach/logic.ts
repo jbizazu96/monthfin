@@ -3,8 +3,8 @@
 import { format } from 'date-fns';
 
 import { COACH_DAILY_LIMIT, COACH_FREE_QUESTIONS, COACH_QUESTION_MAX_CHARS } from '@/lib/coach';
-import { addMonthsToKey, formatMonth, monthOfDateKey } from '@/lib/money';
-import type { Category, CoachState, DateKey, MonthKey } from '@/types';
+import { addMonthsToKey, formatMoney, formatMonth, monthOfDateKey } from '@/lib/money';
+import type { Category, CoachChart, CoachState, DateKey, MonthKey } from '@/types';
 
 /** Why a question can't be sent now. */
 export type CoachLimit = 'paywall' | 'daily-cap';
@@ -167,4 +167,114 @@ export function activityQuestions({
     questions.push(current ? `Compare to ${previousName}` : `Compare ${name} to ${previousName}`);
   }
   return questions;
+}
+
+/** One column of a Coach bar chart (Activity's "Income vs spending" look), ready to draw. */
+export interface ChartColumn {
+  label: string;
+  /** Short amount over the bar: $382, $1.2k, $12k. */
+  shortText: string;
+  /** Bar heights, 0 to 1 of the biggest number in the chart; plan is null without a plan. */
+  height: number;
+  planHeight: number | null;
+  /** Spent bars are harvest (red over plan); bars of a chart without plans are green. */
+  tone: 'evergreen' | 'harvest' | 'over';
+  /** What a screen reader says for the column. */
+  spoken: string;
+}
+
+const whole = (cents: number) => formatMoney(cents, { whole: true });
+
+/** $382, $1.2k, $12k (whole dollars), for labels over narrow bars. */
+export function shortMoney(cents: number): string {
+  const sign = cents < 0 ? '-' : '';
+  const dollars = Math.round(Math.abs(cents) / 100);
+  if (dollars < 1000) return `${sign}$${dollars}`;
+  if (dollars < 10000) return `${sign}$${(dollars / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  return `${sign}$${Math.round(dollars / 1000)}k`;
+}
+
+/**
+ * Coach's bar chart as columns. With plans it reads like Activity's chart: the plan in green
+ * next to what was spent in harvest, which turns red when it goes over the plan (the budget
+ * colors). A chart without plans is one green bar per label; a below-zero amount is red.
+ */
+export function chartColumns(chart: CoachChart): ChartColumn[] {
+  const biggest = Math.max(
+    1,
+    ...chart.bars.map((b) => Math.max(Math.abs(b.amountCents), b.planCents ?? 0)),
+  );
+  const withPlans = chart.bars.some((b) => b.planCents !== null);
+  return chart.bars.map((bar) => {
+    const plan = bar.planCents;
+    const over = plan !== null && bar.amountCents > plan;
+    let tone: ChartColumn['tone'] = withPlans ? 'harvest' : 'evergreen';
+    if (bar.amountCents < 0 || over) tone = 'over';
+    const planText = plan === null ? '' : ` of ${whole(plan)} plan`;
+    const overText = over && plan !== null ? `, ${whole(bar.amountCents - plan)} over` : '';
+    return {
+      label: bar.label,
+      shortText: shortMoney(bar.amountCents),
+      height: Math.abs(bar.amountCents) / biggest,
+      planHeight: plan === null ? null : plan / biggest,
+      tone,
+      spoken: `${bar.label}: ${whole(bar.amountCents)}${planText}${overText}`,
+    };
+  });
+}
+
+/** One slice of a Coach pie, ready to draw. */
+export interface PieSlice {
+  label: string;
+  amountText: string;
+  /** Whole percent of the total, e.g. "41%". */
+  percentText: string;
+  /** Where the slice starts and ends, as a share of the circle (0 to 1). */
+  start: number;
+  end: number;
+  spoken: string;
+}
+
+/** Coach's pie as slices, biggest first (whatever order Claude gave them in). */
+export function pieSlices(chart: CoachChart): PieSlice[] {
+  const bars = chart.bars
+    .filter((b) => b.amountCents > 0)
+    .sort((a, b) => b.amountCents - a.amountCents);
+  const total = bars.reduce((sum, b) => sum + b.amountCents, 0);
+  let at = 0;
+  return bars.map((bar) => {
+    const share = bar.amountCents / total;
+    const slice = {
+      label: bar.label,
+      amountText: whole(bar.amountCents),
+      percentText: `${Math.round(share * 100)}%`,
+      start: at,
+      end: at + share,
+      spoken: `${bar.label}: ${whole(bar.amountCents)}, ${Math.round(share * 100)}%`,
+    };
+    at += share;
+    return slice;
+  });
+}
+
+/** An SVG path for a donut slice from `start` to `end` (shares of the circle, from 12 o'clock). */
+export function donutPath(start: number, end: number, size: number, thickness: number): string {
+  const r = size / 2;
+  const inner = r - thickness;
+  // A whole circle can't be one arc: draw it as two halves.
+  if (end - start >= 0.9999) {
+    return `${donutPath(0, 0.5, size, thickness)} ${donutPath(0.5, 1, size, thickness)}`;
+  }
+  const point = (share: number, radius: number) => {
+    const angle = share * 2 * Math.PI - Math.PI / 2;
+    return `${(r + radius * Math.cos(angle)).toFixed(2)} ${(r + radius * Math.sin(angle)).toFixed(2)}`;
+  };
+  const large = end - start > 0.5 ? 1 : 0;
+  return [
+    `M ${point(start, r)}`,
+    `A ${r} ${r} 0 ${large} 1 ${point(end, r)}`,
+    `L ${point(end, inner)}`,
+    `A ${inner} ${inner} 0 ${large} 0 ${point(start, inner)}`,
+    'Z',
+  ].join(' ');
 }

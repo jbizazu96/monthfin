@@ -4,7 +4,9 @@ import { test } from 'node:test';
 import {
   asCoachState,
   askCoachInput,
+  checkChart,
   claudeMessages,
+  coachReply,
   coachDayKey,
   COACH_DAILY_LIMIT,
   COACH_FREE_QUESTIONS,
@@ -12,6 +14,7 @@ import {
   questionsLeft,
   refundQuestion,
   reserveQuestion,
+  summaryAmounts,
   summaryBlock,
   threadTitle,
   type CoachState,
@@ -142,4 +145,104 @@ test('the summary is wrapped as data', () => {
 test('the system prompt is long enough to be cached (512+ tokens)', () => {
   // About 4 characters a token for English; aim well above the minimum.
   assert.ok(COACH_SYSTEM_PROMPT.length > 3000, `${COACH_SYSTEM_PROMPT.length} characters`);
+});
+
+const summary = [
+  'This month: income $4,200, spending $3,050.',
+  '- Food: $612 of $500 plan ($112 over)',
+  '- Gas: $180 of $200 plan',
+  '- Nov 2026: income $4,000, spending $3,900, saved $0, left over -$80',
+  '- Car loan: $12,400.50 at 4.9%',
+].join('\n');
+
+test('amounts are read from the summary, in whole dollars', () => {
+  const found = summaryAmounts(summary);
+  for (const n of [0, 4200, 3050, 612, 500, 112, 180, 200, -80, 12401]) assert.ok(found.has(n), `${n}`);
+  assert.ok(!found.has(4.9));
+});
+
+test('a chart with numbers from the summary is kept, in cents', () => {
+  const chart = checkChart(
+    {
+      kind: 'bar',
+      title: '  Spending vs plan ',
+      bars: [
+        { label: 'Food', amount: 612, plan: 500 },
+        { label: 'Gas', amount: 180.4, plan: 200 },
+        { label: 'Fun', amount: 0, plan: null },
+        { label: 'Nov', amount: -80, plan: 0 },
+      ],
+    },
+    summary,
+  );
+  assert.deepEqual(chart, {
+    kind: 'bar',
+    title: 'Spending vs plan',
+    bars: [
+      { label: 'Food', amountCents: 61200, planCents: 50000 },
+      { label: 'Gas', amountCents: 18000, planCents: 20000 },
+      { label: 'Fun', amountCents: 0, planCents: null },
+      { label: 'Nov', amountCents: -8000, planCents: null },
+    ],
+  });
+});
+
+test('a chart with a made-up number, no bars, too many bars or a blank label is dropped', () => {
+  const bar = { label: 'Food', amount: 612, plan: 500 };
+  assert.equal(checkChart(null, summary), null);
+  assert.equal(checkChart({ kind: 'bar', title: 'x', bars: [{ ...bar, amount: 999 }] }, summary), null);
+  assert.equal(checkChart({ kind: 'bar', title: 'x', bars: [{ ...bar, plan: 450 }] }, summary), null);
+  assert.equal(checkChart({ kind: 'bar', title: 'x', bars: [{ ...bar, amount: NaN }] }, summary), null);
+  assert.equal(checkChart({ kind: 'bar', title: 'x', bars: [] }, summary), null);
+  assert.equal(checkChart({ kind: 'bar', title: 'x', bars: Array(9).fill(bar) }, summary), null);
+  assert.equal(checkChart({ kind: 'bar', title: 'x', bars: [{ ...bar, label: '  ' }] }, summary), null);
+});
+
+test('long chart titles and labels are cut, and an empty title gets a default', () => {
+  const chart = checkChart(
+    { kind: 'bar', title: ' ', bars: [{ label: 'A very long category name indeed', amount: 612, plan: null }] },
+    summary,
+  );
+  assert.equal(chart?.title, 'Your numbers');
+  assert.equal(chart?.bars[0].label.length, 24);
+});
+
+test('the reply schema takes an answer with or without a chart', () => {
+  assert.ok(coachReply.safeParse({ answer: 'Hi', chart: null }).success);
+  assert.ok(
+    coachReply.safeParse({
+      answer: 'Hi',
+      chart: { kind: 'pie', title: 't', bars: [{ label: 'Food', amount: 1, plan: null }] },
+    }).success,
+  );
+  assert.ok(!coachReply.safeParse({ answer: 'Hi' }).success);
+});
+
+test('a pie keeps its slices above zero, without plans, and needs two of them', () => {
+  const pie = checkChart(
+    {
+      kind: 'pie',
+      title: 'Where it went',
+      bars: [
+        { label: 'Food', amount: 612, plan: 500 },
+        { label: 'Gas', amount: 180, plan: null },
+        { label: 'Fun', amount: 0, plan: null },
+      ],
+    },
+    summary,
+  );
+  assert.deepEqual(pie, {
+    kind: 'pie',
+    title: 'Where it went',
+    bars: [
+      { label: 'Food', amountCents: 61200, planCents: null },
+      { label: 'Gas', amountCents: 18000, planCents: null },
+    ],
+  });
+  const one = { label: 'Food', amount: 612, plan: null };
+  assert.equal(checkChart({ kind: 'pie', title: 'x', bars: [one] }, summary), null);
+  assert.equal(
+    checkChart({ kind: 'pie', title: 'x', bars: [one, { label: 'Nov', amount: -80, plan: null }] }, summary),
+    null,
+  );
 });

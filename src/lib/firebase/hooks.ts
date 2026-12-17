@@ -299,15 +299,21 @@ export function useEntriesInMonth(
 ): Entry[] | undefined {
   return useListener<Entry[]>(
     `entriesIn|${hid}|${month}|${categoryId ?? ''}`,
-    (onValue, onError) =>
-      onSnapshot(
-        categoryId
-          ? query(
-              refs.entries(hid),
-              where('month', '==', month),
-              where('categoryId', '==', categoryId),
-            )
-          : query(refs.entries(hid), where('month', '==', month)),
+    (onValue, onError) => {
+      // No household id: nothing to read (Coach passes '' when notes aren't shared).
+      if (!hid) {
+        onValue([]);
+        return () => undefined;
+      }
+      const q = categoryId
+        ? query(
+            refs.entries(hid),
+            where('month', '==', month),
+            where('categoryId', '==', categoryId),
+          )
+        : query(refs.entries(hid), where('month', '==', month));
+      return onSnapshot(
+        q,
         (s) =>
           onValue(
             s.docs
@@ -315,7 +321,8 @@ export function useEntriesInMonth(
               .sort((a, b) => b.date.localeCompare(a.date) || newestFirst(a, b)),
           ),
         onError,
-      ),
+      );
+    },
     [],
   );
 }

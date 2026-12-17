@@ -6,9 +6,18 @@ import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
-import { AppText, Button, EmptyState, Loading, NavHeader, Screen } from '@/components';
+import {
+  AppText,
+  Button,
+  Card,
+  CheckRow,
+  EmptyState,
+  Loading,
+  NavHeader,
+  Screen,
+} from '@/components';
 import { confirmDanger } from '@/lib/dialog';
-import { deleteCoachThread, useCoachThreads } from '@/lib/firebase';
+import { deleteCoachThread, setCoachNotes, useCoachThreads } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
@@ -71,6 +80,20 @@ export function PastChatsScreen() {
           ))}
         </View>
       )}
+      <View style={styles.settings}>
+        <AppText variant="h2" accessibilityRole="header">
+          What Coach sees
+        </AppText>
+        <Card flush>
+          <CheckRow
+            title="Let Coach see notes"
+            subtitle="For categories over their plan, Coach also gets the biggest entries this month: amount and note, including notes your partner typed. No names or dates. Off by default."
+            checked={session.profile.coachNotes}
+            onToggle={() => setCoachNotes(uid, !session.profile.coachNotes)}
+            checkboxSide="right"
+          />
+        </Card>
+      </View>
       <AppText variant="caption" color="inkMuted">
         Chats are saved to your account only. Your partner can’t see them. Delete a chat by swiping
         left.
@@ -132,6 +155,7 @@ function ChatRow({
 
 const styles = StyleSheet.create({
   list: { gap: space.sm },
+  settings: { gap: space.sm },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

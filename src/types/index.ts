@@ -43,6 +43,8 @@ export interface UserProfile {
   createdAt: Date | null;
   /** When this person agreed in Meet Coach; null until then (nothing goes to Coach before). */
   coachConsentAt: Date | null;
+  /** "Let Coach see notes": Coach also gets the biggest entries of over-plan categories. */
+  coachNotes: boolean;
 }
 
 export interface Household {
@@ -231,9 +233,18 @@ export interface CoachThread {
 }
 
 /** coach/{uid}/threads/{threadId}/messages/{id} */
+/** A bar chart Coach drew with an answer (numbers come from the summary; checked by askCoach). */
+export interface CoachChart {
+  /** bar (the default) or pie (only when the person asked for a pie). */
+  kind: 'bar' | 'pie';
+  title: string;
+  bars: { label: string; amountCents: Cents; planCents: Cents | null }[];
+}
+
 export interface CoachMessage {
   id: string;
   role: 'user' | 'coach';
   text: string;
+  chart?: CoachChart;
   createdAt: Date | null;
 }

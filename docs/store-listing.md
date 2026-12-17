@@ -79,7 +79,7 @@ Data linked to you, all for **App Functionality** only:
   - Financial info: Other financial info
   - App activity: Other user-generated content
 - Purpose: App functionality and account management only.
-- Shared with third parties: **No**. Firebase is a service provider; sharing within your own household is not "sharing" under Play's definition. Anthropic receives a summary of totals and the question only when the person uses Coach, and processes it on MonthFin's behalf to answer (a service provider). [Check this against Play's current definition of "sharing" and Apple's third-party partner rules before submitting.]
+- Shared with third parties: **No**. Firebase is a service provider; sharing within your own household is not "sharing" under Play's definition. Anthropic receives a summary of totals (and, only if the person turns on "Let Coach see notes", the biggest entries of over-plan categories with their notes) and the question only when the person uses Coach, and processes it on MonthFin's behalf to answer (a service provider). [Check this against Play's current definition of "sharing" and Apple's third-party partner rules before submitting.]
 - App activity also includes: Coach questions and answers (other user-generated content), for app functionality.
 - Encrypted in transit: **Yes**.
 - Users can request deletion: **Yes**, in the app (Profile → Delete account).

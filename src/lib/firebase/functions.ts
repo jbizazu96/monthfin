@@ -1,6 +1,8 @@
 import { getApp } from '@react-native-firebase/app';
 import { getIdToken } from '@react-native-firebase/auth';
 
+import type { CoachChart } from '@/types';
+
 import { auth } from './app';
 
 // Calls the MonthFin Cloud Functions (functions/src/index.ts) over HTTPS, using the standard
@@ -97,6 +99,8 @@ export function deleteAccount(): Promise<{ deleted: boolean }> {
 export interface CoachAnswer {
   threadId: string;
   answer: string;
+  /** A bar chart, when Coach drew one. */
+  chart: CoachChart | null;
   /** Questions left: free ones, and today's (Coach Pro). */
   left: { plan: 'free' | 'pro'; freeLeft: number; todayLeft: number };
 }

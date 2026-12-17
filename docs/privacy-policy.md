@@ -34,7 +34,8 @@ We don't sell or rent your data. We don't share it with advertisers or data brok
 Coach is an optional AI helper that answers money questions using your household's MonthFin numbers. Before your first question, Coach explains what it sees and asks you to agree. Nothing is sent until you do.
 
 - **What goes to Anthropic with each question:** your question, your last few messages in that chat, and a short summary of your household's totals: this month's income, spending, savings and money left; spending and plan by category; debt and savings balances; goals; and the totals of the last 3 months. The summary includes everyone in the household, because the budget is shared. It also names your categories, debts, savings accounts and goals.
-- **What never goes:** single entries, notes, people's names, email addresses, or anything from a bank (MonthFin has no bank connection).
+- **Notes, only if you turn them on:** with "Let Coach see notes" (off by default, in Past chats), Coach also gets the biggest entries of this month in categories that are over their plan: each one's amount and note, including notes other members of your household typed. Never their date or who logged them. You can turn it off any time.
+- **What never goes:** people's names (other than what someone typed into a note or a name), email addresses, or anything from a bank (MonthFin has no bank connection). Without "Let Coach see notes", no single entries or notes.
 - **Who answers:** Claude, an AI model made by Anthropic. Anthropic processes this data to provide Coach and does not use it to train its models. [Check Anthropic's current commercial terms and retention period before publishing.]
 - **Your chats** are saved to your account so you can read them again. They are private to you: other members of your household can't see them.
 - **Coach gives general guidance, not financial, tax or legal advice.**

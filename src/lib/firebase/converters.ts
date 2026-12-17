@@ -10,6 +10,7 @@ import type {
   DebtPlan,
   Budget,
   Category,
+  CoachChart,
   CoachMessage,
   CoachState,
   CoachThread,
@@ -78,6 +79,7 @@ export const userConverter = makeConverter<UserProfile>((d) => ({
   onboardedAt: toDate(d.onboardedAt),
   createdAt: toDate(d.createdAt),
   coachConsentAt: toDate(d.coachConsentAt),
+  coachNotes: asBool(d.coachNotes),
 }));
 
 export const householdConverter = makeConverter<Household>((d, id) => ({
@@ -246,9 +248,29 @@ export const coachThreadConverter = makeConverter<CoachThread>((d, id) => ({
   messageCount: asNumber(d.messageCount),
 }));
 
+/** A saved chart, or undefined when it is missing or not in the expected shape. */
+function asCoachChart(value: unknown): CoachChart | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const { kind, title, bars } = value as { kind?: unknown; title?: unknown; bars?: unknown };
+  if (!Array.isArray(bars) || bars.length === 0) return undefined;
+  const out: CoachChart['bars'] = [];
+  for (const bar of bars as Record<string, unknown>[]) {
+    if (!bar || typeof bar.label !== 'string' || typeof bar.amountCents !== 'number') {
+      return undefined;
+    }
+    out.push({
+      label: bar.label,
+      amountCents: bar.amountCents,
+      planCents: typeof bar.planCents === 'number' ? bar.planCents : null,
+    });
+  }
+  return { kind: kind === 'pie' ? 'pie' : 'bar', title: asString(title), bars: out };
+}
+
 export const coachMessageConverter = makeConverter<CoachMessage>((d, id) => ({
   id,
   role: d.role === 'coach' ? 'coach' : 'user',
   text: asString(d.text),
+  chart: asCoachChart(d.chart),
   createdAt: toDate(d.createdAt),
 }));

@@ -41,10 +41,12 @@ service cloud.firestore {
     // ---------- users ----------
     match /users/{userId} {
       function validUser() {
-        return data().keys().hasOnly(['name', 'lastName', 'email', 'householdId', 'onboardedAt', 'createdAt', 'coachConsentAt'])
+        return data().keys().hasOnly(['name', 'lastName', 'email', 'householdId', 'onboardedAt', 'createdAt', 'coachConsentAt', 'coachNotes'])
           && isText(data().name, 1, 60)
           // When the person agreed in Meet Coach. Nothing goes to Coach before it is set.
           && optional('coachConsentAt', data().coachConsentAt is timestamp)
+          // "Let Coach see notes" (off unless the person turns it on).
+          && optional('coachNotes', data().coachNotes is bool)
           && optional('lastName', isText(data().lastName, 0, 60))
           && data().email is string && data().email.size() <= 254
           // A profile can only point at a household this person belongs to.

@@ -29,6 +29,7 @@ import {
 } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
+import type { CoachChart } from '@/types';
 
 import { planForMonth } from '@/features/activity/logic';
 
@@ -81,7 +82,14 @@ export function CoachScreen() {
       />
     );
   }
-  return <CoachChat uid={uid} hid={session.household.id} consentSaved={consentSaved} />;
+  return (
+    <CoachChat
+      uid={uid}
+      hid={session.household.id}
+      shareNotes={session.profile.coachNotes}
+      consentSaved={consentSaved}
+    />
+  );
 }
 
 /** The question on its way: shown at once, with typing dots, until it is saved in the chat. */
@@ -89,6 +97,7 @@ interface Echo {
   threadId: string | null;
   question: string;
   answer: string | null;
+  chart?: CoachChart | null;
   /** Messages the chat had when it was sent: the echo hides once both new ones are there. */
   before: number;
 }
@@ -96,16 +105,19 @@ interface Echo {
 function CoachChat({
   uid,
   hid,
+  shareNotes,
   consentSaved,
 }: {
   uid: string;
   hid: string;
+  /** "Let Coach see notes" (Past chats). */
+  shareNotes: boolean;
   consentSaved: RefObject<Promise<void> | null>;
 }) {
   const params = useLocalSearchParams<CoachParams>();
   const today = useToday();
   const month = monthOfDateKey(today);
-  const summary = useCoachSummary(hid);
+  const summary = useCoachSummary(hid, shareNotes);
   const coachState = useCoachState(uid);
   const totals = useMonth(hid, month);
   const accounts = useAccounts(hid);
@@ -176,7 +188,13 @@ function CoachChat({
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
       if (currentVisit.current !== sentOn) return; // left Coach meanwhile: it's in Past chats
-      setEcho({ threadId: result.threadId, question, answer: result.answer, before });
+      setEcho({
+        threadId: result.threadId,
+        question,
+        answer: result.answer,
+        chart: result.chart,
+        before,
+      });
       setThreadId(result.threadId);
     } catch (error) {
       if (currentVisit.current !== sentOn) return;
@@ -330,6 +348,7 @@ function CoachChat({
             key={message.id}
             role={message.role}
             text={message.text}
+            chart={message.chart}
             note={message.id === lastCoach ? answerNote(month) : undefined}
           />
         ))}
@@ -337,7 +356,12 @@ function CoachChat({
           <>
             <Bubble role="user" text={showEcho.question} />
             {showEcho.answer ? (
-              <Bubble role="coach" text={showEcho.answer} note={answerNote(month)} />
+              <Bubble
+                role="coach"
+                text={showEcho.answer}
+                chart={showEcho.chart}
+                note={answerNote(month)}
+              />
             ) : (
               <TypingDots />
             )}

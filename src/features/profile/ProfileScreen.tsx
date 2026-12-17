@@ -242,7 +242,8 @@ export function ProfileScreen() {
       />
       <AppText variant="caption" color="inkMuted">
         No bank connection. Your data is only what you type, and it is never sold. Coach sends your
-        household’s totals and your question to Anthropic only after you agree in Meet Coach.
+        household’s totals (and notes, if you turn that on) and your question to Anthropic only
+        after you agree in Meet Coach.
       </AppText>
     </Screen>
   );

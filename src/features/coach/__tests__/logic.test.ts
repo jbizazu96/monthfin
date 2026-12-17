@@ -4,13 +4,17 @@ import {
   activityQuestions,
   answerNote,
   canSend,
+  chartColumns,
   coachLimit,
   coachProblem,
   coachSubtitle,
+  donutPath,
   mostOverCategory,
+  pieSlices,
   pillText,
   PROBLEM_TEXT,
   questionsLeft,
+  shortMoney,
   suggestions,
   threadSubtitle,
 } from '../logic';
@@ -143,5 +147,106 @@ describe('Activity chips', () => {
     expect(activityQuestions({ ...base, month: '2026-08' })).toEqual([]);
     expect(activityQuestions({ ...base, month: '2027-01' })).toEqual([]);
     expect(activityQuestions({ ...base, month: '2026-12', hasEntries: false })).toEqual([]);
+  });
+});
+
+describe('chartColumns', () => {
+  const columns = chartColumns({
+    kind: 'bar',
+    title: 'Spending vs plan',
+    bars: [
+      { label: 'Food', amountCents: 61200, planCents: 50000 },
+      { label: 'Gas', amountCents: 20000, planCents: 20000 },
+      { label: 'Gifts', amountCents: 30600, planCents: null },
+    ],
+  });
+
+  it('sizes bars and plans against the biggest number', () => {
+    expect(columns[0].height).toBe(1);
+    expect(columns[0].planHeight).toBeCloseTo(50000 / 61200);
+    expect(columns[2].planHeight).toBeNull();
+  });
+
+  it('spent is harvest, red over the plan', () => {
+    expect(columns.map((c) => c.tone)).toEqual(['over', 'harvest', 'harvest']);
+  });
+
+  it('writes the short amount and what a screen reader says', () => {
+    expect(columns[0]).toMatchObject({
+      shortText: '$612',
+      spoken: 'Food: $612 of $500 plan, $112 over',
+    });
+    expect(columns[1].spoken).toBe('Gas: $200 of $200 plan');
+    expect(columns[2].spoken).toBe('Gifts: $306');
+  });
+
+  it('a chart without plans is green, below zero red, and zeros are flat', () => {
+    const plain = chartColumns({
+      kind: 'bar',
+      title: 'Left over by month',
+      bars: [
+        { label: 'Oct', amountCents: 0, planCents: null },
+        { label: 'Nov', amountCents: -8000, planCents: null },
+        { label: 'Dec', amountCents: 40000, planCents: null },
+      ],
+    });
+    expect(plain.map((c) => c.tone)).toEqual(['evergreen', 'over', 'evergreen']);
+    expect(plain[0].height).toBe(0);
+    expect(plain[1]).toMatchObject({ height: 0.2, shortText: '-$80' });
+  });
+});
+
+describe('shortMoney', () => {
+  it('keeps small amounts and shortens thousands', () => {
+    expect(shortMoney(38200)).toBe('$382');
+    expect(shortMoney(100000)).toBe('$1k');
+    expect(shortMoney(123456)).toBe('$1.2k');
+    expect(shortMoney(1240050)).toBe('$12k');
+    expect(shortMoney(-8000)).toBe('-$80');
+  });
+});
+
+describe('pieSlices', () => {
+  const slices = pieSlices({
+    kind: 'pie',
+    title: 'Where it went',
+    bars: [
+      { label: 'Food', amountCents: 50000, planCents: null },
+      { label: 'Rent', amountCents: 100000, planCents: null },
+      { label: 'Gas', amountCents: 50000, planCents: null },
+      { label: 'Fun', amountCents: 0, planCents: null },
+    ],
+  });
+
+  it('splits the circle by share, biggest first, leaving out empty slices', () => {
+    expect(slices.map((s) => [s.start, s.end])).toEqual([
+      [0, 0.5],
+      [0.5, 0.75],
+      [0.75, 1],
+    ]);
+  });
+
+  it('writes the amount, the percent and what a screen reader says', () => {
+    expect(slices[0]).toMatchObject({
+      amountText: '$1,000',
+      percentText: '50%',
+      spoken: 'Rent: $1,000, 50%',
+    });
+  });
+});
+
+describe('donutPath', () => {
+  it('draws a ring slice with outer and inner arcs', () => {
+    expect(donutPath(0, 0.25, 100, 20)).toBe(
+      'M 50.00 0.00 A 50 50 0 0 1 100.00 50.00 L 80.00 50.00 A 30 30 0 0 0 50.00 20.00 Z',
+    );
+  });
+
+  it('uses the long way round for slices over half', () => {
+    expect(donutPath(0, 0.75, 100, 20)).toContain('A 50 50 0 1 1');
+  });
+
+  it('draws a whole circle as two halves', () => {
+    expect(donutPath(0, 1, 100, 20).match(/M /g)).toHaveLength(2);
   });
 });

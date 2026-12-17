@@ -1,13 +1,15 @@
 import { ArrowUp, Moon, Sparkles } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { AppText, Button, Money } from '@/components';
 import { COACH_QUESTION_MAX_CHARS } from '@/lib/coach';
-import { colors, radius, sizes, space, type } from '@/theme';
-import type { Cents } from '@/types';
+import { categoryColors, colors, radius, sizes, space, type } from '@/theme';
+import { useLargeText } from '@/lib/hooks/useLargeText';
+import type { Cents, CoachChart } from '@/types';
 
-import { canSend } from './logic';
+import { canSend, chartColumns, donutPath, pieSlices } from './logic';
 
 /** The small green tile with sparkles (Meet Coach, Coach Pro sheet). */
 export function CoachMark() {
@@ -23,10 +25,12 @@ export function Bubble({
   role,
   text,
   note,
+  chart,
 }: {
   role: 'user' | 'coach';
   text: string;
   note?: string;
+  chart?: CoachChart | null;
 }) {
   const mine = role === 'user';
   return (
@@ -40,11 +44,147 @@ export function Bubble({
           {text}
         </AppText>
       </View>
+      {chart && !mine ? <ChartCard chart={chart} /> : null}
       {note ? (
         <AppText variant="small" color="inkMuted" style={styles.note}>
           {note}
         </AppText>
       ) : null}
+    </View>
+  );
+}
+
+const barColor = { evergreen: colors.evergreen, harvest: colors.harvest, over: colors.overBar };
+
+/** A bar chart Coach drew with an answer: one row per bar, with the plan as a mark. */
+export function ChartCard({ chart }: { chart: CoachChart }) {
+  return chart.kind === 'pie' ? <PieCard chart={chart} /> : <BarCard chart={chart} />;
+}
+
+/** Slice colors: the category icon colors (each dark enough on white), in a fixed order. */
+const sliceColors = Object.values(categoryColors).map((c) => c.fg);
+const PIE_SIZE = 168;
+const PIE_THICKNESS = 34;
+
+/** A donut Coach drew (only when the person asked for a pie), with a legend under it. */
+function PieCard({ chart }: { chart: CoachChart }) {
+  const slices = pieSlices(chart);
+  return (
+    <View style={styles.chart}>
+      <AppText variant="h2" accessibilityRole="header">
+        {chart.title}
+      </AppText>
+      <View
+        style={styles.pie}
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+      >
+        <Svg width={PIE_SIZE} height={PIE_SIZE}>
+          {slices.map((slice, index) => (
+            <Path
+              key={index}
+              d={donutPath(slice.start, slice.end, PIE_SIZE, PIE_THICKNESS)}
+              fill={sliceColors[index % sliceColors.length]}
+              stroke={colors.card}
+              strokeWidth={2}
+            />
+          ))}
+        </Svg>
+      </View>
+      {slices.map((slice, index) => (
+        <View key={index} style={styles.legendRow} accessible accessibilityLabel={slice.spoken}>
+          <View
+            style={[styles.swatch, { backgroundColor: sliceColors[index % sliceColors.length] }]}
+          />
+          <AppText variant="label" style={styles.chartName}>
+            {slice.label}
+          </AppText>
+          <AppText variant="label" style={styles.chartAmount}>
+            {slice.amountText}
+          </AppText>
+          <AppText variant="label" color="inkMuted" style={styles.percent}>
+            {slice.percentText}
+          </AppText>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const COLUMNS_HEIGHT = 140;
+
+/** Coach's bar chart, drawn like Activity's "Income vs spending" card. */
+function BarCard({ chart }: { chart: CoachChart }) {
+  const large = useLargeText();
+  const columns = chartColumns(chart);
+  const withPlans = chart.bars.some((b) => b.planCents !== null);
+  const anyOver = withPlans && columns.some((c) => c.tone === 'over');
+  return (
+    <View style={styles.chart}>
+      <View style={styles.chartHeader}>
+        <AppText variant="h2" accessibilityRole="header" style={styles.fullWidth}>
+          {chart.title}
+        </AppText>
+        {withPlans ? (
+          <>
+            <Legend color={colors.evergreen} label="Plan" />
+            <Legend color={colors.harvest} label="Spent" />
+            {anyOver ? <Legend color={colors.overBar} label="Over" /> : null}
+          </>
+        ) : null}
+      </View>
+      <View style={styles.columns}>
+        {columns.map((column, index) => (
+          <View key={index} style={styles.column} accessible accessibilityLabel={column.spoken}>
+            <AppText
+              variant="small"
+              color={column.tone === 'over' ? 'overInk' : 'inkMuted'}
+              style={styles.barValue}
+              numberOfLines={1}
+            >
+              {column.shortText}
+            </AppText>
+            <View style={styles.columnBars}>
+              {column.planHeight !== null ? (
+                <View
+                  style={[
+                    styles.bar,
+                    { height: barHeight(column.planHeight), backgroundColor: colors.evergreen },
+                  ]}
+                />
+              ) : null}
+              <View
+                style={[
+                  styles.bar,
+                  { height: barHeight(column.height), backgroundColor: barColor[column.tone] },
+                ]}
+              />
+            </View>
+            <AppText
+              variant="small"
+              color="inkMuted"
+              align="center"
+              numberOfLines={large ? undefined : 2}
+            >
+              {column.label}
+            </AppText>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** A bar's height in points; anything above zero shows at least a sliver. */
+const barHeight = (share: number) => (share > 0 ? Math.max(3, share * COLUMNS_HEIGHT) : 0);
+
+function Legend({ color, label }: { color: string; label: string }) {
+  return (
+    <View style={styles.legend} importantForAccessibility="no-hide-descendants">
+      <View style={[styles.legendSwatch, { backgroundColor: color }]} />
+      <AppText variant="caption" color="inkMuted">
+        {label}
+      </AppText>
     </View>
   );
 }
@@ -218,6 +358,36 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: space.xs,
   },
   note: { paddingHorizontal: space.xs },
+  chart: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    padding: space.md,
+    gap: space.md,
+    minWidth: '100%',
+  },
+  chartName: { flexShrink: 1, flexGrow: 1 },
+  chartAmount: { fontFamily: type.display.fontFamily, fontVariant: ['tabular-nums'] },
+  legend: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  legendSwatch: { width: 10, height: 10, borderRadius: 3 },
+  chartHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md },
+  fullWidth: { width: '100%' },
+  columns: { flexDirection: 'row', alignItems: 'flex-end', gap: space.xs },
+  column: { flex: 1, alignItems: 'center', gap: space.xs },
+  columnBars: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 3,
+    alignSelf: 'stretch',
+  },
+  barValue: { fontFamily: type.display.fontFamily, fontVariant: ['tabular-nums'] },
+  bar: { flex: 1, maxWidth: 18, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  pie: { alignItems: 'center', paddingVertical: space.xs },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
+  swatch: { width: 12, height: 12, borderRadius: 3 },
+  percent: { minWidth: 40, textAlign: 'right', fontVariant: ['tabular-nums'] },
   dots: { flexDirection: 'row', gap: space.xs, alignSelf: 'flex-start', paddingVertical: space.md },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.inkMuted },
   snapshot: {

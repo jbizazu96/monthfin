@@ -52,11 +52,11 @@ export function MeetCoach({ onAgree, onNotNow }: { onAgree: () => void; onNotNow
         <View style={styles.divider} />
         <View style={styles.block}>
           <AppText variant="label" color="amberInk">
-            What it never sees
+            What it doesn’t see
           </AppText>
           <AppText>
-            Single entries, notes, people’s names, emails, or bank details. MonthFin has no bank
-            connection.
+            People’s names, emails, or bank details. Single entries and notes only if you turn on
+            “Let Coach see notes” in Past chats. MonthFin has no bank connection.
           </AppText>
         </View>
       </Card>

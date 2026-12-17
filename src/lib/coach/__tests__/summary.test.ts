@@ -176,6 +176,60 @@ describe('buildCoachSummary', () => {
   });
 });
 
+describe('entry notes', () => {
+  it('says notes are not shared when the person did not turn them on', () => {
+    expect(buildCoachSummary(base)).toContain('Entry notes: not shared.');
+  });
+
+  it('lists the biggest entries of over-plan categories, with their notes', () => {
+    const text = buildCoachSummary({
+      ...base,
+      entries: [
+        { categoryName: 'Food', amountCents: 25000, note: 'Birthday   "party" food' },
+        { categoryName: 'Food', amountCents: 9000 },
+        { categoryName: 'Food', amountCents: 8000, note: 'x'.repeat(60) },
+        { categoryName: 'Food', amountCents: 100, note: 'too small to list' },
+        { categoryName: 'Eating out', amountCents: 14000, note: 'under plan, not listed' },
+      ],
+    });
+    expect(text).not.toContain('Entry notes:');
+    expect(text).toContain(
+      'Biggest entries in categories over plan this month (amount and note, typed by the household):',
+    );
+    expect(text).toContain(`- Food: $250 "Birthday 'party' food"`);
+    expect(text).toContain('- Food: $90 (no note)');
+    expect(text).toContain(`- Food: $80 "${'x'.repeat(39)}…"`);
+    expect(text).not.toContain('too small');
+    expect(text).not.toContain('under plan');
+  });
+
+  it('says so when notes are on but nothing is over plan', () => {
+    const text = buildCoachSummary({
+      ...base,
+      categories: [{ name: 'Food', actualCents: 100, plannedCents: 500 }],
+      entries: [{ categoryName: 'Food', amountCents: 100, note: 'milk' }],
+    });
+    expect(text).toContain('Entry notes: shared, but no category is over its plan this month.');
+    expect(text).not.toContain('milk');
+  });
+
+  it('drops entries first when the summary is too long', () => {
+    const categories = Array.from({ length: 12 }, (_, i) => ({
+      name: `Category number ${i} with a long name`,
+      actualCents: 90000,
+      plannedCents: 10000,
+    }));
+    const entries = categories.flatMap((c) =>
+      [1, 2, 3].map((n) => ({ categoryName: c.name, amountCents: n * 1000, note: 'n'.repeat(40) })),
+    );
+    const text = buildCoachSummary({ ...base, categories, entries });
+    expect(text.length).toBeLessThanOrEqual(COACH_SUMMARY_MAX_CHARS);
+    expect(text).toContain('Biggest entries');
+    expect(text).toMatch(/- and \d+ more/);
+    expect(text).toContain('Category number 11');
+  });
+});
+
 describe('debtPlanLine', () => {
   it('describes the saved payoff plan', () => {
     expect(debtPlanLine('Snowball', 20000, '2028-05', '2026-12')).toBe(

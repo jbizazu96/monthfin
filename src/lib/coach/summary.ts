@@ -8,7 +8,9 @@ import { COACH_SUMMARY_MAX_CHARS } from './constants';
 // The plain-text month summary Coach answers from (design: MonthFin-Coach-workflow.pdf).
 // Built on the phone from the household's totals and sent to the askCoach Cloud Function only
 // after the person agreed in "Meet Coach". It holds totals and names of categories, debts,
-// savings and goals only: never single entries, notes, people's names or emails.
+// savings and goals: never people's names or emails. Single entries and their notes go in only
+// when the person turned on "Let Coach see notes" (and then only the biggest entries of
+// categories over their plan: amount and note, no names or dates).
 
 export interface CoachCategory {
   name: string;
@@ -37,6 +39,13 @@ export interface CoachGoal {
   targetMonth: MonthKey;
 }
 
+/** One expense of this month, for "Let Coach see notes". */
+export interface CoachEntry {
+  categoryName: string;
+  amountCents: Cents;
+  note?: string;
+}
+
 export interface CoachPastMonth {
   month: MonthKey;
   summary: MonthSummary;
@@ -56,10 +65,19 @@ export interface CoachSummaryInput {
   pastMonths: CoachPastMonth[];
   /** The saved payoff plan, if any: "Snowball, +$200 a month, debt-free May 2028". */
   debtPlan?: string | null;
+  /**
+   * This month's expenses, only when the person turned on "Let Coach see notes" (leave out
+   * otherwise). Only the biggest ones in over-plan categories are used.
+   */
+  entries?: CoachEntry[];
 }
 
 /** Most of each list that goes in before trimming for length. */
-const MAX_ITEMS = { categories: 12, debts: 8, savings: 6, goals: 6 };
+const MAX_ITEMS = { categories: 12, debts: 8, savings: 6, goals: 6, entries: 9 };
+/** With notes on: the biggest entries of each over-plan category. */
+const ENTRIES_PER_CATEGORY = 3;
+/** Notes are typed by people; keep them short. */
+const MAX_NOTE = 40;
 /** Names are typed by people; keep them short so one can't crowd out the numbers. */
 const MAX_NAME = 30;
 
@@ -82,6 +100,23 @@ function categoryLine(c: CoachCategory): string {
   const over = c.actualCents - c.plannedCents;
   if (over > 0) return `${label} of ${money(c.plannedCents)} plan (${money(over)} over)`;
   return `${label} of ${money(c.plannedCents)} plan`;
+}
+
+function entryLine(e: CoachEntry): string {
+  const note = (e.note ?? '').replace(/\s+/g, ' ').replace(/"/g, "'").trim();
+  const shown = note.length > MAX_NOTE ? `${note.slice(0, MAX_NOTE - 1)}…` : note;
+  return `- ${name(e.categoryName)}: ${money(e.amountCents)} ${shown ? `"${shown}"` : '(no note)'}`;
+}
+
+/** The biggest entries of each over-plan category, most over category first. */
+function notableEntries(categories: CoachCategory[], entries: CoachEntry[]): CoachEntry[] {
+  const over = categories.filter((c) => c.plannedCents > 0 && c.actualCents > c.plannedCents);
+  return over.flatMap((c) =>
+    entries
+      .filter((e) => e.categoryName === c.name)
+      .sort((a, b) => b.amountCents - a.amountCents)
+      .slice(0, ENTRIES_PER_CATEGORY),
+  );
 }
 
 function debtLine(d: CoachDebt): string {
@@ -147,6 +182,15 @@ export function buildCoachSummary(input: CoachSummaryInput): string {
   if (input.debtPlan) header.push(`Debt payoff plan: ${input.debtPlan}.`);
   if (input.debts.length === 0) header.push('Debts: none.');
   if (input.savings.length === 0) header.push('Savings: none yet.');
+  const categories = orderCategories(input.categories);
+  const notable = input.entries ? notableEntries(categories, input.entries) : [];
+  if (!input.entries) {
+    header.push(
+      'Entry notes: not shared. The person can turn on "Let Coach see notes" in Past chats.',
+    );
+  } else if (notable.length === 0) {
+    header.push('Entry notes: shared, but no category is over its plan this month.');
+  }
 
   const totalDebt = input.debts.reduce((sum, d) => sum + d.balanceCents, 0);
   const totalSaved = input.savings.reduce((sum, s) => sum + s.balanceCents, 0);
@@ -154,7 +198,6 @@ export function buildCoachSummary(input: CoachSummaryInput): string {
     lines: items.slice(0, max).map(line),
     hidden: Math.max(0, items.length - max),
   });
-  const categories = orderCategories(input.categories);
   const sections: Section[] = [
     {
       title: 'Spending by category this month (actual vs plan):',
@@ -178,11 +221,16 @@ export function buildCoachSummary(input: CoachSummaryInput): string {
       lines: input.pastMonths.slice(0, 3).map(pastLine),
       hidden: 0,
     },
+    {
+      title:
+        'Biggest entries in categories over plan this month (amount and note, typed by the household):',
+      ...list(notable, MAX_ITEMS.entries, entryLine),
+    },
   ];
 
-  // Too long: drop list items, least useful first (categories, goals, savings, debts), one
-  // at a time, each counted in "and N more".
-  const trimOrder = [0, 3, 2, 1];
+  // Too long: drop list items, least useful first (entries, categories, goals, savings,
+  // debts), one at a time, each counted in "and N more".
+  const trimOrder = [5, 0, 3, 2, 1];
   let text = render(header, sections);
   for (const index of trimOrder) {
     const s = sections[index];

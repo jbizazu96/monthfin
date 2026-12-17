@@ -29,3 +29,10 @@ export function deleteCoachThread(uid: string, threadId: string): void {
     })
     .catch(reportWriteError('deleteCoachThread'));
 }
+
+/** "Let Coach see notes" on or off (users/{uid}.coachNotes). Not awaited: works offline. */
+export function setCoachNotes(uid: string, on: boolean): void {
+  updateDoc(refs.user(uid).withConverter(null), { coachNotes: on }).catch(
+    reportWriteError('setCoachNotes'),
+  );
+}

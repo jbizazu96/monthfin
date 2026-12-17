@@ -5,6 +5,7 @@
 import { randomInt } from 'node:crypto';
 
 import Anthropic from '@anthropic-ai/sdk';
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
@@ -19,7 +20,9 @@ import { defineSecret } from 'firebase-functions/params';
 import {
   asCoachState,
   askCoachInput,
+  checkChart,
   claudeMessages,
+  coachReply,
   coachDayKey,
   COACH_ENFORCE_LIMITS,
   COACH_HISTORY_MESSAGES,
@@ -31,6 +34,7 @@ import {
   reserveQuestion,
   summaryBlock,
   threadTitle,
+  type CoachChart,
   type StoredMessage,
 } from './coach';
 
@@ -368,17 +372,19 @@ export const askCoach = onCall(
       .reverse();
 
     let answer = '';
+    let chart: CoachChart | null = null;
     try {
       const client = new Anthropic({
         apiKey: anthropicKey.value(),
         maxRetries: 2,
         timeout: 45_000,
       });
-      const response = await client.messages.create({
+      // Structured output: the reply is JSON with the answer and an optional chart.
+      const response = await client.messages.parse({
         model: COACH_MODEL,
         max_tokens: COACH_MAX_TOKENS,
         thinking: { type: 'disabled' },
-        output_config: { effort: 'low' },
+        output_config: { effort: 'low', format: zodOutputFormat(coachReply) },
         system: [
           // Same for everyone: cached. The summary changes, so it comes after.
           { type: 'text', text: COACH_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } },
@@ -393,11 +399,11 @@ export const askCoach = onCall(
         cacheWriteTokens: response.usage.cache_creation_input_tokens ?? 0,
         outputTokens: response.usage.output_tokens,
       });
-      if (response.stop_reason === 'end_turn') {
-        answer = response.content
-          .map((block) => (block.type === 'text' ? block.text : ''))
-          .join('')
-          .trim();
+      const reply = response.stop_reason === 'end_turn' ? response.parsed_output : null;
+      if (reply) {
+        answer = reply.answer.trim();
+        chart = checkChart(reply.chart, input.summary);
+        if (reply.chart && !chart) logger.info('askCoach: chart dropped');
       }
     } catch (error) {
       logger.warn('askCoach: Claude API error', {
@@ -436,6 +442,7 @@ export const askCoach = onCall(
     batch.set(messages.doc(), {
       role: 'coach',
       text: answer,
+      ...(chart ? { chart } : {}),
       createdAt: Timestamp.fromMillis(now + 1),
     });
     try {
@@ -446,6 +453,11 @@ export const askCoach = onCall(
       throw new HttpsError('not-found', 'That chat was deleted.');
     }
 
-    return { threadId: threadRef.id, answer, left: questionsLeft(reserved.state, dayKey) };
+    return {
+      threadId: threadRef.id,
+      answer,
+      chart,
+      left: questionsLeft(reserved.state, dayKey),
+    };
   },
 );

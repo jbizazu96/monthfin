@@ -5,6 +5,7 @@ import {
   useBudgets,
   useCategories,
   useDebtPlan,
+  useEntriesInMonth,
   useGoals,
   useMonth,
   useMonths,
@@ -23,10 +24,11 @@ const PAST_MONTHS = 3;
 
 /**
  * The month summary Coach answers from, built from the household's totals on this phone
- * (`buildCoachSummary`). undefined while the data loads. Totals and names only: never single
- * entries, notes, people's names or emails.
+ * (`buildCoachSummary`). undefined while the data loads. Totals and names; never people's
+ * names or emails. With `shareNotes` ("Let Coach see notes"), also the biggest entries of
+ * over-plan categories (amount and note).
  */
-export function useCoachSummary(hid: string): string | undefined {
+export function useCoachSummary(hid: string, shareNotes = false): string | undefined {
   const today = useToday();
   const month = monthOfDateKey(today);
   const totals = useMonth(hid, month);
@@ -38,6 +40,8 @@ export function useCoachSummary(hid: string): string | undefined {
   const recurring = useRecurring(hid);
   const goals = useGoals(hid);
   const plan = useDebtPlan(hid);
+  // This month's entries are read only when notes are shared ('' keeps the listener idle).
+  const monthEntries = useEntriesInMonth(shareNotes ? hid : '', month);
 
   if (
     totals === undefined ||
@@ -48,7 +52,8 @@ export function useCoachSummary(hid: string): string | undefined {
     !entries ||
     !recurring ||
     !goals ||
-    plan === undefined
+    plan === undefined ||
+    (shareNotes && !monthEntries)
   ) {
     return undefined;
   }
@@ -102,6 +107,15 @@ export function useCoachSummary(hid: string): string | undefined {
       .sort(([a], [b]) => b.localeCompare(a))
       .slice(0, PAST_MONTHS)
       .map(([key, summary]) => ({ month: key, summary })),
+    entries: shareNotes
+      ? (monthEntries ?? [])
+          .filter((e) => e.type === 'expense' && e.categoryId)
+          .map((e) => ({
+            categoryName: categories.find((c) => c.id === e.categoryId)?.name ?? '',
+            amountCents: e.amountCents,
+            note: e.note,
+          }))
+      : undefined,
     debtPlan: plan
       ? debtPlanLine(
           strategyInfo(plan.strategy).name,
