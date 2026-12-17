@@ -1,8 +1,18 @@
 import { router } from 'expo-router';
-import { Calculator, ChevronRight, Flame, Plus } from 'lucide-react-native';
+import { Calculator, Flame, Plus, ShoppingBag, type LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, EmptyState, Money, ProgressBar, Screen } from '@/components';
+import {
+  AppText,
+  Button,
+  Card,
+  EmptyState,
+  LoadingScreen,
+  Money,
+  ProgressBar,
+  Screen,
+} from '@/components';
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import {
   markBillPaid,
   reportWriteError,
@@ -81,9 +91,12 @@ export function HomeScreen() {
   const checkins = useCheckins(hid);
   const snoozedUntil = useCheckinSnooze(session?.user.uid ?? '');
   const streak = useStreak(session?.user.uid ?? '');
+  const large = useLargeText();
   useGoalPlanBackfill(hid, goals, accounts, balanceEntries);
 
   if (!session) return null;
+  // Wait for this month's numbers, so Home never flashes "$0 left" or "Nothing spent".
+  if (summary === undefined || todays === undefined) return <LoadingScreen />;
   const uid = session.user.uid;
   const totals = summary ?? emptySummary();
   const left = moneyLeft(totals);
@@ -145,7 +158,7 @@ export function HomeScreen() {
           onGreen
           accessibilityLabel="How much of this month’s income is used"
         />
-        <View style={styles.stats}>
+        <View style={large ? styles.statsStacked : styles.stats}>
           <Stat label="Spent" cents={spent} />
           <Stat label="Saved" cents={totals.savedCents} />
           {hasDebts ? (
@@ -155,6 +168,26 @@ export function HomeScreen() {
           )}
         </View>
       </Card>
+
+      <View style={styles.section}>
+        <AppText variant="h2" accessibilityRole="header">
+          Plan ahead
+        </AppText>
+        <View style={styles.tools}>
+          <PlanTool
+            label="Big purchase"
+            hint="Check if you can afford something big, and make a plan to save for it"
+            icon={ShoppingBag}
+            onPress={() => router.push('/purchase/new')}
+          />
+          <PlanTool
+            label="Loan calculator"
+            hint="Work out the monthly payment for a car, home or other loan"
+            icon={Calculator}
+            onPress={() => router.push('/loan-calculator')}
+          />
+        </View>
+      </View>
 
       {offerCheckin ? (
         <CheckinCard
@@ -242,13 +275,6 @@ export function HomeScreen() {
           )}
         </View>
       )}
-
-      <View style={styles.section}>
-        <AppText variant="h2" accessibilityRole="header">
-          Money tools
-        </AppText>
-        <LoanCalculatorCard />
-      </View>
     </Screen>
   );
 }
@@ -288,31 +314,29 @@ function CheckinCard({
   );
 }
 
-/** Opens the loan calculator: what a car, home or other loan would cost each month. */
-function LoanCalculatorCard() {
+/** A "Plan ahead" tool: icon and name in a small card. New tools go in this row. */
+function PlanTool({
+  label,
+  hint,
+  icon: Icon,
+  onPress,
+}: {
+  label: string;
+  hint: string;
+  icon: LucideIcon;
+  onPress: () => void;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Loan calculator"
-      accessibilityHint="Work out the monthly payment for a car, home or other loan"
-      onPress={() => router.push('/loan-calculator')}
-      style={({ pressed }) => pressed && styles.goalPressed}
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      onPress={onPress}
+      style={({ pressed }) => [styles.toolWrap, pressed && styles.goalPressed]}
     >
       <Card style={styles.tool}>
-        <View style={styles.toolIcon} importantForAccessibility="no-hide-descendants">
-          <Calculator size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-        </View>
-        <View style={styles.flex}>
-          <AppText variant="bodyStrong">Loan calculator</AppText>
-          <AppText variant="caption" color="inkMuted">
-            See the monthly payment for a car, home or other loan before you borrow.
-          </AppText>
-        </View>
-        <ChevronRight
-          size={sizes.iconSmall}
-          color={colors.inkMuted}
-          strokeWidth={sizes.iconStroke}
-        />
+        <Icon size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+        <AppText variant="label">{label}</AppText>
       </Card>
     </Pressable>
   );
@@ -348,6 +372,7 @@ function SectionHeader({
 }
 
 function GoalCard({ goal, progress }: { goal: Goal; progress: GoalProgress }) {
+  const large = useLargeText();
   const verb = goal.type === 'pay_off' ? 'paid' : 'saved';
   const label = `${goal.name}: ${formatMoney(progress.doneCents, { whole: true })} ${verb} of ${formatMoney(progress.targetCents, { whole: true })}`;
   function open() {
@@ -367,8 +392,8 @@ function GoalCard({ goal, progress }: { goal: Goal; progress: GoalProgress }) {
       style={({ pressed }) => pressed && styles.goalPressed}
     >
       <Card tone="mint" style={styles.goal}>
-        <View style={styles.goalTop}>
-          <AppText variant="bodyStrong" style={styles.flex} numberOfLines={1}>
+        <View style={large ? styles.goalTopStacked : styles.goalTop}>
+          <AppText variant="bodyStrong" style={styles.flex} numberOfLines={large ? undefined : 1}>
             {goal.name}
           </AppText>
           <AppText variant="label">
@@ -389,8 +414,10 @@ function GoalCard({ goal, progress }: { goal: Goal; progress: GoalProgress }) {
 }
 
 function Stat({ label, cents }: { label: string; cents: number }) {
+  // With large text the three numbers stack, each on its own line.
+  const large = useLargeText();
   return (
-    <View style={styles.stat}>
+    <View style={large ? styles.statRow : styles.stat}>
       <AppText variant="small" color="onGreenMuted">
         {label}
       </AppText>
@@ -409,27 +436,37 @@ function BillRow({
   onPaid: () => void;
 }) {
   const badge = dateBadge(bill.nextDate);
+  const large = useLargeText();
   const late = bill.nextDate < today;
   const kind = bill.template.type === 'debt_payment' ? 'Debt payment' : null;
   return (
     <Card style={styles.billRow}>
       <View style={[styles.badge, late && styles.badgeLate]} importantForAccessibility="no">
-        <AppText variant="small" color={late ? 'amberInk' : 'evergreen'}>
+        <AppText
+          variant="small"
+          color={late ? 'amberInk' : 'evergreen'}
+          maxFontSizeMultiplier={1.3}
+        >
           {badge.month}
         </AppText>
-        <AppText variant="bodyStrong" color={late ? 'amberInk' : 'evergreen'}>
+        <AppText
+          variant="bodyStrong"
+          color={late ? 'amberInk' : 'evergreen'}
+          maxFontSizeMultiplier={1.3}
+        >
           {badge.day}
         </AppText>
       </View>
       <View style={styles.flex}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
+        <AppText variant="bodyStrong" numberOfLines={large ? undefined : 1}>
           {bill.name}
         </AppText>
         <AppText variant="caption" color={late ? 'amberInk' : 'inkMuted'}>
           {kind && !late ? kind : dueLabel(bill.nextDate, today)}
         </AppText>
+        {large ? <Money cents={bill.template.amountCents} variant="bodyStrong" /> : null}
       </View>
-      <Money cents={bill.template.amountCents} variant="bodyStrong" />
+      {large ? null : <Money cents={bill.template.amountCents} variant="bodyStrong" />}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Mark ${bill.name} paid`}
@@ -461,28 +498,26 @@ const styles = StyleSheet.create({
   emptyToday: { gap: space.md },
   hero: { gap: space.sm },
   stats: { flexDirection: 'row', marginTop: space.xs },
+  statsStacked: { marginTop: space.xs, gap: space.xs },
   stat: { flex: 1, gap: 2 },
+  statRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   section: { gap: space.sm },
   checkin: { gap: space.sm },
   viewMore: { borderTopWidth: 1, borderTopColor: colors.divider },
-  tool: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  toolIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    backgroundColor: colors.mintWash,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  tools: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  toolWrap: { flexGrow: 1, flexBasis: 100 },
+  tool: { gap: space.sm, minHeight: 88 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   goalPressed: { opacity: 0.8 },
   goal: { gap: space.sm },
   goalTop: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
+  goalTopStacked: { gap: space.xs },
   flex: { flex: 1, gap: 2 },
   billRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   badge: {
-    width: 44,
-    height: 44,
+    minWidth: 44,
+    minHeight: 44,
+    padding: space.xs,
     borderRadius: radius.sm,
     backgroundColor: colors.mintWash,
     alignItems: 'center',

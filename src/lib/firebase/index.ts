@@ -53,7 +53,7 @@ export {
   type CategoryChange,
 } from './settings';
 export { saveCheckin, snoozeCheckin, type CheckinInput } from './checkins';
-export { createGoal, setGoalMonthly, type NewGoal } from './goals';
+export { createGoal, deleteGoal, setGoalMonthly, startPurchaseFund, type NewGoal } from './goals';
 export {
   createPayment,
   createRecurring,

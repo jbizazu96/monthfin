@@ -3,6 +3,9 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
+import type { ErrorBoundaryProps } from 'expo-router';
+
+import { ErrorScreen } from '@/components';
 
 import { configureNotifications } from '@/lib/notifications';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -11,6 +14,12 @@ import { colors, fontAssets } from '@/theme';
 // Keep the splash screen up until fonts are loaded and we know who is signed in.
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 configureNotifications();
+
+/** A page that crashes shows a calm "Something went wrong" with Try again (not a red screen). */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  if (__DEV__) console.warn(error);
+  return <ErrorScreen onRetry={retry} />;
+}
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(fontAssets);
@@ -67,6 +76,9 @@ function RootNavigator({ ready }: { ready: boolean }) {
         <Stack.Screen name="bills/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="bills/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="loan-calculator" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="purchase/new" />
+        <Stack.Screen name="purchase/check" />
+        <Stack.Screen name="purchase/plan" />
         <Stack.Screen name="accounts" />
         <Stack.Screen name="wins" />
         <Stack.Screen name="settings/categories" />

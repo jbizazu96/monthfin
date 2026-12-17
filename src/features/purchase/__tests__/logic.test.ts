@@ -1,0 +1,188 @@
+import { emptySummary } from '@/lib/money';
+import type { MonthSummary, PurchasePlan } from '@/types';
+
+import {
+  draftFromParams,
+  draftToParams,
+  loanDefaults,
+  monthlyFromSources,
+  purchaseKind,
+  purchaseLabel,
+  purchaseNumbers,
+  purchaseSources,
+  termChoices,
+  suggestTrims,
+  trimmedPlan,
+  verdictText,
+  type Trim,
+} from '../logic';
+
+const car: PurchasePlan = {
+  kind: 'car',
+  priceCents: 1800000,
+  pay: 'mix',
+  downPaymentCents: 600000,
+  rateBps: 690,
+  termMonths: 48,
+  runningCents: 6000,
+};
+
+describe('purchaseNumbers', () => {
+  it('Mix saves the down payment and borrows the rest (the mockup: about $287 a month)', () => {
+    expect(purchaseNumbers(car)).toEqual({
+      saveCents: 600000,
+      loanCents: 1200000,
+      paymentCents: 28680,
+    });
+  });
+
+  it('Cash saves it all; Loan borrows it all', () => {
+    expect(purchaseNumbers({ ...car, pay: 'cash' })).toEqual({
+      saveCents: 1800000,
+      loanCents: 0,
+      paymentCents: 0,
+    });
+    expect(purchaseNumbers({ ...car, pay: 'loan' }).saveCents).toBe(0);
+    expect(purchaseNumbers({ ...car, pay: 'loan' }).loanCents).toBe(1800000);
+  });
+
+  it('never saves more than the price', () => {
+    expect(purchaseNumbers({ ...car, downPaymentCents: 9999999 }).loanCents).toBe(0);
+  });
+});
+
+describe('kinds and loan suggestions', () => {
+  it('uses the Loan calculator suggestions for the kind', () => {
+    expect(loanDefaults('car')).toEqual({ apr: 7, termMonths: 60 });
+    expect(loanDefaults('trip').termMonths).toBeGreaterThan(0);
+    expect(termChoices('car')).toEqual([36, 48, 60, 72]);
+  });
+
+  it('falls back to Other for an unknown kind', () => {
+    expect(purchaseKind('boat' as never).kind).toBe('other');
+  });
+
+  it('labels a purchase goal with its kind and month', () => {
+    expect(purchaseLabel(car, '2027-06')).toBe('Car · June 2027');
+  });
+});
+
+describe('verdictText', () => {
+  const base = {
+    share: 0.52,
+    monthlyCents: 100000,
+    saveCents: 600000,
+    pay: 'mix' as const,
+    startMonth: '2027-01',
+    betterMonth: null,
+  };
+
+  it('says yes with a plan, like the mockup', () => {
+    expect(verdictText({ ...base, level: 'doable' })).toEqual({
+      badge: 'Doable',
+      title: 'Yes, with a plan',
+      body: 'Set aside $1,000 a month from January for the $6,000 down payment.',
+    });
+  });
+
+  it('says comfortably, and explains a full loan', () => {
+    expect(verdictText({ ...base, level: 'comfortable', pay: 'cash' }).body).toBe(
+      'Set aside $1,000 a month from January for it.',
+    );
+    expect(verdictText({ ...base, level: 'comfortable', saveCents: 0 }).body).toBe(
+      'Nothing to save first. The loan payment fits in a usual month.',
+    );
+  });
+
+  it('is a gentle not yet when tight, with a better month when there is one', () => {
+    expect(verdictText({ ...base, level: 'tight', share: 1.4, betterMonth: '2027-12' })).toEqual({
+      badge: 'Tight',
+      title: 'Not yet',
+      body: 'It takes more than you usually have left. December 2027 works better.',
+    });
+    expect(verdictText({ ...base, level: 'tight', share: 0.9 }).title).toBe(
+      'Yes, if things stay steady',
+    );
+    expect(verdictText({ ...base, level: 'tight', share: 0.9 }).body).toContain(
+      'A lower price or a later month would help.',
+    );
+  });
+});
+
+describe('trims', () => {
+  const month = (byCategory: Record<string, number>): MonthSummary => ({
+    ...emptySummary(),
+    entryCount: 3,
+    byCategory,
+  });
+  const categories = [
+    { id: 'eat', name: 'Eating out', kind: 'expense' as const, archived: false },
+    { id: 'misc', name: 'Misc', kind: 'expense' as const, archived: false },
+    { id: 'food', name: 'Food', kind: 'expense' as const, archived: false },
+    { id: 'old', name: 'Old', kind: 'expense' as const, archived: true },
+    { id: 'pay', name: 'Paycheck', kind: 'income' as const, archived: false },
+  ];
+  const plan = { eat: 31000, misc: 98000, food: 60000, old: 50000, pay: 10000 };
+  const summaries = {
+    '2026-10': month({ eat: 40000, misc: 98000, food: 30000, old: 90000 }),
+    '2026-11': month({ eat: 36000, misc: 96000, food: 30000, old: 90000 }),
+    '2026-12': month({ eat: 0, misc: 0 }), // this month: not counted
+  };
+
+  it('suggests 15% off categories that use all their plan, biggest overspender first', () => {
+    expect(suggestTrims({ categories, plan, summaries, currentMonth: '2026-12' })).toEqual([
+      { categoryId: 'eat', name: 'Eating out', planCents: 31000, trimmedCents: 27000, cents: 4000 },
+      { categoryId: 'misc', name: 'Misc', planCents: 98000, trimmedCents: 84000, cents: 14000 },
+    ]);
+  });
+
+  it('suggests nothing without a finished month', () => {
+    expect(suggestTrims({ categories, plan, summaries: {}, currentMonth: '2026-12' })).toEqual([]);
+  });
+
+  const trims: Trim[] = [
+    { categoryId: 'eat', name: 'Eating out', planCents: 31000, trimmedCents: 21000, cents: 10000 },
+    { categoryId: 'misc', name: 'Misc', planCents: 98000, trimmedCents: 83000, cents: 15000 },
+  ];
+
+  it('takes it all from money left over when that is comfortable', () => {
+    expect(purchaseSources(50000, 194000, trims)).toEqual({ fromLeftCents: 50000, trims: [] });
+    expect(purchaseSources(150000, 194000, [])).toEqual({ fromLeftCents: 150000, trims: [] });
+    expect(purchaseSources(150000, -5000, [])).toEqual({ fromLeftCents: 0, trims: [] });
+  });
+
+  it('adds trims otherwise, like the mockup: $750 + $100 + $150 = $1,000', () => {
+    const sources = purchaseSources(100000, 194000, trims);
+    expect(sources).toEqual({ fromLeftCents: 75000, trims });
+    expect(monthlyFromSources(sources, { eat: true, misc: true })).toBe(100000);
+    expect(monthlyFromSources(sources, { eat: false, misc: true })).toBe(90000);
+  });
+
+  it('offers only the trims it needs', () => {
+    expect(purchaseSources(8000, 10000, trims)).toEqual({ fromLeftCents: 0, trims: [trims[0]] });
+  });
+
+  it('builds the trimmed plan from the ones that are on', () => {
+    expect(trimmedPlan({ eat: 31000, food: 60000 }, trims, { eat: true })).toEqual({
+      eat: 21000,
+      food: 60000,
+    });
+    expect(trimmedPlan({ eat: 31000 }, trims, {})).toBeNull();
+  });
+});
+
+describe('route params', () => {
+  it('round-trips the draft', () => {
+    const draft = { name: 'Family car', month: '2027-06', plan: car };
+    expect(draftFromParams(draftToParams(draft))).toEqual(draft);
+  });
+
+  it('refuses broken params', () => {
+    const params = draftToParams({ name: 'Family car', month: '2027-06', plan: car });
+    expect(draftFromParams({ ...params, kind: 'boat' })).toBeNull();
+    expect(draftFromParams({ ...params, price: '0' })).toBeNull();
+    expect(draftFromParams({ ...params, month: 'June' })).toBeNull();
+    expect(draftFromParams({ ...params, name: '' })).toBeNull();
+    expect(draftFromParams({ ...params, down: '-5', rate: 'x' })?.plan.downPaymentCents).toBe(0);
+  });
+});

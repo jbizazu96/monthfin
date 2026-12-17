@@ -181,7 +181,7 @@ export function NewGoalScreen() {
             </AppText>
             <MoneyInput
               size="field"
-              placeholder={`e.g. ${example}`}
+              placeholder={example}
               cents={target}
               onChange={(cents) => {
                 setTarget(cents);

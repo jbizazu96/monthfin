@@ -13,6 +13,9 @@ import type {
   Goal,
   Household,
   MonthSummary,
+  PurchaseKind,
+  PurchasePay,
+  PurchasePlan,
   RecurringItem,
   ReminderSettings,
   UserProfile,
@@ -133,7 +136,26 @@ export const goalConverter = makeConverter<Goal>((d, id) => ({
   targetDate: asString(d.targetDate),
   accountId: typeof d.accountId === 'string' ? d.accountId : undefined,
   monthlyCents: typeof d.monthlyCents === 'number' ? d.monthlyCents : undefined,
+  purchase: asPurchase(d.purchase),
 }));
+
+const PURCHASE_KINDS: PurchaseKind[] = ['car', 'home_repair', 'trip', 'furniture', 'other'];
+const PURCHASE_PAYS: PurchasePay[] = ['cash', 'loan', 'mix'];
+
+/** The Big purchase plan stored on a goal, or undefined for other goals. */
+function asPurchase(value: unknown): PurchasePlan | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const p = value as Record<string, unknown>;
+  return {
+    kind: PURCHASE_KINDS.find((k) => k === p.kind) ?? 'other',
+    priceCents: asNumber(p.priceCents),
+    pay: PURCHASE_PAYS.find((k) => k === p.pay) ?? 'cash',
+    downPaymentCents: asNumber(p.downPaymentCents),
+    rateBps: asNumber(p.rateBps),
+    termMonths: asNumber(p.termMonths),
+    runningCents: asNumber(p.runningCents),
+  };
+}
 
 export const entryConverter = makeConverter<Entry>((d, id) => ({
   id,

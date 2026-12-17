@@ -194,10 +194,24 @@ service cloud.firestore {
           && optional('estimate', data().estimate is bool);
       }
 
+      // Big purchase planner: the plan behind a savings goal. All fields, always.
+      function validPurchase(p) {
+        return p is map
+          && p.keys().hasOnly(['kind', 'priceCents', 'pay', 'downPaymentCents', 'rateBps', 'termMonths', 'runningCents'])
+          && p.kind in ['car', 'home_repair', 'trip', 'furniture', 'other']
+          && isCents(p.priceCents)
+          && p.pay in ['cash', 'loan', 'mix']
+          && isCents(p.downPaymentCents)
+          && p.rateBps is int && p.rateBps >= 0 && p.rateBps <= 10000
+          && p.termMonths is int && p.termMonths >= 0 && p.termMonths <= 600
+          && isCents(p.runningCents);
+      }
+
       match /goals/{id} {
         allow read, delete: if isMember(hid);
         allow create, update: if isMember(hid)
-          && data().keys().hasOnly(['name', 'type', 'targetCents', 'targetDate', 'accountId', 'monthlyCents'])
+          && data().keys().hasOnly(['name', 'type', 'targetCents', 'targetDate', 'accountId', 'monthlyCents', 'purchase'])
+          && optional('purchase', data().type == 'save' && validPurchase(data().purchase))
           && isText(data().name, 1, 60)
           && data().type in ['save', 'pay_off']
           && isCents(data().targetCents)

@@ -10,6 +10,7 @@ import {
   savingsBalance,
 } from '@/lib/money';
 import { monthlyPayment } from '@/features/debts/logic';
+import { purchaseKind } from '@/features/purchase/logic';
 import type { Account, Cents, Entry, Goal, MonthKey, MonthSummary, RecurringItem } from '@/types';
 
 /** Everything a goal card shows (mockup 21). */
@@ -77,7 +78,7 @@ function saveStatus(
     targetCents: goal.targetCents,
     share: goal.targetCents > 0 ? Math.min(1, saved / goal.targetCents) : 1,
     reached,
-    kindLabel: `Save · by ${formatMonth(goal.targetDate, 'MMM yyyy')}`,
+    kindLabel: `${goal.purchase ? purchaseKind(goal.purchase.kind).label : 'Save'} · by ${formatMonth(goal.targetDate, 'MMM yyyy')}`,
     line,
     onTrack,
     paceCents: pace,

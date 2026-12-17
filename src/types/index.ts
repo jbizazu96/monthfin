@@ -126,6 +126,25 @@ export interface RecurringItem {
 
 export type GoalType = 'save' | 'pay_off';
 
+/** Big purchase planner: what kind of thing it is. */
+export type PurchaseKind = 'car' | 'home_repair' | 'trip' | 'furniture' | 'other';
+/** Cash: save the whole price. Loan: borrow all of it. Mix: save a down payment, borrow the rest. */
+export type PurchasePay = 'cash' | 'loan' | 'mix';
+
+/** A savings goal made by the Big purchase planner keeps the plan behind it. */
+export interface PurchasePlan {
+  kind: PurchaseKind;
+  priceCents: Cents;
+  pay: PurchasePay;
+  /** Mix: the part saved up front. */
+  downPaymentCents: Cents;
+  /** Loan and Mix: yearly rate in basis points (6.9% is 690). */
+  rateBps: number;
+  termMonths: number;
+  /** New monthly costs once bought (insurance, gas...), an estimate. */
+  runningCents: Cents;
+}
+
 export interface Goal {
   id: string;
   name: string;
@@ -135,6 +154,8 @@ export interface Goal {
   accountId?: string;
   /** What they plan to put in each month (savings goals); "on track" compares the pace to it. */
   monthlyCents?: Cents;
+  /** Goals made by the Big purchase planner (type 'save'). */
+  purchase?: PurchasePlan;
 }
 
 /** households/{hid}/months/{YYYY-MM}: kept in step with entries by batched increments. */
