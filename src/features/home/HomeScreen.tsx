@@ -208,7 +208,12 @@ export function HomeScreen() {
         </View>
       )}
 
-      <LoanCalculatorCard />
+      <View style={styles.section}>
+        <AppText variant="h2" accessibilityRole="header">
+          Money tools
+        </AppText>
+        <LoanCalculatorCard />
+      </View>
     </Screen>
   );
 }
