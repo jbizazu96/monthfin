@@ -70,7 +70,14 @@ export function GoalsScreen() {
           key={goal.id}
           goal={goal}
           status={status}
-          onDelete={() => confirmDeleteGoal(hid, goal)}
+          onDelete={() =>
+            confirmDeleteGoal(hid, goal, {
+              goals: goals ?? [],
+              accounts: accounts ?? [],
+              entries: entries ?? [],
+              recurring: recurring ?? [],
+            })
+          }
         />
       ))}
       {rows.some((r) => r.goal.type === 'save') ? (

@@ -208,8 +208,15 @@ export function DebtScreen() {
           <Button
             variant="text"
             label="Delete goal"
-            accessibilityHint="Asks first. The debt and its payments stay."
-            onPress={() => confirmDeleteGoal(hid, goal)}
+            accessibilityHint="Asks first. Only the goal goes; the debt and its payments stay."
+            onPress={() =>
+              confirmDeleteGoal(hid, goal, {
+                goals: goals ?? [],
+                accounts,
+                entries,
+                recurring: recurring ?? [],
+              })
+            }
           />
         </Card>
       ) : null}

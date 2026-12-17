@@ -14,6 +14,7 @@ import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 
 import { savingsRows, type SavingsRow } from './logic';
+import { useOrphanSavingsCleanup } from '@/features/goals/useOrphanSavingsCleanup';
 
 /**
  * Debts and savings (from Profile): every debt with what's left and its debt-free date, and
@@ -27,6 +28,7 @@ export function AccountsScreen() {
   const recurring = useRecurring(hid);
   const goals = useGoals(hid);
   const month = useToday().slice(0, 7);
+  useOrphanSavingsCleanup(hid);
   if (!session) return null;
   if (!accounts || !entries || !recurring || !goals) return <LoadingScreen />;
 

@@ -1,16 +1,25 @@
 import {
   collection,
-  deleteDoc,
   doc,
+  getDocs,
   updateDoc,
   writeBatch,
   type WriteBatch,
 } from '@react-native-firebase/firestore';
 
-import type { Cents, DateKey, GoalType, MonthKey, PurchasePlan } from '@/types';
+import type {
+  Account,
+  Cents,
+  DateKey,
+  Goal,
+  GoalType,
+  MonthKey,
+  PurchasePlan,
+  RecurringItem,
+} from '@/types';
 
 import { db } from './app';
-import { paths } from './paths';
+import { paths, refs } from './paths';
 
 export interface NewGoal {
   name: string;
@@ -84,11 +93,59 @@ export function startPurchaseFund(
 }
 
 /**
- * Delete a goal. Only the goal: a savings goal's account and the money put in stay (they are
- * real money, shown in Debts and savings), and a pay-off goal's debt stays. Not awaited.
+ * Delete a goal everywhere, in one batch: the goal and, for a savings goal, its savings account
+ * and repeating deposits (`goalRemoval` in features/goals/logic.ts decides which). Past
+ * deposit entries stay in their months. A pay-off goal's debt stays. Not awaited.
  */
-export function deleteGoal(hid: string, goalId: string): Promise<void> {
-  return deleteDoc(doc(db, paths.sub(hid, 'goals'), goalId));
+export function deleteGoal(
+  hid: string,
+  goalId: string,
+  removal: { accountId: string | null; recurringIds: string[] },
+): Promise<void> {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, paths.sub(hid, 'goals'), goalId));
+  deleteSavingsToBatch(
+    batch,
+    hid,
+    removal.accountId ? [removal.accountId] : [],
+    removal.recurringIds,
+  );
+  return batch.commit();
+}
+
+/** Delete savings accounts and repeating items in one batch (left-over accounts cleanup). */
+export function deleteSavingsAccounts(
+  hid: string,
+  accountIds: string[],
+  recurringIds: string[],
+): Promise<void> {
+  const batch = writeBatch(db);
+  deleteSavingsToBatch(batch, hid, accountIds, recurringIds);
+  return batch.commit();
+}
+
+function deleteSavingsToBatch(
+  batch: WriteBatch,
+  hid: string,
+  accountIds: string[],
+  recurringIds: string[],
+) {
+  for (const id of accountIds) batch.delete(doc(db, paths.sub(hid, 'accounts'), id));
+  for (const id of recurringIds) batch.delete(doc(db, paths.sub(hid, 'recurring'), id));
+}
+
+/**
+ * Accounts, then goals, then repeating items, read in that order: a goal and its savings
+ * account are always written in one batch, so every account read here already has its goal
+ * in the goals read after it (no new account looks like a left-over one).
+ */
+export async function readSavingsData(
+  hid: string,
+): Promise<{ accounts: Account[]; goals: Goal[]; recurring: RecurringItem[] }> {
+  const accounts = (await getDocs(refs.accounts(hid))).docs.map((d) => d.data());
+  const goals = (await getDocs(refs.goals(hid))).docs.map((d) => d.data());
+  const recurring = (await getDocs(refs.recurring(hid))).docs.map((d) => d.data());
+  return { accounts, goals, recurring };
 }
 
 /** Set a goal's planned monthly amount. Not awaited by screens. */

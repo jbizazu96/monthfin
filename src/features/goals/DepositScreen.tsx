@@ -69,6 +69,7 @@ export function DepositScreen() {
       uid={uid}
       myName={session.household.members[uid]?.name ?? session.profile.name}
       goal={goal}
+      goals={goals}
       accounts={accounts}
       entries={entries}
       recurring={recurring ?? []}
@@ -81,12 +82,13 @@ interface FormProps {
   uid: string;
   myName: string;
   goal: Goal;
+  goals: Goal[];
   accounts: Account[];
   entries: Entry[];
   recurring: RecurringItem[];
 }
 
-function DepositForm({ hid, uid, myName, goal, accounts, entries, recurring }: FormProps) {
+function DepositForm({ hid, uid, myName, goal, goals, accounts, entries, recurring }: FormProps) {
   const today = useToday();
   const [picked, setPicked] = useState<Cents | null>(null);
   const [other, setOther] = useState(false);
@@ -148,9 +150,9 @@ function DepositForm({ hid, uid, myName, goal, accounts, entries, recurring }: F
           <Button
             variant="text"
             label="Delete goal"
-            accessibilityHint="Asks first. Money already saved stays in your savings."
+            accessibilityHint="Asks first. The goal and its savings account go away."
             onPress={() =>
-              confirmDeleteGoal(hid, goal, () => {
+              confirmDeleteGoal(hid, goal, { goals, accounts, entries, recurring }, () => {
                 allowLeaving();
                 goBack('/');
               })

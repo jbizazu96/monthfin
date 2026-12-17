@@ -54,7 +54,15 @@ export {
 } from './settings';
 export { deleteDebtPlan, saveDebtPlan } from './debtPlan';
 export { saveCheckin, snoozeCheckin, type CheckinInput } from './checkins';
-export { createGoal, deleteGoal, setGoalMonthly, startPurchaseFund, type NewGoal } from './goals';
+export {
+  createGoal,
+  deleteGoal,
+  deleteSavingsAccounts,
+  readSavingsData,
+  setGoalMonthly,
+  startPurchaseFund,
+  type NewGoal,
+} from './goals';
 export {
   createPayment,
   createRecurring,

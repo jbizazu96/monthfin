@@ -59,6 +59,7 @@ import { nextWin, type NextWin } from '@/features/debtPlan/logic';
 import { checkinMonth, shouldOfferCheckin, snoozeUntil } from '@/features/checkin/logic';
 import { EntryRow, entryNames } from '@/features/entries/EntryRow';
 import { useGoalPlanBackfill } from '@/features/goals/useGoalPlanBackfill';
+import { useOrphanSavingsCleanup } from '@/features/goals/useOrphanSavingsCleanup';
 
 import {
   billsDueSoon,
@@ -103,6 +104,7 @@ export function HomeScreen() {
   const streak = useStreak(session?.user.uid ?? '');
   const large = useLargeText();
   useGoalPlanBackfill(hid, goals, accounts, balanceEntries);
+  useOrphanSavingsCleanup(hid);
 
   if (!session) return null;
   // Wait for this month's numbers, so Home never flashes "$0 left" or "Nothing spent".

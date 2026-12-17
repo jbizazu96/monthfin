@@ -3,7 +3,9 @@ import type { Account, Entry, Goal, MonthSummary, RecurringItem } from '@/types'
 import {
   afterDepositLine,
   depositChoices,
+  goalRemoval,
   goalStatus,
+  orphanSavings,
   goalsMissingPlan,
   reachedLine,
   suggestedDeposit,
@@ -230,5 +232,46 @@ describe('goals saved without a monthly plan', () => {
     expect(goalsMissingPlan([save, old, payOff], [fund], [], '2026-12')).toEqual([
       { id: 'old', monthlyCents: 10000 },
     ]);
+  });
+});
+
+describe('deleting a goal', () => {
+  const repeat = {
+    id: 'r1',
+    template: { type: 'savings_deposit', accountId: 'fund' },
+  } as RecurringItem;
+  const other = { id: 'r2', template: { type: 'debt_payment', accountId: 'car' } } as RecurringItem;
+  const saved = [deposit(20000, '2026-11-02')];
+
+  it('takes a savings goal’s account and repeating deposits with it', () => {
+    expect(goalRemoval(save, [save, payOff], [fund, car], saved, [repeat, other])).toEqual({
+      accountId: 'fund',
+      recurringIds: ['r1'],
+      savedCents: 20000,
+    });
+  });
+
+  it('keeps the debt of a pay-off goal, and an account another goal uses', () => {
+    const none = { accountId: null, recurringIds: [], savedCents: 0 };
+    expect(goalRemoval(payOff, [save, payOff], [fund, car], [], [other])).toEqual(none);
+    const twin = { ...save, id: 'g3' };
+    expect(goalRemoval(save, [save, twin], [fund], saved, [repeat])).toEqual(none);
+    expect(goalRemoval({ ...save, accountId: undefined }, [save], [fund], [], [])).toEqual(none);
+  });
+
+  it('finds savings accounts left without a goal', () => {
+    const gone: Account = { ...fund, id: 'gone' };
+    const goneRepeat = {
+      id: 'r3',
+      template: { type: 'savings_deposit', accountId: 'gone' },
+    } as RecurringItem;
+    const noTemplate = { id: 'r4' } as RecurringItem;
+    expect(
+      orphanSavings([save, payOff], [fund, car, gone], [repeat, goneRepeat, noTemplate]),
+    ).toEqual({
+      accountIds: ['gone'],
+      recurringIds: ['r3'],
+    });
+    expect(orphanSavings([save], [fund], [])).toEqual({ accountIds: [], recurringIds: [] });
   });
 });

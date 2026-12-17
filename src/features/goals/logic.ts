@@ -213,3 +213,56 @@ export function goalsMissingPlan(
       monthlyCents: goalStatus(goal, accounts, entries, [], currentMonth).paceCents,
     }));
 }
+
+/** What goes away with a goal. */
+export interface GoalRemoval {
+  /** A savings goal's own savings account (unless another goal uses it too). */
+  accountId: string | null;
+  /** Repeating items that put money into that account. */
+  recurringIds: string[];
+  /** Money saved in that account, to name in the warning. */
+  savedCents: Cents;
+}
+
+/**
+ * Deleting a goal removes it everywhere (Josue's choice): a savings goal takes its savings
+ * account and repeating deposits with it. Past deposits stay in their months, so earlier
+ * totals don't change. A pay-off goal only goes itself: the debt is real and stays.
+ */
+export function goalRemoval(
+  goal: Pick<Goal, 'id' | 'type' | 'accountId'>,
+  goals: Pick<Goal, 'id' | 'accountId'>[],
+  accounts: Account[],
+  entries: Pick<Entry, 'type' | 'amountCents' | 'accountId'>[],
+  recurring: RecurringItem[],
+): GoalRemoval {
+  const account = accounts.find((a) => a.id === goal.accountId && a.type === 'savings');
+  const shared = goals.some((g) => g.id !== goal.id && g.accountId === goal.accountId);
+  if (goal.type !== 'save' || !account || shared) {
+    return { accountId: null, recurringIds: [], savedCents: 0 };
+  }
+  return {
+    accountId: account.id,
+    recurringIds: recurring.filter((r) => r.template?.accountId === account.id).map((r) => r.id),
+    savedCents: Math.max(0, savingsBalance(account, entries)),
+  };
+}
+
+/**
+ * Savings accounts left behind by goals deleted before goals took their account with them
+ * (every savings account is made for a goal), and their repeating deposits.
+ */
+export function orphanSavings(
+  goals: Pick<Goal, 'accountId'>[],
+  accounts: Account[],
+  recurring: RecurringItem[],
+): { accountIds: string[]; recurringIds: string[] } {
+  const used = new Set(goals.map((g) => g.accountId));
+  const accountIds = accounts
+    .filter((a) => a.type === 'savings' && !used.has(a.id))
+    .map((a) => a.id);
+  const recurringIds = recurring
+    .filter((r) => r.template?.accountId && accountIds.includes(r.template.accountId))
+    .map((r) => r.id);
+  return { accountIds, recurringIds };
+}
