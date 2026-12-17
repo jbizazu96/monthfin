@@ -4,18 +4,19 @@ _Last updated: [date of publishing]_
 
 MonthFin is a money app for families. You type in your own expenses, income, debts and savings, and MonthFin does the math. This policy explains what we keep, why, and what you can do about it.
 
-**The short version:** MonthFin never connects to your bank. We keep only what you type in, so the app works and your household can share a budget. We don't sell your data, show ads, or use analytics or tracking.
+**The short version:** MonthFin never connects to your bank. We keep only what you type in, so the app works and your household can share a budget. We don't sell your data, show ads, or use analytics or tracking. If you choose to use Coach, our AI helper, a summary of your household's totals goes to Anthropic so Coach can answer; you agree to this before your first question.
 
 ## What we collect
 
-| What                                                                                                    | Why                                                                                                         |
-| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Your name and email address                                                                             | To create your account and sign you in (email and password, Sign in with Apple, or Google).                 |
-| What you type in: amounts, dates, categories, notes, budgets, debts, savings goals, bills and paychecks | This is your budget. The app needs it to show money left, spending by category, debt left and savings.      |
-| Household details: the household name, and the first names you enter for your partner and children      | To label who logged what, and to share one budget with the people you invite.                               |
-| Your reminder settings and time zone                                                                    | To send reminders at the times you choose, and to respect your quiet hours.                                 |
-| A notification token for your phone                                                                     | Only if you turn on Partner activity, so we can tell you when someone in your household logs a big expense. |
-| Your logging streak and the badges you've earned                                                        | To show your streak and badges.                                                                             |
+| What                                                                                                                           | Why                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Your name and email address                                                                                                    | To create your account and sign you in (email and password, Sign in with Apple, or Google).                 |
+| What you type in: amounts, dates, categories, notes, budgets, debts, savings goals, bills and paychecks                        | This is your budget. The app needs it to show money left, spending by category, debt left and savings.      |
+| Household details: the household name, and the first names you enter for your partner and children                             | To label who logged what, and to share one budget with the people you invite.                               |
+| Your reminder settings and time zone                                                                                           | To send reminders at the times you choose, and to respect your quiet hours.                                 |
+| A notification token for your phone                                                                                            | Only if you turn on Partner activity, so we can tell you when someone in your household logs a big expense. |
+| Your logging streak and the badges you've earned                                                                               | To show your streak and badges.                                                                             |
+| Coach (only if you use it): your questions, Coach's answers, how many questions you've asked, and when you agreed to use Coach | To answer your questions, keep your past chats, and count free and Coach Pro questions.                     |
 
 We don't collect your location, contacts, photos, bank details or card numbers, or any advertising identifier.
 
@@ -24,8 +25,19 @@ We don't collect your location, contacts, photos, bank details or card numbers, 
 - **You, and the members of your household.** Everyone in the household sees the household's budget and entries. Your reminder settings, streak and badges are visible only to you.
 - **Google Firebase**, which stores the data and handles sign-in for us. Google processes it only to provide that service. Data is encrypted between your phone and the server.
 - **Apple and Google notification services**, which deliver partner-activity notifications. These notifications never include amounts or categories.
+- **Anthropic**, only when you use Coach. See "Coach" below.
 
 We don't sell or rent your data. We don't share it with advertisers or data brokers.
+
+## Coach
+
+Coach is an optional AI helper that answers money questions using your household's MonthFin numbers. Before your first question, Coach explains what it sees and asks you to agree. Nothing is sent until you do.
+
+- **What goes to Anthropic with each question:** your question, your last few messages in that chat, and a short summary of your household's totals: this month's income, spending, savings and money left; spending and plan by category; debt and savings balances; goals; and the totals of the last 3 months. The summary includes everyone in the household, because the budget is shared. It also names your categories, debts, savings accounts and goals.
+- **What never goes:** single entries, notes, people's names, email addresses, or anything from a bank (MonthFin has no bank connection).
+- **Who answers:** Claude, an AI model made by Anthropic. Anthropic processes this data to provide Coach and does not use it to train its models. [Check Anthropic's current commercial terms and retention period before publishing.]
+- **Your chats** are saved to your account so you can read them again. They are private to you: other members of your household can't see them.
+- **Coach gives general guidance, not financial, tax or legal advice.**
 
 ## Notifications
 
@@ -41,6 +53,8 @@ Go to Profile → Delete account. What happens next depends on whether others st
 
 - **If you are the last member**, we delete your account and the whole household: entries, budgets, debts, goals and bills.
 - **If other members remain**, you leave the household and we delete your account and your personal settings. The entries you logged stay in the shared budget for the others.
+
+Either way, your Coach chats and question counts are deleted with your account.
 
 ## Children
 

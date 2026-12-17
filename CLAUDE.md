@@ -6,7 +6,7 @@ Owner: Josue (new to React Native and Expo; explain non-obvious choices briefly 
 
 Website: monthfin.com (later). App domain: monthfin.app. Bundle ID / package: `app.monthfin`.
 
-Design source: `design/` folder (MonthFin-mockups.pdf and one PNG per mockup page, `page-NN-<screens>.png`; each page holds 2-4 screens). When building a screen, open its page and match it. Later designs have their own PDF: `MonthFin-big-purchase-and-debt-payoff.pdf` (flow A Big purchase planner: done; flow B Debt payoff strategies: next).
+Design source: `design/` folder (MonthFin-mockups.pdf and one PNG per mockup page, `page-NN-<screens>.png`; each page holds 2-4 screens). When building a screen, open its page and match it. Later designs have their own PDF: `MonthFin-big-purchase-and-debt-payoff.pdf` (flow A Big purchase planner: done; flow B Debt payoff strategies: done). **Coach** (AI chat tab): `MonthFin-Coach-workflow.pdf`, being built now (see "Coach" below).
 
 ---
 
@@ -15,7 +15,7 @@ Design source: `design/` folder (MonthFin-mockups.pdf and one PNG per mockup pag
 | Area | Choice | Notes |
 | --- | --- | --- |
 | Framework | Expo (SDK 58+), React Native, TypeScript (strict) | Use `npx expo install` to add packages so versions match the SDK |
-| Navigation | Expo Router (file-based) | Tabs: Home, Activity, Profile. Modals for Quick add and flows |
+| Navigation | Expo Router (file-based) | Tabs: Home, Activity, Coach, Profile (Coach is being built). Modals for Quick add and flows |
 | Auth | `@react-native-firebase/auth`, `expo-apple-authentication`, `@react-native-google-signin/google-signin` | Email/password, Sign in with Apple, Google |
 | Database | `@react-native-firebase/firestore` | Native offline cache is the local store. No SQLite |
 | State | React Context for session/household; Firestore listeners (`onSnapshot`) for data via small hooks | Add Zustand only if Context becomes painful |
@@ -23,15 +23,16 @@ Design source: `design/` folder (MonthFin-mockups.pdf and one PNG per mockup pag
 | Charts | `victory-native` (Skia) | Bar: income vs spending. Line: debt and savings balance |
 | Notifications | `expo-notifications` (local, scheduled on device) | Daily nudge (dated for the next 10 days, skipping days already logged), bill due (2, 3 or 5 days before; 2 by default), payday, month-end check-in, over-budget heads-up. Quiet hours move them to the end of the quiet window. Text lives in `reminderContent`; a tap opens `data.url` (daily → Quick add, bill → Bills, check-in → recap, heads-up → that category). Test each from `/dev/components` ("Test notifications") |
 | Push | `@react-native-firebase/messaging` | Only "partner activity" (someone else logs a big expense). Sent by the `notifyPartner` function; never includes amounts or categories. Tapping it opens All entries (`data.url`, handled in `useNotificationLinks`). Works on the Android emulator (Google Play image); not on the iPhone simulator without an APNs key. iOS needs an APNs key in Firebase (paid Apple Developer account) |
+| AI (Coach) | Claude API, called **only** from the `askCoach` Cloud Function; key in Secret Manager (`ANTHROPIC_API_KEY`, already stored) | Model `claude-haiku-5-5` (cheap; move to `claude-sonnet-5-5` only if answers aren't good enough). See "Coach" |
 | Files and sharing | `expo-file-system`, `expo-sharing` | CSV export: write to the cache folder, open the share sheet |
-| Server code | Cloud Functions v2 in `functions/` (Node 22, TypeScript) | Callable: `createInvite`, `joinHousehold`, `deleteAccount`. Trigger: `notifyPartner` (on new entries). Called with `fetch` from `src/lib/firebase/functions.ts` |
+| Server code | Cloud Functions v2 in `functions/` (Node 22, TypeScript) | Callable: `createInvite`, `joinHousehold`, `deleteAccount` (and `askCoach`, being built). Trigger: `notifyPartner` (on new entries). Called with `fetch` from `src/lib/firebase/functions.ts` |
 | Dates | `date-fns` | Months are `YYYY-MM` strings in the household's local time |
 | Fonts | `@expo-google-fonts/space-grotesk`, `@expo-google-fonts/inter` | |
 | Icons | `lucide-react-native` (stroke icons, 2px) | No emoji in UI |
 | Tests | Jest + `@testing-library/react-native` | Required for everything in `src/lib/money/` |
 | Builds | Local `npx expo run:ios` / `run:android`; EAS for device and store builds (`eas.json`: `development`, `preview` = installable Android APK, `production` = store, build numbers kept by EAS) | Expo Go does NOT work (native Firebase) |
 
-Do not add: Redux, a UI kit (NativeBase, Tamagui, Paper), Plaid or any bank link, analytics SDKs, or a backend server. Ask before adding any dependency not listed here.
+Do not add: Redux, a UI kit (NativeBase, Tamagui, Paper), Plaid or any bank link, analytics SDKs, or a backend server. Ask before adding any dependency not listed here. Coach will need (ask Josue when its step comes): `@anthropic-ai/sdk` and `zod` in `functions/`; `@react-native-firebase/app-check` (and possibly `@react-native-firebase/functions`) in the app, which are native (new dev builds); RevenueCat later.
 
 ## Commands
 
@@ -71,6 +72,7 @@ src/app/                     # Expo Router routes only (thin: `export { XScreen 
   (onboarding)/household.tsx (Who is it for; "I have an invite code"), join.tsx (type the code), people.tsx,
                income.tsx, debts.tsx, budget.tsx, goal.tsx, reminders.tsx, ready.tsx
   (tabs)/_layout.tsx (tab bar, payday popup, AlertsWatcher, WinsWatcher, Toast), index.tsx (Home), activity.tsx, profile.tsx
+               coach.tsx (Coach tab, being built; Past chats and the Coach Pro sheet come with it)
   add.tsx                    # Quick add (modal)
   entries.tsx                # all entries
   entry/[id].tsx             # edit entry (modal)
@@ -79,10 +81,11 @@ src/app/                     # Expo Router routes only (thin: `export { XScreen 
   debts/[id]/index.tsx (detail), edit.tsx, paid.tsx
   accounts.tsx               # Debts and savings (from Profile)
   wins.tsx                   # Wins: streak + all badges (from Profile, Home streak tag, toast)
-  goals/index.tsx, new.tsx, [id]/deposit.tsx, [id]/reached.tsx   # Delete a goal (after asking; only the goal, saved money and debts stay): trash button on the Goals list, "Delete goal" on the goal page (deposit) and on the debt page for pay-off goals
+  goals/index.tsx, new.tsx, [id]/deposit.tsx, [id]/reached.tsx   # Delete a goal (after asking) from the Goals list (trash), the goal page (under Add) or the debt page (pay-off goals). Deleted everywhere (Josue's rule): a savings goal takes its savings account and repeating deposits with it (past deposits stay in their months); a pay-off goal's debt stays. Home and Debts and savings remove savings accounts left without a goal
   bills/index.tsx, new.tsx (?kind=debt|income opens on that type), [id].tsx
   loan-calculator.tsx        # modal, from Home "Plan ahead"
   purchase/new.tsx, check.tsx, plan.tsx  # Big purchase planner: step 1, "Can we afford it?", step 2 (params carry the draft)
+  debt-plan/compare.tsx, index.tsx       # Debt payoff plan: snowball vs avalanche (the tool opens here); payoff order (?strategy&extra = preview to save, none = the saved plan)
   settings/categories.tsx, reminders.tsx, invite.tsx
   dev/components.tsx         # component gallery + test notifications (dev builds only)
 src/
@@ -92,13 +95,14 @@ src/
                              # TabBar, Fab, CategoryIcon, Logo, Toast (celebration banner), Loading / LoadingScreen
                              # (spinner while data loads), ErrorScreen (shown by the root ErrorBoundary)
   features/<feature>/        # screens + hooks + pure logic.ts (tested in __tests__/): accounts, activity, add, alerts,
-                             # auth, bills, categories, checkin, debts, dev, entries, goals, home, loan, onboarding, purchase,
+                             # auth, bills, categories, checkin, coach, debtPlan, debts, dev, entries, goals, home, loan, onboarding, purchase,
                              # paydays, profile, settings, wins
   lib/firebase/              # paths, converters, typed hooks (hooks.ts), writes per area (entries.ts, debts.ts,
                              # settings.ts, alerts.ts...), functions.ts (calls Cloud Functions), push.ts (FCM token)
   lib/money/                 # pure calculation functions + tests (no React, no Firebase), 100% coverage enforced
   lib/notifications/         # local reminders, quiet hours (quiet.ts), over-budget heads-up rules (budgetAlerts.ts)
   lib/hooks/                 # useToday, useUnsavedChanges, useLargeText (phone text size >= 1.3)
+  lib/coach/                 # Coach: limits and prices (constants.ts), buildCoachSummary (summary.ts) + tests, 100% coverage
   lib/streak/                # logging streak rules (logDay, liveStreak; one forgiven day a week) + tests
   lib/toast/                 # showToast(title, body): queue shown by <Toast />
   lib/navigation.ts          # goBack(fallback): use instead of router.back() on pages a link can open
@@ -164,7 +168,7 @@ Rules:
 - Money amounts use Space Grotesk; everything else Inter. Use tabular figures where amounts line up.
 - Primary button: evergreen fill, white text, height 56, radius 18. Secondary: white with evergreen 1px border. Celebration CTA: harvest fill, ink text.
 - Cards: white, 1px `border`, radius 16, padding 14-16. Lists inside cards use `divider` lines.
-- Floating + button (Fab): 60x60, radius 20, evergreen, bottom-right above the tab bar, on every tab.
+- Floating + button (Fab): 60x60, radius 20, evergreen, bottom-right above the tab bar, on every tab except Coach (its input bar sits there).
 - Touch targets at least 44x44. Text contrast at least 4.5:1 (use `amberInk` or `overInk`, not `harvest` or `overBar`, for text).
 - Support Dynamic Type sensibly; never let text be cut off. Respect safe areas.
 - Logo (Josue's, replaces the mockups' calendar logo): cream "M" with two harvest bars on green `#185742`, rounded square. Source: `design/logo.png`. Generated from it into `assets/images/`: `icon.png` (iOS and default, 1024), `android-icon-foreground/background/monochrome.png` (adaptive icon), `splash-icon.png` (mark only; splash background `#185742`), `notification-icon.png` (white silhouette for the Android status bar, set in the `expo-notifications` plugin), `favicon.png`, and `logo.png` (256, used by the `<Logo>` component). After changing any of them: `npx expo prebuild --clean` and rebuild both apps.
@@ -177,8 +181,9 @@ Rules:
 
 - **Onboarding "Who's in your household?"** (`people`): couples and families name the partner and children.
 - **Paycheck popup** (`features/paydays`): on payday, asks for the real amount and date of each estimated paycheck.
-- **Home**: right under the money card, a **"Plan ahead"** row of tool tiles (Big purchase, Loan calculator; Debt payoff plan comes next). New tools go in this row. Today shows up to 10 entries, then "View more" opens All entries. **Loan calculator**: principal, interest, months; loan types; the result opens in a popup; switching type clears the form.
+- **Home**: right under the money card, a **"Plan ahead"** row of tool tiles (Big purchase, Debt payoff plan, Loan calculator), and under it a **"Next win"** card (months until the plan's focus debt is gone) once a payoff plan is saved. New tools go in this row. Today shows up to 10 entries, then "View more" opens All entries. **Loan calculator**: principal, interest, months; loan types; the result opens in a popup; switching type clears the form.
 - **Big purchase planner** (`features/purchase`, design PDF flow A), Josue's choices: **Cash** saves the whole price, **Loan** borrows it all (nothing to save, so the check ends with Done), **Mix** saves a down payment and borrows the rest. Step 1: kind chips (car, home repair, trip, furniture, other), name, price, month, pay, loan rate and length (Loan calculator suggestions and `loanPayment`), optional new monthly costs. "Can we afford it?": verdict from the usual money left before saving (last 6 finished months of `income - spending`, or the next month's plan when there is no finished month), with savings goals' monthly amounts counted first; Comfortable < 40%, Doable < 75%, Tight otherwise (amber; "Not yet" when over 100%, with a better month if one exists); month chips (+0/+3/+6). Step 2: money left over up to the need (all of it when under 40%), plus up to 2 trims (15% of plan, $10 steps) to categories that use 90%+ of their plan; turning trims on **lowers next month's plan** for them (the plan carries forward). "Start the fund" makes a savings goal with `purchase` (and its savings account) and returns Home with a toast; goal badges (25/50/75%, reached) celebrate it. Leaving step 1 with something typed asks "Save this plan?" (YES saves it as a goal at the plain pace).
+- **Debt payoff plan** (`features/debtPlan`, design PDF flow B). Compare (B1): extra chips ($0/$100/$200/$300, $100 preselected) on top of what they pay now (each debt's repeating payment, else its minimum, plus the rollover); Snowball and Avalanche cards with debt-free month, interest and first debt gone (`simulatePayoff`); an honest note (same finish line, who saves what, who wins first); "Use …" only opens a preview of the order (Josue's rule: nothing is saved until "Save this plan" there, which shows a "Payoff plan saved" toast and goes Home; Back returns to compare); leaving compare after a change asks "Save this payoff plan?"; a saved plan shows as a "Your payoff plan" card at the bottom of compare. The Home tile always opens compare; Home's "Next win" card opens the saved plan. Payoff order (B2): debt-free date, "Next win … Then its $X a month rolls into …" (the next win is the debt paid off first, which with avalanche can be a small debt finishing on its own payments), one bar segment per debt, numbered list with the focus debt in amber; saved plan: "Change" goes back to compare and "Log a payment" opens Quick add for the focus debt, and "Delete plan" (after asking; debts and payments stay) removes `debtPlan/current`; preview: "Save this plan" (warns when it replaces another plan). **Rollover**: payments of debts paid off since `startedOn` keep going to the next debt. A debt is gone (B3): shown instead of Payment saved when a payment brings a debt to $0 (debts left, debt-free month, where its payment rolls; "See what's next" / "Make a payoff plan"). Not done yet: the check-in "ahead or behind, in weeks".
 - **All entries** page; **Edit debt**; debts can be added from the Bills form (Debt payment).
 - **Bills**: "Coming in <month>" list; each type (Bill, Income, Debt payment) starts empty.
 - **Activity is read-only** (no editing there).
@@ -188,6 +193,18 @@ Rules:
 - **Streaks and badges (Milestone 13)**, Josue's choices: the streak is **per person** (days in a row they logged anything, counted on the day they log, not the entry date); **"Nothing spent today"** on Home counts; **one missed day a week is forgiven**; debt, savings and month badges come from the household's shared data, so both partners earn them. Badges: 7/30/100-day streak, first check-in, steady planner (3/6/12 months), first debt paid off, cards paid off, debt-free, goal 25/50/75% and reached, best month (after 2 finished months), under plan (every planned category within plan). Rules in `src/features/wins/logic.ts`; a new badge shows a "New win" banner once (`WinsWatcher`); the first run saves what's already true quietly. Home shows a "N-day streak" tag (2+ days); Profile shows a Wins row (4 newest, then greyed ones to win); the daily reminder skips days already logged.
 - **CSV export** of all entries through the share sheet (Files, Mail...). **Delete account** (last member deletes the household; otherwise only leaves it and entries stay).
 
+### Coach (AI chat tab, being built; design `MonthFin-Coach-workflow.pdf`)
+
+Josue's decisions:
+- **Where:** a 4th tab (Home, Activity, Coach, Profile), no Fab on it. Entry points: the tab, an "Ask Coach" card on Home under the money card, "Ask Coach about <month>" chips on Activity (a chip opens Coach and sends its question).
+- **Consent first:** "Meet Coach" on first open says what Coach sees and never sees, that Claude by Anthropic answers, that the summary covers the **whole household's** shared totals (partner included), and that it is general guidance, not financial advice. Agreeing saves `users/{uid}.coachConsentAt`; nothing is sent before.
+- **Sent with a question:** `buildCoachSummary` text (under 2,000 characters: this month's totals, plan vs actual by category, debts, savings, goals, last 3 finished months, the payoff plan), the last 6 messages of the chat, and the question (up to 500 characters). Never single entries, notes, people's names or emails.
+- **Plans:** 3 free questions per person, then Coach Pro: up to 30 questions a day (reset at local midnight). Pro is per person, with **Single, Couple and Family** plans (Single $6.99 a month or $49.99 a year; couple and family prices not decided). All in `src/lib/coach/constants.ts`.
+- **Limits are off for now** (`COACH_ENFORCE_LIMITS = false`): RevenueCat isn't in, so the counters and the Coach Pro sheet are built but nobody is stopped. Turn on with RevenueCat.
+- **Model:** `claude-haiku-5-5`, thinking off, effort `low`, max_tokens 400, answers of about 120 words; the system prompt is cached (it must be at least 512 tokens). Handle a decline (`stop_reason: "refusal"`) and a cut-off answer (`max_tokens`): "Coach couldn't answer just now", and the question isn't counted.
+- **Chats** are private to the person (not the household). **Delete account** deletes the person's Coach chats and counters along with everything else of theirs.
+- **Offline:** "Coach needs a connection. Your entries still save offline." Not counted.
+
 ---
 
 ## Data model (Firestore)
@@ -195,7 +212,7 @@ Rules:
 All money is **integer cents** (`amountCents: number`). Never store floats for money. Currency is USD only for now.
 
 ```
-users/{uid}                         { name, lastName, email, householdId, onboardedAt, createdAt }
+users/{uid}                         { name, lastName, email, householdId, onboardedAt, createdAt, coachConsentAt? }   # coachConsentAt: agreed in Meet Coach
 households/{hid}                    { name, ownerId, memberIds: string[], members: {uid: {name, role}}, audience: 'solo'|'couple'|'family', partnerName, children: string[], currency: 'USD', createdAt }
 households/{hid}/categories/{id}    { name, kind: 'expense'|'income', icon, order, quick: boolean, archived }
 households/{hid}/budgets/{YYYY-MM}  { plannedCents: { [categoryId]: number } }
@@ -205,6 +222,7 @@ households/{hid}/recurring/{id}     { name, template: Entry fields, frequency: '
 households/{hid}/goals/{id}         { name, type: 'save'|'pay_off', targetCents, targetDate: 'YYYY-MM', accountId?, monthlyCents?, purchase? }   # purchase (savings goals from the Big purchase planner): { kind, priceCents, pay: 'cash'|'loan'|'mix', downPaymentCents, rateBps, termMonths, runningCents }
 households/{hid}/months/{YYYY-MM}   { incomeCents, spentCents, savedCents, debtPaidCents, newDebtCents, byCategory: {[id]: cents}, entryCount }   # spentCents = expenses only
 households/{hid}/checkins/{YYYY-MM} { memberId, createdAt }   # month-end check-in done
+households/{hid}/debtPlan/current   { strategy: 'snowball'|'avalanche', extraCents, startedOn }   # payoff plan; the order is computed, never stored
 households/{hid}/invites/{code}     { householdId, createdBy, expiresAt }   # a copy for members; the function uses the top-level one
 invites/{code}                      { householdId, createdBy, expiresAt }   # lookup by code; functions only
 users/{uid}/private/streak          { current, best, lastLoggedOn, freeDayOn }   # written in the same batch as each entry (addStreakToBatch)
@@ -213,6 +231,9 @@ users/{uid}/private/checkin         { snoozedUntil }   # "Later" on the Home che
 users/{uid}/private/reminders       { daily, dailyHour, dailyMinute, bills, billDaysBefore, checkin, paydays, budgetAlerts, partner, partnerMinCents, quiet, quietStartHour, quietEndHour, timeZone }
 users/{uid}/private/alerts          { month, levels: {[categoryId]: 'near'|'over'} }   # heads-ups already sent
 users/{uid}/pushTokens/{fcmToken}   { platform, updatedAt }
+coach/{uid}                         { plan: 'free'|'pro', freeUsed, dayKey: 'YYYY-MM-DD', dayCount }   # Coach counters; written only by askCoach
+coach/{uid}/threads/{threadId}      { title, month, createdAt, updatedAt }   # one chat; private to the person
+coach/{uid}/threads/{threadId}/messages/{id}  { role: 'user'|'coach', text, createdAt }
 ```
 
 Entry `type`: `expense | income | debt_payment | savings_deposit | savings_withdrawal | new_debt | adjustment`.
@@ -223,13 +244,13 @@ Account balances: computed from `openingBalanceCents` plus that account's entrie
 
 ### Firestore security rules
 
-The real rules are in `firestore.rules`: members-only access to a household and its data, plus field-by-field validation of every document (types, allowed keys, cents as integers, entries only by members, month totals only through increments, private user docs limited to `streak`, `reminders`, `checkin`, `alerts`, `wins`, and `pushTokens`). **Any new collection, document or field needs a rule change**, otherwise writes fail with `permission-denied` (shown as a Metro warning from `reportWriteError`). Test rule changes in the Firestore emulator before deploying (`firebase emulators:exec --only firestore --project demo-monthfin "<test script>"`), then `firebase deploy --only firestore:rules --project monthfin`.
+The real rules are in `firestore.rules`: members-only access to a household and its data, plus field-by-field validation of every document (types, allowed keys, cents as integers, entries only by members, month totals only through increments, private user docs limited to `streak`, `reminders`, `checkin`, `alerts`, `wins`, and `pushTokens`; `coach/{uid}/**` readable by that person only and written only by the `askCoach` function). **Any new collection, document or field needs a rule change**, otherwise writes fail with `permission-denied` (shown as a Metro warning from `reportWriteError`). Test rule changes in the Firestore emulator before deploying (`firebase emulators:exec --only firestore --project demo-monthfin "<test script>"`), then `firebase deploy --only firestore:rules --project monthfin`.
 
 Joining a household (adding a uid to `memberIds` with an invite code) must not be possible for non-members under these rules. **Done:** a callable Cloud Function (Blaze plan) checks the invite code and adds the member server-side.
 
 Invite codes: 6 characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (no 0/O/1/I/L), shown as `MF-7KQ2PX`, valid 48 hours, max 8 members. The partner creates an account, then taps "I have an invite code" on "Who is this budget for?".
 
-Cloud Functions (`functions/`, Blaze plan, region us-central1): `createInvite`, `joinHousehold`, `deleteAccount` (callable over HTTPS with the user's ID token, from `src/lib/firebase/functions.ts`) and `notifyPartner` (Firestore trigger on new entries; sends FCM pushes to `users/{uid}/pushTokens`, deletes dead tokens). Pure rules in `functions/src/logic.ts` with `node:test` tests (`npm --prefix functions test` after `npm --prefix functions run build`). Deploy with `firebase deploy --only functions --project monthfin`. The app's Jest ignores `functions/`.
+Cloud Functions (`functions/`, Blaze plan, region us-central1): `createInvite`, `joinHousehold`, `deleteAccount` (callable over HTTPS with the user's ID token, from `src/lib/firebase/functions.ts`) and `notifyPartner` (Firestore trigger on new entries; sends FCM pushes to `users/{uid}/pushTokens`, deletes dead tokens). Being built: `askCoach` (callable; see "Coach"); `deleteAccount` must also delete `coach/{uid}` and everything under it. Pure rules in `functions/src/logic.ts` with `node:test` tests (`npm --prefix functions test` after `npm --prefix functions run build`). Deploy with `firebase deploy --only functions --project monthfin`. The app's Jest ignores `functions/`.
 
 ---
 
@@ -267,7 +288,7 @@ Cloud Functions (`functions/`, Blaze plan, region us-central1): `createInvite`, 
 - Notifications never show amounts (lock screen, and push goes through Apple/Google servers).
 - Unsaved changes (Josue's rule, everywhere): any form where the user typed or changed something must ask "Save ...?" with **YES** (save, then leave) and **NO** (discard, then leave) before it is left by Cancel, Back, swipe, Android back or switching tabs. Use `useUnsavedChanges` / `askToSave` from `src/lib/hooks/useUnsavedChanges.ts`; popups ask from their Cancel and `onRequestClose`. Just opening a form is not a change. Sign in / sign up are exempt.
 - Copy: plain, friendly, short. Say "money left", not "net cash flow". No guilt language.
-- Never log or send financial data to third parties. No analytics in the MVP.
+- Never log or send financial data to third parties. No analytics in the MVP. **One exception, Coach:** after the person agrees in Meet Coach, `askCoach` sends the month summary (`buildCoachSummary`, totals and names only) and their question to Anthropic. Logs keep token counts only, never questions, answers or summaries.
 - Commits: small, one feature each, message in the imperative ("Add Quick add amount pad").
 - Before saying a task is done: `npx tsc --noEmit`, `npx expo lint` and `npx jest` pass, and the screen was checked on both iOS and Android.
 - **Keep this file current (Josue's rule):** whenever a feature, screen, route, collection/field, dependency, Cloud Function or rule is added or changed, update the matching section here in the same change.
@@ -276,7 +297,7 @@ Cloud Functions (`functions/`, Blaze plan, region us-central1): `createInvite`, 
 
 ## Build order (milestones)
 
-Done: 1-13 (plus the extras listed under "Added beyond the mockups"). 14: code side done; store release waits on Josue (below).
+Done: 1-13 (plus the extras listed under "Added beyond the mockups"). 14: code side done; store release waits on Josue (below). 15 Coach: in progress.
 
 1. **Foundation**: theme tokens, fonts, Expo Router layout with the three tabs and the Fab, placeholder screens, ESLint/Prettier.
 2. **UI kit**: Button, Card, ListRow, Money, ProgressBar, Chip, SegmentedControl, AmountPad, EmptyState. A hidden `/dev/components` screen showing them all.
@@ -293,7 +314,9 @@ Done: 1-13 (plus the extras listed under "Added beyond the mockups"). 14: code s
 13. **Streaks and badges.**
 14. **Polish and release**: empty states, loading and error states, accessibility pass, app icon and splash (done: Josue's logo, see Design system), EAS builds (`eas.json` ready; unused Android permissions blocked in `app.json`), store listings (drafts in `docs/`).
 
-Later (not MVP): AI chat via a Cloud Function calling the Claude API with the month summary; CSV import; other currencies; monthfin.com website; drag-to-reorder categories (needs a new package).
+15. **Coach** (AI chat tab, design `MonthFin-Coach-workflow.pdf`), one step at a time: 1 decisions (done), 2 CLAUDE.md, privacy texts and `buildCoachSummary` + `useCoachSummary` (done), 3 `askCoach` function, 4 rules and delete account, 5 Coach tab (Meet Coach, chat, Past chats, Coach Pro sheet; the Profile privacy line then mentions Coach), 6 Home card and Activity chips, 7 emulator and device tests, 8 RevenueCat (later).
+
+Later (not MVP): CSV import; other currencies; monthfin.com website; drag-to-reorder categories (needs a new package).
 
 Waiting on Josue: an APNs key in Firebase (paid Apple Developer Program) so partner-activity push works on iPhone; real-device builds need the same account for signing. For the stores: run the first EAS Android build (it asks to create the signing keystore), a Google Play developer account, a contact email and a public privacy policy page (monthfin.com), and store screenshots from a demo account.
 

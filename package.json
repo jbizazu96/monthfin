@@ -77,10 +77,18 @@
     "preset": "jest-expo",
     "collectCoverageFrom": [
       "src/lib/money/**/*.ts",
-      "!src/lib/money/index.ts"
+      "!src/lib/money/index.ts",
+      "src/lib/coach/**/*.ts",
+      "!src/lib/coach/index.ts"
     ],
     "coverageThreshold": {
       "./src/lib/money/": {
+        "branches": 100,
+        "functions": 100,
+        "lines": 100,
+        "statements": 100
+      },
+      "./src/lib/coach/": {
         "branches": 100,
         "functions": 100,
         "lines": 100,
