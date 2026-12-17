@@ -16,7 +16,7 @@ Design source: `design/` folder (MonthFin-mockups.pdf and one PNG per mockup pag
 | --- | --- | --- |
 | Framework | Expo (SDK 58+), React Native, TypeScript (strict) | Use `npx expo install` to add packages so versions match the SDK |
 | Navigation | Expo Router (file-based) | Tabs: Home, Activity, Profile. Modals for Quick add and flows |
-| Auth | `@react-native-firebase/auth` | Email/password first; Apple and Google sign-in later |
+| Auth | `@react-native-firebase/auth`, `expo-apple-authentication`, `@react-native-google-signin/google-signin` | Email/password, Sign in with Apple, Google |
 | Database | `@react-native-firebase/firestore` | Native offline cache is the local store. No SQLite |
 | State | React Context for session/household; Firestore listeners (`onSnapshot`) for data via small hooks | Add Zustand only if Context becomes painful |
 | Forms | Controlled inputs + `zod` for validation | |
@@ -41,49 +41,75 @@ npx expo run:ios               # rebuild iOS dev build (after native changes)
 npx expo run:android           # rebuild Android dev build
 npx expo prebuild --clean      # regenerate ios/ and android/ (they are gitignored)
 npx tsc --noEmit               # type check
+npx expo lint                  # ESLint
+npx prettier --write src       # format
 npx jest                       # tests
 npx expo-doctor                # dependency health
+
+npm --prefix functions run build && npm --prefix functions test     # Cloud Functions build + tests
+firebase deploy --only functions --project monthfin                  # deploy functions
+firebase deploy --only firestore:rules --project monthfin            # deploy security rules
 ```
 
 Never edit files inside `ios/` or `android/` by hand. Native config goes in `app.json` / config plugins.
+
+A new native package (anything added with `npx expo install` that has native code) needs a new dev build on both platforms; until then the app shows "Cannot find native module". On this Mac there are no code-signing certificates: if `npx expo run:ios` asks for signing, pick the simulator from its device menu (or build with `xcodebuild ... -destination "id=<simulator id>"` and `xcrun simctl install`).
 
 ---
 
 ## Folder structure
 
 ```
-app/                         # Expo Router routes only (thin; render screens from src/)
-  _layout.tsx                # fonts, providers, auth gate
-  (auth)/welcome.tsx, sign-up.tsx, join.tsx
-  (onboarding)/household.tsx, income.tsx, debts.tsx, budget.tsx, goal.tsx, reminders.tsx, ready.tsx
-  (tabs)/_layout.tsx, index.tsx (Home), activity.tsx, profile.tsx
+src/app/                     # Expo Router routes only (thin: `export { XScreen as default } from '@/features/...'`)
+  _layout.tsx                # fonts, providers, auth gate (Stack.Protected by session status); register new routes here
+  +native-intent.tsx         # app start / reload always opens Home, even when launched from a link
+  (auth)/sign-in.tsx, sign-up.tsx, join.tsx (explains: create an account, then "I have an invite code")
+  (onboarding)/household.tsx (Who is it for; "I have an invite code"), join.tsx (type the code), people.tsx,
+               income.tsx, debts.tsx, budget.tsx, goal.tsx, reminders.tsx, ready.tsx
+  (tabs)/_layout.tsx (tab bar, payday popup, AlertsWatcher), index.tsx (Home), activity.tsx, profile.tsx
   add.tsx                    # Quick add (modal)
+  entries.tsx                # all entries
+  entry/[id].tsx             # edit entry (modal)
+  category/[id].tsx          # category detail
   checkin/recap.tsx, plan.tsx, done.tsx
-  debts/[id].tsx, debts/[id]/pay.tsx
-  goals/index.tsx, goals/[id]/deposit.tsx
-  bills/index.tsx, bills/new.tsx
-  category/[id].tsx, entry/[id].tsx
-  settings/categories.tsx, settings/reminders.tsx, settings/invite.tsx
+  debts/[id]/index.tsx (detail), edit.tsx, paid.tsx
+  accounts.tsx               # Debts and savings (from Profile)
+  goals/index.tsx, new.tsx, [id]/deposit.tsx, [id]/reached.tsx
+  bills/index.tsx, new.tsx (?kind=debt|income opens on that type), [id].tsx
+  loan-calculator.tsx        # modal, from Home "Money tools"
+  settings/categories.tsx, reminders.tsx, invite.tsx
+  dev/components.tsx         # component gallery (dev builds only)
 src/
-  components/                # shared UI (Button, Card, Money, ProgressBar, ListRow, Chip, AmountPad, TabBar, Fab)
-  features/<feature>/        # screen components + hooks per feature: home, activity, add, checkin, debts, goals, bills, budget, onboarding, profile
-  lib/firebase/              # firestore paths, converters, typed hooks (useMonth, useEntries...)
-  lib/money/                 # pure calculation functions + tests (no React, no Firebase)
-  lib/notifications/
+  components/                # shared UI: AppText, Button, Card, ListRow, CheckRow, Checkbox, Chip, IconButton, Money,
+                             # MoneyInput (typed amounts with thousands commas), AmountPad, AmountSheet, DateField,
+                             # DayPicker, ProgressBar, SegmentedControl, EmptyState, NavHeader, StepHeader, Screen,
+                             # TabBar, Fab, CategoryIcon, Logo
+  features/<feature>/        # screens + hooks + pure logic.ts (tested in __tests__/): accounts, activity, add, alerts,
+                             # auth, bills, categories, checkin, debts, dev, entries, goals, home, loan, onboarding,
+                             # paydays, profile, settings
+  lib/firebase/              # paths, converters, typed hooks (hooks.ts), writes per area (entries.ts, debts.ts,
+                             # settings.ts, alerts.ts...), functions.ts (calls Cloud Functions), push.ts (FCM token)
+  lib/money/                 # pure calculation functions + tests (no React, no Firebase), 100% coverage enforced
+  lib/notifications/         # local reminders, quiet hours (quiet.ts), over-budget heads-up rules (budgetAlerts.ts)
+  lib/hooks/                 # useToday, useUnsavedChanges
+  lib/navigation.ts          # goBack(fallback): use instead of router.back() on pages a link can open
+  lib/session/               # SessionProvider: user, profile, household, status
   theme/                     # tokens.ts (colors, type, spacing, radius), fonts
   types/                     # shared TypeScript types matching the data model
+functions/                   # Cloud Functions (Node 22, TypeScript): src/index.ts, pure rules in src/logic.ts + tests
+firestore.rules              # security rules (the real ones; validated field by field)
 design/                      # mockup PDF + PNGs (reference only)
 ```
-
-If the template put routes in `src/app/`, keep that location and adapt the paths above.
 
 ---
 
 ## Design system (from the mockups)
 
-Tone: warm, calm, encouraging. Over budget is **amber, never red**: a nudge, not a scolding. Wins get a small celebration.
+Tone: warm, calm, encouraging; the words never scold. Wins get a small celebration.
 
-Exception (Josue's choice): money that goes **below zero** uses `overRed` with a "-": the shortfall on the onboarding Ready page, and negative "money left" on Home. Category over-budget and late bills stay amber.
+**Budget colors (Josue's choice, replaces the mockups' amber):** a category **over** its plan is **red** (`overBar` bar, `overInk` amount and "$X over"); **exactly at** its plan is **green** (evergreen bar and amount); **below** its plan is **harvest** (yellow bar, plain amount). One rule for all screens: `budgetColors()` in `src/features/activity/logic.ts`. Other "over" money on light backgrounds (plan more than income, negative average left over) also uses `overInk`. Late bills, form errors and suggestions stay amber.
+
+Money that goes **below zero on a green background** uses `overRed` with a "-": the shortfall on the onboarding Ready page, and negative "money left" on Home.
 
 ```ts
 // src/theme/tokens.ts
@@ -92,9 +118,12 @@ export const colors = {
   evergreenDark: '#174A39',
   evergreen700: '#2A6E57', // chips on green backgrounds
   harvest: '#F2B544',     // progress, highlights, celebration CTA
-  amberInk: '#A35F00',    // over-budget TEXT (passes contrast)
-  amberBar: '#C9861A',    // over-budget bar fill
-  amberWash: '#FFF3D6',   // warning backgrounds
+  amberInk: '#A35F00',    // warning TEXT: late bills, form errors (passes contrast)
+  amberBar: '#C9861A',    // warning borders (input errors)
+  amberWash: '#FFF3D6',   // warning backgrounds (late bills, errors, tips)
+  overInk: '#B3261E',     // over-budget TEXT (6.5:1 on white)
+  overBar: '#D93025',     // over-budget bar fill
+  overWash: '#FDE7E5',    // over-budget icon backgrounds
   ink: '#1C2421',         // main text
   inkMuted: '#4A5651',    // secondary text
   linen: '#F7F5F0',       // app background
@@ -125,13 +154,26 @@ Rules:
 - Primary button: evergreen fill, white text, height 56, radius 18. Secondary: white with evergreen 1px border. Celebration CTA: harvest fill, ink text.
 - Cards: white, 1px `border`, radius 16, padding 14-16. Lists inside cards use `divider` lines.
 - Floating + button (Fab): 60x60, radius 20, evergreen, bottom-right above the tab bar, on every tab.
-- Touch targets at least 44x44. Text contrast at least 4.5:1 (use `amberInk`, not `harvest`, for text).
+- Touch targets at least 44x44. Text contrast at least 4.5:1 (use `amberInk` or `overInk`, not `harvest` or `overBar`, for text).
 - Support Dynamic Type sensibly; never let text be cut off. Respect safe areas.
 - Logo: rounded square evergreen, white calendar outline, harvest line climbing inside.
 
 ## Screens (see design/ PNGs, numbered in flow order)
 
 1 Brand · 2-10 Onboarding (Welcome, Create account, Who it's for, Income [step 1], Debts [2], Budget [3], First goal [4], Reminders, All set) · 11 Home · 12 Quick add · 13 Activity · 14 Profile · 15-17 Monthly check-in · 18-20 Debt flow · 21-23 Goals · 24-25 Bills · 26-27 Category and entry · 28-29 Invite and join · 30-31 Settings.
+
+### Added beyond the mockups (Josue's requests)
+
+- **Onboarding "Who's in your household?"** (`people`): couples and families name the partner and children.
+- **Paycheck popup** (`features/paydays`): on payday, asks for the real amount and date of each estimated paycheck.
+- **Home**: Today shows up to 10 entries, then "View more" opens All entries. Below Today, a **"Money tools"** section with the **Loan calculator** (principal, interest, months; loan types; the result opens in a popup; switching type clears the form). New tools go in this section.
+- **All entries** page; **Edit debt**; debts can be added from the Bills form (Debt payment).
+- **Bills**: "Coming in <month>" list; each type (Bill, Income, Debt payment) starts empty.
+- **Activity is read-only** (no editing there).
+- **Debts and savings** page (Profile): every debt with what's left and debt-free date, every savings account; "Add a debt", "New savings goal".
+- **Categories and budgets**: reorder with up/down arrows (not drag), the top 4 spending categories are Quick add buttons; add spending and income categories; rename, archive, restore.
+- **Reminders**: Over budget heads-up (80% and 100%, once per month per category, while the app runs), Partner activity push (expense at or over $50/$100/$250/$500; off by default), Quiet hours (default 10 PM to 7 AM; reminders move to the end, partner pushes are skipped).
+- **CSV export** of all entries through the share sheet (Files, Mail...). **Delete account** (last member deletes the household; otherwise only leaves it and entries stay).
 
 ---
 
@@ -140,18 +182,20 @@ Rules:
 All money is **integer cents** (`amountCents: number`). Never store floats for money. Currency is USD only for now.
 
 ```
-users/{uid}                         { name, email, householdId, createdAt }
-households/{hid}                    { name, ownerId, memberIds: string[], members: {uid: {name, role}}, currency: 'USD', createdAt }
+users/{uid}                         { name, lastName, email, householdId, onboardedAt, createdAt }
+households/{hid}                    { name, ownerId, memberIds: string[], members: {uid: {name, role}}, audience: 'solo'|'couple'|'family', partnerName, children: string[], currency: 'USD', createdAt }
 households/{hid}/categories/{id}    { name, kind: 'expense'|'income', icon, order, quick: boolean, archived }
 households/{hid}/budgets/{YYYY-MM}  { plannedCents: { [categoryId]: number } }
 households/{hid}/accounts/{id}      { name, type: 'debt'|'credit_card'|'savings', openingBalanceCents, openedOn, interestRate?, minPaymentCents? }
-households/{hid}/entries/{id}       { type, amountCents, date: 'YYYY-MM-DD', month: 'YYYY-MM', categoryId?, accountId?, memberId, note?, createdAt, updatedAt }
-households/{hid}/recurring/{id}     { template: Entry fields, frequency: 'weekly'|'biweekly'|'monthly'|'yearly', dueDay?, nextDate, remind: boolean }
-households/{hid}/goals/{id}         { name, type: 'save'|'pay_off', targetCents, targetDate, accountId? }
-households/{hid}/months/{YYYY-MM}   { incomeCents, spentCents, savedCents, debtPaidCents, newDebtCents, byCategory: {[id]: cents}, entryCount }
+households/{hid}/entries/{id}       { type, amountCents, date: 'YYYY-MM-DD', month: 'YYYY-MM', categoryId?, accountId?, memberId, note?, recurringId?, createdAt, updatedAt }
+households/{hid}/recurring/{id}     { name, template: Entry fields, frequency: 'weekly'|'biweekly'|'monthly'|'yearly', dueDay?, nextDate, remind: boolean, estimate? }   # estimate: paychecks (popup asks the real amount)
+households/{hid}/goals/{id}         { name, type: 'save'|'pay_off', targetCents, targetDate: 'YYYY-MM', accountId?, monthlyCents? }
+households/{hid}/months/{YYYY-MM}   { incomeCents, spentCents, savedCents, debtPaidCents, newDebtCents, byCategory: {[id]: cents}, entryCount }   # spentCents = expenses only
+households/{hid}/checkins/{YYYY-MM} { memberId, createdAt }   # month-end check-in done
 households/{hid}/invites/{code}     { householdId, createdBy, expiresAt }   # a copy for members; the function uses the top-level one
 invites/{code}                      { householdId, createdBy, expiresAt }   # lookup by code; functions only
 users/{uid}/private/streak          { current, best, lastLoggedOn }
+users/{uid}/private/checkin         { snoozedUntil }   # "Later" on the Home check-in card
 users/{uid}/private/reminders       { daily, dailyHour, dailyMinute, bills, checkin, paydays, budgetAlerts, partner, partnerMinCents, quiet, quietStartHour, quietEndHour, timeZone }
 users/{uid}/private/alerts          { month, levels: {[categoryId]: 'near'|'over'} }   # heads-ups already sent
 users/{uid}/pushTokens/{fcmToken}   { platform, updatedAt }
@@ -165,34 +209,13 @@ Account balances: computed from `openingBalanceCents` plus that account's entrie
 
 ### Firestore security rules
 
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{db}/documents {
-    function signedIn() { return request.auth != null; }
-    function isMember(hid) {
-      return signedIn() && request.auth.uid in get(/databases/$(db)/documents/households/$(hid)).data.memberIds;
-    }
-    match /users/{uid}/{document=**} {
-      allow read, write: if signedIn() && request.auth.uid == uid;
-    }
-    match /households/{hid} {
-      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid
-                    && request.resource.data.memberIds == [request.auth.uid];
-      allow read, update: if isMember(hid);
-      match /{sub=**} {
-        allow read, write: if isMember(hid);
-      }
-    }
-  }
-}
-```
+The real rules are in `firestore.rules`: members-only access to a household and its data, plus field-by-field validation of every document (types, allowed keys, cents as integers, entries only by members, month totals only through increments, private user docs limited to `streak`, `reminders`, `checkin`, `alerts`, and `pushTokens`). **Any new collection, document or field needs a rule change**, otherwise writes fail with `permission-denied` (shown as a Metro warning from `reportWriteError`). Test rule changes in the Firestore emulator before deploying (`firebase emulators:exec --only firestore --project demo-monthfin "<test script>"`), then `firebase deploy --only firestore:rules --project monthfin`.
 
 Joining a household (adding a uid to `memberIds` with an invite code) must not be possible for non-members under these rules. **Done:** a callable Cloud Function (Blaze plan) checks the invite code and adds the member server-side.
 
 Invite codes: 6 characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (no 0/O/1/I/L), shown as `MF-7KQ2PX`, valid 48 hours, max 8 members. The partner creates an account, then taps "I have an invite code" on "Who is this budget for?".
 
-Cloud Functions (`functions/`): pure rules in `functions/src/logic.ts` with `node:test` tests (`npm --prefix functions test` after `npm --prefix functions run build`). Deploy with `firebase deploy --only functions --project monthfin`. The app's Jest ignores `functions/`.
+Cloud Functions (`functions/`, Blaze plan, region us-central1): `createInvite`, `joinHousehold`, `deleteAccount` (callable over HTTPS with the user's ID token, from `src/lib/firebase/functions.ts`) and `notifyPartner` (Firestore trigger on new entries; sends FCM pushes to `users/{uid}/pushTokens`, deletes dead tokens). Pure rules in `functions/src/logic.ts` with `node:test` tests (`npm --prefix functions test` after `npm --prefix functions run build`). Deploy with `firebase deploy --only functions --project monthfin`. The app's Jest ignores `functions/`.
 
 ---
 
@@ -222,15 +245,20 @@ Cloud Functions (`functions/`): pure rules in `functions/src/logic.ts` with `nod
 - All Firestore paths through helpers in `src/lib/firebase/paths.ts`.
 - Every write works offline (Firestore queues it). Never block the UI waiting for the server; do not `await` writes before navigating.
 - Accessibility: every touchable has `accessibilityRole` and a label; icon-only buttons need `accessibilityLabel`.
+- Back buttons on pages that a link or notification can open use `goBack()` from `src/lib/navigation.ts` (falls back to Profile/Home), not `router.back()`.
+- Notifications never show amounts (lock screen, and push goes through Apple/Google servers).
 - Unsaved changes (Josue's rule, everywhere): any form where the user typed or changed something must ask "Save ...?" with **YES** (save, then leave) and **NO** (discard, then leave) before it is left by Cancel, Back, swipe, Android back or switching tabs. Use `useUnsavedChanges` / `askToSave` from `src/lib/hooks/useUnsavedChanges.ts`; popups ask from their Cancel and `onRequestClose`. Just opening a form is not a change. Sign in / sign up are exempt.
 - Copy: plain, friendly, short. Say "money left", not "net cash flow". No guilt language.
 - Never log or send financial data to third parties. No analytics in the MVP.
 - Commits: small, one feature each, message in the imperative ("Add Quick add amount pad").
-- Before saying a task is done: `npx tsc --noEmit` and `npx jest` pass, and the screen was checked on both iOS and Android.
+- Before saying a task is done: `npx tsc --noEmit`, `npx expo lint` and `npx jest` pass, and the screen was checked on both iOS and Android.
+- **Keep this file current (Josue's rule):** whenever a feature, screen, route, collection/field, dependency, Cloud Function or rule is added or changed, update the matching section here in the same change.
 
 ---
 
 ## Build order (milestones)
+
+Done: 1-12 (plus the extras listed under "Added beyond the mockups"). Next: 13.
 
 1. **Foundation**: theme tokens, fonts, Expo Router layout with the three tabs and the Fab, placeholder screens, ESLint/Prettier.
 2. **UI kit**: Button, Card, ListRow, Money, ProgressBar, Chip, SegmentedControl, AmountPad, EmptyState. A hidden `/dev/components` screen showing them all.
@@ -247,7 +275,9 @@ Cloud Functions (`functions/`): pure rules in `functions/src/logic.ts` with `nod
 13. **Streaks and badges.**
 14. **Polish and release**: empty states, loading and error states, accessibility pass, app icon and splash, EAS builds, store listings.
 
-Later (not MVP): AI chat via a Cloud Function calling the Claude API with the month summary; Apple and Google sign-in; CSV import; other currencies; monthfin.com website.
+Later (not MVP): AI chat via a Cloud Function calling the Claude API with the month summary; CSV import; other currencies; monthfin.com website; drag-to-reorder categories (needs a new package).
+
+Waiting on Josue: an APNs key in Firebase (paid Apple Developer Program) so partner-activity push works on iPhone; real-device builds need the same account for signing.
 
 ---
 
