@@ -166,7 +166,7 @@ export function AddScreen() {
     if (amountCents <= 0) return 'Type an amount first.';
     if ((kind === 'expense' || kind === 'income') && !selectedId) return 'Pick a category.';
     if (kind === 'debt' && !selectedId) {
-      return 'Add a debt first (Profile → Debts), then log payments here.';
+      return 'Add a debt first (Profile → Bills and recurring → Add → Debt payment).';
     }
     return null;
   }
@@ -286,7 +286,7 @@ export function AddScreen() {
 
   const emptyText =
     kind === 'debt'
-      ? 'No debts yet. You can add them in Profile.'
+      ? 'No debts yet. Add one in Profile → Bills and recurring → Add → Debt payment.'
       : kind === 'savings'
         ? 'Saved to your savings. Add a savings goal to track it.'
         : null;
