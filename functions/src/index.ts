@@ -192,7 +192,7 @@ export const joinHousehold = onCall(async (request) => {
 /**
  * Delete the signed-in person's account. If they were the only member, the household and all
  * of its data go too. Otherwise they leave it (the next member becomes the owner if needed);
- * entries they logged stay with the household.
+ * entries they logged stay with the household. Their Coach chats and counters are deleted.
  */
 export const deleteAccount = onCall(async (request) => {
   const uid = signedInUid(request.auth);
@@ -221,6 +221,8 @@ export const deleteAccount = onCall(async (request) => {
     }
   }
 
+  // Coach chats and counters are the person's own: they go with the account.
+  await db.recursiveDelete(db.doc(`coach/${uid}`));
   await db.recursiveDelete(userRef);
   await getAuth().deleteUser(uid);
   return { deleted: true };
@@ -432,7 +434,13 @@ export const askCoach = onCall(
       text: answer,
       createdAt: Timestamp.fromMillis(now + 1),
     });
-    await batch.commit();
+    try {
+      await batch.commit();
+    } catch {
+      // The chat was deleted while Coach was answering: don't count the question.
+      await refund();
+      throw new HttpsError('not-found', 'That chat was deleted.');
+    }
 
     return { threadId: threadRef.id, answer, left: questionsLeft(reserved.state, dayKey) };
   },

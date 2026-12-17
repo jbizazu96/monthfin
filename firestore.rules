@@ -41,8 +41,10 @@ service cloud.firestore {
     // ---------- users ----------
     match /users/{userId} {
       function validUser() {
-        return data().keys().hasOnly(['name', 'lastName', 'email', 'householdId', 'onboardedAt', 'createdAt'])
+        return data().keys().hasOnly(['name', 'lastName', 'email', 'householdId', 'onboardedAt', 'createdAt', 'coachConsentAt'])
           && isText(data().name, 1, 60)
+          // When the person agreed in Meet Coach. Nothing goes to Coach before it is set.
+          && optional('coachConsentAt', data().coachConsentAt is timestamp)
           && optional('lastName', isText(data().lastName, 0, 60))
           && data().email is string && data().email.size() <= 254
           // A profile can only point at a household this person belongs to.
@@ -247,6 +249,23 @@ service cloud.firestore {
       // Invites are designed in Milestone 12. Closed until then.
       match /invites/{code} {
         allow read, write: if false;
+      }
+    }
+
+    // ---------- Coach ----------
+    // Counters, chats and messages are private to the person and written only by the askCoach
+    // Cloud Function (admin access skips these rules). Nobody else, not even a partner, can read them.
+    // The person can delete a chat and its messages (Past chats: swipe left), never the counters.
+    match /coach/{userId} {
+      allow read: if signedIn() && me() == userId;
+      allow write: if false;
+      match /threads/{threadId}/{document=**} {
+        allow read, delete: if signedIn() && me() == userId;
+        allow create, update: if false;
+      }
+      match /threads/{threadId} {
+        allow read, delete: if signedIn() && me() == userId;
+        allow create, update: if false;
       }
     }
   }
