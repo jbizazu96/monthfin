@@ -1,0 +1,123 @@
+import { emptySummary } from '@/lib/money';
+import type { MonthSummary } from '@/types';
+
+import {
+  averageLeftOver,
+  categoryAverage,
+  categoryRows,
+  chartBars,
+  daysLeftInMonth,
+  debtSummary,
+  monthsEndingAt,
+  planForMonth,
+  suggestedPlan,
+} from '../logic';
+
+const summary = (over: Partial<MonthSummary>): MonthSummary => ({
+  ...emptySummary(),
+  entryCount: 1,
+  ...over,
+});
+
+const summaries = {
+  '2026-10': summary({ incomeCents: 800000, spentCents: 500000, byCategory: { food: 60000 } }),
+  '2026-11': summary({
+    incomeCents: 800000,
+    spentCents: 550000,
+    debtPaidCents: 50000,
+    byCategory: { food: 58000 },
+  }),
+  '2026-12': summary({ incomeCents: 400000, spentCents: 100000, byCategory: { food: 61200 } }),
+};
+
+describe('activity logic', () => {
+  it('lists the months ending at the chosen one, across years', () => {
+    expect(monthsEndingAt('2027-02', 4)).toEqual(['2026-11', '2026-12', '2027-01', '2027-02']);
+  });
+
+  it('builds chart bars in dollars, counting debt payments as spending', () => {
+    const bars = chartBars(['2026-09', '2026-11'], summaries);
+    expect(bars[0]).toEqual({ month: '2026-09', label: 'Sep', income: 0, spent: 0 });
+    expect(bars[1]).toEqual({ month: '2026-11', label: 'Nov', income: 8000, spent: 6000 });
+  });
+
+  it('averages money left over months with entries only', () => {
+    expect(averageLeftOver(['2026-09', '2026-10', '2026-11'], summaries)).toBe(250000);
+    expect(averageLeftOver(['2026-01'], summaries)).toBeNull();
+  });
+
+  it('carries the latest plan forward to later months', () => {
+    const budgets = [
+      { id: '2026-10', plannedCents: { food: 50000 } },
+      { id: '2026-12', plannedCents: { food: 55000 } },
+    ];
+    expect(planForMonth(budgets, '2026-11')).toEqual({ food: 50000 });
+    expect(planForMonth(budgets, '2027-03')).toEqual({ food: 55000 });
+    expect(planForMonth(budgets, '2026-01')).toEqual({});
+  });
+
+  it('shows expense categories with a plan or spending, in order', () => {
+    const rows = categoryRows(
+      [
+        { id: 'pay', name: 'Paycheck', icon: 'briefcase', kind: 'income' },
+        { id: 'food', name: 'Food', icon: 'shopping-cart', kind: 'expense' },
+        { id: 'car', name: 'Car', icon: 'car', kind: 'expense' },
+        { id: 'pets', name: 'Pets', icon: 'circle', kind: 'expense' },
+        { id: 'gym', name: 'Gym', icon: 'circle', kind: 'expense' },
+      ],
+      { food: 50000, car: 30000 },
+      { food: 61200, pets: 4000 },
+    );
+    expect(rows.map((r) => [r.category.id, r.status.state])).toEqual([
+      ['food', 'over'],
+      ['car', 'on_track'],
+      ['pets', 'over'],
+    ]);
+  });
+
+  it('counts the days left only in the current month', () => {
+    expect(daysLeftInMonth('2026-12', '2026-12-16')).toBe(15);
+    expect(daysLeftInMonth('2026-12', '2026-12-31')).toBe(0);
+    expect(daysLeftInMonth('2026-11', '2026-12-16')).toBeNull();
+  });
+
+  it('averages a category over earlier months with entries', () => {
+    expect(categoryAverage('food', '2026-12', summaries)).toBe(59000);
+    expect(categoryAverage('food', '2026-10', summaries)).toBeNull();
+    expect(categoryAverage('gym', '2026-12', summaries)).toBe(0);
+  });
+
+  it('rounds a suggested plan up to the next $25', () => {
+    expect(suggestedPlan(59000)).toBe(60000);
+    expect(suggestedPlan(57500)).toBe(57500);
+    expect(suggestedPlan(1)).toBe(2500);
+  });
+
+  it('sums debt left and finds the debt-free month', () => {
+    const accounts = [
+      {
+        id: 'car',
+        name: 'Car',
+        type: 'debt' as const,
+        openingBalanceCents: 120000,
+        openedOn: '2026-12-01',
+        minPaymentCents: 10000,
+      },
+      {
+        id: 'sv',
+        name: 'Fund',
+        type: 'savings' as const,
+        openingBalanceCents: 0,
+        openedOn: '2026-12-01',
+      },
+    ];
+    const entries = [{ type: 'debt_payment' as const, amountCents: 20000, accountId: 'car' }];
+    expect(debtSummary(accounts, entries, '2026-12')).toEqual({
+      leftCents: 100000,
+      debtFreeMonth: '2027-10',
+    });
+    expect(debtSummary([accounts[1]], [], '2026-12')).toBeNull();
+    const stuck = [{ ...accounts[0], interestRate: 99, minPaymentCents: 100 }];
+    expect(debtSummary(stuck, [], '2026-12')?.debtFreeMonth).toBeNull();
+  });
+});

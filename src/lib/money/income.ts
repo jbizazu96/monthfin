@@ -101,11 +101,7 @@ export function nextPayday(date: DateKey, frequency: Frequency, dueDay?: number)
  * A paycheck from this month is asked about first (so the month starts with the real amount);
  * one from an earlier month is already in the past, so we wait for the next one.
  */
-export function firstPaydayToAsk(
-  lastPaid: DateKey,
-  frequency: Frequency,
-  today: DateKey,
-): DateKey {
+export function firstPaydayToAsk(lastPaid: DateKey, frequency: Frequency, today: DateKey): DateKey {
   if (monthOfDateKey(lastPaid) === monthOfDateKey(today)) return lastPaid;
   let day = nextPayday(lastPaid, frequency);
   while (day < today && monthOfDateKey(day) !== monthOfDateKey(today)) {

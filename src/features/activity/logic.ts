@@ -1,0 +1,150 @@
+import { differenceInCalendarDays, endOfMonth, format } from 'date-fns';
+
+import {
+  addMonthsToKey,
+  categoryStatus,
+  debtBalance,
+  isDebtAccount,
+  moneyLeft,
+  parseDateKey,
+  parseMonthKey,
+  simulatePayoff,
+  spending,
+  type BalanceEntry,
+  type CategoryStatus,
+} from '@/lib/money';
+import type { Account, Budget, Category, Cents, DateKey, MonthKey, MonthSummary } from '@/types';
+
+/** How many months the income vs spending chart shows. */
+export const CHART_MONTHS = 6;
+
+/** The `count` months ending with `last`, oldest first. */
+export function monthsEndingAt(last: MonthKey, count = CHART_MONTHS): MonthKey[] {
+  return Array.from({ length: count }, (_, i) => addMonthsToKey(last, i - count + 1));
+}
+
+// A type (not an interface) so the chart library can treat it as a plain record.
+export type ChartBar = {
+  month: MonthKey;
+  /** Short label under the bars: "Jul". */
+  label: string;
+  /** In dollars (the chart's scale), not cents. */
+  income: number;
+  spent: number;
+};
+
+/** One pair of bars per month. Months without a summary are zero. */
+export function chartBars(
+  months: MonthKey[],
+  summaries: Record<MonthKey, MonthSummary>,
+): ChartBar[] {
+  return months.map((month) => {
+    const summary = summaries[month];
+    return {
+      month,
+      label: format(parseMonthKey(month), 'MMM'),
+      income: summary ? summary.incomeCents / 100 : 0,
+      spent: summary ? spending(summary) / 100 : 0,
+    };
+  });
+}
+
+/** Average money left over the given months that have entries; null when none have any. */
+export function averageLeftOver(
+  months: MonthKey[],
+  summaries: Record<MonthKey, MonthSummary>,
+): Cents | null {
+  const used = months.map((m) => summaries[m]).filter((s) => s && s.entryCount > 0);
+  if (used.length === 0) return null;
+  return Math.round(used.reduce((sum, s) => sum + moneyLeft(s), 0) / used.length);
+}
+
+/**
+ * The plan for a month: its own, or else the latest earlier month's (plans carry forward until
+ * someone changes them). Empty when there is no plan at all yet.
+ */
+export function planForMonth(budgets: Budget[], month: MonthKey): Record<string, Cents> {
+  const earlier = budgets.filter((b) => b.id <= month).sort((a, b) => b.id.localeCompare(a.id));
+  return earlier[0]?.plannedCents ?? {};
+}
+
+export interface CategoryRow {
+  category: Pick<Category, 'id' | 'name' | 'icon'>;
+  status: CategoryStatus;
+}
+
+/**
+ * Budget by category: every expense category with a plan or with spending this month, in the
+ * household's order.
+ */
+export function categoryRows(
+  categories: Pick<Category, 'id' | 'name' | 'icon' | 'kind'>[],
+  planned: Record<string, Cents>,
+  byCategory: Record<string, Cents>,
+): CategoryRow[] {
+  return categories
+    .filter((c) => c.kind === 'expense')
+    .map((category) => ({
+      category,
+      status: categoryStatus(planned[category.id] ?? 0, byCategory[category.id] ?? 0),
+    }))
+    .filter((row) => row.status.plannedCents > 0 || row.status.actualCents > 0);
+}
+
+/** Days left in the month after today (0 on the last day); null for other months. */
+export function daysLeftInMonth(month: MonthKey, today: DateKey): number | null {
+  if (today.slice(0, 7) !== month) return null;
+  return differenceInCalendarDays(endOfMonth(parseDateKey(today)), parseDateKey(today));
+}
+
+/**
+ * A category's average spending over the months before `month` that have entries
+ * (up to `count` of them); null when there is no history yet.
+ */
+export function categoryAverage(
+  categoryId: string,
+  month: MonthKey,
+  summaries: Record<MonthKey, MonthSummary>,
+  count = 3,
+): Cents | null {
+  const past = Object.keys(summaries)
+    .filter((m) => m < month && summaries[m].entryCount > 0)
+    .sort()
+    .slice(-count);
+  if (past.length === 0) return null;
+  const total = past.reduce((sum, m) => sum + (summaries[m].byCategory[categoryId] ?? 0), 0);
+  return Math.round(total / past.length);
+}
+
+/** A friendlier plan amount: rounded up to the next $25. */
+export function suggestedPlan(cents: Cents): Cents {
+  const step = 2500;
+  return Math.ceil(cents / step) * step;
+}
+
+export interface DebtSummary {
+  leftCents: Cents;
+  /** Month every debt is paid off at today's payments, or null if they don't cover interest. */
+  debtFreeMonth: MonthKey | null;
+}
+
+/** Debt left across loans and cards, and when it is all paid paying the usual amounts. */
+export function debtSummary(
+  accounts: Account[],
+  entries: BalanceEntry[],
+  currentMonth: MonthKey,
+): DebtSummary | null {
+  const debts = accounts.filter(isDebtAccount).map((account) => ({
+    id: account.id,
+    balanceCents: Math.max(0, debtBalance(account, entries)),
+    apr: account.interestRate,
+    minPaymentCents: account.minPaymentCents ?? 0,
+  }));
+  if (debts.length === 0) return null;
+  const leftCents = debts.reduce((sum, d) => sum + d.balanceCents, 0);
+  const plan = simulatePayoff(debts);
+  return {
+    leftCents,
+    debtFreeMonth: plan ? addMonthsToKey(currentMonth, plan.months) : null,
+  };
+}
