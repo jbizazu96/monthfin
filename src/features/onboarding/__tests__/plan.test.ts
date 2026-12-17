@@ -3,6 +3,7 @@ import {
   debtFreeEstimate,
   expectedMonthlyIncome,
   goalMonthly,
+  goalsMonthly,
   lastPaidWindowDays,
   monthlyDebtPayments,
   monthPlan,
@@ -58,7 +59,23 @@ const draft: OnboardingDraft = {
   incomes: [income(259600, 'biweekly'), income(152000, 'biweekly')],
   debts,
   categories: [98400, 19000, 55000, 25000, 20000, 60000].map((c) => category(c)),
-  goal: { kind: 'emergency', name: 'Emergency fund', targetCents: 500000, targetMonth: '2027-12' },
+  goals: [
+    {
+      key: 'g1',
+      kind: 'save',
+      name: 'Emergency fund',
+      targetCents: 500000,
+      targetMonth: '2027-12',
+    },
+    {
+      key: 'g2',
+      kind: 'pay_off',
+      name: 'Pay off Car loan',
+      targetCents: 1246500,
+      targetMonth: '2028-12',
+      debtKey: 'car',
+    },
+  ],
   reminders: {
     enabled: true,
     daily: true,
@@ -102,19 +119,22 @@ describe('onboarding plan', () => {
   });
 
   it('spreads a savings goal over the months left, and ignores pay-off goals', () => {
-    expect(goalMonthly(draft.goal, '2026-12')).toBe(41667);
-    expect(goalMonthly(null, '2026-12')).toBe(0);
+    expect(goalMonthly(draft.goals[0], '2026-12')).toBe(41667);
+    expect(goalsMonthly(draft.goals, '2026-12')).toBe(41667);
     expect(
-      goalMonthly(
-        { kind: 'pay_off', name: 'Car', targetCents: 100, targetMonth: '2027-12' },
+      goalsMonthly(
+        [
+          ...draft.goals,
+          { key: 'g3', kind: 'save', name: 'Trip', targetCents: 120000, targetMonth: '2027-12' },
+        ],
         '2026-12',
       ),
+    ).toBe(41667 + 10000);
+    expect(
+      goalMonthly({ kind: 'pay_off', targetCents: 100, targetMonth: '2027-12' }, '2026-12'),
     ).toBe(0);
     expect(
-      goalMonthly(
-        { kind: 'other', name: 'Other', targetCents: null, targetMonth: '2027-12' },
-        '2026-12',
-      ),
+      goalMonthly({ kind: 'save', targetCents: null, targetMonth: '2027-12' }, '2026-12'),
     ).toBe(0);
   });
 

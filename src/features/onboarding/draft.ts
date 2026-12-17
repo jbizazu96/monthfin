@@ -50,9 +50,11 @@ export interface CategoryDraft {
   example?: string;
 }
 
-export type GoalKind = 'emergency' | 'pay_off' | 'vacation' | 'other';
+/** 'save' builds up savings; 'pay_off' tracks paying a debt down to zero. */
+export type GoalKind = 'save' | 'pay_off';
 
 export interface GoalDraft {
+  key: string;
   kind: GoalKind;
   name: string;
   targetCents: Cents | null;
@@ -75,7 +77,7 @@ export interface OnboardingDraft {
   incomes: IncomeDraft[];
   debts: DebtDraft[];
   categories: CategoryDraft[];
-  goal: GoalDraft | null;
+  goals: GoalDraft[];
   reminders: ReminderSettings & { enabled: boolean };
 }
 
@@ -109,7 +111,7 @@ export const DEFAULT_CATEGORIES: Omit<CategoryDraft, 'key'>[] = [
   category('Bills', 'Utilities and phone', 'plug', '$250', false),
   category('Car', 'Car and gas', 'car', '$250', true),
   category('Eating out', 'Eating out', 'utensils', '$150', true),
-  category('Misc', 'Everything else', 'shapes', '$150', true),
+  category('Misc', 'Miscellaneous', 'shapes', '$150', true),
 ];
 
 export const INCOME_CATEGORIES = [

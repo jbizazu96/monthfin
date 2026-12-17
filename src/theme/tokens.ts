@@ -21,6 +21,9 @@ export const colors = {
   white: '#FFFFFF',
   black: '#000000',
   scrim: 'rgba(28, 36, 33, 0.4)',
+  // Light red for "spending is more than income" on the green card (All set screen).
+  // On evergreen it is 3.3:1, fine for large text only (the 32pt total).
+  overRed: '#FF8A80',
 } as const;
 
 /** Third-party brand colors, only for their official sign-in marks. */

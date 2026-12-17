@@ -39,9 +39,17 @@ export function monthlyDebtPayments(debts: DebtDraft[]): Cents {
  * What the goal asks for each month. A pay-off goal is already covered by the debt payment,
  * so it adds nothing here (no double counting).
  */
-export function goalMonthly(goal: GoalDraft | null, currentMonth: MonthKey): Cents {
-  if (!goal || goal.kind === 'pay_off' || !goal.targetCents) return 0;
+export function goalMonthly(
+  goal: Pick<GoalDraft, 'kind' | 'targetCents' | 'targetMonth'>,
+  currentMonth: MonthKey,
+): Cents {
+  if (goal.kind === 'pay_off' || !goal.targetCents) return 0;
   return goalPace(goal.targetCents, 0, monthsBetween(currentMonth, goal.targetMonth));
+}
+
+/** What all savings goals together ask for each month. */
+export function goalsMonthly(goals: GoalDraft[], currentMonth: MonthKey): Cents {
+  return goals.reduce((sum, goal) => sum + goalMonthly(goal, currentMonth), 0);
 }
 
 export interface DebtFreeEstimate {
@@ -85,7 +93,7 @@ export function monthPlan(draft: OnboardingDraft, currentMonth: MonthKey): Month
   const incomeCents = expectedMonthlyIncome(draft.incomes);
   const spendingCents = plannedSpending(draft.categories);
   const debtCents = monthlyDebtPayments(draft.debts);
-  const goalCents = goalMonthly(draft.goal, currentMonth);
+  const goalCents = goalsMonthly(draft.goals, currentMonth);
   return {
     incomeCents,
     spendingCents,

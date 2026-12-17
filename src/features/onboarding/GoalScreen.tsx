@@ -1,15 +1,19 @@
 import { router } from 'expo-router';
 import {
+  Car,
   ChevronLeft,
   ChevronRight,
+  GraduationCap,
+  House,
   Plane,
-  Plus,
   Shield,
+  Target,
   TrendingUp,
+  X,
   type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
   AppText,
@@ -25,243 +29,339 @@ import {
 import { addMonthsToKey, formatMonth, formatMoney, monthsBetween, toMonthKey } from '@/lib/money';
 import { colors, radius, sizes, space } from '@/theme';
 
-import type { GoalDraft, GoalKind } from './draft';
+import { newKey, type GoalDraft } from './draft';
+import { goalSuggestions, type GoalSuggestion } from './goals';
 import { useOnboarding } from './OnboardingContext';
 import { goalMonthly } from './plan';
 
-const KINDS: { kind: GoalKind; label: string; Icon: LucideIcon; defaultName: string }[] = [
-  { kind: 'emergency', label: 'Emergency fund', Icon: Shield, defaultName: 'Emergency fund' },
-  { kind: 'pay_off', label: 'Pay off a debt', Icon: TrendingUp, defaultName: 'Pay off a debt' },
-  { kind: 'vacation', label: 'Vacation or trip', Icon: Plane, defaultName: 'Vacation' },
-  { kind: 'other', label: 'Something else', Icon: Plus, defaultName: '' },
-];
+const ICONS: Record<string, LucideIcon> = {
+  emergency: Shield,
+  vacation: Plane,
+  home: House,
+  car: Car,
+  education: GraduationCap,
+};
 
-/** Mockup 7: Set your first goal (step 4 of 4). */
+/** The goal being added or changed. `key` is set when changing one already in the list. */
+interface GoalForm {
+  key?: string;
+  kind: GoalDraft['kind'];
+  name: string;
+  targetCents: number | null;
+  targetMonth: string;
+  debtKey?: string;
+  /** Example amount shown in the empty box. */
+  example: string;
+}
+
+const MAX_MONTHS = 120;
+
+/**
+ * Mockup 7: goals (step 4 of 4). Any number of goals: tap a suggestion (or "Add another goal")
+ * to open a small form with an empty amount (only an example shows), then "Add goal".
+ */
 export function GoalScreen() {
   const { draft, update } = useOnboarding();
   const currentMonth = toMonthKey(new Date());
-  const [goal, setGoal] = useState<GoalDraft>(
-    () =>
-      draft.goal ?? {
-        kind: 'emergency',
-        name: 'Emergency fund',
-        targetCents: null,
-        targetMonth: addMonthsToKey(currentMonth, 12),
-      },
-  );
+  const [goals, setGoals] = useState<GoalDraft[]>(draft.goals);
+  const [form, setForm] = useState<GoalForm | null>(null);
+  const [formKey, setFormKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  function choose(kind: GoalKind) {
-    const option = KINDS.find((k) => k.kind === kind);
-    if (kind === 'pay_off') {
-      const debt = draft.debts[0];
-      setGoal({
-        ...goal,
-        kind,
-        debtKey: debt?.key,
-        name: debt ? `Pay off ${debt.name}` : 'Pay off a debt',
-        targetCents: debt?.balanceCents ?? null,
-      });
-    } else {
-      setGoal({ ...goal, kind, debtKey: undefined, name: option?.defaultName ?? '' });
-    }
+  const debtsByKey = Object.fromEntries(draft.debts.map((debt) => [debt.key, debt]));
+  const suggestions = goalSuggestions(draft.debts, goals);
+
+  function open(next: GoalForm) {
+    setError(null);
+    setForm(next);
+    setFormKey((k) => k + 1);
+  }
+
+  function openSuggestion(suggestion: GoalSuggestion) {
+    const debt = suggestion.debtKey ? debtsByKey[suggestion.debtKey] : undefined;
+    open({
+      kind: suggestion.kind,
+      name: suggestion.name,
+      // Pay-off goals aim at the debt's balance; savings goals start empty.
+      targetCents: debt ? debt.balanceCents : null,
+      targetMonth: addMonthsToKey(currentMonth, suggestion.months),
+      debtKey: suggestion.debtKey,
+      example: suggestion.example,
+    });
+  }
+
+  function openNew() {
+    open({
+      kind: 'save',
+      name: '',
+      targetCents: null,
+      targetMonth: addMonthsToKey(currentMonth, 12),
+      example: '$3,000',
+    });
+  }
+
+  function saveForm() {
+    if (!form) return;
+    if (!form.name.trim()) return setError('Give your goal a name.');
+    if (!form.targetCents) return setError('Add how much you want to reach.');
+    const goal: GoalDraft = {
+      key: form.key ?? newKey('goal'),
+      kind: form.kind,
+      name: form.name.trim(),
+      targetCents: form.targetCents,
+      targetMonth: form.targetMonth,
+      ...(form.debtKey ? { debtKey: form.debtKey } : {}),
+    };
+    setGoals((list) =>
+      form.key ? list.map((g) => (g.key === form.key ? goal : g)) : [...list, goal],
+    );
+    setForm(null);
     setError(null);
   }
 
   function next() {
-    if (goal.kind === 'pay_off' && !goal.debtKey)
-      return setError('Add a debt in step 2 first, or pick another goal.');
-    if (!goal.name.trim()) return setError('Give your goal a name.');
-    if (!goal.targetCents) return setError('Add how much you want to reach.');
-    update({ goal });
+    update({ goals });
     router.push('/reminders');
   }
 
-  function skip() {
-    update({ goal: null });
-    router.push('/reminders');
-  }
-
-  const months = monthsBetween(currentMonth, goal.targetMonth);
-  const pace = goalMonthly(goal, currentMonth);
-  const isPayOff = goal.kind === 'pay_off';
+  const months = form ? monthsBetween(currentMonth, form.targetMonth) : 0;
+  const pace = form ? goalMonthly(form, currentMonth) : 0;
 
   return (
     <Screen
       footer={
         <>
-          {/* Shown next to the button, so it's seen even when the screen is scrolled. */}
-          {error ? (
-            <AppText color="amberInk" align="center" accessibilityLiveRegion="polite">
-              {error}
-            </AppText>
+          <Button label="Continue" onPress={next} disabled={form !== null} />
+          {goals.length === 0 && form === null ? (
+            <Button variant="text" label="Skip for now" onPress={next} />
           ) : null}
-          <Button label="Continue" onPress={next} />
-          <Button variant="text" label="Skip for now" onPress={skip} />
         </>
       }
     >
       <StepHeader step={4} onBack={() => router.back()} />
-      <AppText variant="h1" accessibilityRole="header">
-        Set your first goal
-      </AppText>
-
-      <View style={styles.grid} accessibilityRole="radiogroup">
-        {KINDS.map(({ kind, label, Icon }) => (
-          <View key={kind} style={styles.cell}>
-            <Chip
-              shape="tile"
-              label={label}
-              selected={goal.kind === kind}
-              onPress={() => choose(kind)}
-              icon={
-                <Icon
-                  size={sizes.iconSmall}
-                  color={colors.evergreen}
-                  strokeWidth={sizes.iconStroke}
-                />
-              }
-            />
-          </View>
-        ))}
+      <View style={styles.intro}>
+        <AppText variant="h1" accessibilityRole="header">
+          Set your goals
+        </AppText>
+        <AppText color="inkMuted">Add as many as you like. You can change them later.</AppText>
       </View>
 
-      {goal.kind === 'other' ? (
-        <TextField
-          label="What are you saving for?"
-          placeholder="New car, school, a wedding"
-          value={goal.name}
-          maxLength={40}
-          onChangeText={(name) => setGoal({ ...goal, name })}
-        />
-      ) : null}
-
-      {isPayOff ? (
-        draft.debts.length === 0 ? (
-          <Card tone="amber">
-            <AppText variant="caption">Add a debt in step 2 first, or pick another goal.</AppText>
+      {goals.map((goal) => {
+        const monthly = goalMonthly(goal, currentMonth);
+        return (
+          <Card key={goal.key} style={styles.goalRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Change ${goal.name}`}
+              onPress={() => open({ ...goal, example: '$5,000' })}
+              style={styles.flex}
+            >
+              <AppText variant="bodyStrong">{goal.name}</AppText>
+              <AppText variant="caption" color="inkMuted">
+                {formatMoney(goal.targetCents ?? 0, { whole: true })} by{' '}
+                {formatMonth(goal.targetMonth, 'MMM yyyy')}
+                {monthly > 0 ? ` · ${formatMoney(monthly, { whole: true })} a month` : ''}
+              </AppText>
+            </Pressable>
+            <IconButton
+              accessibilityLabel={`Remove ${goal.name}`}
+              onPress={() => {
+                setGoals((list) => list.filter((g) => g.key !== goal.key));
+                if (form?.key === goal.key) setForm(null);
+              }}
+              icon={
+                <X size={sizes.iconSmall} color={colors.inkMuted} strokeWidth={sizes.iconStroke} />
+              }
+            />
           </Card>
-        ) : (
-          <View style={styles.pills} accessibilityRole="radiogroup" accessibilityLabel="Which debt">
-            {draft.debts.map((debt) => (
-              <Chip
-                key={debt.key}
-                label={debt.name}
-                selected={goal.debtKey === debt.key}
-                onPress={() =>
-                  setGoal({
-                    ...goal,
-                    debtKey: debt.key,
-                    name: `Pay off ${debt.name}`,
-                    targetCents: debt.balanceCents,
-                  })
-                }
-              />
-            ))}
-          </View>
-        )
-      ) : null}
+        );
+      })}
 
-      <View style={styles.row}>
-        {isPayOff ? null : (
-          <View style={styles.flex}>
-            <AppText variant="label" color="inkMuted">
-              How much?
+      {form ? (
+        <Card key={formKey} style={styles.form}>
+          {form.kind === 'pay_off' ? (
+            <AppText variant="bodyStrong">{form.name}</AppText>
+          ) : (
+            <TextField
+              label="Goal name"
+              placeholder="e.g. New laptop"
+              value={form.name}
+              maxLength={40}
+              autoCapitalize="sentences"
+              onChangeText={(name) => setForm({ ...form, name })}
+            />
+          )}
+          <View style={styles.fieldRow}>
+            <View style={styles.flex}>
+              <AppText variant="label" color="inkMuted">
+                {form.kind === 'pay_off' ? 'Balance' : 'How much?'}
+              </AppText>
+              {form.kind === 'pay_off' ? (
+                <View style={styles.valueBox}>
+                  <AppText>{formatMoney(form.targetCents ?? 0, { whole: true })}</AppText>
+                </View>
+              ) : (
+                <MoneyInput
+                  size="field"
+                  placeholder={form.example}
+                  cents={form.targetCents}
+                  onChange={(targetCents) => setForm({ ...form, targetCents })}
+                  accessibilityLabel="Goal amount"
+                />
+              )}
+            </View>
+            <View style={styles.flex}>
+              <AppText variant="label" color="inkMuted">
+                By when?
+              </AppText>
+              <View style={styles.monthBox}>
+                <IconButton
+                  accessibilityLabel="One month earlier"
+                  onPress={() =>
+                    months > 1 &&
+                    setForm({ ...form, targetMonth: addMonthsToKey(form.targetMonth, -1) })
+                  }
+                  icon={
+                    <ChevronLeft
+                      size={sizes.iconSmall}
+                      color={colors.ink}
+                      strokeWidth={sizes.iconStroke}
+                    />
+                  }
+                />
+                <AppText style={styles.month} align="center" accessibilityLiveRegion="polite">
+                  {formatMonth(form.targetMonth, 'MMM yyyy')}
+                </AppText>
+                <IconButton
+                  accessibilityLabel="One month later"
+                  onPress={() =>
+                    months < MAX_MONTHS &&
+                    setForm({ ...form, targetMonth: addMonthsToKey(form.targetMonth, 1) })
+                  }
+                  icon={
+                    <ChevronRight
+                      size={sizes.iconSmall}
+                      color={colors.ink}
+                      strokeWidth={sizes.iconStroke}
+                    />
+                  }
+                />
+              </View>
+            </View>
+          </View>
+          {pace > 0 ? (
+            <AppText variant="caption" color="evergreen">
+              That’s {formatMoney(pace, { whole: true })} a month. We’ll add it to your plan.
             </AppText>
-            <MoneyInput
-              key={goal.kind}
-              size="field"
-              placeholder="$5,000"
-              cents={goal.targetCents}
-              onChange={(targetCents) => setGoal({ ...goal, targetCents })}
-              accessibilityLabel="Goal amount"
+          ) : form.kind === 'pay_off' ? (
+            <AppText variant="caption" color="inkMuted">
+              Your monthly payment already goes toward this.
+            </AppText>
+          ) : null}
+          {error ? (
+            <AppText variant="caption" color="amberInk" accessibilityLiveRegion="polite">
+              {error}
+            </AppText>
+          ) : null}
+          <View style={styles.fieldRow}>
+            <Button
+              variant="secondary"
+              label="Cancel"
+              onPress={() => {
+                setForm(null);
+                setError(null);
+              }}
+              style={styles.flex}
+            />
+            <Button
+              label={form.key ? 'Save goal' : 'Add goal'}
+              onPress={saveForm}
+              style={styles.flex}
             />
           </View>
-        )}
-        <View style={styles.flex}>
-          <AppText variant="label" color="inkMuted">
-            By when?
-          </AppText>
-          <View style={styles.monthBox}>
-            <IconButton
-              accessibilityLabel="One month earlier"
-              onPress={() =>
-                months > 1 &&
-                setGoal({ ...goal, targetMonth: addMonthsToKey(goal.targetMonth, -1) })
-              }
-              icon={
-                <ChevronLeft
-                  size={sizes.iconSmall}
-                  color={colors.ink}
-                  strokeWidth={sizes.iconStroke}
-                />
-              }
-            />
-            <AppText style={styles.month} align="center" accessibilityLiveRegion="polite">
-              {formatMonth(goal.targetMonth)}
+        </Card>
+      ) : (
+        <>
+          {suggestions.length > 0 ? (
+            <View style={styles.suggestions}>
+              <AppText variant="caption" color="inkMuted">
+                Ideas. Tap one to add it.
+              </AppText>
+              <View style={styles.grid}>
+                {suggestions.map((suggestion) => {
+                  const Icon =
+                    suggestion.kind === 'pay_off' ? TrendingUp : (ICONS[suggestion.id] ?? Target);
+                  return (
+                    <View key={suggestion.id} style={styles.cell}>
+                      <Chip
+                        shape="tile"
+                        label={suggestion.name}
+                        accessibilityLabel={`Add ${suggestion.name}`}
+                        onPress={() => openSuggestion(suggestion)}
+                        icon={
+                          <Icon
+                            size={sizes.iconSmall}
+                            color={colors.evergreen}
+                            strokeWidth={sizes.iconStroke}
+                          />
+                        }
+                      />
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add another goal"
+            onPress={openNew}
+            style={({ pressed }) => [styles.dashed, pressed && styles.pressed]}
+          >
+            <AppText variant="label" color="evergreen">
+              + Add another goal
             </AppText>
-            <IconButton
-              accessibilityLabel="One month later"
-              onPress={() =>
-                months < 120 &&
-                setGoal({ ...goal, targetMonth: addMonthsToKey(goal.targetMonth, 1) })
-              }
-              icon={
-                <ChevronRight
-                  size={sizes.iconSmall}
-                  color={colors.ink}
-                  strokeWidth={sizes.iconStroke}
-                />
-              }
-            />
-          </View>
-        </View>
-      </View>
-
-      {pace > 0 ? (
-        <Card tone="mint" style={styles.info}>
-          <TrendingUp
-            size={sizes.iconSmall}
-            color={colors.evergreen}
-            strokeWidth={sizes.iconStroke}
-          />
-          <AppText variant="caption" style={styles.flex}>
-            That’s <AppText variant="label">{formatMoney(pace, { whole: true })} a month</AppText>.
-            We’ll add it to your plan.
-          </AppText>
-        </Card>
-      ) : null}
-      {isPayOff && goal.targetCents ? (
-        <Card tone="mint" style={styles.info}>
-          <TrendingUp
-            size={sizes.iconSmall}
-            color={colors.evergreen}
-            strokeWidth={sizes.iconStroke}
-          />
-          <AppText variant="caption" style={styles.flex}>
-            Your monthly payment already goes toward this. We’ll show your progress every month.
-          </AppText>
-        </Card>
-      ) : null}
+          </Pressable>
+        </>
+      )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  intro: { gap: space.sm },
+  flex: { flex: 1, gap: space.xs + 2 },
+  goalRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingRight: space.sm },
+  form: { gap: space.md },
+  fieldRow: { flexDirection: 'row', gap: space.md },
+  suggestions: { gap: space.sm },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   cell: { width: '48%', flexGrow: 1 },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  row: { flexDirection: 'row', gap: space.md },
-  flex: { flex: 1, gap: space.xs + 2 },
+  valueBox: {
+    minHeight: sizes.inputHeight,
+    borderRadius: radius.md,
+    backgroundColor: colors.track,
+    paddingHorizontal: space.lg,
+    justifyContent: 'center',
+  },
   monthBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 52,
+    minHeight: sizes.inputHeight,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.card,
   },
   month: { flex: 1 },
-  info: { flexDirection: 'row', gap: space.sm, alignItems: 'center' },
+  dashed: {
+    minHeight: 48,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.evergreen,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: { backgroundColor: colors.mintWash },
 });

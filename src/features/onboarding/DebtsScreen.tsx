@@ -165,10 +165,11 @@ export function DebtsScreen() {
   const suggestions = SUGGESTIONS.filter((s) => !added.has(s.name.toLowerCase()));
 
   function next() {
-    // Keep the goal from pointing at a debt that was removed.
-    const goal =
-      draft.goal?.debtKey && !debts.some((d) => d.key === draft.goal?.debtKey) ? null : draft.goal;
-    update({ debts, goal });
+    // Drop pay-off goals whose debt was removed here.
+    const goals = draft.goals.filter(
+      (goal) => !goal.debtKey || debts.some((d) => d.key === goal.debtKey),
+    );
+    update({ debts, goals });
     router.push('/budget');
   }
 

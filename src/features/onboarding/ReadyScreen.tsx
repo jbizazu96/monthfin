@@ -9,7 +9,7 @@ import type { Cents } from '@/types';
 
 import { commitOnboarding } from './commit';
 import { useOnboarding } from './OnboardingContext';
-import { debtFreeEstimate, monthPlan } from './plan';
+import { debtFreeEstimate, goalMonthly, monthPlan } from './plan';
 
 function Line({ label, cents }: { label: string; cents: Cents }) {
   return (
@@ -57,15 +57,22 @@ export function ReadyScreen() {
         <Line label="Expected income" cents={plan.incomeCents} />
         <Line label="Planned spending" cents={plan.spendingCents} />
         <Line label="Debt payments" cents={plan.debtCents} />
-        {plan.goalCents > 0 && draft.goal ? (
-          <Line label={`${draft.goal.name} goal`} cents={plan.goalCents} />
-        ) : null}
+        {draft.goals.map((goal) => {
+          const cents = goalMonthly(goal, currentMonth);
+          return cents > 0 ? <Line key={goal.key} label={goal.name} cents={cents} /> : null;
+        })}
         <View style={styles.divider} />
         <View style={styles.line}>
           <AppText variant="bodyStrong" color="onGreenMuted" style={styles.flex}>
             {plan.leftCents >= 0 ? 'Left for everything else' : 'More than you expect to earn'}
           </AppText>
-          <Money cents={Math.abs(plan.leftCents)} whole color="harvest" style={styles.left} />
+          {/* Planning more than the income shows as a negative amount in red, e.g. -$350. */}
+          <Money
+            cents={plan.leftCents}
+            whole
+            color={plan.leftCents >= 0 ? 'harvest' : 'overRed'}
+            style={styles.left}
+          />
         </View>
       </Card>
 

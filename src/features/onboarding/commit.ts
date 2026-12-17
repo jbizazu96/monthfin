@@ -18,7 +18,7 @@ interface CommitInput {
 /**
  * Save everything from onboarding in one batch (all or nothing):
  * categories + this month's budget, paychecks and debt payments as recurring items,
- * debts as accounts, the goal, this person's reminder settings, and "onboarded".
+ * debts as accounts, the goals, this person's reminder settings, and "onboarded".
  *
  * Not awaited: Firestore applies it locally at once (so the app moves to Home right away)
  * and sends it when online. Reminders are scheduled on the phone afterwards.
@@ -121,13 +121,14 @@ export function commitOnboarding({ householdId: hid, uid, draft, today }: Commit
     }
   }
 
-  // The first goal.
-  const goal = draft.goal;
-  if (goal && goal.targetCents) {
+  // Goals (any number). A pay-off goal points at its debt's account.
+  for (const goal of draft.goals) {
+    if (!goal.targetCents) continue;
     const accountId = goal.debtKey ? accountIdByKey[goal.debtKey] : undefined;
+    if (goal.kind === 'pay_off' && !accountId) continue; // its debt was removed
     batch.set(newDoc('goals'), {
       name: goal.name.trim(),
-      type: goal.kind === 'pay_off' ? 'pay_off' : 'save',
+      type: goal.kind,
       targetCents: goal.targetCents,
       targetDate: goal.targetMonth,
       ...(accountId ? { accountId } : {}),
