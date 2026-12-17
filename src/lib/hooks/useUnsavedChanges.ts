@@ -1,5 +1,6 @@
 import { usePreventRemove } from 'expo-router';
-import { Alert } from 'react-native';
+
+import { askYesNo } from '@/lib/dialog';
 
 export interface SavePrompt {
   /** e.g. "Save your changes?" */
@@ -13,20 +14,14 @@ export interface SavePrompt {
  * fix it); NO drops the changes. Either way `then` runs after.
  */
 export function askToSave(save: () => boolean, then: () => void, prompt: SavePrompt = {}): void {
-  Alert.alert(
-    prompt.title ?? 'Save your changes?',
-    prompt.message ?? 'You changed something here. Do you want to save it?',
-    [
-      { text: 'NO', style: 'destructive', onPress: then },
-      {
-        text: 'YES',
-        onPress: () => {
-          if (save()) then();
-        },
-      },
-    ],
-    { cancelable: false },
-  );
+  askYesNo({
+    title: prompt.title ?? 'Save your changes?',
+    message: prompt.message ?? 'You changed something here. Do you want to save it?',
+    onYes: () => {
+      if (save()) then();
+    },
+    onNo: then,
+  });
 }
 
 /**

@@ -2,7 +2,9 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { Stack, router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { act } from 'react';
-import { Alert, Text } from 'react-native';
+import { Text } from 'react-native';
+
+import { pressDialogButton, resetDialogs, shownDialogs } from '@/lib/dialog';
 
 import { saveCheckin } from '@/lib/firebase';
 
@@ -88,6 +90,7 @@ async function openPlan() {
 }
 
 describe('Plan next month', () => {
+  beforeEach(() => resetDialogs());
   beforeEach(() => {
     mockCheckins = [];
     mockCategories = startCategories();
@@ -126,18 +129,11 @@ describe('Plan next month', () => {
   });
 
   it('asks before Back drops changed amounts; YES saves and finishes', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await openPlan();
     await fireEvent.changeText(screen.getByLabelText('Food plan for December'), '600');
     await fireEvent.press(screen.getByText('Back'));
-    expect(alert).toHaveBeenCalledWith(
-      'Save the December plan?',
-      expect.any(String),
-      expect.any(Array),
-      expect.any(Object),
-    );
-    const buttons = alert.mock.calls[0][2] as { text: string; onPress: () => void }[];
-    await act(async () => buttons.find((b) => b.text === 'YES')?.onPress());
+    expect(shownDialogs().at(-1)?.title).toBe('Save the December plan?');
+    await act(async () => pressDialogButton('YES'));
     expect(saveCheckin).toHaveBeenCalledWith(
       'h1',
       expect.objectContaining({ plannedCents: { misc: 80000, food: 60000 } }),
@@ -146,12 +142,10 @@ describe('Plan next month', () => {
   });
 
   it('NO drops the changes and goes back', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await openPlan();
     await fireEvent.changeText(screen.getByLabelText('Food plan for December'), '600');
     await fireEvent.press(screen.getByText('Back'));
-    const buttons = alert.mock.calls[0][2] as { text: string; onPress: () => void }[];
-    await act(async () => buttons.find((b) => b.text === 'NO')?.onPress());
+    await act(async () => pressDialogButton('NO'));
     expect(saveCheckin).not.toHaveBeenCalled();
     expect(screen.getByText('Recap')).toBeTruthy();
   });
@@ -166,10 +160,9 @@ describe('Plan next month', () => {
   });
 
   it('goes back without asking when nothing changed', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await openPlan();
     await fireEvent.press(screen.getByText('Back'));
-    expect(alert).not.toHaveBeenCalled();
+    expect(shownDialogs()).toHaveLength(0);
     expect(screen.getByText('Recap')).toBeTruthy();
   });
 

@@ -18,7 +18,7 @@ export interface ErrorScreenProps {
  */
 export function ErrorScreen({ onRetry }: ErrorScreenProps) {
   return (
-    <Screen scroll={false} contentStyle={styles.center}>
+    <Screen scroll={false} popups={false} contentStyle={styles.center}>
       <View style={styles.icon}>
         <TriangleAlert size={sizes.icon} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
       </View>

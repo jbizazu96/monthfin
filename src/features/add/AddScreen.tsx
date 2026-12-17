@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   AmountPad,
@@ -26,6 +26,7 @@ import {
   useRecurring,
   useReminderSettings,
 } from '@/lib/firebase';
+import { askYesNo } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
 import { amountTextToCents, debtBalance, formatMoney, isDebtAccount } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
@@ -220,29 +221,19 @@ export function AddScreen() {
 
   /** YES / NO before losing a typed amount. `then` runs after saving (YES) or clearing (NO). */
   function askToSave(then: () => void) {
-    Alert.alert(
-      'Save this entry?',
-      `You typed ${formatMoney(amountCents)} for this ${kindLabel}. Do you want to save it?`,
-      [
-        {
-          text: 'NO',
-          style: 'destructive',
-          onPress: () => {
-            clear();
-            then();
-          },
-        },
-        {
-          text: 'YES',
-          onPress: () => {
-            if (!write()) return; // Something is missing: stay so it can be fixed.
-            clear();
-            then();
-          },
-        },
-      ],
-      { cancelable: false },
-    );
+    askYesNo({
+      title: 'Save this entry?',
+      message: `You typed ${formatMoney(amountCents)} for this ${kindLabel}. Do you want to save it?`,
+      onNo: () => {
+        clear();
+        then();
+      },
+      onYes: () => {
+        if (!write()) return; // Something is missing: stay so it can be fixed.
+        clear();
+        then();
+      },
+    });
   }
 
   // Cancel, swipe down, Android back: ask first when an amount is typed.

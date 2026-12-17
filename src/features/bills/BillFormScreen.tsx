@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
   AppText,
@@ -36,6 +36,7 @@ import {
   useRecurring,
   useReminderSettings,
 } from '@/lib/firebase';
+import { confirmDanger } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
 import { askToSave, useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { isDebtAccount, parseDateKey } from '@/lib/money';
@@ -219,22 +220,16 @@ function BillForm({
 
   function confirmDelete() {
     if (!existing) return;
-    Alert.alert(
-      `Stop “${existing.name}”?`,
-      'It won’t show in bills or send reminders anymore. Payments already logged stay.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Stop it',
-          style: 'destructive',
-          onPress: () => {
-            deleteRecurring(hid, existing.id).catch(reportWriteError('deleteRecurring'));
-            allowLeaving();
-            router.back();
-          },
-        },
-      ],
-    );
+    confirmDanger({
+      title: `Stop “${existing.name}”?`,
+      message: 'It won’t show in bills or send reminders anymore. Payments already logged stay.',
+      confirmLabel: 'Stop it',
+      onConfirm: () => {
+        deleteRecurring(hid, existing.id).catch(reportWriteError('deleteRecurring'));
+        allowLeaving();
+        router.back();
+      },
+    });
   }
 
   const remindTitle =

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText, Button, DayPicker, MoneyInput } from '@/components';
+import { AppText, Button, DayPicker, DialogHost, MoneyInput } from '@/components';
 import { recordPayday, reportWriteError, skipPayday, useRecurring } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
 import { askToSave } from '@/lib/hooks/useUnsavedChanges';
@@ -75,6 +75,8 @@ export function PaydayPrompt({ householdId, uid }: Props) {
             }}
           />
         ) : null}
+        {/* "Save this paycheck?" opens over this popup. */}
+        {item ? <DialogHost /> : null}
       </KeyboardAvoidingView>
     </Modal>
   );

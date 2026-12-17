@@ -17,7 +17,7 @@ const open = () =>
   );
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
-jest.mock('expo-router', () => ({ router: { back: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { back: jest.fn() }, useIsFocused: () => true }));
 
 describe('Loan calculator', () => {
   it('works out a car loan and shows the math', async () => {

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 
 import { AppText, Button, LoadingScreen, NavHeader, Screen } from '@/components';
 import {
@@ -13,6 +13,7 @@ import {
   useRecurring,
   useReminderSettings,
 } from '@/lib/firebase';
+import { confirmDanger } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { debtBalance } from '@/lib/money';
@@ -110,23 +111,17 @@ function EditDebtForm({ hid, uid, account, entries, recurring, goals }: FormProp
   }
 
   function confirmDelete() {
-    Alert.alert(
-      `Delete ${account.name}?`,
-      'Its monthly payment and pay-off goal go too. Payments already logged stay in your history.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            deleteDebt(hid, account.id, recurring, goals).catch(reportWriteError('deleteDebt'));
-            allowLeaving();
-            // Back past Debt detail, which no longer has a debt to show.
-            router.dismissAll();
-          },
-        },
-      ],
-    );
+    confirmDanger({
+      title: `Delete “${account.name}”?`,
+      message:
+        'Its monthly payment and pay-off goal go too. Payments already logged stay in your history.',
+      onConfirm: () => {
+        deleteDebt(hid, account.id, recurring, goals).catch(reportWriteError('deleteDebt'));
+        allowLeaving();
+        // Back past Debt detail, which no longer has a debt to show.
+        router.dismissAll();
+      },
+    });
   }
 
   return (

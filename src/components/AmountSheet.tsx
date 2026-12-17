@@ -9,6 +9,7 @@ import type { Cents } from '@/types';
 
 import { AmountPad } from './AmountPad';
 import { AppText } from './AppText';
+import { DialogHost } from './DialogHost';
 import { Button } from './Button';
 
 export interface AmountSheetProps {
@@ -39,7 +40,10 @@ export function AmountSheet({ visible, title = 'Amount', onSave, onCancel }: Amo
     >
       {/* Mounted only while open, so it starts at $0.00 each time. */}
       {visible ? (
-        <Sheet title={title} onSave={onSave} onCancel={onCancel} leaveRef={leaveRef} />
+        <>
+          <Sheet title={title} onSave={onSave} onCancel={onCancel} leaveRef={leaveRef} />
+          <DialogHost />
+        </>
       ) : null}
     </Modal>
   );

@@ -7,6 +7,7 @@ import {
   AppText,
   Button,
   Card,
+  DialogHost,
   IconButton,
   LoadingScreen,
   MoneyInput,
@@ -371,13 +372,17 @@ function RenameSheet({
       onRequestClose={() => leaveRef.current()}
     >
       {row ? (
-        <RenameBody
-          row={row}
-          onCancel={onCancel}
-          onRename={onRename}
-          onArchive={onArchive}
-          leaveRef={leaveRef}
-        />
+        <>
+          <RenameBody
+            row={row}
+            onCancel={onCancel}
+            onRename={onRename}
+            onArchive={onArchive}
+            leaveRef={leaveRef}
+          />
+          {/* "Keep the new name?" opens over this sheet. */}
+          <DialogHost />
+        </>
       ) : null}
     </Modal>
   );

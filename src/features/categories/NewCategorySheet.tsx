@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText, Button, TextField } from '@/components';
+import { AppText, Button, DialogHost, TextField } from '@/components';
 import { createCategory, reportWriteError, useCategories } from '@/lib/firebase';
 import { askToSave } from '@/lib/hooks/useUnsavedChanges';
 import { useHousehold } from '@/lib/session';
@@ -35,7 +35,11 @@ export function NewCategorySheet({ visible, kind, onDone, onCancel }: Props) {
       onRequestClose={() => leaveRef.current()}
     >
       {visible ? (
-        <Sheet kind={kind} onDone={onDone} onCancel={onCancel} leaveRef={leaveRef} />
+        <>
+          <Sheet kind={kind} onDone={onDone} onCancel={onCancel} leaveRef={leaveRef} />
+          {/* "Save ...?" opens over this sheet. */}
+          <DialogHost />
+        </>
       ) : null}
     </Modal>
   );

@@ -1,7 +1,7 @@
 import { format } from 'date-fns';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
   AmountSheet,
@@ -22,6 +22,8 @@ import {
   useCategories,
   useEntry,
 } from '@/lib/firebase';
+import { askToSave } from '@/lib/hooks/useUnsavedChanges';
+import { confirmDanger } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
 import { formatMoney, formatMonth, isDebtAccount, monthOfDateKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
@@ -134,20 +136,7 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
   }
 
   const allowLeaving = usePreventRemove(changed, ({ repeat }) => {
-    Alert.alert(
-      'Save your changes?',
-      'You changed this entry. Do you want to save it?',
-      [
-        { text: 'NO', style: 'destructive', onPress: repeat },
-        {
-          text: 'YES',
-          onPress: () => {
-            if (write()) repeat();
-          },
-        },
-      ],
-      { cancelable: false },
-    );
+    askToSave(write, repeat, { message: 'You changed this entry. Do you want to save it?' });
   });
 
   function save() {
@@ -161,22 +150,15 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
   }
 
   function confirmDelete() {
-    Alert.alert(
-      'Delete this entry?',
-      `${formatMoney(entry.amountCents)} comes off ${formatMonth(monthOfDateKey(entry.date), 'MMMM')}’s totals. This can’t be undone.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            deleteEntry(hid, entry).catch(reportWriteError('deleteEntry'));
-            allowLeaving();
-            router.back();
-          },
-        },
-      ],
-    );
+    confirmDanger({
+      title: 'Delete this entry?',
+      message: `${formatMoney(entry.amountCents)} comes off ${formatMonth(monthOfDateKey(entry.date), 'MMMM')}’s totals. This can’t be undone.`,
+      onConfirm: () => {
+        deleteEntry(hid, entry).catch(reportWriteError('deleteEntry'));
+        allowLeaving();
+        router.back();
+      },
+    });
   }
 
   const who = members[entry.memberId]?.name ?? 'Someone';

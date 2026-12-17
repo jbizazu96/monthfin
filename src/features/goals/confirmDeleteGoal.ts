@@ -1,5 +1,4 @@
-import { Alert } from 'react-native';
-
+import { confirmDanger } from '@/lib/dialog';
 import { deleteGoal, reportWriteError } from '@/lib/firebase';
 import { formatMoney } from '@/lib/money';
 import type { Account, Entry, Goal, RecurringItem } from '@/types';
@@ -33,15 +32,12 @@ export function confirmDeleteGoal(
       : removal.savedCents > 0
         ? `The goal and its savings (${formatMoney(removal.savedCents)}) go away from Debts and savings. Past months still count those deposits.`
         : 'The goal and its savings account go away.';
-  Alert.alert(`Delete “${goal.name}”?`, message, [
-    { text: 'Cancel', style: 'cancel' },
-    {
-      text: 'Delete',
-      style: 'destructive',
-      onPress: () => {
-        deleteGoal(hid, goal.id, removal).catch(reportWriteError('deleteGoal'));
-        onDeleted?.();
-      },
+  confirmDanger({
+    title: `Delete “${goal.name}”?`,
+    message,
+    onConfirm: () => {
+      deleteGoal(hid, goal.id, removal).catch(reportWriteError('deleteGoal'));
+      onDeleted?.();
     },
-  ]);
+  });
 }

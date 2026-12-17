@@ -2,7 +2,9 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { Stack, router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { act } from 'react';
-import { Alert, Text } from 'react-native';
+import { Text } from 'react-native';
+
+import { pressDialogButton, resetDialogs, shownDialogs } from '@/lib/dialog';
 
 import { createCategory } from '@/lib/firebase';
 
@@ -31,10 +33,10 @@ jest.mock('@/lib/firebase', () => ({
 }));
 
 describe('New recurring item', () => {
+  beforeEach(() => resetDialogs());
   afterEach(() => jest.restoreAllMocks());
 
   it('asks YES / NO before Cancel drops what was typed', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await renderRouter(
       {
         _layout: () => <Stack />,
@@ -46,12 +48,7 @@ describe('New recurring item', () => {
     await act(async () => router.push('/bills/new'));
     await fireEvent.changeText(screen.getByLabelText('Name'), 'Car insurance');
     await fireEvent.press(screen.getByText('Cancel'));
-    expect(alert).toHaveBeenCalledWith(
-      'Save your changes?',
-      expect.any(String),
-      expect.any(Array),
-      expect.any(Object),
-    );
+    expect(shownDialogs().at(-1)?.title).toBe('Save your changes?');
   });
 
   async function openForm(url = '/bills/new') {
@@ -68,33 +65,29 @@ describe('New recurring item', () => {
   }
 
   it('toggles the reminder checkbox, and that counts as a change', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await openForm();
     const box = screen.getByRole('checkbox');
     expect(box.props.accessibilityState.checked).toBe(true);
     await fireEvent.press(box);
     expect(screen.getByRole('checkbox').props.accessibilityState.checked).toBe(false);
     await fireEvent.press(screen.getByText('Cancel'));
-    expect(alert).toHaveBeenCalled();
+    expect(shownDialogs().length).toBeGreaterThan(0);
   });
 
   it('asks for a debt typed under Debt payment, and NO leaves', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await openForm();
     await fireEvent.press(screen.getByText('Debt payment'));
     await fireEvent.changeText(screen.getByLabelText('Name'), 'Car loan');
     await fireEvent.press(screen.getByText('Cancel'));
-    expect(alert).toHaveBeenCalledTimes(1);
-    const buttons = alert.mock.calls[0][2] as { text: string; onPress: () => void }[];
-    await act(async () => buttons.find((b) => b.text === 'NO')?.onPress());
+    expect(shownDialogs()).toHaveLength(1);
+    await act(async () => pressDialogButton('NO'));
     expect(screen.getByText('Bills')).toBeTruthy();
   });
 
   it('does not ask when nothing was changed', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await openForm();
     await fireEvent.press(screen.getByText('Cancel'));
-    expect(alert).not.toHaveBeenCalled();
+    expect(shownDialogs()).toHaveLength(0);
     expect(screen.getByText('Bills')).toBeTruthy();
   });
 
@@ -109,11 +102,9 @@ describe('New recurring item', () => {
   });
 
   it('empties every amount box when switching between all three types', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await openForm();
     const answerNo = async () => {
-      const buttons = alert.mock.calls.at(-1)?.[2] as { text: string; onPress: () => void }[];
-      await act(async () => buttons.find((b) => b.text === 'NO')?.onPress());
+      await act(async () => pressDialogButton('NO'));
     };
     const values = () =>
       screen.queryAllByLabelText(/Amount|Left to pay|Monthly payment/).map((el) => el.props.value);
@@ -140,24 +131,20 @@ describe('New recurring item', () => {
   });
 
   it('starts Income empty, asking first when a bill was typed', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await openForm();
     await fireEvent.changeText(screen.getByLabelText('Name'), 'Car insurance');
     await fireEvent.changeText(screen.getByLabelText('Amount'), '148');
     expect(screen.getByLabelText('Amount').props.value).toBe('$148');
     await fireEvent.press(screen.getByText('Income'));
-    expect(alert).toHaveBeenCalledWith(
-      'Save this first?',
-      'You started a bill. Do you want to save it before switching?',
-      expect.any(Array),
-      expect.any(Object),
-    );
-    const buttons = alert.mock.calls[0][2] as { text: string; onPress: () => void }[];
-    await act(async () => buttons.find((b) => b.text === 'NO')?.onPress());
+    expect(shownDialogs().at(-1)).toMatchObject({
+      title: 'Save this first?',
+      message: 'You started a bill. Do you want to save it before switching?',
+    });
+    await act(async () => pressDialogButton('NO'));
     expect(screen.getByLabelText('Name').props.value).toBe('');
     expect(screen.getByLabelText('Amount').props.value).toBe('');
     // Nothing typed now: switching back doesn't ask.
     await fireEvent.press(screen.getByText('Bill'));
-    expect(alert).toHaveBeenCalledTimes(1);
+    expect(shownDialogs()).toHaveLength(1);
   });
 });

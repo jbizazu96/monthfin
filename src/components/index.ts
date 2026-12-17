@@ -9,6 +9,7 @@ export { CategoryIcon } from './CategoryIcon';
 export { Chip } from './Chip';
 export { DateField } from './DateField';
 export { DayPicker } from './DayPicker';
+export { DialogHost, ScreenDialogHost } from './DialogHost';
 export { EmptyState } from './EmptyState';
 export { ErrorScreen } from './ErrorScreen';
 export { Fab } from './Fab';

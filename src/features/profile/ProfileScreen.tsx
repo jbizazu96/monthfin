@@ -1,7 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, ListRow, Screen } from '@/components';
 import {
@@ -16,6 +16,7 @@ import {
   useRecurring,
   useReminderSettings,
 } from '@/lib/firebase';
+import { confirmDanger, showNotice } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
 import { DEFAULT_REMINDERS } from '@/lib/notifications';
 import { useHousehold } from '@/lib/session';
@@ -71,23 +72,24 @@ export function ProfileScreen() {
         today,
       );
     } catch {
-      Alert.alert('Export didn’t work', 'Please try again in a moment.');
+      showNotice({
+        tone: 'warning',
+        title: 'Export didn’t work',
+        message: 'Please try again in a moment.',
+      });
     } finally {
       setExporting(false);
     }
   }
 
   function confirmDelete() {
-    Alert.alert(
-      'Delete your account?',
-      alone
+    confirmDanger({
+      title: 'Delete your account?',
+      message: alone
         ? 'This deletes your account and everything in this household: entries, budgets, debts, goals and bills. It can’t be undone.'
         : `This deletes your account and removes you from ${household.name}. Your entries stay, so the budget still adds up for the others. It can’t be undone.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => runDelete() },
-      ],
-    );
+      onConfirm: () => void runDelete(),
+    });
   }
 
   async function runDelete() {
@@ -98,10 +100,11 @@ export function ProfileScreen() {
       await signOutUser();
     } catch (e) {
       setDeleting(false);
-      Alert.alert(
-        'Your account wasn’t deleted',
-        e instanceof FunctionError ? e.message : 'Please try again in a moment.',
-      );
+      showNotice({
+        tone: 'warning',
+        title: 'Your account wasn’t deleted',
+        message: e instanceof FunctionError ? e.message : 'Please try again in a moment.',
+      });
     }
   }
 
@@ -238,7 +241,8 @@ export function ProfileScreen() {
         onPress={confirmDelete}
       />
       <AppText variant="caption" color="inkMuted">
-        No bank connection. Your data is only what you type, and it is never sold.
+        No bank connection. Your data is only what you type, and it is never sold. Coach sends your
+        household’s totals and your question to Anthropic only after you agree in Meet Coach.
       </AppText>
     </Screen>
   );

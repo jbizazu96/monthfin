@@ -2,7 +2,9 @@ import { fireEvent, screen } from '@testing-library/react-native';
 import { Stack, router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { act } from 'react';
-import { Alert, Text } from 'react-native';
+import { Text } from 'react-native';
+
+import { pressDialogButton, resetDialogs, shownDialogs } from '@/lib/dialog';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { createCategory, saveCategories } from '@/lib/firebase';
@@ -72,6 +74,7 @@ type Change = { id: string; order: number; quick: boolean; archived: boolean; na
 const savedChanges = () => (saveCategories as jest.Mock).mock.calls[0][1] as Change[];
 
 describe('Categories and budgets', () => {
+  beforeEach(() => resetDialogs());
   beforeEach(() => jest.clearAllMocks());
   afterEach(() => jest.restoreAllMocks());
 
@@ -114,18 +117,11 @@ describe('Categories and budgets', () => {
   });
 
   it('asks before Back drops changes; NO leaves without saving', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await open();
     await fireEvent.press(screen.getByLabelText('Move Fun up'));
     await fireEvent.press(screen.getByText('Profile'));
-    expect(alert).toHaveBeenCalledWith(
-      'Save your categories?',
-      expect.any(String),
-      expect.any(Array),
-      expect.any(Object),
-    );
-    const buttons = alert.mock.calls[0][2] as { text: string; onPress: () => void }[];
-    await act(async () => buttons.find((b) => b.text === 'NO')?.onPress());
+    expect(shownDialogs().at(-1)?.title).toBe('Save your categories?');
+    await act(async () => pressDialogButton('NO'));
     expect(saveCategories).not.toHaveBeenCalled();
     expect(screen.getByText('Profile screen')).toBeTruthy();
   });
@@ -144,10 +140,9 @@ describe('Categories and budgets', () => {
   });
 
   it('leaves without asking when nothing changed', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     await open();
     await fireEvent.press(screen.getByText('Profile'));
-    expect(alert).not.toHaveBeenCalled();
+    expect(shownDialogs()).toHaveLength(0);
     expect(screen.getByText('Profile screen')).toBeTruthy();
   });
 });

@@ -12,6 +12,8 @@ import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { colors, screenPadding, space } from '@/theme';
 
+import { ScreenDialogHost } from './DialogHost';
+
 export interface ScreenProps {
   children: ReactNode;
   /** Pinned to the bottom (e.g. the Continue button). Stays above the keyboard. */
@@ -21,9 +23,14 @@ export interface ScreenProps {
   tone?: 'linen' | 'green';
   edges?: Edge[];
   contentStyle?: StyleProp<ViewStyle>;
+  /**
+   * Show popups (src/lib/dialog) from this screen (default true). Off only for pages shown
+   * outside navigation (the crash page), where the root layout's popup is used.
+   */
+  popups?: boolean;
 }
 
-/** Page wrapper: safe areas, linen background, 20pt side padding, keyboard handling. */
+/** Page wrapper: safe areas, linen background, 20pt side padding, keyboard handling, popups. */
 export function Screen({
   children,
   footer,
@@ -31,6 +38,7 @@ export function Screen({
   tone = 'linen',
   edges = ['top', 'bottom'],
   contentStyle,
+  popups = true,
 }: ScreenProps) {
   const background = tone === 'green' ? colors.evergreen : colors.linen;
   const body = scroll ? (
@@ -48,6 +56,8 @@ export function Screen({
 
   return (
     <SafeAreaView edges={edges} style={[styles.fill, { backgroundColor: background }]}>
+      {/* Popups (src/lib/dialog) open from the screen on top; first, so sheets win over it. */}
+      {popups ? <ScreenDialogHost /> : null}
       <KeyboardAvoidingView
         style={styles.fill}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}

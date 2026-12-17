@@ -13,7 +13,7 @@ import { colors, radius, sizes, space } from '@/theme';
 import { AppText, type TextColor } from './AppText';
 
 export type ButtonVariant =
-  'primary' | 'secondary' | 'celebration' | 'text' | 'textOnGreen' | 'dark';
+  'primary' | 'secondary' | 'celebration' | 'text' | 'textOnGreen' | 'dark' | 'danger';
 
 export interface ButtonProps {
   label: string;
@@ -34,12 +34,14 @@ const textColor: Record<ButtonVariant, TextColor> = {
   text: 'evergreen',
   textOnGreen: 'white',
   dark: 'white',
+  danger: 'white',
 };
 
 /**
  * Primary: evergreen fill, white text, 56 tall, radius 18.
  * Secondary: white with an evergreen border. Celebration: harvest fill, ink text.
  * Text: a plain green link-style button (still 44pt tall for touch). textOnGreen: white, for green screens.
+ * Danger: red fill, white text (the confirm button of delete popups).
  */
 export function Button({
   label,
@@ -96,6 +98,8 @@ const styles = StyleSheet.create({
   secondary: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.evergreen },
   celebration: { backgroundColor: colors.harvest },
   dark: { backgroundColor: colors.ink },
+  // Delete and other things that can't be undone (white on overInk is 6.5:1).
+  danger: { backgroundColor: colors.overInk },
   text: { minHeight: sizes.touchTarget, backgroundColor: 'transparent' },
   textOnGreen: { minHeight: sizes.touchTarget, backgroundColor: 'transparent' },
   pressed: { opacity: 0.85 },

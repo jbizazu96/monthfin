@@ -1,7 +1,8 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, LoadingScreen, Money, NavHeader, Screen } from '@/components';
+import { confirmDanger } from '@/lib/dialog';
 import { deleteDebtPlan, reportWriteError, saveDebtPlan } from '@/lib/firebase';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { formatMoney, formatMonth } from '@/lib/money';
@@ -85,22 +86,16 @@ export function PayoffOrderScreen() {
   }
 
   function confirmDelete() {
-    Alert.alert(
-      'Delete your payoff plan?',
-      'The plan goes away. Your debts and payments stay. You can make a new plan any time.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
-            deleteDebtPlan(hid).catch(reportWriteError('deleteDebtPlan'));
-            showToast('Payoff plan deleted');
-            goBack('/');
-          },
-        },
-      ],
-    );
+    confirmDanger({
+      title: 'Delete your payoff plan?',
+      message:
+        'The plan goes away. Your debts and payments stay. You can make a new plan any time.',
+      onConfirm: () => {
+        deleteDebtPlan(hid).catch(reportWriteError('deleteDebtPlan'));
+        showToast('Payoff plan deleted');
+        goBack('/');
+      },
+    });
   }
 
   if (!result) {
