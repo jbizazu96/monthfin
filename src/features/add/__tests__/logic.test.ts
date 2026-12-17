@@ -1,4 +1,4 @@
-import { chipRows, dateChipLabel, entryTypeFor, visibleChoices, type Choice } from '../logic';
+import { dateChipLabel, entryTypeFor, visibleChoices, type Choice } from '../logic';
 
 const c = (id: string, quick = true): Choice => ({ id, label: id, quick });
 
@@ -36,18 +36,6 @@ describe('visibleChoices', () => {
   });
   it('shows all when asked', () => {
     expect(visibleChoices(list, 'food', true)).toEqual({ shown: list, hasMore: false });
-  });
-});
-
-describe('chipRows', () => {
-  it('fills rows of four with More last', () => {
-    const rows = chipRows([c('a'), c('b'), c('c')], true);
-    expect(rows).toEqual([[c('a'), c('b'), c('c'), 'more']]);
-  });
-  it('pads the last row with empty slots', () => {
-    const rows = chipRows([c('a'), c('b'), c('c'), c('d'), c('e')], true);
-    expect(rows[1]).toEqual([c('e'), 'more', null, null]);
-    expect(chipRows([], false)).toEqual([]);
   });
 });
 

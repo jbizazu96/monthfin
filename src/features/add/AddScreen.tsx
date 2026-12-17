@@ -36,14 +36,7 @@ import { billForPayment } from '@/features/bills/logic';
 import { NewCategorySheet } from '@/features/categories/NewCategorySheet';
 import { paymentCoversBill, repeatFrom, repeatingPayment, shortDate } from '@/features/debts/logic';
 
-import {
-  chipRows,
-  dateChipLabel,
-  entryTypeFor,
-  visibleChoices,
-  type Choice,
-  type Kind,
-} from './logic';
+import { dateChipLabel, entryTypeFor, visibleChoices, type Choice, type Kind } from './logic';
 
 const KINDS: { value: Kind; label: string }[] = [
   { value: 'expense', label: 'Expense' },
@@ -360,49 +353,51 @@ export function AddScreen() {
               {emptyText}
             </AppText>
           ) : kind === 'debt' ? (
-            // Debts get a full row each, with what's left on them (mockup 19).
-            <View style={styles.section} accessibilityRole="radiogroup">
+            // Debts, like categories, get tiles as wide as their name, with what's left on
+            // them underneath. All of them show (no "More").
+            <View style={styles.tiles} accessibilityRole="radiogroup">
               {choices.map((choice) => (
-                <Chip
-                  key={choice.id}
-                  shape="tile"
-                  label={choice.label}
-                  subtitle={choice.subtitle}
-                  selected={choice.id === selectedId}
-                  onPress={() => {
-                    setPicked({ ...picked, debt: choice.id });
-                    setError(null);
-                  }}
-                />
+                <View key={choice.id} style={styles.tile}>
+                  <Chip
+                    shape="tile"
+                    label={choice.label}
+                    subtitle={choice.subtitle}
+                    selected={choice.id === selectedId}
+                    onPress={() => {
+                      setPicked({ ...picked, debt: choice.id });
+                      setError(null);
+                    }}
+                  />
+                </View>
               ))}
             </View>
           ) : (
-            chipRows(shown, hasMore || showAll).map((row, index) => (
-              <View key={index} style={styles.grid} accessibilityRole="radiogroup">
-                {row.map((cell, slot) => (
-                  <View key={slot} style={styles.cell}>
-                    {cell === 'more' ? (
-                      <Chip
-                        shape="tile"
-                        label={showAll ? 'Less' : 'More'}
-                        accessibilityLabel={showAll ? 'Show fewer' : 'Show all'}
-                        onPress={() => setShowAll(!showAll)}
-                      />
-                    ) : cell ? (
-                      <Chip
-                        shape="tile"
-                        label={cell.label}
-                        selected={cell.id === selectedId}
-                        onPress={() => {
-                          setPicked({ ...picked, [kind]: cell.id });
-                          setError(null);
-                        }}
-                      />
-                    ) : null}
-                  </View>
-                ))}
-              </View>
-            ))
+            // Each tile is as wide as its name; they wrap onto more lines as needed.
+            <View style={styles.tiles} accessibilityRole="radiogroup">
+              {shown.map((choice) => (
+                <View key={choice.id} style={styles.tile}>
+                  <Chip
+                    shape="tile"
+                    label={choice.label}
+                    selected={choice.id === selectedId}
+                    onPress={() => {
+                      setPicked({ ...picked, [kind]: choice.id });
+                      setError(null);
+                    }}
+                  />
+                </View>
+              ))}
+              {hasMore || showAll ? (
+                <View style={styles.tile}>
+                  <Chip
+                    shape="tile"
+                    label={showAll ? 'Less' : 'More'}
+                    accessibilityLabel={showAll ? 'Show fewer' : 'Show all'}
+                    onPress={() => setShowAll(!showAll)}
+                  />
+                </View>
+              ) : null}
+            </View>
           )}
           {kind === 'expense' || kind === 'income' ? (
             <View style={styles.row}>
@@ -521,8 +516,9 @@ const styles = StyleSheet.create({
   middle: { flex: 1 },
   middleContent: { gap: space.md, paddingBottom: space.sm },
   section: { gap: space.sm },
-  grid: { flexDirection: 'row', gap: space.sm },
-  cell: { flex: 1 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  // Short names still get a comfortable tile; long ones get as much room as they need.
+  tile: { minWidth: 72, maxWidth: '100%' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   pad: { flexShrink: 0 },
   repeat: {

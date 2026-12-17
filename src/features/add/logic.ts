@@ -15,7 +15,7 @@ export interface Choice {
   subtitle?: string;
 }
 
-/** Tiles per row, the "More" tile included. */
+/** Tiles shown before "More", the "More" tile included. */
 export const PER_ROW = 4;
 
 /** The entry type to save for a tab and, for Debt and Savings, the direction picked. */
@@ -47,16 +47,6 @@ export function visibleChoices(
   const selected = ordered.find((c) => c.id === selectedId);
   if (selected && !first.includes(selected)) first[first.length - 1] = selected;
   return { shown: first, hasMore: true };
-}
-
-/** Lay tiles out in rows of PER_ROW, with the "More" (or "Less") tile last and empty slots null. */
-export function chipRows(shown: Choice[], withMore: boolean): (Choice | 'more' | null)[][] {
-  const cells: (Choice | 'more' | null)[] = [...shown];
-  if (withMore) cells.push('more');
-  while (cells.length % PER_ROW !== 0) cells.push(null);
-  const rows: (Choice | 'more' | null)[][] = [];
-  for (let i = 0; i < cells.length; i += PER_ROW) rows.push(cells.slice(i, i + PER_ROW));
-  return rows;
 }
 
 /** "Today", "Yesterday" or "Mon Dec 14". */
