@@ -17,6 +17,8 @@ import {
   shortMoney,
   suggestions,
   threadSubtitle,
+  chatDaysLeft,
+  deletesIn,
   typedText,
   typingStep,
   TYPE_MAX_MS,
@@ -287,5 +289,20 @@ describe('typing effect', () => {
 
   it('copes with an empty answer', () => {
     expect(typedText('', 0)).toEqual({ shown: '', done: true });
+  });
+});
+
+describe('chats unused for 30 days are deleted', () => {
+  it('counts the days left', () => {
+    expect(chatDaysLeft(new Date(2026, 11, 17, 9), today)).toBe(30);
+    expect(chatDaysLeft(new Date(2026, 11, 1), today)).toBe(14);
+    expect(chatDaysLeft(new Date(2026, 10, 18), today)).toBe(1);
+    expect(chatDaysLeft(new Date(2026, 10, 17), today)).toBe(0);
+    expect(chatDaysLeft(null, today)).toBe(30);
+  });
+
+  it('says when', () => {
+    expect(deletesIn(14)).toBe('Deletes in 14 days');
+    expect(deletesIn(1)).toBe('Deletes tomorrow');
   });
 });

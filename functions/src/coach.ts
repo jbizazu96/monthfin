@@ -21,6 +21,18 @@ export const COACH_SUMMARY_MAX_CHARS = 2000;
 export const COACH_HISTORY_MESSAGES = 6;
 
 export const COACH_MODEL = 'claude-haiku-5-5';
+
+/**
+ * A Coach chat nobody has asked in for this many days is deleted, with all its messages
+ * (Josue's rule): each question starts the count again. Same number in
+ * src/lib/coach/constants.ts, which shows the days left.
+ */
+export const COACH_CHAT_DAYS = 30;
+
+/** Chats last used before this moment are old enough to delete. */
+export function chatCutoffMs(nowMs: number): number {
+  return nowMs - COACH_CHAT_DAYS * 24 * 3600 * 1000;
+}
 /** Room for the answer and a chart, as JSON. */
 export const COACH_MAX_TOKENS = 700;
 /** A chart has at most this many bars (a phone screen's worth). */

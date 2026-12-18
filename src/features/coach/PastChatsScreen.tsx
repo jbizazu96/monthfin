@@ -19,6 +19,7 @@ import {
 } from '@/components';
 import { confirmDanger } from '@/lib/dialog';
 import { deleteCoachThread, setCoachNotes, stopUsingCoach, useCoachThreads } from '@/lib/firebase';
+import { COACH_CHAT_DAYS } from '@/lib/coach';
 import { PAGE_SIZE } from '@/lib/hooks/usePaged';
 import { useToday } from '@/lib/hooks/useToday';
 import { goBack } from '@/lib/navigation';
@@ -26,7 +27,7 @@ import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import type { CoachThread } from '@/types';
 
-import { threadSubtitle } from './logic';
+import { chatDaysLeft, deletesIn, threadSubtitle } from './logic';
 
 /** Open Coach on a chat ('new' starts one). `at` makes each tap a new link. */
 function openChat(thread: string) {
@@ -40,10 +41,13 @@ export function PastChatsScreen() {
   // Newest first, 10 at a time. One more than shown is read, to know if there are older ones.
   const [pages, setPages] = useState(1);
   const shownCount = pages * PAGE_SIZE;
-  const read = useCoachThreads(uid, shownCount + 1);
+  const today = useToday();
+  // A chat unused for 30 days is deleted that night; it's hidden from now.
+  const read = useCoachThreads(uid, shownCount + 1)?.filter(
+    (thread) => chatDaysLeft(thread.updatedAt, today) > 0,
+  );
   const threads = read?.slice(0, shownCount);
   const moreOlder = (read?.length ?? 0) > shownCount;
-  const today = useToday();
   if (!session) return null;
 
   function confirmDelete(thread: CoachThread, close?: () => void) {
@@ -94,7 +98,7 @@ export function PastChatsScreen() {
             <ChatRow
               key={thread.id}
               thread={thread}
-              subtitle={threadSubtitle(thread.updatedAt, thread.messageCount, today)}
+              subtitle={`${threadSubtitle(thread.updatedAt, thread.messageCount, today)} · ${deletesIn(chatDaysLeft(thread.updatedAt, today))}`}
               onDelete={(close) => confirmDelete(thread, close)}
             />
           ))}
@@ -120,8 +124,8 @@ export function PastChatsScreen() {
         </Card>
       </View>
       <AppText variant="caption" color="inkMuted">
-        Chats are saved to your account only. Your partner can’t see them. Delete a chat by swiping
-        left.
+        Chats are saved to your account only. Your partner can’t see them. A chat you don’t ask in
+        for {COACH_CHAT_DAYS} days is deleted, or delete one now by swiping left.
       </AppText>
       <Button variant="text" label="Stop using Coach" onPress={confirmStop} />
     </Screen>

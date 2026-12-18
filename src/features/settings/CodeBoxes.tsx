@@ -24,10 +24,13 @@ export function CodeBoxes({
   value,
   onChange,
   error,
+  autoFocus,
 }: {
   value: string;
   onChange: (code: string) => void;
   error?: boolean;
+  /** Open with the cursor in the first box and the keyboard up. */
+  autoFocus?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
   // The box the next character goes in (the last box once all 6 are typed).
@@ -65,6 +68,7 @@ export function CodeBoxes({
         autoComplete="off"
         spellCheck={false}
         caretHidden
+        autoFocus={autoFocus}
         // Long enough to paste a code with spaces or dashes in it; cleaned to 6 right away.
         maxLength={12}
         style={styles.input}

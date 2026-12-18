@@ -1,8 +1,9 @@
 // Coach screens: pure rules (no React, no Firebase), tested in __tests__/logic.test.ts.
 
-import { format } from 'date-fns';
+import { differenceInCalendarDays, format, parseISO } from 'date-fns';
 
 import {
+  COACH_CHAT_DAYS,
   COACH_DAILY_LIMIT,
   COACH_FEW_LEFT,
   COACH_FREE_QUESTIONS,
@@ -113,6 +114,21 @@ export function threadSubtitle(
   else if (day.slice(0, 4) === today.slice(0, 4)) when = format(updatedAt, 'MMM d');
   else when = format(updatedAt, 'MMM d, yyyy');
   return `${when} · ${count}`;
+}
+
+/**
+ * Days until an unused chat is deleted (COACH_CHAT_DAYS after its last question): 30 on the day
+ * of a question, 1 on its last day; 0 or less once it's due (it goes that night, so Past chats
+ * hides it). Asking in the chat starts the count again.
+ */
+export function chatDaysLeft(lastUsed: Date | null, today: DateKey): number {
+  if (!lastUsed) return COACH_CHAT_DAYS;
+  return COACH_CHAT_DAYS - differenceInCalendarDays(parseISO(today), lastUsed);
+}
+
+/** "Deletes in 12 days", or "Deletes tomorrow" on its last day, for a Past chats row. */
+export function deletesIn(daysLeft: number): string {
+  return daysLeft <= 1 ? 'Deletes tomorrow' : `Deletes in ${daysLeft} days`;
 }
 
 /** The spending category furthest over its plan this month; null when none is over. */

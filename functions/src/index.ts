@@ -13,6 +13,7 @@ import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { logger } from 'firebase-functions';
 import { defineSecret } from 'firebase-functions/params';
@@ -20,6 +21,7 @@ import { defineSecret } from 'firebase-functions/params';
 import {
   asCoachState,
   askCoachInput,
+  chatCutoffMs,
   checkChart,
   claudeMessages,
   coachReply,
@@ -556,5 +558,38 @@ export const askCoach = onCall(
       chart,
       left: questionsLeft(reserved.state, dayKey),
     };
+  },
+);
+
+/**
+ * Every night, delete Coach chats nobody has asked in for COACH_CHAT_DAYS (30) days (updatedAt,
+ * which every question moves), with their messages, for everyone. Logs only how many, never
+ * what was in them.
+ */
+export const cleanCoachChats = onSchedule(
+  { schedule: 'every day 03:00', timeZone: 'America/New_York' },
+  async () => {
+    const cutoff = Timestamp.fromMillis(chatCutoffMs(Date.now()));
+    let deleted = 0;
+    // In pages, so a big night never loads everything at once.
+    for (;;) {
+      const old = await db
+        .collectionGroup('threads')
+        .where('updatedAt', '<', cutoff)
+        .limit(200)
+        .get();
+      if (old.empty) break;
+      let page = 0;
+      for (const thread of old.docs) {
+        // Only Coach chats live in a "threads" collection (coach/{uid}/threads).
+        if (thread.ref.parent.parent?.parent.id !== 'coach') continue;
+        await db.recursiveDelete(thread.ref);
+        page += 1;
+      }
+      deleted += page;
+      // A short page is the last one; a page with nothing to delete would only repeat.
+      if (old.size < 200 || page === 0) break;
+    }
+    logger.info('cleanCoachChats', { deleted });
   },
 );

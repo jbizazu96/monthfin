@@ -78,6 +78,7 @@ export function JoinHouseholdScreen() {
           Invite code
         </AppText>
         <CodeBoxes
+          autoFocus
           value={code}
           onChange={(typed) => {
             setCode(typed);

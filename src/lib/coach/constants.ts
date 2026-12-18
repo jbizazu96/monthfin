@@ -25,6 +25,13 @@ export const COACH_SUMMARY_MAX_CHARS = 2000;
 /** Earlier messages of the chat sent with a question. */
 export const COACH_HISTORY_MESSAGES = 6;
 
+/**
+ * A chat nobody has asked in for this many days is deleted, with its messages (Josue's rule);
+ * each question starts the count again. The cleanCoachChats function does it every night;
+ * same number in functions/src/coach.ts.
+ */
+export const COACH_CHAT_DAYS = 30;
+
 /** Coach Pro plans. Couple and family prices are not decided yet. */
 export const COACH_PLANS = [
   { id: 'single', name: 'Single', people: 1, monthlyCents: 699, yearlyCents: 4999 },

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  chatCutoffMs,
+  COACH_CHAT_DAYS,
   asCoachState,
   askCoachInput,
   checkChart,
@@ -280,4 +282,10 @@ test('a pie keeps its slices above zero, without plans, and needs two of them', 
     ),
     null,
   );
+});
+
+test('chats unused for 30 days are deleted', () => {
+  assert.equal(COACH_CHAT_DAYS, 30);
+  const now = Date.UTC(2026, 11, 31);
+  assert.equal(chatCutoffMs(now), Date.UTC(2026, 11, 1));
 });
