@@ -16,7 +16,7 @@ const AUDIENCES: { value: HouseholdAudience; title: string; subtitle: string }[]
   {
     value: 'family',
     title: 'My family',
-    subtitle: 'Partner, kids or relatives who share expenses',
+    subtitle: 'Up to 5 people: partner, kids or relatives who share expenses',
   },
 ];
 

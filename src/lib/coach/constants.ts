@@ -29,5 +29,5 @@ export const COACH_HISTORY_MESSAGES = 6;
 export const COACH_PLANS = [
   { id: 'single', name: 'Single', people: 1, monthlyCents: 699, yearlyCents: 4999 },
   { id: 'couple', name: 'Couple', people: 2, monthlyCents: null, yearlyCents: null },
-  { id: 'family', name: 'Family', people: 8, monthlyCents: null, yearlyCents: null },
+  { id: 'family', name: 'Family', people: 5, monthlyCents: null, yearlyCents: null },
 ] as const;

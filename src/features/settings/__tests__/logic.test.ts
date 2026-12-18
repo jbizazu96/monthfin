@@ -1,6 +1,9 @@
 import type { Entry } from '@/types';
 
 import {
+  fullMessage,
+  fullTitle,
+  planLine,
   inviteState,
   memberLimit,
   cleanTypedCode,
@@ -89,7 +92,21 @@ describe('invites', () => {
     const family = { ownerId: 'j', memberIds: ['j', 'k', 'a'], audience: 'family' };
     expect(inviteState(family, 'j')).toBe('code');
     expect(inviteState(family, 'a')).toBe('not-owner');
-    expect(memberLimit('family')).toBe(8);
+    expect(memberLimit('family')).toBe(5);
+    expect(inviteState({ ownerId: 'j', memberIds: ['j'], audience: 'solo' }, 'j')).toBe('full');
+    expect(planLine('couple', 2)).toBe('Couple · 2 of 2 people');
+    expect(planLine('solo', 1)).toBe('Just me · 1 of 1 person');
+    expect(planLine('family', 3)).toBe('Family · 3 of 5 people');
+    expect(fullMessage('solo', 1)).toContain('just you');
+    expect(fullMessage('family', 5)).toContain('up to 5 people');
+    expect(fullMessage('couple', 2)).toContain('you’re both in');
+    // Set up before the limits: more people than the type holds.
+    expect(planLine('solo', 2)).toBe('Just me · 2 people (holds 1)');
+    expect(fullMessage('solo', 2)).toBe(
+      'A “Just me” budget holds 1 person, and yours already has 2, so there’s no code to share.',
+    );
+    expect(fullTitle('solo', 1)).toBe('This budget is just for you');
+    expect(fullTitle('solo', 2)).toBe('Your household is full');
   });
 
   it('cleans up a typed code', () => {

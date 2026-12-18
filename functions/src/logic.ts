@@ -5,14 +5,18 @@ export const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 export const CODE_LENGTH = 6;
 /** How long an invite code works. */
 export const INVITE_HOURS = 48;
-/** A family household: plenty, and a cap stops a leaked code from filling a household. */
-export const MAX_MEMBERS = 8;
-/** A couple is two people (Josue's rule): once both are in, no more codes. */
-export const COUPLE_MEMBERS = 2;
+/**
+ * How many people each household type holds (Josue's rule): "Just me" 1, a couple 2, a family
+ * 5. Once it's full there are no more codes. Same numbers in src/features/settings/logic.ts.
+ */
+export const MEMBER_LIMITS = { solo: 1, couple: 2, family: 5 } as const;
+/** The most any household can hold (a family). */
+export const MAX_MEMBERS = MEMBER_LIMITS.family;
 
-/** How many people a household can have: 2 for a couple, else MAX_MEMBERS. */
+/** How many people a household can have. A household without a type counts as a couple. */
 export function memberLimit(audience: string | undefined): number {
-  return audience === 'couple' ? COUPLE_MEMBERS : MAX_MEMBERS;
+  if (audience === 'solo' || audience === 'family') return MEMBER_LIMITS[audience];
+  return MEMBER_LIMITS.couple;
 }
 
 /** Whether the household has room for one more person. */

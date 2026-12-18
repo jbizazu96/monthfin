@@ -10,7 +10,14 @@ import { useHousehold } from '@/lib/session';
 import { colors, fonts, radius, sizes, space } from '@/theme';
 
 import { BlurredCode } from './BlurredCode';
-import { inviteMessage, inviteState, inviteTimeLeft } from './logic';
+import {
+  fullMessage,
+  fullTitle,
+  inviteMessage,
+  inviteState,
+  inviteTimeLeft,
+  planLine,
+} from './logic';
 
 /**
  * Mockup 28: Invite partner. Only the owner (who set up the household) gets a code, and only
@@ -111,6 +118,13 @@ export function InviteScreen() {
         </AppText>
       </View>
 
+      <Card flush>
+        <ListRow
+          title="Household type"
+          value={planLine(household.audience, household.memberIds.length)}
+        />
+      </Card>
+
       {state === 'not-owner' ? (
         <Card tone="mint" style={styles.codeCard}>
           <AppText variant="bodyStrong" align="center">
@@ -130,10 +144,10 @@ export function InviteScreen() {
             <>
               <BlurredCode />
               <AppText variant="bodyStrong" align="center">
-                Your household is complete
+                {fullTitle(household.audience, household.memberIds.length)}
               </AppText>
               <AppText color="inkMuted" align="center">
-                A couple’s budget is for 2 people, and you’re both in, so there’s no code to share.
+                {fullMessage(household.audience, household.memberIds.length)}
               </AppText>
             </>
           ) : shownCode ? (

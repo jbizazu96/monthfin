@@ -51,12 +51,50 @@ export function inviteTimeLeft(expiresAtMs: number, nowMs: number): string {
 
 export const CODE_LENGTH = 6;
 
-/** Same limits as the functions (functions/src/logic.ts): a couple is 2 people, else 8. */
-export const COUPLE_MEMBERS = 2;
-export const MAX_MEMBERS = 8;
+/**
+ * How many people each household type holds (Josue's rule): "Just me" 1, a couple 2, a family
+ * 5. The same numbers as the functions (functions/src/logic.ts), which enforce them.
+ */
+export const MEMBER_LIMITS = { solo: 1, couple: 2, family: 5 } as const;
 
 export function memberLimit(audience: string | undefined): number {
-  return audience === 'couple' ? COUPLE_MEMBERS : MAX_MEMBERS;
+  if (audience === 'solo' || audience === 'family') return MEMBER_LIMITS[audience];
+  return MEMBER_LIMITS.couple;
+}
+
+const PLAN_NAMES: Record<string, string> = { solo: 'Just me', couple: 'Couple', family: 'Family' };
+
+const planName = (audience: string | undefined) =>
+  PLAN_NAMES[audience ?? 'couple'] ?? PLAN_NAMES.couple;
+const peopleWord = (n: number) => (n === 1 ? '1 person' : `${n} people`);
+
+/**
+ * "Couple · 2 of 2 people", for the Invite page. A household set up before the limits can
+ * have more people than its type holds: "Just me · 2 people (holds 1)".
+ */
+export function planLine(audience: string | undefined, people: number): string {
+  const limit = memberLimit(audience);
+  if (people > limit) return `${planName(audience)} · ${peopleWord(people)} (holds ${limit})`;
+  return `${planName(audience)} · ${people} of ${peopleWord(limit)}`;
+}
+
+/** The title over a full household's blurred code. */
+export function fullTitle(audience: string | undefined, people: number): string {
+  return audience === 'solo' && people <= 1
+    ? 'This budget is just for you'
+    : 'Your household is full';
+}
+
+/** Why a full household has no code, by type. */
+export function fullMessage(audience: string | undefined, people: number): string {
+  const limit = memberLimit(audience);
+  if (people > limit)
+    return `A “${planName(audience)}” budget holds ${peopleWord(limit)}, and yours already has ${people}, so there’s no code to share.`;
+  if (audience === 'solo')
+    return 'This budget is set up for just you, so there’s no code to share.';
+  if (audience === 'family')
+    return `A family budget holds up to ${MEMBER_LIMITS.family} people, and yours is full, so there’s no code to share.`;
+  return 'A couple’s budget is for 2 people, and you’re both in, so there’s no code to share.';
 }
 
 /** What the Invite page shows: the code (owner, with room), or why there's none. */

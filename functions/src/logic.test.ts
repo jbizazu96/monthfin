@@ -86,14 +86,21 @@ test('who can join', () => {
     joinProblem({ ...base, currentHouseholdId: 'h2', currentHouseholdActive: false }),
     null,
   );
-  const full = household(Array.from({ length: MAX_MEMBERS }, (_, i) => `m${i}`));
+  const full = {
+    ...household(Array.from({ length: MAX_MEMBERS }, (_, i) => `m${i}`)),
+    audience: 'family',
+  };
   assert.equal(joinProblem({ ...base, household: full }), 'household-full');
 });
 
-test('a couple holds 2 people', () => {
+test('just me holds 1, a couple 2, a family 5', () => {
+  assert.equal(memberLimit('solo'), 1);
   assert.equal(memberLimit('couple'), 2);
-  assert.equal(memberLimit('family'), MAX_MEMBERS);
-  assert.equal(memberLimit(undefined), MAX_MEMBERS);
+  assert.equal(memberLimit('family'), 5);
+  assert.equal(memberLimit(undefined), 2);
+  const solo = { ...household(['josue']), audience: 'solo' };
+  assert.equal(joinProblem({ ...base, household: solo }), 'household-full');
+  assert.equal(inviteProblem(solo, 'josue'), 'full');
   const couple = { ...household(['josue', 'kerene']), audience: 'couple' };
   assert.equal(joinProblem({ ...base, household: couple }), 'household-full');
   const half = { ...household(['josue']), audience: 'couple' };
