@@ -1,8 +1,9 @@
 import type { Entry } from '@/types';
 
 import {
+  inviteState,
+  memberLimit,
   cleanTypedCode,
-  codeLabel,
   csvAmount,
   csvCell,
   csvFileName,
@@ -77,14 +78,27 @@ describe('invites', () => {
   });
 
   it('shows and shares the code', () => {
-    expect(codeLabel('7KQ2PX')).toBe('MF-7KQ2PX');
-    expect(inviteMessage('Josue', '7KQ2PX')).toContain('enter MF-7KQ2PX');
+    expect(inviteMessage('Josue', '7KQ2PX')).toContain('enter 7KQ2PX.');
+  });
+
+  it('shows the code only to the owner, while there is room', () => {
+    const couple = { ownerId: 'j', memberIds: ['j'], audience: 'couple' };
+    expect(inviteState(couple, 'j')).toBe('code');
+    expect(inviteState({ ...couple, memberIds: ['j', 'k'] }, 'j')).toBe('full');
+    expect(inviteState({ ...couple, memberIds: ['j', 'k'] }, 'k')).toBe('not-owner');
+    const family = { ownerId: 'j', memberIds: ['j', 'k', 'a'], audience: 'family' };
+    expect(inviteState(family, 'j')).toBe('code');
+    expect(inviteState(family, 'a')).toBe('not-owner');
+    expect(memberLimit('family')).toBe(8);
   });
 
   it('cleans up a typed code', () => {
     expect(cleanTypedCode('mf-7kq2px')).toBe('7KQ2PX');
     expect(cleanTypedCode('7kq 2px9')).toBe('7KQ2PX');
-    expect(cleanTypedCode('MF7KQ')).toBe('7KQ');
+    expect(cleanTypedCode('MF-7KQ2PX')).toBe('7KQ2PX');
+    // A real code can start with MF: typed on its own, it stays.
+    expect(cleanTypedCode('MF7KQ2')).toBe('MF7KQ2');
+    expect(cleanTypedCode('mf7kq')).toBe('MF7KQ');
     expect(cleanTypedCode('0O1I')).toBe('');
   });
 });

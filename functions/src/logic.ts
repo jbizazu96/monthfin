@@ -7,6 +7,52 @@ export const CODE_LENGTH = 6;
 export const INVITE_HOURS = 48;
 /** A family household: plenty, and a cap stops a leaked code from filling a household. */
 export const MAX_MEMBERS = 8;
+/** A couple is two people (Josue's rule): once both are in, no more codes. */
+export const COUPLE_MEMBERS = 2;
+
+/** How many people a household can have: 2 for a couple, else MAX_MEMBERS. */
+export function memberLimit(audience: string | undefined): number {
+  return audience === 'couple' ? COUPLE_MEMBERS : MAX_MEMBERS;
+}
+
+/** Whether the household has room for one more person. */
+export function hasRoom(household: Pick<HouseholdDoc, 'memberIds' | 'audience'>): boolean {
+  return household.memberIds.length < memberLimit(household.audience);
+}
+
+export type InviteProblem = 'not-owner' | 'full';
+
+/** Why this person can't get an invite code, or null. Only the owner invites (Josue's rule). */
+export function inviteProblem(household: HouseholdDoc, uid: string): InviteProblem | null {
+  if (household.ownerId !== uid) return 'not-owner';
+  if (!hasRoom(household)) return 'full';
+  return null;
+}
+
+export const INVITE_MESSAGES: Record<InviteProblem, string> = {
+  'not-owner': 'Only the person who set up the household can invite people.',
+  full: 'Your household is full, so there’s no code to share.',
+};
+
+export type RemoveProblem = 'not-owner' | 'is-owner' | 'not-member';
+
+/** Why `uid` can't remove `memberId`: only the owner removes, and never themselves. */
+export function removeProblem(
+  household: HouseholdDoc,
+  uid: string,
+  memberId: string,
+): RemoveProblem | null {
+  if (household.ownerId !== uid) return 'not-owner';
+  if (memberId === household.ownerId) return 'is-owner';
+  if (!household.memberIds.includes(memberId)) return 'not-member';
+  return null;
+}
+
+export const REMOVE_MESSAGES: Record<RemoveProblem, string> = {
+  'not-owner': 'Only the person who set up the household can remove people.',
+  'is-owner': 'The person who set up the household can’t be removed.',
+  'not-member': 'That person isn’t in this household anymore.',
+};
 
 /**
  * A new invite code like "7KQ2PX". 6 characters from 31 gives about 887 million codes, so
@@ -18,10 +64,15 @@ export function makeCode(random: (max: number) => number): string {
   return code;
 }
 
-/** What someone typed, as a code: capitals, no spaces, dashes or "MF-" in front. */
+/**
+ * What someone typed, as a code: capitals, no spaces or dashes. Older invites showed
+ * "MF-7KQ2PX", so "MF" in front of 6 more characters is dropped; a 6-character code that
+ * itself starts with "MF" stays as it is.
+ */
 export function normalizeCode(typed: unknown): string | null {
   if (typeof typed !== 'string') return null;
-  const code = typed.toUpperCase().replace(/^MF-?/, '').replace(/[\s-]/g, '');
+  let code = typed.toUpperCase().replace(/[\s-]/g, '');
+  if (code.length === CODE_LENGTH + 2 && code.startsWith('MF')) code = code.slice(2);
   if (code.length !== CODE_LENGTH) return null;
   for (const char of code) if (!CODE_ALPHABET.includes(char)) return null;
   return code;
@@ -44,6 +95,8 @@ export interface HouseholdDoc {
   ownerId: string;
   memberIds: string[];
   members: Record<string, { name: string; role: string }>;
+  /** 'solo' | 'couple' | 'family' (a couple holds 2 people). */
+  audience?: string;
 }
 
 export type JoinProblem =
@@ -70,7 +123,7 @@ export function joinProblem(input: {
   if (invite.expiresAtMs <= nowMs) return 'expired';
   if (household.memberIds.includes(uid)) return 'already-member';
   if (currentHouseholdId && currentHouseholdActive) return 'has-household';
-  if (household.memberIds.length >= MAX_MEMBERS) return 'household-full';
+  if (!hasRoom(household)) return 'household-full';
   return null;
 }
 

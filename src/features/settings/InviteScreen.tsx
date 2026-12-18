@@ -1,27 +1,30 @@
 import { Send } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { Share, StyleSheet, View } from 'react-native';
+import { Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, ListRow, NavHeader, Screen } from '@/components';
-import { createInvite, FunctionError, type Invite } from '@/lib/firebase';
+import { createInvite, FunctionError, removeMember, type Invite } from '@/lib/firebase';
+import { confirmDanger, showNotice } from '@/lib/dialog';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
 import { colors, fonts, radius, sizes, space } from '@/theme';
 
-import { codeLabel, inviteMessage, inviteTimeLeft } from './logic';
+import { BlurredCode } from './BlurredCode';
+import { inviteMessage, inviteState, inviteTimeLeft } from './logic';
 
 /**
- * Mockup 28: Invite partner. Opening the page asks the server for a code (an existing
- * one is reused while it has more than a day left). The partner types it on their phone
- * under "I have an invite code".
+ * Mockup 28: Invite partner. Only the owner (who set up the household) gets a code, and only
+ * while there's room: a couple is 2 people, so once both are in the code is blurred with a
+ * note. Opening the page asks the server for a code (an existing one is reused while it has
+ * more than a day left). The owner can remove members here; nobody can remove the owner.
  */
 export function InviteScreen() {
   const session = useHousehold();
+  const state = session ? inviteState(session.household, session.user.uid) : 'not-owner';
   const [invite, setInvite] = useState<Invite | null>(null);
   // When the code arrived, for "Works for N more hours" (render must not read the clock).
   const [receivedAt, setReceivedAt] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
 
   // Only the answer sets state (not the start), so this can run from the effect below.
   const request = useCallback(() => {
@@ -34,82 +37,139 @@ export function InviteScreen() {
         setError(
           e instanceof FunctionError ? e.message : 'We couldn’t make a code. Please try again.',
         ),
-      )
-      .finally(() => setLoading(false));
+      );
   }, []);
 
-  useEffect(request, [request]);
+  // Ask for a code when there's room (also after removing someone frees a place).
+  useEffect(() => {
+    if (state === 'code') request();
+  }, [state, request]);
 
   function retry() {
-    setLoading(true);
     setError(null);
     request();
   }
 
   if (!session) return null;
-  const { profile, household } = session;
+  const { user, profile, household } = session;
+  const isOwner = household.ownerId === user.uid;
+  const ownerName = household.members[household.ownerId]?.name ?? 'The owner';
   const members = household.memberIds.map((uid) => ({
     uid,
     name: household.members[uid]?.name ?? 'Member',
     owner: uid === household.ownerId,
   }));
+  const shownCode = state === 'code' ? invite : null;
 
   function send() {
-    if (!invite) return;
-    Share.share({ message: inviteMessage(profile.name, invite.code) }).catch(() => undefined);
+    if (!shownCode) return;
+    Share.share({ message: inviteMessage(profile.name, shownCode.code) }).catch(() => undefined);
+  }
+
+  function askToRemove(member: { uid: string; name: string }) {
+    confirmDanger({
+      title: `Remove ${member.name}?`,
+      message: `${member.name} won’t see this budget anymore. Entries they logged stay here.`,
+      confirmLabel: 'Remove',
+      onConfirm: () => {
+        removeMember(member.uid).catch((e: unknown) =>
+          showNotice({
+            tone: 'warning',
+            title: 'Couldn’t remove them',
+            message:
+              e instanceof FunctionError ? e.message : 'Something went wrong. Please try again.',
+          }),
+        );
+      },
+    });
   }
 
   return (
     <Screen
       footer={
-        <Button
-          label="Send invite"
-          icon={<Send size={sizes.iconSmall} color={colors.white} strokeWidth={sizes.iconStroke} />}
-          onPress={send}
-          disabled={!invite}
-          accessibilityHint="Opens the share sheet to send the code by text, email or another app"
-        />
+        state === 'code' ? (
+          <Button
+            label="Send invite"
+            icon={
+              <Send size={sizes.iconSmall} color={colors.white} strokeWidth={sizes.iconStroke} />
+            }
+            onPress={send}
+            disabled={!shownCode}
+            accessibilityHint="Opens the share sheet to send the code by text, email or another app"
+          />
+        ) : undefined
       }
     >
       <NavHeader left={{ label: 'Profile', onPress: () => goBack() }} />
       <View style={styles.intro}>
         <AppText variant="h1" accessibilityRole="header">
-          Add your partner to the household
+          {state === 'code' ? 'Add your partner to the household' : 'Your household'}
         </AppText>
         <AppText color="inkMuted">
-          You’ll share one budget, and each of you logs from your own phone. Every entry shows who
+          You share one budget, and each of you logs from your own phone. Every entry shows who
           added it.
         </AppText>
       </View>
 
-      <Card tone="mint" style={styles.codeCard}>
-        <AppText variant="label" color="inkMuted">
-          Invite code
-        </AppText>
-        {invite ? (
-          <>
-            <AppText
-              style={styles.code}
-              selectable
-              accessibilityLabel={`Invite code ${codeLabel(invite.code).split('').join(' ')}`}
-            >
-              {codeLabel(invite.code)}
+      {state === 'not-owner' ? (
+        <Card tone="mint" style={styles.codeCard}>
+          <AppText variant="bodyStrong" align="center">
+            Only {ownerName} can invite people
+          </AppText>
+          <AppText color="inkMuted" align="center">
+            {ownerName} set up this household, so the invite code is on their phone. Ask them if
+            you’d like to add someone.
+          </AppText>
+        </Card>
+      ) : (
+        <Card tone="mint" style={styles.codeCard}>
+          <AppText variant="label" color="inkMuted">
+            Invite code
+          </AppText>
+          {state === 'full' ? (
+            <>
+              <BlurredCode />
+              <AppText variant="bodyStrong" align="center">
+                Your household is complete
+              </AppText>
+              <AppText color="inkMuted" align="center">
+                A couple’s budget is for 2 people, and you’re both in, so there’s no code to share.
+              </AppText>
+            </>
+          ) : shownCode ? (
+            <>
+              <AppText
+                style={styles.code}
+                align="center"
+                // Big, but always on one line: it shrinks to fit rather than wrap.
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                maxFontSizeMultiplier={1.3}
+                selectable
+                accessibilityLabel={`Invite code ${shownCode.code.split('').join(' ')}`}
+              >
+                {shownCode.code}
+              </AppText>
+              <AppText variant="caption" color="inkMuted">
+                {inviteTimeLeft(shownCode.expiresAt, receivedAt)}
+              </AppText>
+            </>
+          ) : error ? (
+            <>
+              <AppText color="amberInk" align="center" accessibilityLiveRegion="polite">
+                {error}
+              </AppText>
+              <View style={styles.retry}>
+                <Button variant="secondary" label="Try again" onPress={retry} />
+              </View>
+            </>
+          ) : (
+            <AppText color="inkMuted" align="center">
+              Making a code…
             </AppText>
-            <AppText variant="caption" color="inkMuted">
-              {inviteTimeLeft(invite.expiresAt, receivedAt)}
-            </AppText>
-          </>
-        ) : loading ? (
-          <AppText color="inkMuted">Making a code…</AppText>
-        ) : (
-          <>
-            <AppText color="amberInk" accessibilityLiveRegion="polite">
-              {error}
-            </AppText>
-            <Button variant="secondary" label="Try again" onPress={retry} />
-          </>
-        )}
-      </Card>
+          )}
+        </Card>
+      )}
 
       <AppText variant="h2" accessibilityRole="header">
         In this household
@@ -119,8 +179,23 @@ export function InviteScreen() {
           <ListRow
             key={member.uid}
             divider={index > 0}
-            title={member.uid === session.user.uid ? `${member.name} (you)` : member.name}
-            value={member.owner ? 'Owner' : 'Member'}
+            title={member.uid === user.uid ? `${member.name} (you)` : member.name}
+            subtitle={member.owner ? 'Owner' : 'Member'}
+            right={
+              isOwner && !member.owner ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${member.name}`}
+                  hitSlop={8}
+                  onPress={() => askToRemove(member)}
+                  style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
+                >
+                  <AppText variant="label" color="overInk">
+                    Remove
+                  </AppText>
+                </Pressable>
+              ) : undefined
+            }
             left={
               <View
                 style={styles.avatar}
@@ -141,8 +216,15 @@ export function InviteScreen() {
 
 const styles = StyleSheet.create({
   intro: { gap: space.sm },
-  codeCard: { gap: space.sm, alignItems: 'flex-start' },
-  code: { fontFamily: fonts.displaySemiBold, fontSize: 34, letterSpacing: 2 },
+  codeCard: { gap: space.sm, alignItems: 'center', paddingVertical: space.xxl },
+  code: { fontFamily: fonts.displaySemiBold, fontSize: 52, letterSpacing: 6 },
+  retry: { alignSelf: 'stretch' },
+  remove: {
+    minHeight: sizes.touchTarget,
+    justifyContent: 'center',
+    paddingHorizontal: space.sm,
+  },
+  pressed: { opacity: 0.6 },
   avatar: {
     width: 36,
     height: 36,

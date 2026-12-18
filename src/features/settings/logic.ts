@@ -49,23 +49,42 @@ export function inviteTimeLeft(expiresAtMs: number, nowMs: number): string {
   return `Works for ${hours} more ${hours === 1 ? 'hour' : 'hours'}`;
 }
 
-/** "7KQ2PX" shown as "MF-7KQ2PX", like the mockup. Typing it with or without "MF-" both work. */
-export function codeLabel(code: string): string {
-  return `MF-${code}`;
+export const CODE_LENGTH = 6;
+
+/** Same limits as the functions (functions/src/logic.ts): a couple is 2 people, else 8. */
+export const COUPLE_MEMBERS = 2;
+export const MAX_MEMBERS = 8;
+
+export function memberLimit(audience: string | undefined): number {
+  return audience === 'couple' ? COUPLE_MEMBERS : MAX_MEMBERS;
+}
+
+/** What the Invite page shows: the code (owner, with room), or why there's none. */
+export type InviteState = 'code' | 'not-owner' | 'full';
+
+export function inviteState(
+  household: { ownerId: string; memberIds: string[]; audience?: string },
+  uid: string,
+): InviteState {
+  if (household.ownerId !== uid) return 'not-owner';
+  if (household.memberIds.length >= memberLimit(household.audience)) return 'full';
+  return 'code';
 }
 
 /** The text sent with "Send invite". */
 export function inviteMessage(fromName: string, code: string): string {
-  return `${fromName} invited you to share a budget on MonthFin. Get the app, create an account, choose "I have an invite code" and enter ${codeLabel(code)}. The code works for 48 hours.`;
+  return `${fromName} invited you to share a budget on MonthFin. Get the app, create an account, choose "I have an invite code" and enter ${code}. The code works for 48 hours.`;
 }
 
-/** Typed code: capitals and the allowed characters only, at most 6 (the "MF-" is optional). */
+/**
+ * Typed or pasted code: capitals and the allowed characters only, at most 6. An older invite
+ * showed the code as "MF-7KQ2PX", so a pasted "MF-" in front is dropped; "MF" alone is kept,
+ * because a real code can start with those letters.
+ */
 export function cleanTypedCode(typed: string): string {
-  return typed
-    .toUpperCase()
-    .replace(/^MF-?/, '')
-    .replace(/[^23456789ABCDEFGHJKMNPQRSTUVWXYZ]/g, '')
-    .slice(0, 6);
+  let code = typed.toUpperCase().replace(/[\s-]/g, '');
+  if (code.length > CODE_LENGTH && code.startsWith('MF')) code = code.slice(2);
+  return code.replace(/[^23456789ABCDEFGHJKMNPQRSTUVWXYZ]/g, '').slice(0, CODE_LENGTH);
 }
 
 const TYPE_LABELS: Record<EntryType, string> = {

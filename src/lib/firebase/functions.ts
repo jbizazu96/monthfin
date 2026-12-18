@@ -88,6 +88,11 @@ export function joinHousehold(code: string, name: string): Promise<{ householdId
   return callFunction('joinHousehold', { code, name });
 }
 
+/** The owner removes someone from the household (their entries stay). */
+export function removeMember(memberId: string): Promise<{ removed: boolean }> {
+  return callFunction('removeMember', { memberId });
+}
+
 /**
  * Delete the signed-in account (and the household's data if they are its only member).
  * Sign out after it succeeds.

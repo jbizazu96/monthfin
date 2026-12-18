@@ -49,7 +49,7 @@ describe('Join a household', () => {
     await fireEvent.changeText(screen.getByLabelText('Invite code'), '7KQ');
     await fireEvent.press(screen.getByText('Join household'));
     expect(join).not.toHaveBeenCalled();
-    expect(screen.getByText(/Enter the 6-character code/)).toBeTruthy();
+    expect(screen.getByText(/Enter all 6 letters and numbers/)).toBeTruthy();
   });
 
   it('shows the server’s friendly message when the code is wrong', async () => {

@@ -24,6 +24,8 @@ import {
   TextField,
 } from '@/components';
 import { CoachProSheet } from '@/features/coach/CoachProSheet';
+import { BlurredCode } from '@/features/settings/BlurredCode';
+import { CodeBoxes } from '@/features/settings/CodeBoxes';
 import { alertText, reminderContent, sendTestReminder } from '@/lib/notifications';
 import { colors, sizes, space } from '@/theme';
 
@@ -58,6 +60,7 @@ export function ComponentsScreen() {
   const [pad, setPad] = useState('24.50');
   const [cents, setCents] = useState<number | null>(98400);
   const [proSheet, setProSheet] = useState(false);
+  const [inviteCode, setInviteCode] = useState('');
 
   return (
     <Screen>
@@ -98,6 +101,14 @@ export function ComponentsScreen() {
         </AppText>
         <Button variant="secondary" label="Coach Pro sheet" onPress={() => setProSheet(true)} />
         <CoachProSheet visible={proSheet} onClose={() => setProSheet(false)} />
+      </Section>
+
+      <Section title="Invite code boxes">
+        <CodeBoxes value={inviteCode} onChange={setInviteCode} />
+        <AppText variant="caption" color="inkMuted">
+          Blurred code (a couple with both people in):
+        </AppText>
+        <BlurredCode />
       </Section>
 
       <Section title="Logo">

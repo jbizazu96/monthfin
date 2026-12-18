@@ -42,6 +42,7 @@ export { createCategory } from './categories';
 export {
   askCoach,
   createInvite,
+  removeMember,
   deleteAccount,
   FunctionError,
   joinHousehold,

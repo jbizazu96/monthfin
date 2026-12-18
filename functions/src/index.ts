@@ -45,6 +45,8 @@ import {
   cleanName,
   countsAsWrong,
   INVITE_HOURS,
+  INVITE_MESSAGES,
+  inviteProblem,
   joinLocked,
   joinProblem,
   JOIN_MESSAGES,
@@ -53,6 +55,8 @@ import {
   makeCode,
   normalizeCode,
   partnerMessage,
+  REMOVE_MESSAGES,
+  removeProblem,
   shouldTellPartner,
   type HouseholdDoc,
   type InviteDoc,
@@ -73,6 +77,7 @@ function asHousehold(data: FirebaseFirestore.DocumentData | undefined): Househol
     ownerId: String(data.ownerId ?? ''),
     memberIds: data.memberIds.map(String),
     members: (data.members ?? {}) as HouseholdDoc['members'],
+    audience: typeof data.audience === 'string' ? data.audience : undefined,
   };
 }
 
@@ -87,8 +92,9 @@ function asInvite(data: FirebaseFirestore.DocumentData | undefined): InviteDoc |
 }
 
 /**
- * A code for a partner to join your household. Returns the household's current code if it still
- * has more than a day left, so everyone in the household sees the same one; else a new one.
+ * A code for a partner to join your household. Only the owner gets one, and only while the
+ * household has room (a couple holds 2). Returns the current code if it still has more than a
+ * day left; else a new one. Errors carry `details.reason`: 'not-owner' or 'full'.
  */
 export const createInvite = onCall(async (request) => {
   const uid = signedInUid(request.auth);
@@ -100,9 +106,19 @@ export const createInvite = onCall(async (request) => {
   if (!household?.memberIds.includes(uid)) {
     throw new HttpsError('permission-denied', 'You are not in this household.');
   }
+  const problem = inviteProblem(household, uid);
+  const existing = await db.collection(`households/${hid}/invites`).get();
+  if (problem) {
+    // A household that's full has no use for an old code: it stops working.
+    if (problem === 'full')
+      await deleteCodes(
+        existing.docs.map((d) => d.id),
+        hid,
+      );
+    throw new HttpsError('failed-precondition', INVITE_MESSAGES[problem], { reason: problem });
+  }
 
   const now = Date.now();
-  const existing = await db.collection(`households/${hid}/invites`).get();
   const usable = existing.docs
     .map((d) => ({ code: d.id, invite: asInvite(d.data()) }))
     .filter((x) => x.invite && x.invite.expiresAtMs - now > 24 * 3600 * 1000)
@@ -136,6 +152,57 @@ export const createInvite = onCall(async (request) => {
     }
   }
   throw new HttpsError('unavailable', 'Could not make a code. Please try again.');
+});
+
+/** Delete invite codes (both copies). */
+async function deleteCodes(codes: string[], hid: string): Promise<void> {
+  if (!codes.length) return;
+  const batch = db.batch();
+  for (const code of codes) {
+    batch.delete(db.doc(`invites/${code}`));
+    batch.delete(db.doc(`households/${hid}/invites/${code}`));
+  }
+  await batch.commit();
+}
+
+/**
+ * The owner removes someone from the household. That person stops seeing it (their app goes
+ * back to "Who is this budget for?"); entries they logged stay with the household. Nobody can
+ * remove the owner.
+ */
+export const removeMember = onCall(async (request) => {
+  const uid = signedInUid(request.auth);
+  const memberId = request.data?.memberId;
+  if (typeof memberId !== 'string' || !memberId || memberId.includes('/')) {
+    throw new HttpsError('invalid-argument', 'Choose who to remove.');
+  }
+  const hid = (await db.doc(`users/${uid}`).get()).get('householdId');
+  if (typeof hid !== 'string')
+    throw new HttpsError('failed-precondition', 'Set up your household first.');
+
+  const householdRef = db.doc(`households/${hid}`);
+  const problem = await db.runTransaction(async (tx) => {
+    const household = asHousehold((await tx.get(householdRef)).data());
+    if (!household?.memberIds.includes(uid)) return 'not-owner' as const;
+    const memberRef = db.doc(`users/${memberId}`);
+    const member = await tx.get(memberRef);
+    const why = removeProblem(household, uid, memberId);
+    if (why) return why;
+    tx.update(householdRef, {
+      memberIds: FieldValue.arrayRemove(memberId),
+      [`members.${memberId}`]: FieldValue.delete(),
+    });
+    // Only if it still points here (they may have moved on already).
+    if (member.exists && member.get('householdId') === hid) {
+      tx.update(memberRef, {
+        householdId: FieldValue.delete(),
+        onboardedAt: FieldValue.delete(),
+      });
+    }
+    return null;
+  });
+  if (problem) throw new HttpsError('failed-precondition', REMOVE_MESSAGES[problem]);
+  return { removed: true };
 });
 
 /**

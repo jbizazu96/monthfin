@@ -9,7 +9,8 @@ import { goBack } from '@/lib/navigation';
 import { useSession } from '@/lib/session';
 import { colors, sizes, space } from '@/theme';
 
-import { cleanTypedCode } from './logic';
+import { CodeBoxes } from './CodeBoxes';
+import { CODE_LENGTH } from './logic';
 
 const SHARED = [
   'Monthly budget and spending',
@@ -40,8 +41,8 @@ export function JoinHouseholdScreen() {
   );
 
   async function join() {
-    if (code.length !== 6) {
-      setError('Enter the 6-character code from the invite (after "MF-").');
+    if (code.length !== CODE_LENGTH) {
+      setError('Enter all 6 letters and numbers of the code from the invite.');
       return;
     }
     if (!name.trim()) {
@@ -72,20 +73,22 @@ export function JoinHouseholdScreen() {
         </AppText>
       </View>
 
-      <TextField
-        label="Invite code"
-        placeholder="MF-7KQ2PX"
-        hint="6 letters and numbers. The MF- part is optional."
-        value={code}
-        onChangeText={(text) => {
-          setCode(cleanTypedCode(text));
-          setError(null);
-        }}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        autoComplete="off"
-        maxLength={9}
-      />
+      <View style={styles.codeField}>
+        <AppText variant="label" color="inkMuted">
+          Invite code
+        </AppText>
+        <CodeBoxes
+          value={code}
+          onChange={(typed) => {
+            setCode(typed);
+            setError(null);
+          }}
+          error={error !== null && code.length !== CODE_LENGTH}
+        />
+        <AppText variant="caption" color="inkMuted">
+          6 letters and numbers, like 7KQ2PX.
+        </AppText>
+      </View>
 
       <Card style={styles.share}>
         <AppText variant="bodyStrong">What you’ll share</AppText>
@@ -120,6 +123,7 @@ export function JoinHouseholdScreen() {
 
 const styles = StyleSheet.create({
   intro: { gap: space.sm },
+  codeField: { gap: space.xs + 2 },
   flex: { flex: 1 },
   share: { gap: space.md },
   shareLine: { flexDirection: 'row', alignItems: 'center', gap: space.md },

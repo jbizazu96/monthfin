@@ -17,6 +17,9 @@ import {
   leavePlan,
   makeCode,
   MAX_MEMBERS,
+  memberLimit,
+  inviteProblem,
+  removeProblem,
   normalizeCode,
   type HouseholdDoc,
 } from './logic';
@@ -37,6 +40,7 @@ test('typed codes are cleaned up', () => {
   assert.equal(normalizeCode('MF-7KQ2PX'), '7KQ2PX');
   assert.equal(normalizeCode(' 7KQ 2PX '), '7KQ2PX');
   assert.equal(normalizeCode('7KQ-2PX'), '7KQ2PX');
+  assert.equal(normalizeCode('MF7KQ2'), 'MF7KQ2');
   assert.equal(normalizeCode('7KQ2P'), null);
   assert.equal(normalizeCode('7KQ2P0'), null);
   assert.equal(normalizeCode(42), null);
@@ -84,6 +88,34 @@ test('who can join', () => {
   );
   const full = household(Array.from({ length: MAX_MEMBERS }, (_, i) => `m${i}`));
   assert.equal(joinProblem({ ...base, household: full }), 'household-full');
+});
+
+test('a couple holds 2 people', () => {
+  assert.equal(memberLimit('couple'), 2);
+  assert.equal(memberLimit('family'), MAX_MEMBERS);
+  assert.equal(memberLimit(undefined), MAX_MEMBERS);
+  const couple = { ...household(['josue', 'kerene']), audience: 'couple' };
+  assert.equal(joinProblem({ ...base, household: couple }), 'household-full');
+  const half = { ...household(['josue']), audience: 'couple' };
+  assert.equal(joinProblem({ ...base, household: half }), null);
+});
+
+test('only the owner invites, while there is room', () => {
+  const half = { ...household(['josue']), audience: 'couple' };
+  assert.equal(inviteProblem(half, 'josue'), null);
+  const both = { ...household(['josue', 'kerene']), audience: 'couple' };
+  assert.equal(inviteProblem(both, 'kerene'), 'not-owner');
+  assert.equal(inviteProblem(both, 'josue'), 'full');
+  const family = { ...household(['josue', 'kerene']), audience: 'family' };
+  assert.equal(inviteProblem(family, 'josue'), null);
+});
+
+test('only the owner removes, and never the owner', () => {
+  const h = household(['josue', 'kerene']);
+  assert.equal(removeProblem(h, 'josue', 'kerene'), null);
+  assert.equal(removeProblem(h, 'kerene', 'josue'), 'not-owner');
+  assert.equal(removeProblem(h, 'josue', 'josue'), 'is-owner');
+  assert.equal(removeProblem(h, 'josue', 'maria'), 'not-member');
 });
 
 test('leaving a household', () => {
