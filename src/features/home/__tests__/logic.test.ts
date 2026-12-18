@@ -22,17 +22,19 @@ const item = (over: Partial<RecurringItem>): RecurringItem => ({
 });
 
 describe('billsDueSoon', () => {
-  it('keeps bills due within two weeks (and late ones), soonest first, without paychecks', () => {
+  it('keeps this month’s bills, next month’s within 7 days, and late ones, soonest first, without paychecks', () => {
     const items = [
       item({
         id: 'car',
         name: 'Car loan',
-        nextDate: '2026-12-27',
+        nextDate: '2026-12-23',
         template: { type: 'debt_payment', amountCents: 35000, memberId: 'u1' },
       }),
       item({ id: 'net', nextDate: '2026-12-18' }),
       item({ id: 'late', name: 'Phone', nextDate: '2026-12-10' }),
-      item({ id: 'far', name: 'Rent', nextDate: '2027-01-15' }),
+      item({ id: 'endOfMonth', name: 'Water', nextDate: '2026-12-31' }),
+      item({ id: 'rent', name: 'Rent', nextDate: '2027-01-01' }),
+      item({ id: 'far', name: 'Gym', nextDate: '2027-01-15' }),
       item({
         id: 'pay',
         name: 'Paycheck',
@@ -40,7 +42,13 @@ describe('billsDueSoon', () => {
         template: { type: 'income', amountCents: 200000, memberId: 'u1' },
       }),
     ];
-    expect(billsDueSoon(items, '2026-12-16').map((i) => i.id)).toEqual(['late', 'net', 'car']);
+    const ids = (today: string) => billsDueSoon(items, today).map((i) => i.id);
+    // Mid-December: all of December, nothing of January yet.
+    expect(ids('2026-12-16')).toEqual(['late', 'net', 'car', 'endOfMonth']);
+    // 7 days before January 1: Rent joins.
+    expect(ids('2026-12-25')).toEqual(['late', 'net', 'car', 'endOfMonth', 'rent']);
+    // In January: every January bill shows.
+    expect(ids('2027-01-02')).toEqual(['late', 'net', 'car', 'endOfMonth', 'rent', 'far']);
   });
 });
 

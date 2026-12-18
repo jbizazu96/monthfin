@@ -1,4 +1,4 @@
-import { addDays, differenceInCalendarDays, format } from 'date-fns';
+import { addDays, differenceInCalendarDays, endOfMonth, format } from 'date-fns';
 
 import {
   debtBalance,
@@ -7,21 +7,29 @@ import {
   toDateKey,
   type BalanceEntry,
 } from '@/lib/money';
+import { PAY_SOON_DAYS } from '@/features/bills/logic';
 import type { Account, Category, DateKey, Entry, EntryType, Goal, RecurringItem } from '@/types';
 
-/** How far ahead "Bills coming up" looks. */
-export const BILLS_AHEAD_DAYS = 14;
+/**
+ * How far into next month "Bills coming up" looks (Josue's choice: 7 days, the same window in
+ * which the Bills page offers "Pay").
+ */
+export const BILLS_AHEAD_DAYS = PAY_SOON_DAYS;
 
 /**
- * Bills and debt payments due within `days` (overdue ones too), soonest first.
- * Paychecks are left out: they have their own payday popup.
+ * Home's "Bills coming up" (Josue's rule): every bill and debt payment still due this month, plus
+ * next month's within `days`, plus late ones; soonest first. Once next month starts, all of its
+ * bills show. Paychecks are left out: they have their own payday popup.
  */
 export function billsDueSoon(
   items: RecurringItem[],
   today: DateKey,
   days = BILLS_AHEAD_DAYS,
 ): RecurringItem[] {
-  const until = toDateKey(addDays(parseDateKey(today), days));
+  const parsed = parseDateKey(today);
+  const monthEnd = toDateKey(endOfMonth(parsed));
+  const week = toDateKey(addDays(parsed, days));
+  const until = week > monthEnd ? week : monthEnd;
   return items
     .filter((item) => item.template && item.template.type !== 'income' && item.nextDate <= until)
     .sort((a, b) => a.nextDate.localeCompare(b.nextDate) || a.name.localeCompare(b.name));

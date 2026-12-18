@@ -78,7 +78,8 @@ export function greeting(hour: number): string {
 }
 
 /** How many bills Home lists before "the rest are in Bills". */
-const MAX_BILLS = 3;
+/** How many bills Home lists before "View more" (the Bills page has the rest). */
+const MAX_BILLS = 5;
 /** How many of today's entries Home lists before "View more" (All entries has the rest). */
 const MAX_TODAY = 10;
 
@@ -116,7 +117,8 @@ export function HomeScreen() {
   const spent = spending(totals);
   const hasDebts = (accounts ?? []).some(isDebtAccount);
   const debtLeft = totalDebt(accounts ?? [], balanceEntries ?? []);
-  const bills = billsDueSoon(recurring ?? [], today).slice(0, MAX_BILLS);
+  const dueBills = billsDueSoon(recurring ?? [], today);
+  const bills = dueBills.slice(0, MAX_BILLS);
   const names = entryNames(categories ?? [], accounts ?? [], session.household.members);
   const nothingYet = totals.entryCount === 0 && (todays ?? []).length === 0;
   const offerCheckin =
@@ -232,6 +234,14 @@ export function HomeScreen() {
           {bills.map((bill) => (
             <BillRow key={bill.id} bill={bill} today={today} onPaid={() => markPaid(bill)} />
           ))}
+          {dueBills.length > MAX_BILLS ? (
+            <Button
+              variant="text"
+              label={`View more (${dueBills.length - MAX_BILLS} more bills)`}
+              accessibilityHint="Opens Bills"
+              onPress={() => router.push('/bills')}
+            />
+          ) : null}
         </View>
       ) : null}
 
