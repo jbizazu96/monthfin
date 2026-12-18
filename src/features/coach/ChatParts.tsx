@@ -181,6 +181,7 @@ function BarCard({ chart }: { chart: CoachChart }) {
               color={column.tone === 'over' ? 'overInk' : 'inkMuted'}
               style={styles.barValue}
               numberOfLines={1}
+              maxFontSizeMultiplier={1}
             >
               {column.shortText}
             </AppText>
@@ -204,13 +205,34 @@ function BarCard({ chart }: { chart: CoachChart }) {
               variant="small"
               color="inkMuted"
               align="center"
-              numberOfLines={large ? undefined : 2}
+              numberOfLines={2}
+              maxFontSizeMultiplier={1}
             >
               {column.label}
             </AppText>
           </View>
         ))}
       </View>
+      {/* Narrow columns can't hold large text, so (like Activity's chart) their words stay
+          small; with large text the full numbers follow as a list, at the phone's size. */}
+      {large
+        ? columns.map((column, index) => (
+            <View
+              key={index}
+              style={styles.largeRow}
+              importantForAccessibility="no-hide-descendants"
+            >
+              <AppText variant="label">{column.label}</AppText>
+              <AppText
+                variant="label"
+                color={column.tone === 'over' ? 'overInk' : 'inkMuted'}
+                style={styles.chartAmount}
+              >
+                {column.detail}
+              </AppText>
+            </View>
+          ))
+        : null}
     </View>
   );
 }
@@ -425,6 +447,7 @@ const styles = StyleSheet.create({
   barValue: { fontFamily: type.display.fontFamily, fontVariant: ['tabular-nums'] },
   bar: { flex: 1, maxWidth: 18, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
   pie: { alignItems: 'center', paddingVertical: space.xs },
+  largeRow: { gap: 2 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
   swatch: { width: 12, height: 12, borderRadius: 3 },
   percent: { minWidth: 40, textAlign: 'right', fontVariant: ['tabular-nums'] },

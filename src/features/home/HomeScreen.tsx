@@ -353,15 +353,21 @@ function PlanTool({
   icon: LucideIcon;
   onPress: () => void;
 }) {
+  // With large text the three small cards don't fit side by side (words would break in the
+  // middle), so each tool takes a full-width row, icon beside the name.
+  const large = useLargeText();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={hint}
       onPress={onPress}
-      style={({ pressed }) => [styles.toolWrap, pressed && styles.goalPressed]}
+      style={({ pressed }) => [
+        large ? styles.toolWrapWide : styles.toolWrap,
+        pressed && styles.goalPressed,
+      ]}
     >
-      <Card style={styles.tool}>
+      <Card style={large ? styles.toolWide : styles.tool}>
         <Icon size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
         <AppText variant="label">{label}</AppText>
       </Card>
@@ -565,6 +571,8 @@ const styles = StyleSheet.create({
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   toolWrap: { flexGrow: 1, flexBasis: 100 },
   tool: { gap: space.sm, minHeight: 88 },
+  toolWrapWide: { flexBasis: '100%' },
+  toolWide: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   goalPressed: { opacity: 0.8 },
   goal: { gap: space.sm },

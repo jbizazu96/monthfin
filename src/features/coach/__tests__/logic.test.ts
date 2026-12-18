@@ -189,6 +189,7 @@ describe('chartColumns', () => {
   it('writes the short amount and what a screen reader says', () => {
     expect(columns[0]).toMatchObject({
       shortText: '$612',
+      detail: '$612 of $500 plan, $112 over',
       spoken: 'Food: $612 of $500 plan, $112 over',
     });
     expect(columns[1].spoken).toBe('Gas: $200 of $200 plan');

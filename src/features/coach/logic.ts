@@ -192,6 +192,8 @@ export interface ChartColumn {
   planHeight: number | null;
   /** Spent bars are harvest (red over plan); bars of a chart without plans are green. */
   tone: 'evergreen' | 'harvest' | 'over';
+  /** The amount in full, with the plan: "$382 of $200 plan, $182 over" (the large-text list). */
+  detail: string;
   /** What a screen reader says for the column. */
   spoken: string;
 }
@@ -225,13 +227,15 @@ export function chartColumns(chart: CoachChart): ChartColumn[] {
     if (bar.amountCents < 0 || over) tone = 'over';
     const planText = plan === null ? '' : ` of ${whole(plan)} plan`;
     const overText = over && plan !== null ? `, ${whole(bar.amountCents - plan)} over` : '';
+    const detail = `${whole(bar.amountCents)}${planText}${overText}`;
     return {
       label: bar.label,
       shortText: shortMoney(bar.amountCents),
       height: Math.abs(bar.amountCents) / biggest,
       planHeight: plan === null ? null : plan / biggest,
       tone,
-      spoken: `${bar.label}: ${whole(bar.amountCents)}${planText}${overText}`,
+      detail,
+      spoken: `${bar.label}: ${detail}`,
     };
   });
 }
