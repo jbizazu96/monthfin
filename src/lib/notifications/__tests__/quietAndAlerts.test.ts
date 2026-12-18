@@ -1,5 +1,11 @@
 import { alertLevels, alertText, nextAlerts } from '../budgetAlerts';
-import { dailyReminderTimes } from '../index';
+import {
+  dailyReminderTimes,
+  DAILY_DAYS,
+  IOS_MAX_SCHEDULED,
+  MAX_BILL_REMINDERS,
+  MAX_PAYDAY_REMINDERS,
+} from '../index';
 import { hourLabel, inQuietHours, outOfQuietHours, quietLabel } from '../quiet';
 
 const night = { quiet: true, quietStartHour: 22, quietEndHour: 7 };
@@ -91,9 +97,16 @@ describe('daily reminder times', () => {
   it('starts today, or tomorrow once today is logged', () => {
     const now = new Date(2026, 11, 17, 9, 0);
     const notLogged = dailyReminderTimes(settings, now, false);
-    expect(notLogged).toHaveLength(10);
+    expect(notLogged).toHaveLength(30);
     expect(notLogged[0]).toEqual(new Date(2026, 11, 17, 20, 0));
     expect(dailyReminderTimes(settings, now, true)[0]).toEqual(new Date(2026, 11, 18, 20, 0));
+  });
+
+  it('all reminders together stay within the 64 an iPhone keeps', () => {
+    const checkin = 1;
+    expect(DAILY_DAYS + MAX_BILL_REMINDERS + MAX_PAYDAY_REMINDERS + checkin).toBeLessThanOrEqual(
+      IOS_MAX_SCHEDULED,
+    );
   });
 
   it('skips a time already past and moves quiet ones', () => {

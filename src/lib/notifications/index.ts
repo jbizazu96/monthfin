@@ -90,8 +90,12 @@ export interface BillReminder {
 
 /** How far ahead bill reminders are scheduled. They are refreshed each time the app opens. */
 const BILL_HORIZON_DAYS = 45;
-/** Bills and paydays share iOS's 64 scheduled notifications with the daily and check-in ones. */
-const MAX_BILL_REMINDERS = 30;
+/**
+ * iOS keeps at most 64 scheduled notifications per app (more are dropped without a word).
+ * Daily 30 + bills 20 + paydays 10 + the monthly check-in 1 = 61. Each list keeps the soonest.
+ */
+export const IOS_MAX_SCHEDULED = 64;
+export const MAX_BILL_REMINDERS = 20;
 /** The choices for how early the bill reminder comes; 2 is the default. */
 export const BILL_DAYS_CHOICES = [2, 3, 5];
 const BILL_HOUR = 9;
@@ -128,8 +132,8 @@ export interface PaydayReminder {
 
 /** How far ahead payday reminders are scheduled. They are refreshed each time the app opens. */
 const PAYDAY_HORIZON_DAYS = 60;
-/** iOS keeps at most 64 scheduled notifications per app; leave room for the others. */
-const MAX_PAYDAY_REMINDERS = 20;
+/** Paydays' share of iOS's 64 (see MAX_BILL_REMINDERS). */
+export const MAX_PAYDAY_REMINDERS = 10;
 const PAYDAY_HOUR = 9;
 
 /**
@@ -157,11 +161,14 @@ export function paydayReminderTimes(paydays: PaydayReminder[], now: Date): Date[
     .slice(0, MAX_PAYDAY_REMINDERS);
 }
 
-/** Daily reminders are scheduled this many days ahead (refreshed whenever the app opens). */
-const DAILY_DAYS = 10;
+/**
+ * Daily reminders are scheduled this many days ahead (refreshed whenever the app opens), so
+ * someone who stops opening the app still gets a month of nudges (Josue's choice: 30).
+ */
+export const DAILY_DAYS = 30;
 
 /**
- * The daily "anything spent today?" times: one a day at the chosen time for the next 10 days,
+ * The daily "anything spent today?" times: one a day at the chosen time for the next 30 days,
  * skipping today when they already logged (or the time has passed), and moved out of quiet
  * hours. Dated one by one (not a repeating trigger) so a logged day can be skipped.
  */
