@@ -10,6 +10,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { toHtml } from './markdown.mjs';
+
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const [date, flag, outArg] = process.argv.slice(2);
 if (!date) {
@@ -52,60 +54,6 @@ function addToSitemap(path) {
   );
 }
 
-const escape = (text) =>
-  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-/** Bold, italics and links inside a line. */
-function inline(text) {
-  return escape(text)
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|\W)_(.+?)_(?=\W|$)/g, '$1<em>$2</em>')
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => `<a href="${url}">${label}</a>`);
-}
-
-/** The small part of Markdown these documents use: headings, paragraphs, lists, one table. */
-function toHtml(markdown) {
-  const html = [];
-  const lines = markdown.split('\n');
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
-    if (!line) continue;
-    if (line.startsWith('# ')) continue; // The page header shows the title.
-    if (line.startsWith('## ')) {
-      html.push(`<h2>${inline(line.slice(3))}</h2>`);
-    } else if (line.startsWith('- ')) {
-      const items = [];
-      while (i < lines.length && lines[i].trim().startsWith('- ')) {
-        items.push(`<li>${inline(lines[i].trim().slice(2))}</li>`);
-        i++;
-      }
-      i--;
-      html.push(`<ul>${items.join('')}</ul>`);
-    } else if (line.startsWith('|')) {
-      const rows = [];
-      while (i < lines.length && lines[i].trim().startsWith('|')) {
-        const cells = lines[i]
-          .trim()
-          .slice(1, -1)
-          .split('|')
-          .map((c) => c.trim());
-        if (!cells.every((c) => /^-+$/.test(c))) rows.push(cells);
-        i++;
-      }
-      i--;
-      const [head, ...body] = rows;
-      html.push(
-        `<div class="table"><table><thead><tr>${head.map((c) => `<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${body
-          .map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`)
-          .join('')}</tbody></table></div>`,
-      );
-    } else {
-      html.push(`<p>${inline(line)}</p>`);
-    }
-  }
-  return html.join('\n');
-}
-
 let problems = 0;
 for (const page of PAGES) {
   const markdown = readFileSync(join(root, page.doc), 'utf8')
@@ -126,23 +74,29 @@ for (const page of PAGES) {
     <title>MonthFin ${page.title}</title>
     <meta name="description" content="${page.description}" />
     <link rel="canonical" href="${SITE}/${page.dir}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MonthFin" />
+    <meta property="og:url" content="${SITE}/${page.dir}" />
+    <meta property="og:title" content="MonthFin ${page.title}" />
+    <meta property="og:description" content="${page.description}" />
+    <meta property="og:image" content="${SITE}/og-image.png" />
     <link rel="icon" href="/logo.png" type="image/png" />
     <link rel="stylesheet" href="/legal.css" />
   </head>
   <body>
     <main class="doc">
       <header class="brand">
-        <img src="/logo.png" width="44" height="44" alt="" />
+        <a href="/" aria-label="MonthFin home"><img src="/logo.png" width="44" height="44" alt="" /></a>
         <div>
-          <div class="name">MonthFin</div>
-          <div class="tagline">${page.title}</div>
+          <a class="name" href="/">MonthFin</a>
+          <h1 class="tagline">${page.title}</h1>
         </div>
       </header>
       <div class="bar"></div>
       <article>
-${toHtml(markdown)}
+${toHtml(markdown).html}
       </article>
-      <footer>© MonthFin. MonthFin never connects to your bank. · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Use</a></footer>
+      <footer>© MonthFin. MonthFin never connects to your bank. · <a href="/">Home</a> · <a href="/guides">Guides</a> · <a href="/help">Help</a> · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Use</a></footer>
     </main>
   </body>
 </html>

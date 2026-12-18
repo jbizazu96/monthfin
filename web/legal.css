@@ -41,11 +41,16 @@ body {
   border-radius: 12px;
 }
 .name {
+  display: block;
+  color: #fff;
+  text-decoration: none;
   font-size: 22px;
   font-weight: 700;
 }
 .tagline {
+  margin: 0;
   font-size: 15px;
+  font-weight: 400;
 }
 .bar {
   height: 4px;
