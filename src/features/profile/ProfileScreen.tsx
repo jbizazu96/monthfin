@@ -1,6 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, ListRow, Screen } from '@/components';
@@ -31,6 +31,18 @@ import { WinTile } from '@/features/wins/WinTile';
 
 function byId<T extends { id: string; name: string }>(list: T[] | undefined) {
   return Object.fromEntries((list ?? []).map((item) => [item.id, { name: item.name }]));
+}
+
+/** A titled group of Profile rows (Josue's choice: every group has a title; Wins stays on top). */
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={styles.group}>
+      <AppText variant="h2" accessibilityRole="header">
+        {title}
+      </AppText>
+      <Card flush>{children}</Card>
+    </View>
+  );
 }
 
 /** Mockup 14: Profile, the way into settings. Wins (badges) come with Milestone 13. */
@@ -168,7 +180,7 @@ export function ProfileScreen() {
           ))}
         </Card>
       </Pressable>
-      <Card flush>
+      <Group title="Household">
         <ListRow
           title="Household members"
           value={memberNames.join(', ')}
@@ -176,26 +188,14 @@ export function ProfileScreen() {
           accessibilityLabel={`Household members: ${memberNames.join(', ')}. Invite your partner`}
           onPress={() => router.push('/settings/invite')}
         />
+      </Group>
+
+      <Group title="Budget">
         <ListRow
-          divider
           title="Categories and budgets"
           value={categories ? String(categories.length) : ''}
           showChevron
           onPress={() => router.push('/settings/categories')}
-        />
-        <ListRow
-          divider
-          title="Debts and savings"
-          value={accounts ? String(accounts.length) : ''}
-          showChevron
-          onPress={() => router.push('/accounts')}
-        />
-        <ListRow
-          divider
-          title="Goals"
-          value={goals ? String(goals.length) : ''}
-          showChevron
-          onPress={() => router.push('/goals')}
         />
         <ListRow
           divider
@@ -211,9 +211,25 @@ export function ProfileScreen() {
           showChevron
           onPress={() => router.push('/checkin/recap')}
         />
-      </Card>
+      </Group>
 
-      <Card flush>
+      <Group title="Debts and goals">
+        <ListRow
+          title="Debts and savings"
+          value={accounts ? String(accounts.length) : ''}
+          showChevron
+          onPress={() => router.push('/accounts')}
+        />
+        <ListRow
+          divider
+          title="Goals"
+          value={goals ? String(goals.length) : ''}
+          showChevron
+          onPress={() => router.push('/goals')}
+        />
+      </Group>
+
+      <Group title="Account">
         <ListRow
           title="Your account"
           value={profile.name}
@@ -236,24 +252,24 @@ export function ProfileScreen() {
           accessibilityLabel="Export data as a CSV file"
           onPress={exporting ? undefined : exportData}
         />
-      </Card>
+      </Group>
 
-      <Card flush>
+      <Group title="Help">
         <ListRow title="Contact us" value="Email" showChevron onPress={contactSupport} />
         <ListRow divider title="Rate MonthFin" showChevron onPress={rate} />
         <ListRow divider title="Privacy Policy" showChevron onPress={() => openPage(PRIVACY_URL)} />
         <ListRow divider title="Terms of Use" showChevron onPress={() => openPage(TERMS_URL)} />
-      </Card>
+      </Group>
 
       {__DEV__ ? (
-        <Card flush>
+        <Group title="Developer">
           <ListRow
             title="Component gallery"
             subtitle="Developer only"
             showChevron
             onPress={() => router.push('/dev/components')}
           />
-        </Card>
+        </Group>
       ) : null}
 
       <AppText variant="caption" color="inkMuted">
@@ -290,6 +306,7 @@ const styles = StyleSheet.create({
   },
   initial: { fontFamily: fonts.displaySemiBold, fontSize: 22 },
   flex: { flex: 1 },
+  group: { gap: space.sm },
   winsHeader: { flexDirection: 'row', alignItems: 'center' },
   winsRow: {
     flexDirection: 'row',
