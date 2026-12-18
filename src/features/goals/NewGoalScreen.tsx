@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -7,8 +6,8 @@ import {
   AppText,
   Button,
   Chip,
-  IconButton,
   MoneyInput,
+  MonthField,
   NavHeader,
   Screen,
   SegmentedControl,
@@ -28,14 +27,13 @@ import {
   addMonthsToKey,
   debtBalance,
   formatMoney,
-  formatMonth,
   goalPace,
   isDebtAccount,
   monthsBetween,
   toMonthKey,
 } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
-import { colors, radius, sizes, space } from '@/theme';
+import { space } from '@/theme';
 import type { Cents, GoalType } from '@/types';
 
 /** "By when" goes up to 10 years out. */
@@ -217,36 +215,13 @@ export function NewGoalScreen() {
       )}
 
       <View style={styles.field}>
-        <AppText variant="label" color="inkMuted">
-          By when?
-        </AppText>
-        <View style={styles.monthBox}>
-          <IconButton
-            accessibilityLabel="One month earlier"
-            onPress={() => months > 1 && setMonth(addMonthsToKey(month, -1))}
-            icon={
-              <ChevronLeft
-                size={sizes.iconSmall}
-                color={colors.ink}
-                strokeWidth={sizes.iconStroke}
-              />
-            }
-          />
-          <AppText style={styles.flex} align="center" accessibilityLiveRegion="polite">
-            {formatMonth(month, 'MMM yyyy')}
-          </AppText>
-          <IconButton
-            accessibilityLabel="One month later"
-            onPress={() => months < MAX_MONTHS && setMonth(addMonthsToKey(month, 1))}
-            icon={
-              <ChevronRight
-                size={sizes.iconSmall}
-                color={colors.ink}
-                strokeWidth={sizes.iconStroke}
-              />
-            }
-          />
-        </View>
+        <MonthField
+          label="By when?"
+          value={month}
+          min={addMonthsToKey(currentMonth, 1)}
+          max={addMonthsToKey(currentMonth, MAX_MONTHS)}
+          onChange={setMonth}
+        />
       </View>
       {pace > 0 ? (
         <AppText variant="caption" color="evergreen">
@@ -265,13 +240,4 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   field: { gap: space.sm },
   flex: { flex: 1 },
-  monthBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: space.xs,
-  },
 });

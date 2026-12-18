@@ -19,6 +19,7 @@ export { Loading, LoadingScreen } from './Loading';
 export { Logo } from './Logo';
 export { Money } from './Money';
 export { MoneyInput } from './MoneyInput';
+export { MonthField } from './MonthField';
 export { NavHeader } from './NavHeader';
 export { ProgressBar } from './ProgressBar';
 export { Screen } from './Screen';

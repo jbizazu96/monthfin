@@ -1,8 +1,6 @@
 import { router } from 'expo-router';
 import {
   Car,
-  ChevronLeft,
-  ChevronRight,
   GraduationCap,
   House,
   Plane,
@@ -22,11 +20,12 @@ import {
   Chip,
   IconButton,
   MoneyInput,
+  MonthField,
   Screen,
   StepHeader,
   TextField,
 } from '@/components';
-import { addMonthsToKey, formatMonth, formatMoney, monthsBetween, toMonthKey } from '@/lib/money';
+import { addMonthsToKey, formatMonth, formatMoney, toMonthKey } from '@/lib/money';
 import { colors, radius, sizes, space } from '@/theme';
 import { askToSave, useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 
@@ -158,7 +157,6 @@ export function GoalScreen() {
     router.push('/reminders');
   }
 
-  const months = form ? monthsBetween(currentMonth, form.targetMonth) : 0;
   const pace = form ? goalMonthly(form, currentMonth) : 0;
 
   return (
@@ -245,42 +243,13 @@ export function GoalScreen() {
               )}
             </View>
             <View style={styles.flex}>
-              <AppText variant="label" color="inkMuted">
-                By when?
-              </AppText>
-              <View style={styles.monthBox}>
-                <IconButton
-                  accessibilityLabel="One month earlier"
-                  onPress={() =>
-                    months > 1 &&
-                    setForm({ ...form, targetMonth: addMonthsToKey(form.targetMonth, -1) })
-                  }
-                  icon={
-                    <ChevronLeft
-                      size={sizes.iconSmall}
-                      color={colors.ink}
-                      strokeWidth={sizes.iconStroke}
-                    />
-                  }
-                />
-                <AppText style={styles.month} align="center" accessibilityLiveRegion="polite">
-                  {formatMonth(form.targetMonth, 'MMM yyyy')}
-                </AppText>
-                <IconButton
-                  accessibilityLabel="One month later"
-                  onPress={() =>
-                    months < MAX_MONTHS &&
-                    setForm({ ...form, targetMonth: addMonthsToKey(form.targetMonth, 1) })
-                  }
-                  icon={
-                    <ChevronRight
-                      size={sizes.iconSmall}
-                      color={colors.ink}
-                      strokeWidth={sizes.iconStroke}
-                    />
-                  }
-                />
-              </View>
+              <MonthField
+                label="By when?"
+                value={form.targetMonth}
+                min={addMonthsToKey(currentMonth, 1)}
+                max={addMonthsToKey(currentMonth, MAX_MONTHS)}
+                onChange={(targetMonth) => setForm({ ...form, targetMonth })}
+              />
             </View>
           </View>
           {pace > 0 ? (
@@ -379,16 +348,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     justifyContent: 'center',
   },
-  monthBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: sizes.inputHeight,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-  },
-  month: { flex: 1 },
   dashed: {
     minHeight: 48,
     borderRadius: radius.md,

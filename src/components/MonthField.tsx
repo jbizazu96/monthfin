@@ -1,0 +1,206 @@
+import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { useState } from 'react';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { colors, radius, screenPadding, sizes, space } from '@/theme';
+import type { MonthKey } from '@/types';
+
+import { AppText } from './AppText';
+import { Button } from './Button';
+import { IconButton } from './IconButton';
+import { monthLabel, monthOptions, yearOf } from './monthPicker';
+
+interface Props {
+  label: string;
+  value: MonthKey;
+  onChange: (value: MonthKey) => void;
+  /** Earliest and latest months that can be picked (inclusive). */
+  min?: MonthKey;
+  max?: MonthKey;
+}
+
+/**
+ * A box showing a month ("June 2027"). Tapping it opens a sheet to pick the year and the month.
+ * Used for "By when?" and "When" everywhere (Josue's choice, instead of arrows).
+ */
+export function MonthField({ label, value, onChange, min, max }: Props) {
+  const [open, setOpen] = useState(false);
+  const shown = monthLabel(value);
+  // "Jun 2027" in the box (it can sit next to another field); the full name for screen readers.
+  const short = `${shown.slice(0, 3)} ${yearOf(value)}`;
+  return (
+    <View style={styles.container}>
+      <AppText variant="label" color="inkMuted">
+        {label}
+      </AppText>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${shown}`}
+        accessibilityHint="Opens a list of months"
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [styles.box, pressed && styles.pressed]}
+      >
+        <AppText style={styles.flex}>{short}</AppText>
+        <CalendarDays
+          size={sizes.iconSmall}
+          color={colors.evergreen}
+          strokeWidth={sizes.iconStroke}
+        />
+      </Pressable>
+      <Modal
+        visible={open}
+        transparent
+        animationType="slide"
+        statusBarTranslucent
+        onRequestClose={() => setOpen(false)}
+      >
+        {open ? (
+          <MonthSheet
+            title={label}
+            value={value}
+            min={min}
+            max={max}
+            onPick={(month) => {
+              onChange(month);
+              setOpen(false);
+            }}
+            onClose={() => setOpen(false)}
+          />
+        ) : null}
+      </Modal>
+    </View>
+  );
+}
+
+interface SheetProps {
+  title: string;
+  value: MonthKey;
+  min?: MonthKey;
+  max?: MonthKey;
+  onPick: (value: MonthKey) => void;
+  onClose: () => void;
+}
+
+function MonthSheet({ title, value, min, max, onPick, onClose }: SheetProps) {
+  const insets = useSafeAreaInsets();
+  const [year, setYear] = useState(() => yearOf(value));
+  const canGoBack = !min || year > yearOf(min);
+  const canGoAhead = !max || year < yearOf(max);
+  const options = monthOptions(year, min, max);
+  return (
+    <View style={styles.scrim}>
+      <Pressable
+        style={styles.flex}
+        accessibilityRole="button"
+        accessibilityLabel="Close"
+        onPress={onClose}
+      />
+      <View
+        style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}
+        accessibilityViewIsModal
+      >
+        <AppText variant="h2" accessibilityRole="header">
+          {title}
+        </AppText>
+        <View style={styles.yearRow}>
+          <IconButton
+            accessibilityLabel="Previous year"
+            onPress={() => canGoBack && setYear((y) => y - 1)}
+            icon={
+              <ChevronLeft
+                size={sizes.icon}
+                color={canGoBack ? colors.evergreen : colors.border}
+                strokeWidth={sizes.iconStroke}
+              />
+            }
+          />
+          <AppText variant="h1" accessibilityLiveRegion="polite">
+            {year}
+          </AppText>
+          <IconButton
+            accessibilityLabel="Next year"
+            onPress={() => canGoAhead && setYear((y) => y + 1)}
+            icon={
+              <ChevronRight
+                size={sizes.icon}
+                color={canGoAhead ? colors.evergreen : colors.border}
+                strokeWidth={sizes.iconStroke}
+              />
+            }
+          />
+        </View>
+        <View style={styles.grid}>
+          {options.map((option) => {
+            const selected = option.key === value;
+            return (
+              <Pressable
+                key={option.key}
+                accessibilityRole="button"
+                accessibilityLabel={option.long}
+                accessibilityState={{ selected, disabled: option.disabled }}
+                disabled={option.disabled}
+                onPress={() => onPick(option.key)}
+                style={({ pressed }) => [
+                  styles.month,
+                  selected && styles.selected,
+                  pressed && !selected && styles.pressed,
+                ]}
+              >
+                <AppText
+                  variant={selected ? 'bodyStrong' : 'body'}
+                  color={selected ? 'white' : option.disabled ? 'placeholder' : 'ink'}
+                  style={option.disabled && styles.disabledText}
+                >
+                  {option.short}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Button variant="text" label="Cancel" onPress={onClose} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { gap: space.xs + 2 },
+  flex: { flex: 1 },
+  box: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: sizes.inputHeight,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    paddingHorizontal: space.lg,
+  },
+  pressed: { backgroundColor: colors.mintWash },
+  scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim },
+  sheet: {
+    backgroundColor: colors.linen,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
+    padding: screenPadding,
+    gap: space.md,
+  },
+  yearRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  month: {
+    // Three a row.
+    flexBasis: '31%',
+    flexGrow: 1,
+    minHeight: sizes.touchTarget + space.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  selected: { backgroundColor: colors.evergreen, borderColor: colors.evergreen },
+  disabledText: { textDecorationLine: 'line-through', opacity: 0.6 },
+});

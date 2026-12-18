@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Calculator, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { Calculator } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -8,8 +8,8 @@ import {
   Button,
   Card,
   Chip,
-  IconButton,
   MoneyInput,
+  MonthField,
   NavHeader,
   Screen,
   SegmentedControl,
@@ -19,18 +19,10 @@ import { termLabel } from '@/features/loan/logic';
 import { createGoal, reportWriteError } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
-import {
-  addMonthsToKey,
-  formatMoney,
-  formatMonth,
-  monthlyToSave,
-  monthsBetween,
-  monthsToSave,
-  toMonthKey,
-} from '@/lib/money';
+import { addMonthsToKey, formatMoney, monthlyToSave, monthsToSave, toMonthKey } from '@/lib/money';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
-import { colors, radius, sizes, space } from '@/theme';
+import { colors, sizes, space } from '@/theme';
 import type { Cents, PurchaseKind, PurchasePay, PurchasePlan } from '@/types';
 
 import {
@@ -85,7 +77,6 @@ export function NewPurchaseScreen() {
     runningCents: running ?? 0,
   };
   const numbers = purchaseNumbers(plan);
-  const months = monthsBetween(currentMonth, month);
 
   /** Show what's missing; always null. */
   function fail(message: string): null {
@@ -212,36 +203,13 @@ export function NewPurchaseScreen() {
         />
       </View>
       <View style={styles.field}>
-        <AppText variant="label" color="inkMuted">
-          When
-        </AppText>
-        <View style={styles.monthBox}>
-          <IconButton
-            accessibilityLabel="One month earlier"
-            onPress={() => months > 1 && setMonth(addMonthsToKey(month, -1))}
-            icon={
-              <ChevronLeft
-                size={sizes.iconSmall}
-                color={colors.ink}
-                strokeWidth={sizes.iconStroke}
-              />
-            }
-          />
-          <AppText style={styles.flex} align="center" accessibilityLiveRegion="polite">
-            {formatMonth(month)}
-          </AppText>
-          <IconButton
-            accessibilityLabel="One month later"
-            onPress={() => months < MAX_MONTHS && setMonth(addMonthsToKey(month, 1))}
-            icon={
-              <ChevronRight
-                size={sizes.iconSmall}
-                color={colors.ink}
-                strokeWidth={sizes.iconStroke}
-              />
-            }
-          />
-        </View>
+        <MonthField
+          label="When"
+          value={month}
+          min={addMonthsToKey(currentMonth, 1)}
+          max={addMonthsToKey(currentMonth, MAX_MONTHS)}
+          onChange={setMonth}
+        />
       </View>
 
       <AppText variant="h2" accessibilityRole="header">
@@ -360,13 +328,4 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   loan: { gap: space.md },
   tip: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  monthBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: space.xs,
-  },
 });

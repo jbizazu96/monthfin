@@ -92,6 +92,7 @@ src/app/                     # Expo Router routes only (thin: `export { XScreen 
 src/
   components/                # shared UI: AppText, Button, Card, ListRow, CheckRow, Checkbox, Chip, IconButton, Money,
                              # MoneyInput (typed amounts with thousands commas), AmountPad, AmountSheet, DateField,
+                             # MonthField (a box that opens a year + 12-month sheet; every "When" / "By when?" month, onboarding included),
                              # DayPicker, ProgressBar, SegmentedControl, EmptyState, NavHeader, StepHeader, Screen,
                              # TabBar, Fab, CategoryIcon, Logo, Toast (celebration banner), Loading / LoadingScreen
                              # (spinner while data loads), ErrorScreen (shown by the root ErrorBoundary),
@@ -289,6 +290,7 @@ Cloud Functions (`functions/`, Blaze plan, region us-central1): `createInvite`, 
 - Large text (checked at Android font size 2.0 and iOS largest accessibility size): rows never cut names or amounts. With `useLargeText()`, the amount or status moves under the name, side-by-side stats stack, and `numberOfLines={1}` is dropped. Shared parts already do it (ListRow, NavHeader puts the title on its own line, SegmentedControl wraps two per line).
 - Loading: a screen waiting for its data shows `<LoadingScreen />` (or `<Loading />` inside a list), never a blank page or a misleading $0. Hooks return `undefined` while loading.
 - Crashes: the root `_layout.tsx` exports `ErrorBoundary`, which shows `ErrorScreen` ("Something went wrong", Try again). Nothing is reported anywhere.
+- Picking a month (Josue's rule): always `MonthField` (tap the box, pick the year and month in the sheet), never a row with arrows on both sides. Goals and the Big purchase planner allow next month up to 10 years out.
 - Back buttons on pages that a link or notification can open use `goBack()` from `src/lib/navigation.ts` (falls back to Profile/Home), not `router.back()`.
 - Notifications never show amounts (lock screen, and push goes through Apple/Google servers).
 - **Popups (Josue's rule): one design everywhere, never React Native's `Alert.alert`.** Use `src/lib/dialog`: `askYesNo` (Save ...?, YES filled green on top, NO outlined; must be answered), `confirmDanger` (delete or stop something: red "Delete" or another label, then Cancel; tapping outside or Android back = Cancel), `showNotice` (something went wrong or FYI: one OK; tone `warning` or `info`), or `showDialog` for anything else. Look: centered white card, radius 24, a round icon by tone (question mint, danger red trash, warning amber, info mint), title, message, full-width stacked buttons. On iOS a popup must open from the screen on top, so `Screen` has a `ScreenDialogHost` (on top while focused) and every sheet (`Modal`) that can ask something renders `<DialogHost />` inside its content; the root layout has a fallback host. A new sheet that asks a question needs its own `<DialogHost />`. Tests: `pressDialogButton('NO')`, `shownDialogs()`, `resetDialogs()`.
