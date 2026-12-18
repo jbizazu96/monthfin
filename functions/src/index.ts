@@ -41,6 +41,22 @@ import {
 } from './coach';
 
 import {
+  actionLink,
+  cleanEmail,
+  isPayday,
+  localDateKey,
+  LOGO_CID,
+  nextSendTimes,
+  PAYDAY_EMAIL_HOUR,
+  paydayEmail,
+  REPLY_TO,
+  resetEmail,
+  SENDERS,
+  verifyEmail,
+  type Email,
+} from './email';
+import { LOGO_PNG_BASE64 } from './logo';
+import {
   addWrongTry,
   asJoinAttempts,
   asPartnerPrefs,
@@ -54,6 +70,7 @@ import {
   JOIN_MESSAGES,
   type JoinProblem,
   leavePlan,
+  localHour,
   makeCode,
   normalizeCode,
   partnerMessage,
@@ -326,6 +343,7 @@ export const deleteAccount = onCall(async (request) => {
   // Coach chats and counters are the person's own: they go with the account.
   await db.recursiveDelete(db.doc(`coach/${uid}`));
   await db.doc(`joinAttempts/${uid}`).delete();
+  await db.doc(`emailLog/${uid}`).delete();
   await db.recursiveDelete(userRef);
   await getAuth().deleteUser(uid);
   return { deleted: true };
@@ -591,5 +609,175 @@ export const cleanCoachChats = onSchedule(
       if (old.size < 200 || page === 0) break;
     }
     logger.info('cleanCoachChats', { deleted });
+  },
+);
+
+// ---------- Emails (Resend) ----------
+// Sent with Resend's REST API (https://resend.com/docs/api-reference/emails/send-email), using
+// fetch: no extra package. The key is the RESEND_API_KEY secret. Logs never hold addresses or
+// email text, only which kind went out.
+
+const resendKey = defineSecret('RESEND_API_KEY');
+
+async function sendEmail(from: string, to: string, email: Email, kind: string): Promise<void> {
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${resendKey.value()}`,
+      'content-type': 'application/json',
+      'user-agent': 'monthfin-functions',
+    },
+    body: JSON.stringify({
+      from,
+      to: [to],
+      reply_to: REPLY_TO,
+      subject: email.subject,
+      html: email.html,
+      text: email.text,
+      tags: [{ name: 'kind', value: kind }],
+      attachments: [
+        {
+          content: LOGO_PNG_BASE64,
+          filename: 'monthfin-logo.png',
+          content_type: 'image/png',
+          content_id: LOGO_CID,
+        },
+      ],
+    }),
+  });
+  if (!response.ok) {
+    logger.error('email failed', { kind, status: response.status });
+    throw new Error(`Resend answered ${response.status}`);
+  }
+  logger.info('email sent', { kind });
+}
+
+/**
+ * Count a verification or reset email in emailLog/{uid} (at most 3 an hour). Returns false
+ * when this one would be too many. Written only by these functions; no app access.
+ */
+async function allowEmail(uid: string, field: 'verifySent' | 'resetSent'): Promise<boolean> {
+  const ref = db.doc(`emailLog/${uid}`);
+  return db.runTransaction(async (tx) => {
+    const times = nextSendTimes((await tx.get(ref)).get(field), Date.now());
+    if (!times) return false;
+    tx.set(ref, { [field]: times }, { merge: true });
+    return true;
+  });
+}
+
+/** The person's first name for a greeting (users/{uid}.name), or ''. */
+async function firstName(uid: string): Promise<string> {
+  const name = (await db.doc(`users/${uid}`).get()).get('name');
+  return typeof name === 'string' ? name.slice(0, 60) : '';
+}
+
+/**
+ * Right after signing up with email and password (and from Profile, "Send again"): a "Confirm
+ * your email" email from verify@ with Firebase's verification link. Apple and Google accounts
+ * are already verified.
+ */
+export const sendVerifyEmail = onCall({ secrets: [resendKey] }, async (request) => {
+  const uid = signedInUid(request.auth);
+  const user = await getAuth().getUser(uid);
+  if (!user.email || user.emailVerified) return { sent: false };
+  if (!(await allowEmail(uid, 'verifySent'))) {
+    throw new HttpsError(
+      'resource-exhausted',
+      'We just sent one. Check your inbox, or try again in an hour.',
+    );
+  }
+  const link = actionLink(await getAuth().generateEmailVerificationLink(user.email));
+  const name = await firstName(uid);
+  try {
+    await sendEmail(
+      SENDERS.verify,
+      user.email,
+      verifyEmail(name, link, new Date().getFullYear()),
+      'verify',
+    );
+  } catch {
+    throw new HttpsError('unavailable', 'We couldn’t send the email. Please try again.');
+  }
+  return { sent: true };
+});
+
+/**
+ * "Forgot password?": a reset email from reset@ with Firebase's reset link. Anyone can call it
+ * (they're signed out), so the answer is the same whether or not the email has an account, and
+ * each account gets at most 3 an hour.
+ */
+export const sendPasswordReset = onCall({ secrets: [resendKey] }, async (request) => {
+  const email = cleanEmail(request.data?.email);
+  if (!email) throw new HttpsError('invalid-argument', 'Enter a valid email.');
+  try {
+    const user = await getAuth().getUserByEmail(email);
+    // Only accounts that sign in with a password have one to reset.
+    if (!user.providerData.some((p) => p.providerId === 'password')) return { ok: true };
+    if (!(await allowEmail(user.uid, 'resetSent'))) return { ok: true };
+    const link = actionLink(await getAuth().generatePasswordResetLink(email));
+    const name = await firstName(user.uid);
+    await sendEmail(
+      SENDERS.reset,
+      email,
+      resetEmail(name, email, link, new Date().getFullYear()),
+      'reset',
+    );
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code !== 'auth/user-not-found') logger.error('sendPasswordReset failed', { code });
+  }
+  return { ok: true };
+});
+
+/**
+ * Every hour: on a payday (a repeating income with reminders on), email each member of that
+ * household at 9 AM their time, once that day, from info@. Only verified addresses, and only if
+ * "Payday email" is on (Profile -> Reminders; on unless turned off). No amounts.
+ */
+export const paydayEmails = onSchedule(
+  { schedule: 'every 1 hours', secrets: [resendKey] },
+  async () => {
+    const now = Date.now();
+    const year = new Date(now).getFullYear();
+    const items = await db.collectionGroup('recurring').where('remind', '==', true).get();
+    // Household id -> its repeating incomes.
+    const incomes = new Map<string, FirebaseFirestore.DocumentData[]>();
+    for (const doc of items.docs) {
+      const hid = doc.ref.parent.parent?.id;
+      const data = doc.data();
+      if (!hid || data.template?.type !== 'income') continue;
+      incomes.set(hid, [...(incomes.get(hid) ?? []), data]);
+    }
+    let sent = 0;
+    for (const [hid, list] of incomes) {
+      const household = asHousehold((await db.doc(`households/${hid}`).get()).data());
+      for (const uid of household?.memberIds ?? []) {
+        const prefs = (await db.doc(`users/${uid}/private/reminders`).get()).data() ?? {};
+        if (prefs.paydayEmail === false) continue;
+        const timeZone = typeof prefs.timeZone === 'string' ? prefs.timeZone : '';
+        if (localHour(now, timeZone) < PAYDAY_EMAIL_HOUR) continue;
+        const today = localDateKey(now, timeZone);
+        if (!list.some((item) => isPayday(item, today))) continue;
+        const logRef = db.doc(`emailLog/${uid}`);
+        if ((await logRef.get()).get('paydaySentOn') === today) continue;
+        try {
+          const user = await getAuth().getUser(uid);
+          if (!user.email || !user.emailVerified) continue;
+          // Marked first, so a retry of this run never sends twice.
+          await logRef.set({ paydaySentOn: today }, { merge: true });
+          await sendEmail(
+            SENDERS.info,
+            user.email,
+            paydayEmail(await firstName(uid), year),
+            'payday',
+          );
+          sent += 1;
+        } catch (error) {
+          logger.error('payday email failed', { code: (error as { code?: string }).code });
+        }
+      }
+    }
+    logger.info('paydayEmails', { sent });
   },
 );

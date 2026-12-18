@@ -85,6 +85,7 @@ const draft: OnboardingDraft = {
     billDaysBefore: 2,
     checkin: true,
     paydays: true,
+    paydayEmail: true,
     budgetAlerts: true,
     partner: false,
     partnerMinCents: 10000,

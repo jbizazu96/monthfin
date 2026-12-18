@@ -28,16 +28,24 @@ export class FunctionError extends Error {
 
 const OFFLINE = 'You need to be online for this. Check your connection and try again.';
 
-async function callFunction<T>(name: string, data: Record<string, unknown> = {}): Promise<T> {
+async function callFunction<T>(
+  name: string,
+  data: Record<string, unknown> = {},
+  { signedOut = false }: { signedOut?: boolean } = {},
+): Promise<T> {
   const user = auth.currentUser;
-  if (!user) throw new FunctionError('Please sign in first.');
+  if (!user && !signedOut) throw new FunctionError('Please sign in first.');
   const projectId = getApp().options.projectId;
   let response: Response;
   try {
-    const token = await getIdToken(user);
+    // A function anyone may call (like "Forgot password?") goes without a sign-in token.
+    const token = user ? await getIdToken(user) : null;
     response = await fetch(`https://${REGION}-${projectId}.cloudfunctions.net/${name}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      headers: {
+        'content-type': 'application/json',
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
       body: JSON.stringify({ data }),
     });
   } catch {
@@ -91,6 +99,19 @@ export function joinHousehold(code: string, name: string): Promise<{ householdId
 /** The owner removes someone from the household (their entries stay). */
 export function removeMember(memberId: string): Promise<{ removed: boolean }> {
   return callFunction('removeMember', { memberId });
+}
+
+/** "Confirm your email" email (sent from verify@monthfin.com through Resend). */
+export function sendVerifyEmail(): Promise<{ sent: boolean }> {
+  return callFunction('sendVerifyEmail');
+}
+
+/**
+ * "Forgot password?": a reset email (from reset@monthfin.com). The answer is the same whether
+ * or not the email has an account.
+ */
+export function sendPasswordReset(email: string): Promise<{ ok: boolean }> {
+  return callFunction('sendPasswordReset', { email: email.trim() }, { signedOut: true });
 }
 
 /**

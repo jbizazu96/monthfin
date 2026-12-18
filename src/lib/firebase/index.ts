@@ -3,7 +3,7 @@ export {
   CANCELLED,
   friendlyAuthError,
   isAppleSignInAvailable,
-  sendPasswordReset,
+  needsEmailConfirm,
   signInWithApple,
   signInWithEmail,
   signInWithGoogle,
@@ -50,6 +50,8 @@ export {
   joinHousehold,
   type CoachAnswer,
   type CoachQuestion,
+  sendPasswordReset,
+  sendVerifyEmail,
   type Invite,
 } from './functions';
 export { deleteCoachThread, saveCoachConsent, setCoachNotes, stopUsingCoach } from './coach';

@@ -27,7 +27,8 @@ import { CHECKIN_REMINDER_DAY, nextCheckinLabel } from '@/features/checkin/logic
 
 import { DAILY_TIMES, timeLabel } from './logic';
 
-type Toggle = 'daily' | 'bills' | 'checkin' | 'paydays' | 'budgetAlerts' | 'partner' | 'quiet';
+type Toggle =
+  'daily' | 'bills' | 'checkin' | 'paydays' | 'paydayEmail' | 'budgetAlerts' | 'partner' | 'quiet';
 
 const PARTNER_AMOUNTS = [5000, 10000, 25000, 50000];
 const QUIET_STARTS = [21, 22, 23];
@@ -127,6 +128,13 @@ export function RemindersSettingsScreen() {
           subtitle="On payday: log how much came in"
           checked={settings.paydays}
           onToggle={() => toggle('paydays')}
+        />
+        <CheckRow
+          divider
+          title="Payday email"
+          subtitle="Also an email on payday at 9 AM. No amounts."
+          checked={settings.paydayEmail}
+          onToggle={() => toggle('paydayEmail')}
         />
         <CheckRow
           divider

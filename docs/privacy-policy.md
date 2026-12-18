@@ -25,6 +25,7 @@ We don't collect your location, contacts, photos, bank details or card numbers, 
 - **You, and the members of your household.** Everyone in the household sees the household's budget and entries. Your reminder settings, streak and badges are visible only to you.
 - **Google Firebase**, which stores the data and handles sign-in for us. Google processes it only to provide that service. Data is encrypted between your phone and the server.
 - **Apple and Google notification services**, which deliver partner-activity notifications. These notifications never include amounts or categories.
+- **Resend**, which sends MonthFin's emails for us (confirming your email, resetting your password, and payday reminders). It gets your email address and first name, and the email itself. Our emails never include amounts, balances or categories.
 - **Anthropic**, only when you use Coach. See "Coach" below.
 
 We don't sell or rent your data. We don't share it with advertisers or data brokers.
@@ -45,6 +46,8 @@ Coach is an optional AI helper that answers money questions using your household
 ## Notifications
 
 Reminders (daily check, bills, paydays, the monthly check-in and the over-budget heads-up) are scheduled on your phone itself. Notifications never show amounts, so nothing private appears on your lock screen.
+
+We also email you: a link to confirm your email when you sign up, a link to reset your password when you ask for one, and, on paydays you set up, a short reminder to log your paycheck (only to a confirmed email address). You can turn payday emails off in Profile → Reminders. Emails never include amounts.
 
 ## How long we keep it
 

@@ -3,8 +3,7 @@ import {
   createUserWithEmailAndPassword,
   getAdditionalUserInfo,
   GoogleAuthProvider,
-  sendEmailVerification,
-  sendPasswordResetEmail,
+  reload,
   signInWithCredential,
   signInWithEmailAndPassword,
   signOut,
@@ -19,6 +18,7 @@ import { Platform } from 'react-native';
 import { auth } from './app';
 import { reportWriteError } from './errors';
 import { saveNewProfile } from './profile';
+import { sendVerifyEmail } from './functions';
 import { forgetPush } from './push';
 import { forgetStreak } from './streak';
 
@@ -53,8 +53,9 @@ export async function signUpWithEmail(input: SignUpInput): Promise<void> {
   updateProfile(credential.user, { displayName: `${firstName} ${lastName}`.trim() }).catch(
     reportWriteError('updateProfile'),
   );
-  // Verification proves the email belongs to them (needed later for invites and exports).
-  sendEmailVerification(credential.user).catch(() => undefined);
+  // "Confirm your email" (MonthFin's own email, through Resend): proves the address is theirs,
+  // and payday emails only go to confirmed addresses.
+  sendVerifyEmail().catch(() => undefined);
 }
 
 export async function signInWithEmail(email: string, password: string): Promise<void> {
@@ -128,8 +129,16 @@ function saveProfileIfNew(
   });
 }
 
-export async function sendPasswordReset(email: string): Promise<void> {
-  await sendPasswordResetEmail(auth, email.trim());
+/**
+ * Whether the signed-in person still needs to confirm their email: only accounts with a
+ * password (Apple and Google confirm it themselves). Reloads first, because the app only learns
+ * about a tap on the email's link this way. Offline: answers from what it already knows.
+ */
+export async function needsEmailConfirm(): Promise<boolean> {
+  const user = auth.currentUser;
+  if (!user || !user.providerData.some((p) => p.providerId === 'password')) return false;
+  await reload(user).catch(() => undefined);
+  return !(auth.currentUser?.emailVerified ?? true);
 }
 
 export async function signOutUser(): Promise<void> {
