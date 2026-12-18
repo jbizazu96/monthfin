@@ -171,6 +171,7 @@ Rules:
 - Money amounts use Space Grotesk; everything else Inter. Use tabular figures where amounts line up.
 - Primary button: evergreen fill, white text, height 56, radius 18. Secondary: white with evergreen 1px border. Celebration CTA: harvest fill, ink text.
 - Cards: white, 1px `border`, radius 16, padding 14-16. Lists inside cards use `divider` lines.
+- Tab bar (Josue's choice): a floating white pill (radius pill, 1px `border`, soft shadow) with screen-side margins above the bottom safe area, on the linen background; the selected tab has a `mintWash` pill and evergreen icon and label. It keeps its own space (screens don't scroll under it).
 - Floating + button (Fab): 60x60, radius 20, evergreen, bottom-right above the tab bar, on every tab except Coach (its input bar sits there).
 - Touch targets at least 44x44. Text contrast at least 4.5:1 (use `amberInk` or `overInk`, not `harvest` or `overBar`, for text).
 - Support Dynamic Type sensibly; never let text be cut off. Respect safe areas.

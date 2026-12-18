@@ -4,7 +4,7 @@ import { Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 
-import { colors, screenPadding, sizes, space } from '@/theme';
+import { colors, radius, screenPadding, sizes, space } from '@/theme';
 
 import { AppText } from './AppText';
 import { Fab } from './Fab';
@@ -40,8 +40,10 @@ function useKeyboardOpen(): boolean {
 }
 
 /**
- * Home / Activity / Coach / Profile, with the + button floating above the bar on every tab
- * except Coach (its question box sits there).
+ * Home / Activity / Coach / Profile, as a floating white pill above the bottom edge (the
+ * selected tab has a light green pill), with the + button floating above it on every tab
+ * except Coach (its question box sits there). The bar keeps its own space, so screens never
+ * hide content behind it.
  */
 export function TabBar({ state, emitter, navigateToTab, onAdd }: Props) {
   const insets = useSafeAreaInsets();
@@ -49,16 +51,13 @@ export function TabBar({ state, emitter, navigateToTab, onAdd }: Props) {
   const onCoach = state.routes[state.index]?.name === 'coach';
   if (onCoach && keyboardOpen) return null;
   return (
-    <View>
+    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
       {onCoach ? null : (
         <View style={styles.fab} pointerEvents="box-none">
           <Fab onPress={onAdd} />
         </View>
       )}
-      <View
-        style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.sm) }]}
-        accessibilityRole="tablist"
-      >
+      <View style={styles.bar} accessibilityRole="tablist">
         {state.routes.map((route, index) => {
           if (!isTabName(route.name)) return null;
           const focused = state.index === index;
@@ -79,7 +78,7 @@ export function TabBar({ state, emitter, navigateToTab, onAdd }: Props) {
                 });
                 if (!focused && !event.defaultPrevented) navigateToTab(route.key);
               }}
-              style={styles.tab}
+              style={[styles.tab, focused && styles.tabFocused]}
             >
               <Icon size={sizes.icon} color={color} strokeWidth={sizes.iconStroke} />
               <AppText variant="small" style={{ color }} maxFontSizeMultiplier={1.3}>
@@ -94,19 +93,28 @@ export function TabBar({ state, emitter, navigateToTab, onAdd }: Props) {
 }
 
 const styles = StyleSheet.create({
-  fab: { position: 'absolute', right: screenPadding, top: -(sizes.fab + space.lg), zIndex: 1 },
+  wrap: { backgroundColor: colors.linen, paddingHorizontal: screenPadding, paddingTop: space.sm },
+  fab: { position: 'absolute', right: screenPadding, top: -(sizes.fab + space.md), zIndex: 1 },
   bar: {
     flexDirection: 'row',
     backgroundColor: colors.card,
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
-    paddingTop: space.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.pill,
+    padding: space.xs + 2,
+    shadowColor: colors.black,
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 4,
   },
   tab: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
-    minHeight: sizes.touchTarget,
+    minHeight: sizes.touchTarget + space.sm,
+    borderRadius: radius.pill,
   },
+  tabFocused: { backgroundColor: colors.mintWash },
 });
