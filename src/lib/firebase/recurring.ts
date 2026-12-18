@@ -59,18 +59,19 @@ export function skipPayday(hid: string, item: RecurringItem): Promise<void> {
 }
 
 /**
- * "Paid" on a bill or debt payment: record it as an entry (its usual amount, on `date`) and
- * move the item to its next due date, in one batch. Not awaited by screens.
+ * "Paid" on a bill or debt payment: record it as an entry (the amount really paid, asked in a
+ * popup that starts on the usual one; Josue's rule) on `date`, and move the item to its next
+ * due date, in one batch. The bill's usual amount stays as it is. Not awaited by screens.
  */
 export function markBillPaid(
   hid: string,
   item: RecurringItem,
-  paid: { date: DateKey; memberId: string },
+  paid: { date: DateKey; memberId: string; amountCents?: Cents },
 ): Promise<void> {
   const batch = writeBatch(db);
   addEntryToBatch(batch, hid, {
     type: item.template.type,
-    amountCents: item.template.amountCents,
+    amountCents: paid.amountCents ?? item.template.amountCents,
     date: paid.date,
     categoryId: item.template.categoryId,
     accountId: item.template.accountId,
@@ -85,7 +86,10 @@ export function markBillPaid(
 export interface PaymentOptions {
   /** A repeating payment this one takes the place of: it moves on to its next due date. */
   covers?: RecurringItem;
-  /** Debts: "Repeat every month" sets up a monthly repeating payment for the debt. */
+  /**
+   * "Repeat every month": a debt payment sets up the debt's monthly payment; an expense becomes
+   * a monthly bill in its category (Bills, reminders, "Bills coming up").
+   */
   repeat?: { name: string; dueDay: number; nextDate: DateKey; remind: boolean };
 }
 
@@ -106,12 +110,20 @@ export function createPayment(
     });
   }
   if (options.repeat) {
-    const template: Record<string, unknown> = {
-      type: 'debt_payment',
-      amountCents: entry.amountCents,
-      accountId: entry.accountId,
-      memberId: entry.memberId,
-    };
+    const template: Record<string, unknown> =
+      entry.type === 'expense'
+        ? {
+            type: 'expense',
+            amountCents: entry.amountCents,
+            categoryId: entry.categoryId,
+            memberId: entry.memberId,
+          }
+        : {
+            type: 'debt_payment',
+            amountCents: entry.amountCents,
+            accountId: entry.accountId,
+            memberId: entry.memberId,
+          };
     batch.set(doc(collection(db, paths.sub(hid, 'recurring'))), {
       name: options.repeat.name.trim().slice(0, 60),
       template,
@@ -158,6 +170,18 @@ function recurringData(input: RecurringInput): Record<string, unknown> {
 /** Add a bill or repeating item (mockup 25). Not awaited by screens. */
 export function createRecurring(hid: string, input: RecurringInput): Promise<void> {
   return setDoc(doc(collection(db, paths.sub(hid, 'recurring'))), recurringData(input));
+}
+
+/**
+ * "Not now" on Home's "Looks like a monthly bill?" card: remember the day, so the same spending
+ * isn't suggested again for a while (BILL_HINT_SNOOZE_DAYS). Per person.
+ */
+export function snoozeBillHint(uid: string, key: string, today: DateKey): Promise<void> {
+  return setDoc(
+    doc(db, paths.userPrivate(uid, 'billHints')),
+    { snoozed: { [key]: today } },
+    { merge: true },
+  );
 }
 
 /** Change a bill or repeating item. Replaces it, so cleared fields go away. */

@@ -32,7 +32,7 @@ export const paths = {
   user: (uid: string) => `users/${uid}`,
   userPrivate: (
     uid: string,
-    docId: 'streak' | 'reminders' | 'checkin' | 'alerts' | 'wins' | 'review',
+    docId: 'streak' | 'reminders' | 'checkin' | 'alerts' | 'wins' | 'review' | 'billHints',
   ) => `users/${uid}/private/${docId}`,
   /** One document per phone that gets push notifications; the id is the FCM token. */
   pushTokens: (uid: string) => `users/${uid}/pushTokens`,

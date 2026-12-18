@@ -48,6 +48,13 @@ export interface CategoryDraft {
   quick: boolean;
   /** Example amount shown in the empty money box, e.g. "$500". */
   example?: string;
+  /**
+   * Rent: one fixed payment a month, so the budget step asks when it's due (optional) and it
+   * becomes a monthly bill too, with the planned amount. Nobody types it twice.
+   */
+  bill?: boolean;
+  /** The next due date picked for a `bill` category, or null when skipped. */
+  dueNext?: DateKey | null;
 }
 
 /** 'save' builds up savings; 'pay_off' tracks paying a debt down to zero. */
@@ -95,6 +102,7 @@ const category = (
   icon: string,
   example: string,
   quick: boolean,
+  bill = false,
 ): Omit<CategoryDraft, 'key'> => ({
   name,
   label,
@@ -103,10 +111,11 @@ const category = (
   quick,
   checked: true,
   plannedCents: null,
+  ...(bill ? { bill: true, dueNext: null } : {}),
 });
 
 export const DEFAULT_CATEGORIES: Omit<CategoryDraft, 'key'>[] = [
-  category('Rent', 'Rent or mortgage', 'house', '$1,200', false),
+  category('Rent', 'Rent or mortgage', 'house', '$1,200', false, true),
   category('Food', 'Food and groceries', 'shopping-cart', '$500', true),
   category('Bills', 'Utilities and phone', 'plug', '$250', false),
   category('Car', 'Car and gas', 'car', '$250', true),

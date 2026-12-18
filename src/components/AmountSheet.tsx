@@ -3,7 +3,7 @@ import { Modal, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { askToSave } from '@/lib/hooks/useUnsavedChanges';
-import { amountTextToCents, formatMoney } from '@/lib/money';
+import { amountTextToCents, centsToInput, formatMoney } from '@/lib/money';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 import type { Cents } from '@/types';
 
@@ -20,6 +20,13 @@ export interface AmountSheetProps {
   onSave: (cents: Cents) => void;
   /** Cancel (or Android back): nothing changes. */
   onCancel: () => void;
+  /**
+   * Start on this amount (a bill's usual amount): Save keeps it, and the first key typed
+   * replaces it. Without it the popup starts at $0.00.
+   */
+  startCents?: Cents;
+  /** A line under the amount, e.g. "Usually $1,200.00". */
+  hint?: string;
 }
 
 /**
@@ -27,7 +34,14 @@ export interface AmountSheetProps {
  * $0.00 (the current amount stays visible on the screen behind it) and the user types the new
  * one. Cancel leaves the amount as it was.
  */
-export function AmountSheet({ visible, title = 'Amount', onSave, onCancel }: AmountSheetProps) {
+export function AmountSheet({
+  visible,
+  title = 'Amount',
+  onSave,
+  onCancel,
+  startCents,
+  hint,
+}: AmountSheetProps) {
   // Android's back button closes through the sheet, so it can ask before losing a typed amount.
   const leaveRef = useRef(onCancel);
   return (
@@ -41,7 +55,14 @@ export function AmountSheet({ visible, title = 'Amount', onSave, onCancel }: Amo
       {/* Mounted only while open, so it starts at $0.00 each time. */}
       {visible ? (
         <>
-          <Sheet title={title} onSave={onSave} onCancel={onCancel} leaveRef={leaveRef} />
+          <Sheet
+            title={title}
+            onSave={onSave}
+            onCancel={onCancel}
+            startCents={startCents}
+            hint={hint}
+            leaveRef={leaveRef}
+          />
           <DialogHost />
         </>
       ) : null}
@@ -54,9 +75,11 @@ interface SheetProps extends Omit<AmountSheetProps, 'visible'> {
   leaveRef: MutableRefObject<() => void>;
 }
 
-function Sheet({ title, onSave, onCancel, leaveRef }: SheetProps) {
+function Sheet({ title, onSave, onCancel, startCents, hint, leaveRef }: SheetProps) {
   const insets = useSafeAreaInsets();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(startCents ? centsToInput(startCents) : '');
+  // True until the first key: a typed digit then replaces the amount it started on.
+  const [fresh, setFresh] = useState(!!startCents);
   const [error, setError] = useState(false);
   const cents = amountTextToCents(text);
 
@@ -71,7 +94,8 @@ function Sheet({ title, onSave, onCancel, leaveRef }: SheetProps) {
 
   /** Cancel or back: with an amount typed, ask YES / NO to save it first. */
   function leave() {
-    if (cents > 0) askToSave(save, onCancel, { title: 'Save this amount?' });
+    if (cents > 0 && cents !== startCents)
+      askToSave(save, onCancel, { title: 'Save this amount?' });
     else onCancel();
   }
 
@@ -103,11 +127,17 @@ function Sheet({ title, onSave, onCancel, leaveRef }: SheetProps) {
           <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
             Type an amount.
           </AppText>
+        ) : hint ? (
+          <AppText variant="caption" color="inkMuted" align="center">
+            {hint}
+          </AppText>
         ) : null}
         <AmountPad
           value={text}
           onChange={(value) => {
-            setText(value);
+            // The first key typed over a starting amount starts a new one (backspace edits it).
+            setText(fresh && value.length > text.length ? value.slice(text.length) : value);
+            setFresh(false);
             setError(false);
           }}
         />

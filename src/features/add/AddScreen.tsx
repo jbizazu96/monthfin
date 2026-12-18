@@ -28,6 +28,7 @@ import {
 } from '@/lib/firebase';
 import { askYesNo } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
+import { showToast } from '@/lib/toast';
 import { amountTextToCents, debtBalance, formatMoney, isDebtAccount } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { goBack } from '@/lib/navigation';
@@ -35,6 +36,7 @@ import { colors, radius, sizes, space } from '@/theme';
 import type { DateKey, EntryType } from '@/types';
 
 import { billForPayment } from '@/features/bills/logic';
+import { billName, matchingBill } from '@/features/bills/suggest';
 import { CategoryField } from '@/features/categories/CategoryField';
 import { paymentCoversBill, repeatFrom, repeatingPayment, shortDate } from '@/features/debts/logic';
 
@@ -162,6 +164,13 @@ export function AddScreen() {
     kind === 'expense' && selectedId
       ? billForPayment(recurring, 'expense', selectedId, day)
       : undefined;
+  // Rent, phone, a subscription: an expense can become a monthly bill here, unless it already
+  // pays one or that category already has this bill (same name or about the same amount).
+  const canRepeatExpense =
+    kind === 'expense' &&
+    !!selectedId &&
+    !bill &&
+    !matchingBill(recurring, { categoryId: selectedId, note, amountCents });
 
   /** What is missing before this can be saved, or null when it is ready. */
   function problem(): string | null {
@@ -206,6 +215,20 @@ export function AddScreen() {
       createPayment(hid, { ...base, categoryId: selectedId }, { covers: bill }).catch(
         reportWriteError('createPayment'),
       );
+    } else if (canRepeatExpense && repeat) {
+      // "Repeat every month": the expense is logged and becomes a monthly bill in one go, so
+      // nobody types it twice (Josue's rule). Named after the note, which expenses always have.
+      const name = billName(note);
+      const next = repeatFrom(day);
+      createPayment(
+        hid,
+        { ...base, categoryId: selectedId },
+        { repeat: { name, remind: reminders?.bills ?? true, ...next } },
+      ).catch(reportWriteError('createPayment'));
+      showToast(
+        'Added to Bills',
+        `${name} repeats every month, next on ${shortDate(next.nextDate)}.`,
+      );
     } else {
       createEntry(hid, {
         ...base,
@@ -248,6 +271,7 @@ export function AddScreen() {
 
   function switchTo(next: Kind) {
     setKind(next);
+    setRepeat(false);
     setDirection(null);
     setShowAll(false);
     setPickingDate(false);
@@ -453,6 +477,21 @@ export function AddScreen() {
               />
             </View>
           )
+        ) : null}
+        {canRepeatExpense ? (
+          <View style={styles.repeat}>
+            <CheckRow
+              title="Repeat every month"
+              subtitle={
+                reminders?.bills === false
+                  ? `Adds it to Bills, next on ${shortDate(repeatFrom(day).nextDate)}.`
+                  : `Adds it to Bills. We'll remind you before ${shortDate(repeatFrom(day).nextDate)}.`
+              }
+              checked={repeat}
+              onToggle={() => setRepeat(!repeat)}
+              checkboxSide="right"
+            />
+          </View>
         ) : null}
         {bill ? (
           <View style={styles.repeat}>

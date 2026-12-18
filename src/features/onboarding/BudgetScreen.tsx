@@ -1,3 +1,4 @@
+import { addMonths } from 'date-fns';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -7,12 +8,15 @@ import {
   Button,
   Card,
   CheckRow,
+  DateField,
   MoneyInput,
   Screen,
   StepHeader,
   TextField,
 } from '@/components';
-import { formatMoney } from '@/lib/money';
+import { ordinal } from '@/features/bills/logic';
+import { useToday } from '@/lib/hooks/useToday';
+import { formatMoney, parseDateKey, toDateKey } from '@/lib/money';
 import { space } from '@/theme';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 
@@ -81,6 +85,7 @@ export function BudgetScreen() {
     router.push('/goal');
   }
 
+  const today = useToday();
   const debts = monthlyDebtPayments(draft.debts);
   const planned = plannedSpending(categories) + debts;
   const left = expectedMonthlyIncome(draft.incomes) - planned;
@@ -135,6 +140,29 @@ export function BudgetScreen() {
         </View>
       </Card>
 
+      {/* Rent is one payment a month: its due date makes it a bill too (optional). */}
+      {categories
+        .filter((category) => category.bill && category.checked)
+        .map((category) => (
+          <Card key={category.key} style={styles.due}>
+            <DateField
+              label={`When is ${category.name.toLowerCase()} due next? (optional)`}
+              placeholder="Pick a date, or skip"
+              value={category.dueNext ?? null}
+              min={today}
+              max={toDateKey(addMonths(parseDateKey(today), 2))}
+              hint={
+                !category.dueNext
+                  ? 'We’ll add it to Bills and remind you before it’s due.'
+                  : category.plannedCents
+                    ? `A monthly bill of ${formatMoney(category.plannedCents)}, every month on the ${ordinal(parseDateKey(category.dueNext).getDate())}.`
+                    : `Add the ${category.name.toLowerCase()} amount above to make it a bill.`
+              }
+              onChange={(dueNext) => change(category.key, { dueNext })}
+            />
+          </Card>
+        ))}
+
       <View style={styles.total}>
         <AppText variant="caption" color="inkMuted" style={styles.flex}>
           Planned{debts > 0 ? ` incl. ${formatMoney(debts, { whole: true })} debts` : ''}:{' '}
@@ -155,4 +183,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md },
   total: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  due: { gap: space.sm },
 });

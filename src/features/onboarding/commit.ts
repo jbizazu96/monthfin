@@ -50,6 +50,7 @@ export function commitOnboarding({ householdId: hid, uid, draft, today }: Commit
     });
   });
   const plannedCents: Record<string, number> = {};
+  const rentBills: BillReminder[] = [];
   draft.categories
     .filter((category) => category.checked)
     .forEach((category, index) => {
@@ -63,6 +64,26 @@ export function commitOnboarding({ householdId: hid, uid, draft, today }: Commit
         archived: false,
       });
       if (category.plannedCents) plannedCents[ref.id] = category.plannedCents;
+      // Rent with a due date picked: also a monthly bill for the planned amount.
+      if (category.bill && category.dueNext && category.plannedCents) {
+        const dueDay = parseDateKey(category.dueNext).getDate();
+        const nextDate =
+          category.dueNext >= today ? category.dueNext : nextMonthlyDate(today, dueDay);
+        batch.set(newDoc('recurring'), {
+          name: category.name.trim(),
+          template: {
+            type: 'expense',
+            amountCents: category.plannedCents,
+            categoryId: ref.id,
+            memberId: uid,
+          },
+          frequency: 'monthly',
+          dueDay,
+          nextDate,
+          remind: draft.reminders.bills,
+        });
+        rentBills.push({ name: category.name.trim(), nextDate, frequency: 'monthly', dueDay });
+      }
     });
   batch.set(doc(db, paths.sub(hid, 'budgets'), month), { plannedCents });
 
@@ -94,7 +115,7 @@ export function commitOnboarding({ householdId: hid, uid, draft, today }: Commit
 
   // Debts become accounts, and their monthly payment a recurring debt payment.
   const accountIdByKey: Record<string, string> = {};
-  const bills: BillReminder[] = [];
+  const bills: BillReminder[] = [...rentBills];
   for (const debt of draft.debts) {
     // The picked date, unless it already passed (onboarding left open for days).
     const nextDate = debt.nextDue >= today ? debt.nextDue : nextMonthlyDate(today, debt.dueDay);

@@ -62,11 +62,16 @@ service cloud.firestore {
       allow delete: if signedIn() && me() == userId;
 
       // Per-person settings: streak, reminders, and when "Later" hid the check-in card.
-      // Only the owner can see them.
+      // Only the owner can see them. billHints: { snoozed: { key: 'YYYY-MM-DD' } }, the
+      // "Looks like a monthly bill?" cards put off with "Not now".
       match /private/{docId} {
         allow read, delete: if signedIn() && me() == userId;
         allow write: if signedIn() && me() == userId
-          && docId in ['streak', 'reminders', 'checkin', 'alerts', 'wins', 'review'];
+          && docId in ['streak', 'reminders', 'checkin', 'alerts', 'wins', 'review']
+          || (signedIn() && me() == userId && docId == 'billHints'
+            && data().keys().hasOnly(['snoozed'])
+            && data().snoozed is map
+            && data().snoozed.size() <= 200);
       }
       // One document per phone for push notifications; the id is the phone's FCM token.
       match /pushTokens/{token} {

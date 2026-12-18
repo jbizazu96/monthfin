@@ -85,6 +85,7 @@ export {
   markBillPaid,
   recordPayday,
   skipPayday,
+  snoozeBillHint,
   type PaymentOptions,
   type PaydayActual,
 } from './recurring';
@@ -95,6 +96,7 @@ export {
   useBalanceEntries,
   useCategories,
   useCheckins,
+  useBillHintSnoozes,
   useCheckinSnooze,
   useDebtPlan,
   useEntriesInMonth,

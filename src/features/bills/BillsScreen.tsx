@@ -17,12 +17,13 @@ import {
 import { dateBadge } from '@/features/home/logic';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { pageOf } from '@/lib/hooks/usePaged';
-import { markBillPaid, reportWriteError, useEntriesInMonth, useRecurring } from '@/lib/firebase';
+import { useEntriesInMonth, useRecurring } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
 import { addMonthsToKey, formatMonth, monthOfDateKey, parseDateKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { goBack } from '@/lib/navigation';
 import { colors, radius, sizes, space } from '@/theme';
+import type { RecurringItem } from '@/types';
 
 import {
   billSubtitle,
@@ -32,6 +33,7 @@ import {
   nextPaycheckLine,
   type BillLine,
 } from './logic';
+import { PaidSheet } from './PaidSheet';
 
 /**
  * Mockup 24: Bills and recurring. This month's bills and repeating payments: what's paid,
@@ -48,6 +50,8 @@ export function BillsScreen() {
   // Each list shows 10 at a time.
   const [pagesNow, setPagesNow] = useState(1);
   const [pagesLater, setPagesLater] = useState(1);
+  // The bill whose Paid was tapped: its popup asks what was really paid.
+  const [paying, setPaying] = useState<RecurringItem | null>(null);
 
   if (!session) return null;
   const items = recurring ?? [];
@@ -60,6 +64,7 @@ export function BillsScreen() {
 
   return (
     <Screen>
+      <PaidSheet hid={hid} uid={uid} today={today} item={paying} onClose={() => setPaying(null)} />
       <NavHeader
         title="Bills and recurring"
         left={{ label: 'Back', onPress: () => goBack('/') }}
@@ -110,11 +115,7 @@ export function BillsScreen() {
                 key={`${line.item.id}-${line.date}`}
                 line={line}
                 divider={index > 0}
-                onPaid={() =>
-                  markBillPaid(hid, line.item, { date: today, memberId: uid }).catch(
-                    reportWriteError('markBillPaid'),
-                  )
-                }
+                onPaid={() => setPaying(line.item)}
               />
             ))}
             <ViewMore

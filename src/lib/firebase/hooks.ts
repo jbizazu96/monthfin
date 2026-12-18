@@ -285,6 +285,29 @@ export function useCheckinSnooze(uid: string): DateKey | null | undefined {
   );
 }
 
+/** "Looks like a monthly bill?" suggestions this person put off ("Not now"): key -> day. */
+export function useBillHintSnoozes(uid: string): Record<string, DateKey> | undefined {
+  return useListener<Record<string, DateKey>>(
+    `billHints|${uid}`,
+    (onValue, onError) =>
+      onSnapshot(
+        doc(db, paths.userPrivate(uid, 'billHints')),
+        (s) => {
+          const raw: unknown = s.data()?.snoozed;
+          const snoozed: Record<string, DateKey> = {};
+          if (raw && typeof raw === 'object') {
+            for (const [key, day] of Object.entries(raw)) {
+              if (typeof day === 'string') snoozed[key] = day;
+            }
+          }
+          onValue(snoozed);
+        },
+        onError,
+      ),
+    {},
+  );
+}
+
 /** The months someone in the household has checked in for ('YYYY-MM'), oldest first. */
 export function useCheckins(hid: string): MonthKey[] | undefined {
   return useListener<MonthKey[]>(

@@ -8,6 +8,7 @@ import {
   TrendingDown,
   type LucideIcon,
 } from 'lucide-react-native';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -22,7 +23,6 @@ import {
 } from '@/components';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import {
-  markBillPaid,
   reportWriteError,
   snoozeCheckin,
   useAccounts,
@@ -56,6 +56,8 @@ import { liveStreak, loggedToday } from '@/lib/streak';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Goal, RecurringItem } from '@/types';
 
+import { BillHintCard } from '@/features/bills/BillHintCard';
+import { PaidSheet } from '@/features/bills/PaidSheet';
 import { AskCoachCard } from '@/features/coach/AskCoachCard';
 import { nextWin, type NextWin } from '@/features/debtPlan/logic';
 import { checkinMonth, shouldOfferCheckin, snoozeUntil } from '@/features/checkin/logic';
@@ -106,6 +108,8 @@ export function HomeScreen() {
   const snoozedUntil = useCheckinSnooze(session?.user.uid ?? '');
   const streak = useStreak(session?.user.uid ?? '');
   const large = useLargeText();
+  // The bill whose Paid was tapped: its popup asks what was really paid.
+  const [paying, setPaying] = useState<RecurringItem | null>(null);
   useGoalPlanBackfill(hid, goals, accounts, balanceEntries);
   useOrphanSavingsCleanup(hid);
 
@@ -135,11 +139,6 @@ export function HomeScreen() {
 
   const streakDays = streak ? liveStreak(streak, today) : 0;
   const doneToday = loggedToday(streak, today);
-
-  function markPaid(item: RecurringItem) {
-    // Not awaited: the bill disappears from the list as soon as the phone saves it.
-    markBillPaid(hid, item, { date: today, memberId: uid }).catch(reportWriteError('markBillPaid'));
-  }
 
   return (
     <Screen startOnTop edges={['top']} contentStyle={styles.content}>
@@ -235,11 +234,14 @@ export function HomeScreen() {
         />
       ) : null}
 
+      <BillHintCard hid={hid} uid={uid} today={today} />
+      <PaidSheet hid={hid} uid={uid} today={today} item={paying} onClose={() => setPaying(null)} />
+
       {bills.length > 0 ? (
         <View style={styles.section}>
           <SectionHeader title="Bills coming up" onSeeAll={() => router.push('/bills')} />
           {bills.map((bill) => (
-            <BillRow key={bill.id} bill={bill} today={today} onPaid={() => markPaid(bill)} />
+            <BillRow key={bill.id} bill={bill} today={today} onPaid={() => setPaying(bill)} />
           ))}
           {dueBills.length > MAX_BILLS ? (
             <Button
