@@ -22,19 +22,14 @@
     {
       "source": "functions",
       "codebase": "default",
-      "predeploy": [
-        "npm --prefix \"$RESOURCE_DIR\" run build"
-      ]
+      "predeploy": ["npm --prefix \"$RESOURCE_DIR\" run build"]
     }
   ],
   "hosting": {
     "public": "web",
     "cleanUrls": true,
     "trailingSlash": false,
-    "ignore": [
-      "firebase.json",
-      "**/.*"
-    ],
+    "ignore": ["firebase.json", "**/.*"],
     "headers": [
       {
         "source": "**",
@@ -66,7 +61,7 @@
         ]
       },
       {
-        "source": "/fonts/**",
+        "source": "**/*.@(png|ttf)",
         "headers": [
           {
             "key": "Cache-Control",
@@ -75,11 +70,11 @@
         ]
       },
       {
-        "source": "/logo.png",
+        "source": "/@(auth|email)/**",
         "headers": [
           {
-            "key": "Cache-Control",
-            "value": "public, max-age=604800"
+            "key": "X-Robots-Tag",
+            "value": "noindex"
           }
         ]
       }

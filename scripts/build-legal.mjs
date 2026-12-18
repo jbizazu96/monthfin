@@ -18,10 +18,39 @@ if (!date) {
 }
 const out = flag === '--out' && outArg ? outArg : join(root, 'web');
 
+const SITE = 'https://www.monthfin.com';
 const PAGES = [
-  { doc: 'docs/privacy-policy.md', dir: 'privacy', title: 'Privacy Policy' },
-  { doc: 'docs/terms-of-use.md', dir: 'terms', title: 'Terms of Use' },
+  {
+    doc: 'docs/privacy-policy.md',
+    dir: 'privacy',
+    title: 'Privacy Policy',
+    description: 'What MonthFin collects, why, who sees it, and how to export or delete it.',
+  },
+  {
+    doc: 'docs/terms-of-use.md',
+    dir: 'terms',
+    title: 'Terms of Use',
+    description: 'The terms for using the MonthFin app and website.',
+  },
 ];
+
+/** Lists a published page in web/sitemap.xml (once), so search engines find it. */
+function addToSitemap(path) {
+  const file = join(out, 'sitemap.xml');
+  let xml;
+  try {
+    xml = readFileSync(file, 'utf8');
+  } catch {
+    return; // A preview folder has no sitemap.
+  }
+  const loc = `${SITE}/${path}`;
+  if (xml.includes(`<loc>${loc}</loc>`)) return;
+  const day = new Date().toISOString().slice(0, 10);
+  writeFileSync(
+    file,
+    xml.replace('</urlset>', `  <url><loc>${loc}</loc><lastmod>${day}</lastmod></url>\n</urlset>`),
+  );
+}
 
 const escape = (text) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -95,7 +124,9 @@ for (const page of PAGES) {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>MonthFin ${page.title}</title>
-    <link rel="icon" href="/logo.png" />
+    <meta name="description" content="${page.description}" />
+    <link rel="canonical" href="${SITE}/${page.dir}" />
+    <link rel="icon" href="/logo.png" type="image/png" />
     <link rel="stylesheet" href="/legal.css" />
   </head>
   <body>
@@ -118,6 +149,7 @@ ${toHtml(markdown)}
 `;
   mkdirSync(join(out, page.dir), { recursive: true });
   writeFileSync(join(out, page.dir, 'index.html'), html);
+  addToSitemap(page.dir);
   console.log(`Wrote ${join(out, page.dir, 'index.html')}`);
 }
 process.exit(problems ? 1 : 0);
