@@ -42,6 +42,31 @@ async function call(path, body) {
   return data;
 }
 
+/**
+ * A brand-new link can be "invalid" for a minute or two right after the email arrives: Firebase
+ * hasn't finished saving the code everywhere yet. So check again for a while before giving up.
+ * Expired or used links answer differently (or keep failing) and still show the problem.
+ */
+const NEW_LINK_WAIT_MS = 2 * 60 * 1000;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function checkLink(path, body) {
+  const started = Date.now();
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await call(path, body);
+    } catch (error) {
+      if (error?.code !== 'INVALID_OOB_CODE' || Date.now() - started > NEW_LINK_WAIT_MS) {
+        throw error;
+      }
+      document.getElementById('loading-text').textContent =
+        'Getting your link ready. Right after the email arrives this can take a minute or two.';
+      await sleep(Math.min(3000 * attempt, 15000));
+    }
+  }
+}
+
 function linkProblem(error) {
   if (error?.code === 'EXPIRED_OOB_CODE' || error?.code === 'INVALID_OOB_CODE') {
     if (mode === 'resetPassword') {
@@ -125,7 +150,7 @@ function passwordProblem(password, confirm) {
 
 async function verifyEmail() {
   try {
-    await call('accounts:update', { oobCode });
+    await checkLink('accounts:update', { oobCode });
     show('verified');
   } catch (error) {
     linkProblem(error);
@@ -134,7 +159,7 @@ async function verifyEmail() {
 
 async function resetPassword() {
   try {
-    const { email } = await call('accounts:resetPassword', { oobCode });
+    const { email } = await checkLink('accounts:resetPassword', { oobCode });
     document.getElementById('reset-email').textContent = email ?? 'your account';
     show('reset');
     document.getElementById('password').focus();
