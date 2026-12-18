@@ -188,6 +188,7 @@ function PaydayForm({ item, today, position, onSave, onNotYet, onSkip, leaveRef 
             size="field"
             placeholder="$2,000"
             cents={amount}
+            error={!!error}
             onChange={(cents) => {
               setAmount(cents);
               setError(null);
@@ -204,7 +205,7 @@ function PaydayForm({ item, today, position, onSave, onNotYet, onSkip, leaveRef 
           direction="back"
         />
         {error ? (
-          <AppText color="amberInk" accessibilityLiveRegion="polite">
+          <AppText color="overInk" accessibilityLiveRegion="polite">
             {error}
           </AppText>
         ) : null}

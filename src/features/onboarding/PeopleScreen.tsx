@@ -84,7 +84,11 @@ function PeopleForm({ householdId }: { householdId: string }) {
       <TextField
         label={isFamily ? 'Partner’s first name (if any)' : 'Partner’s first name'}
         value={partnerName}
-        onChangeText={setPartnerName}
+        error={error === 'Add your partner’s first name.'}
+        onChangeText={(text) => {
+          setPartnerName(text);
+          setError(null);
+        }}
         autoCapitalize="words"
         autoComplete="off"
         maxLength={40}
@@ -144,7 +148,7 @@ function PeopleForm({ householdId }: { householdId: string }) {
       ) : null}
 
       {error ? (
-        <AppText color="amberInk" accessibilityLiveRegion="polite">
+        <AppText color="overInk" accessibilityLiveRegion="polite">
           {error}
         </AppText>
       ) : null}

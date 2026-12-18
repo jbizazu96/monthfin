@@ -22,6 +22,8 @@ const AUDIENCES: { value: HouseholdAudience; title: string; subtitle: string }[]
 ];
 
 const MAX_NAME = 40;
+const NAME_MISSING = 'Add your first name so we know what to call you.';
+const BUDGET_NAME_MISSING = 'Give your budget a name.';
 
 /** Couples and families say who else is in the household next; one person goes to income. */
 function nextStep(audience: HouseholdAudience): Href {
@@ -62,8 +64,8 @@ export function HouseholdScreen() {
     if (!user) return;
     const first = name.trim();
     const householdNameText = shownHousehold.trim();
-    if (!first) return setError('Add your first name so we know what to call you.');
-    if (!householdNameText) return setError('Give your budget a name.');
+    if (!first) return setError(NAME_MISSING);
+    if (!householdNameText) return setError(BUDGET_NAME_MISSING);
     setError(null);
     update({ audience });
 
@@ -129,7 +131,11 @@ export function HouseholdScreen() {
         <TextField
           label="Your first name"
           value={typedName}
-          onChangeText={setTypedName}
+          error={error === NAME_MISSING}
+          onChangeText={(text) => {
+            setTypedName(text);
+            setError(null);
+          }}
           autoComplete="given-name"
           textContentType="givenName"
           autoCapitalize="words"
@@ -140,7 +146,9 @@ export function HouseholdScreen() {
       <TextField
         label="Budget name"
         value={shownHousehold}
+        error={error === BUDGET_NAME_MISSING}
         onChangeText={(text) => {
+          setError(null);
           setHouseholdEdited(true);
           setHouseholdName(text);
         }}
@@ -149,7 +157,7 @@ export function HouseholdScreen() {
         placeholder="Alex’s budget"
       />
       {error ? (
-        <AppText color="amberInk" accessibilityLiveRegion="polite">
+        <AppText color="overInk" accessibilityLiveRegion="polite">
           {error}
         </AppText>
       ) : null}

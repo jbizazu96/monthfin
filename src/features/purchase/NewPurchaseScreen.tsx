@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Calculator } from 'lucide-react-native';
+import { Calculator, Car, Hammer, Plane, Shapes, Sofa, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -11,6 +11,7 @@ import {
   MoneyInput,
   MonthField,
   NavHeader,
+  OptionField,
   Screen,
   SegmentedControl,
   TextField,
@@ -36,6 +37,14 @@ import {
   type PurchaseDraft,
 } from './logic';
 
+const KIND_ICONS: Record<PurchaseKind, LucideIcon> = {
+  car: Car,
+  home_repair: Hammer,
+  trip: Plane,
+  furniture: Sofa,
+  other: Shapes,
+};
+
 /** "When" goes up to 10 years out. */
 const MAX_MONTHS = 120;
 /** The month suggested at first: six months from now. */
@@ -52,8 +61,9 @@ export function NewPurchaseScreen() {
   const today = useToday();
   const currentMonth = toMonthKey(new Date());
 
-  const [kind, setKind] = useState<PurchaseKind>('car');
-  const [name, setName] = useState(purchaseKind('car').defaultName);
+  // Nothing is picked for them (Josue's rule); picking a kind fills in a name they can change.
+  const [kind, setKind] = useState<PurchaseKind | null>(null);
+  const [name, setName] = useState('');
   const [price, setPrice] = useState<Cents | null>(null);
   const [month, setMonth] = useState(addMonthsToKey(currentMonth, FIRST_MONTHS));
   const [pay, setPay] = useState<PurchasePay>('cash');
@@ -64,11 +74,11 @@ export function NewPurchaseScreen() {
   const [error, setError] = useState<string | null>(null);
   const [startMonth] = useState(month);
 
-  const option = purchaseKind(kind);
+  const option = purchaseKind(kind ?? 'other');
   const borrowing = pay !== 'cash';
   const rateNumber = Number(rate.replace(',', '.'));
   const plan: PurchasePlan = {
-    kind,
+    kind: kind ?? 'other',
     priceCents: price ?? 0,
     pay,
     downPaymentCents: pay === 'mix' ? (down ?? 0) : 0,
@@ -86,6 +96,7 @@ export function NewPurchaseScreen() {
 
   /** The draft, or null with the reason shown. */
   function read(): PurchaseDraft | null {
+    if (!kind) return fail('Pick what it is.');
     if (!name.trim()) return fail('Give it a name.');
     if (!price || price <= 0) return fail('What does it cost?');
     if (pay === 'mix' && (!down || down <= 0)) return fail('How much will you put down?');
@@ -120,7 +131,7 @@ export function NewPurchaseScreen() {
   // A full loan has nothing to save toward, so there is nothing to keep when leaving.
   const dirty =
     pay !== 'loan' &&
-    (price !== null || kind !== 'car' || name !== option.defaultName || month !== startMonth);
+    (price !== null || kind !== null || name.trim() !== '' || month !== startMonth);
   useUnsavedChanges(dirty, write, {
     title: 'Save this plan?',
     message: 'YES saves it as a savings goal. NO lets it go.',
@@ -150,7 +161,7 @@ export function NewPurchaseScreen() {
       footer={
         <>
           {error ? (
-            <AppText color="amberInk" align="center" accessibilityLiveRegion="polite">
+            <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
               {error}
             </AppText>
           ) : null}
@@ -166,21 +177,24 @@ export function NewPurchaseScreen() {
         <AppText color="inkMuted">We’ll check it against your real months.</AppText>
       </View>
 
-      <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="What it is">
-        {PURCHASE_KINDS.map((k) => (
-          <Chip
-            key={k.kind}
-            label={k.label}
-            selected={k.kind === kind}
-            onPress={() => pickKind(k.kind)}
-          />
-        ))}
-      </View>
+      <OptionField
+        label="What it is"
+        value={kind}
+        placeholder="Pick what it is"
+        error={error === 'Pick what it is.'}
+        options={PURCHASE_KINDS.map((k) => ({
+          value: k.kind,
+          label: k.label,
+          icon: KIND_ICONS[k.kind],
+        }))}
+        onChange={pickKind}
+      />
 
       <TextField
         label="Name"
         placeholder="e.g. Family car"
         value={name}
+        error={error === 'Give it a name.'}
         maxLength={60}
         onChangeText={(text) => {
           setName(text);
@@ -195,6 +209,7 @@ export function NewPurchaseScreen() {
           size="field"
           placeholder="$18,000"
           cents={price}
+          error={error === 'What does it cost?'}
           onChange={(cents) => {
             setPrice(cents);
             setError(null);
@@ -243,6 +258,10 @@ export function NewPurchaseScreen() {
                 size="field"
                 placeholder="$6,000"
                 cents={down}
+                error={
+                  error === 'How much will you put down?' ||
+                  error === 'The down payment is the whole price. Pick Cash.'
+                }
                 onChange={(cents) => {
                   setDown(cents);
                   setError(null);
@@ -262,6 +281,7 @@ export function NewPurchaseScreen() {
           <TextField
             label="Rate (% a year)"
             value={rate}
+            error={error === 'The rate should be a number like 6.9.'}
             keyboardType="decimal-pad"
             maxLength={6}
             onChangeText={(text) => {
@@ -274,7 +294,7 @@ export function NewPurchaseScreen() {
               Length
             </AppText>
             <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel="Length">
-              {termChoices(kind).map((months) => (
+              {termChoices(kind ?? 'other').map((months) => (
                 <Chip
                   key={months}
                   label={termLabel(months)}
@@ -302,7 +322,7 @@ export function NewPurchaseScreen() {
         </Card>
       ) : null}
 
-      {option.runningLabel ? (
+      {kind && option.runningLabel ? (
         <View style={styles.field}>
           <AppText variant="label" color="inkMuted">
             {option.runningLabel} a month, after (optional)

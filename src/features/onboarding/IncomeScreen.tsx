@@ -120,7 +120,7 @@ export function IncomeScreen() {
         <>
           {/* Shown next to the button, so it's seen even when the list is scrolled. */}
           {error ? (
-            <AppText color="amberInk" align="center" accessibilityLiveRegion="polite">
+            <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
               {error}
             </AppText>
           ) : null}
@@ -161,7 +161,12 @@ export function IncomeScreen() {
             <MoneyInput
               cents={income.amountCents}
               placeholder={income.fixedName ? '$2,000' : '$500'}
-              onChange={(amountCents) => change(income.key, { amountCents })}
+              onChange={(amountCents) => {
+                change(income.key, { amountCents });
+                setError(null);
+              }}
+              // "Add at least one paycheck amount": every empty amount is outlined.
+              error={!!error && !income.amountCents}
               accessibilityLabel={`${income.who || 'Other income'} estimated pay per paycheck`}
             />
             {income.fixedName ? null : (

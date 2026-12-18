@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import {
+  Banknote,
   Calculator,
   Flame,
   Plus,
@@ -141,7 +142,7 @@ export function HomeScreen() {
   }
 
   return (
-    <Screen edges={['top']} contentStyle={styles.content}>
+    <Screen startOnTop edges={['top']} contentStyle={styles.content}>
       <View style={styles.headerRow}>
         <View style={styles.flex}>
           <AppText variant="caption" color="inkMuted">
@@ -213,6 +214,12 @@ export function HomeScreen() {
             hint="Work out the monthly payment for a car, home or other loan"
             icon={Calculator}
             onPress={() => router.push('/loan-calculator')}
+          />
+          <PlanTool
+            label="Pay calculator"
+            hint="See what your pay works out to per hour, week, paycheck, month and year"
+            icon={Banknote}
+            onPress={() => router.push('/pay')}
           />
         </View>
         {win ? <NextWinCard win={win} /> : null}
@@ -579,7 +586,8 @@ const styles = StyleSheet.create({
   checkin: { gap: space.sm },
   viewMore: { borderTopWidth: 1, borderTopColor: colors.divider },
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  toolWrap: { flexGrow: 1, flexBasis: 100 },
+  // Two a row (a 2 x 2 grid with four tools).
+  toolWrap: { flexGrow: 1, flexBasis: '45%' },
   tool: { gap: space.sm, minHeight: 88 },
   toolWrapWide: { flexBasis: '100%' },
   toolWide: { flexDirection: 'row', alignItems: 'center', gap: space.md },

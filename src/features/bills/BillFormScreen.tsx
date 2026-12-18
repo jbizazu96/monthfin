@@ -11,6 +11,7 @@ import {
   DateField,
   ListRow,
   LoadingScreen,
+  MissingBox,
   MoneyInput,
   NavHeader,
   Screen,
@@ -22,6 +23,7 @@ import { DebtFields } from '@/features/debts/DebtFields';
 import {
   DEBT_SUGGESTIONS,
   debtFormFrom,
+  DEBT_FORM_ERRORS,
   readDebtForm,
   type DebtFormState,
 } from '@/features/debts/debtForm';
@@ -138,7 +140,7 @@ function BillForm({
   function writeNewDebt(): boolean {
     const result = readDebtForm(debtForm);
     if ('error' in result) return fail(result.error);
-    if (result.debt.minPaymentCents <= 0) return fail('Add the monthly payment.');
+    if (result.debt.minPaymentCents <= 0) return fail(DEBT_FORM_ERRORS.payment);
     const { nextDue, ...debt } = result.debt;
     // Not awaited: saved on the phone at once and sent when online.
     createDebt(hid, { ...debt, nextDate: nextDue }, { uid, today, remind }).catch(
@@ -239,7 +241,7 @@ function BillForm({
       footer={
         <>
           {error ? (
-            <AppText color="amberInk" align="center" accessibilityLiveRegion="polite">
+            <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
               {error}
             </AppText>
           ) : null}
@@ -277,6 +279,7 @@ function BillForm({
           </View>
           <DebtFields
             form={debtForm}
+            error={error}
             onChange={(form) => {
               setDebtForm(form);
               setError(null);
@@ -296,6 +299,7 @@ function BillForm({
                   : 'e.g. Car insurance'
             }
             value={name}
+            error={error === 'Give it a name.'}
             maxLength={60}
             onChangeText={(text) => {
               setName(text);
@@ -310,6 +314,7 @@ function BillForm({
               size="field"
               placeholder="$148.00"
               cents={amount}
+              error={error === 'Type the amount.'}
               onChange={(cents) => {
                 setAmount(cents);
                 setError(null);
@@ -335,6 +340,7 @@ function BillForm({
           <DateField
             label="Next due"
             value={nextDate}
+            error={error === 'Pick when it’s due next.'}
             min={existing ? undefined : today}
             hint={nextDate ? repeatHint(frequency, nextDate) : undefined}
             onChange={(date) => {
@@ -356,19 +362,21 @@ function BillForm({
                   No debts yet.
                 </AppText>
               ) : (
-                <View style={styles.chips} accessibilityRole="radiogroup">
-                  {choices.map((choice) => (
-                    <Chip
-                      key={choice.id}
-                      label={choice.label}
-                      selected={choice.id === chosen}
-                      onPress={() => {
-                        setPicked(choice.id);
-                        setError(null);
-                      }}
-                    />
-                  ))}
-                </View>
+                <MissingBox missing={error === 'Pick the debt.'}>
+                  <View style={styles.chips} accessibilityRole="radiogroup">
+                    {choices.map((choice) => (
+                      <Chip
+                        key={choice.id}
+                        label={choice.label}
+                        selected={choice.id === chosen}
+                        onPress={() => {
+                          setPicked(choice.id);
+                          setError(null);
+                        }}
+                      />
+                    ))}
+                  </View>
+                </MissingBox>
               )}
             </View>
           ) : (

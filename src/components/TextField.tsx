@@ -9,7 +9,8 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'ref'> {
   label: string;
   /** Hide the label visually but keep it for screen readers. */
   hideLabel?: boolean;
-  error?: string | null;
+  /** A message under the box, or true for the red outline only (the message is elsewhere). */
+  error?: string | boolean | null;
   hint?: string;
   /** Show a "$" before the text; use with keyboardType="decimal-pad". */
   money?: boolean;
@@ -37,7 +38,7 @@ export function TextField({
         {money ? <AppText style={styles.prefix}>$</AppText> : null}
         <TextInput
           accessibilityLabel={label}
-          accessibilityHint={error ?? hint}
+          accessibilityHint={typeof error === 'string' && error ? error : hint}
           placeholderTextColor={colors.placeholder}
           selectionColor={colors.evergreen}
           maxFontSizeMultiplier={2}
@@ -53,8 +54,8 @@ export function TextField({
           style={styles.input}
         />
       </View>
-      {error ? (
-        <AppText variant="caption" color="amberInk" accessibilityLiveRegion="polite">
+      {typeof error === 'string' && error ? (
+        <AppText variant="caption" color="overInk" accessibilityLiveRegion="polite">
           {error}
         </AppText>
       ) : hint ? (
@@ -79,7 +80,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
   },
   focused: { borderColor: colors.evergreen },
-  errorBox: { borderColor: colors.amberBar },
+  errorBox: { borderColor: colors.overBar, borderWidth: sizes.errorBorder },
   prefix: { marginRight: 2 },
   input: {
     flex: 1,

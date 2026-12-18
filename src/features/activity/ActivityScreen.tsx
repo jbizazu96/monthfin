@@ -90,7 +90,7 @@ export function ActivityScreen() {
   const isCurrent = month === currentMonth;
 
   return (
-    <Screen edges={['top']} contentStyle={styles.content}>
+    <Screen startOnTop edges={['top']} contentStyle={styles.content}>
       <View style={styles.monthRow}>
         <IconButton
           bordered

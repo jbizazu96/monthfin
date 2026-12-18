@@ -6,6 +6,7 @@ import {
   AppText,
   Button,
   Chip,
+  MissingBox,
   MoneyInput,
   MonthField,
   NavHeader,
@@ -125,7 +126,7 @@ export function NewGoalScreen() {
       footer={
         <>
           {error ? (
-            <AppText color="amberInk" align="center" accessibilityLiveRegion="polite">
+            <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
               {error}
             </AppText>
           ) : null}
@@ -150,6 +151,7 @@ export function NewGoalScreen() {
             label="Name"
             placeholder="e.g. Emergency fund"
             value={name}
+            error={error === 'Give your goal a name.'}
             maxLength={60}
             onChangeText={(text) => {
               setName(text);
@@ -181,6 +183,7 @@ export function NewGoalScreen() {
               size="field"
               placeholder={example}
               cents={target}
+              error={error === 'How much is the goal?'}
               onChange={(cents) => {
                 setTarget(cents);
                 setError(null);
@@ -198,19 +201,21 @@ export function NewGoalScreen() {
           <AppText variant="label" color="inkMuted">
             Which debt?
           </AppText>
-          {debts.map((d) => (
-            <Chip
-              key={d.account.id}
-              shape="tile"
-              label={d.account.name}
-              subtitle={`${formatMoney(d.balance, { whole: true })} left`}
-              selected={d.account.id === debtId}
-              onPress={() => {
-                setDebtId(d.account.id);
-                setError(null);
-              }}
-            />
-          ))}
+          <MissingBox missing={error === 'Pick a debt.'} style={styles.field}>
+            {debts.map((d) => (
+              <Chip
+                key={d.account.id}
+                shape="tile"
+                label={d.account.name}
+                subtitle={`${formatMoney(d.balance, { whole: true })} left`}
+                selected={d.account.id === debtId}
+                onPress={() => {
+                  setDebtId(d.account.id);
+                  setError(null);
+                }}
+              />
+            ))}
+          </MissingBox>
         </View>
       )}
 

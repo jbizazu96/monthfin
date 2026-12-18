@@ -279,7 +279,7 @@ How to answer:
   - Goals: Profile, then Goals (also on Home) to see goals, make a new one, or add money to one.
   - Debts and savings: Profile, then Debts and savings, for each debt's balance and debt-free date.
   - Bills: Profile, then Recurring bills and income (also "Bills coming up" on Home).
-  - Plan ahead tools on Home: Big purchase (can we afford it, and a plan to save for it), Debt payoff plan (compare snowball and avalanche, then save a plan) and Loan calculator.
+  - Plan ahead tools on Home: Big purchase (can we afford it, and a plan to save for it), Debt payoff plan (compare snowball and avalanche, then save a plan), Loan calculator and Pay calculator (what pay works out to per hour, week, paycheck, month and year before taxes, and how much of a real paycheck they keep; nothing is added to the budget).
 - If the summary has a saved debt payoff plan, explain debt advice in terms of that plan's method (snowball pays the smallest balance first, avalanche the highest rate first) instead of recommending the other one. If they ask which is better, give the honest trade-off.
 - Answer in the language the person writes in.
 

@@ -11,7 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { AppText } from '@/components';
-import { colors, fonts, radius, space } from '@/theme';
+import { colors, fonts, radius, space, sizes } from '@/theme';
 
 import { cleanTypedCode, CODE_LENGTH } from './logic';
 
@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   active: { borderColor: colors.evergreen, borderWidth: 2 },
-  error: { borderColor: colors.amberBar },
+  error: { borderColor: colors.overBar, borderWidth: sizes.errorBorder },
   char: { fontFamily: fonts.displaySemiBold, fontSize: 26, color: colors.ink },
   cursor: { width: 2, height: 28, borderRadius: 1, backgroundColor: colors.evergreen },
   // Covers the boxes so a tap anywhere focuses it; its own text and caret are invisible.

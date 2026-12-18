@@ -1,10 +1,13 @@
-import type { ReactNode } from 'react';
+import { useNavigation } from 'expo-router';
+import type { BottomTabNavigationProp } from 'expo-router/js-tabs';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
   View,
+  type ScrollViewInstance,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -28,6 +31,11 @@ export interface ScreenProps {
    * outside navigation (the crash page), where the root layout's popup is used.
    */
   popups?: boolean;
+  /**
+   * Tab pages only (Home, Activity, Profile): tapping the tab's button always opens the page
+   * at the top, not where it was left. Coming back from a page opened on top keeps the place.
+   */
+  startOnTop?: boolean;
 }
 
 /** Page wrapper: safe areas, linen background, 20pt side padding, keyboard handling, popups. */
@@ -39,10 +47,13 @@ export function Screen({
   edges = ['top', 'bottom'],
   contentStyle,
   popups = true,
+  startOnTop = false,
 }: ScreenProps) {
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const background = tone === 'green' ? colors.evergreen : colors.linen;
   const body = scroll ? (
     <ScrollView
+      ref={scrollRef}
       contentContainerStyle={[styles.content, contentStyle]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
@@ -58,6 +69,7 @@ export function Screen({
     <SafeAreaView edges={edges} style={[styles.fill, { backgroundColor: background }]}>
       {/* Popups (src/lib/dialog) open from the screen on top; first, so sheets win over it. */}
       {popups ? <ScreenDialogHost /> : null}
+      {startOnTop ? <TopOnTabPress scrollRef={scrollRef} /> : null}
       <KeyboardAvoidingView
         style={styles.fill}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -67,6 +79,20 @@ export function Screen({
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
+}
+
+/** Scrolls the page to the top each time its tab button is tapped (only inside the tabs). */
+function TopOnTabPress({ scrollRef }: { scrollRef: RefObject<ScrollViewInstance | null> }) {
+  const navigation = useNavigation<BottomTabNavigationProp<Record<string, undefined>>>();
+  useEffect(
+    () =>
+      navigation.addListener('tabPress', () => {
+        // Already on this tab: a quick scroll up. From another tab: jump before it shows.
+        scrollRef.current?.scrollTo({ y: 0, animated: navigation.isFocused() });
+      }),
+    [navigation, scrollRef],
+  );
+  return null;
 }
 
 const styles = StyleSheet.create({

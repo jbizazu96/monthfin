@@ -88,6 +88,14 @@ describe('readLoanForm', () => {
     expect(error({ months: '0' })).toMatch(/from 1 to 600/);
     expect(error({ months: '12.5' })).toMatch(/from 1 to 600/);
     expect(error({ months: '601' })).toMatch(/from 1 to 600/);
+    const field = (changes: Partial<LoanForm>) => {
+      const result = readLoanForm(form(changes));
+      return 'field' in result ? result.field : null;
+    };
+    expect(field({ amountCents: null })).toBe('amount');
+    expect(field({ downCents: 3000000 })).toBe('down');
+    expect(field({ rate: '' })).toBe('rate');
+    expect(field({ months: '0' })).toBe('months');
   });
 });
 

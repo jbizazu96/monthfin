@@ -31,7 +31,7 @@ import { useToday } from '@/lib/hooks/useToday';
 import { amountTextToCents, debtBalance, formatMoney, isDebtAccount } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { goBack } from '@/lib/navigation';
-import { colors, radius, space } from '@/theme';
+import { colors, radius, sizes, space } from '@/theme';
 import type { DateKey, EntryType } from '@/types';
 
 import { billForPayment } from '@/features/bills/logic';
@@ -165,13 +165,13 @@ export function AddScreen() {
 
   /** What is missing before this can be saved, or null when it is ready. */
   function problem(): string | null {
-    if (amountCents <= 0) return 'Type an amount first.';
+    if (amountCents <= 0) return AMOUNT_MISSING;
     if (usesCategory && !selectedId) return 'Pick a category.';
     if (kind === 'debt' && !selectedId) {
       return 'Add a debt first (Profile → Bills and recurring → Add → Debt payment).';
     }
     // Only expenses need a note (Josue's rule), so it's clear later what the money went on.
-    if (kind === 'expense' && !note.trim()) return 'Add a note, so you know later what it was.';
+    if (kind === 'expense' && !note.trim()) return NOTE_MISSING;
     return null;
   }
 
@@ -291,7 +291,7 @@ export function AddScreen() {
       footer={
         <>
           {error ? (
-            <AppText color="amberInk" align="center" accessibilityLiveRegion="polite">
+            <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
               {error}
             </AppText>
           ) : null}
@@ -312,7 +312,7 @@ export function AddScreen() {
       <AppText
         variant="display"
         align="center"
-        style={styles.amount}
+        style={[styles.amount, error === AMOUNT_MISSING && styles.missing]}
         accessibilityLiveRegion="polite"
         adjustsFontSizeToFit
         numberOfLines={1}
@@ -423,6 +423,7 @@ export function AddScreen() {
           hideLabel
           placeholder={kind === 'expense' ? 'Note: e.g. Groceries at Costco' : 'Note (optional)'}
           value={note}
+          error={error === NOTE_MISSING}
           maxLength={120}
           returnKeyType="done"
           onChangeText={(text) => {
@@ -479,7 +480,17 @@ export function AddScreen() {
   );
 }
 
+// Each message outlines its own field in red, so the eye goes straight to what's missing.
+const AMOUNT_MISSING = 'Type an amount first.';
+const NOTE_MISSING = 'Add a note, so you know later what it was.';
+
 const styles = StyleSheet.create({
+  missing: {
+    borderWidth: sizes.errorBorder,
+    borderColor: colors.overBar,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+  },
   // Never shrinks: the typed amount must always be visible.
   amount: { fontSize: 52, lineHeight: 60, marginVertical: space.xs, flexShrink: 0 },
   middle: { flex: 1 },

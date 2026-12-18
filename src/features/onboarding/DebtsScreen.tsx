@@ -140,9 +140,17 @@ export function DebtsScreen() {
 
       {form ? (
         <Card key={formKey} style={styles.form}>
-          <DebtFields form={form} onChange={setForm} today={today} />
+          <DebtFields
+            form={form}
+            error={error}
+            onChange={(next) => {
+              setForm(next);
+              setError(null);
+            }}
+            today={today}
+          />
           {error ? (
-            <AppText variant="caption" color="amberInk" accessibilityLiveRegion="polite">
+            <AppText variant="caption" color="overInk" accessibilityLiveRegion="polite">
               {error}
             </AppText>
           ) : null}

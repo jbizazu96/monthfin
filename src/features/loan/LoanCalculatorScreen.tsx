@@ -1,5 +1,13 @@
 import { router } from 'expo-router';
-import { Info } from 'lucide-react-native';
+import {
+  Car,
+  GraduationCap,
+  House,
+  Info,
+  Shapes,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,6 +20,7 @@ import {
   Money,
   MoneyInput,
   NavHeader,
+  OptionField,
   Screen,
   TextField,
 } from '@/components';
@@ -25,11 +34,20 @@ import {
   loanType,
   mathLines,
   readLoanForm,
+  type LoanField,
   termLabel,
   type LoanForm,
   type LoanKind,
   type LoanResult,
 } from './logic';
+
+const LOAN_ICONS: Record<LoanKind, LucideIcon> = {
+  car: Car,
+  home: House,
+  personal: Wallet,
+  student: GraduationCap,
+  other: Shapes,
+};
 
 function startForm(kind: LoanKind): LoanForm {
   return {
@@ -48,9 +66,14 @@ function startForm(kind: LoanKind): LoanForm {
  * paying extra would save. Nothing is saved, so closing never asks.
  */
 export function LoanCalculatorScreen() {
-  const [form, setForm] = useState<LoanForm>(() => startForm('car'));
+  // Before a type is picked the form shows with general labels (Other) and no length chosen.
+  const [form, setForm] = useState<LoanForm>(() => ({ ...startForm('other'), months: '' }));
   const [result, setResult] = useState<LoanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The box the message is about ('type' for the type of loan): outlined in red.
+  const [missing, setMissing] = useState<LoanField | 'type' | null>(null);
+  // Nothing is picked for them (Josue's rule); the labels follow the type once it's picked.
+  const [typePicked, setTypePicked] = useState(false);
   const type = loanType(form.kind);
 
   // Any change makes the old answer out of date until Calculate is pressed again.
@@ -58,12 +81,19 @@ export function LoanCalculatorScreen() {
     setForm({ ...form, ...changes });
     setResult(null);
     setError(null);
+    setMissing(null);
   }
 
   function calculate() {
+    if (!typePicked) {
+      setError('Pick the type of loan.');
+      setMissing('type');
+      return;
+    }
     const read = readLoanForm(form);
     if ('error' in read) {
       setError(read.error);
+      setMissing(read.field);
       setResult(null);
       return;
     }
@@ -75,27 +105,34 @@ export function LoanCalculatorScreen() {
     <Screen footer={<Button label="Calculate" onPress={calculate} />}>
       <NavHeader title="Loan calculator" left={{ label: 'Close', onPress: () => router.back() }} />
 
-      <View style={styles.section}>
-        <AppText variant="label" color="inkMuted">
-          Type of loan
-        </AppText>
-        <View style={styles.chips}>
-          {LOAN_TYPES.map((t) => (
-            <Chip
-              key={t.kind}
-              label={t.label}
-              selected={t.kind === form.kind}
-              onPress={() => {
-                // A new type starts empty (only the usual length for it is filled in).
-                if (t.kind === form.kind) return;
-                setForm(startForm(t.kind));
-                setResult(null);
-                setError(null);
-              }}
-            />
-          ))}
-        </View>
-      </View>
+      <OptionField
+        label="Type of loan"
+        value={typePicked ? form.kind : null}
+        placeholder="Pick the type of loan"
+        error={missing === 'type'}
+        options={LOAN_TYPES.map((t) => ({
+          value: t.kind,
+          label: t.label,
+          icon: LOAN_ICONS[t.kind],
+        }))}
+        onChange={(kind) => {
+          // A new type starts empty (only the usual length for it is filled in).
+          if (!typePicked) {
+            // The first pick keeps what they typed and fills in the usual length for the type.
+            setTypePicked(true);
+            const fresh = startForm(kind);
+            setForm({ ...form, kind, months: fresh.months, downCents: null, taxCents: null });
+            setError(null);
+            setMissing(null);
+            return;
+          }
+          if (kind === form.kind) return;
+          setForm(startForm(kind));
+          setResult(null);
+          setError(null);
+          setMissing(null);
+        }}
+      />
 
       <Field label={type.amountLabel}>
         <MoneyInput
@@ -103,6 +140,7 @@ export function LoanCalculatorScreen() {
           cents={form.amountCents}
           placeholder={type.amountExample}
           onChange={(amountCents) => change({ amountCents })}
+          error={missing === 'amount'}
           accessibilityLabel={type.amountLabel}
         />
       </Field>
@@ -114,6 +152,7 @@ export function LoanCalculatorScreen() {
             cents={form.downCents}
             placeholder={form.kind === 'home' ? '$70,000' : '$5,000'}
             onChange={(downCents) => change({ downCents })}
+            error={missing === 'down'}
             accessibilityLabel="Down payment"
           />
         </Field>
@@ -124,6 +163,7 @@ export function LoanCalculatorScreen() {
         placeholder={`e.g. ${type.rateExample}`}
         value={form.rate}
         onChangeText={(rate) => change({ rate })}
+        error={missing === 'rate'}
         keyboardType="decimal-pad"
         inputMode="decimal"
         maxLength={6}
@@ -135,6 +175,7 @@ export function LoanCalculatorScreen() {
           label="Number of monthly payments"
           value={form.months}
           onChangeText={(months) => change({ months: months.replace(/[^0-9]/g, '') })}
+          error={missing === 'months'}
           keyboardType="number-pad"
           inputMode="numeric"
           maxLength={3}
@@ -181,7 +222,7 @@ export function LoanCalculatorScreen() {
       </Card>
 
       {error ? (
-        <AppText color="amberInk" accessibilityLiveRegion="polite">
+        <AppText color="overInk" accessibilityLiveRegion="polite">
           {error}
         </AppText>
       ) : null}

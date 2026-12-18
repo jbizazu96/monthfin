@@ -22,8 +22,16 @@ import { colors, radius, sizes, space } from '@/theme';
 import type { Account, Entry, Goal, RecurringItem } from '@/types';
 
 import { DebtFields } from './DebtFields';
-import { debtFormForEdit, openingForLeft, readDebtForm, type DebtFormState } from './debtForm';
+import {
+  DEBT_FORM_ERRORS,
+  debtFormForEdit,
+  openingForLeft,
+  readDebtForm,
+  type DebtFormState,
+} from './debtForm';
 import { monthlyPayment, repeatingPayment } from './logic';
+
+const LESS_THAN_PAID = 'That’s less than the payments logged allow. Check the amount left to pay.';
 
 /**
  * Edit debt (from Debt detail): the same fields as adding one. "Left to pay" is today's
@@ -90,7 +98,7 @@ function EditDebtForm({ hid, uid, account, entries, recurring, goals }: FormProp
       result.debt.balanceCents,
     );
     if (opening === null) {
-      return fail('That’s less than the payments logged allow. Check the amount left to pay.');
+      return fail(LESS_THAN_PAID);
     }
     const { nextDue, balanceCents: _left, ...rest } = result.debt;
     // Not awaited: saved on the phone at once and sent when online.
@@ -129,7 +137,7 @@ function EditDebtForm({ hid, uid, account, entries, recurring, goals }: FormProp
       footer={
         <>
           {error ? (
-            <AppText color="amberInk" align="center" accessibilityLiveRegion="polite">
+            <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
               {error}
             </AppText>
           ) : null}
@@ -140,6 +148,8 @@ function EditDebtForm({ hid, uid, account, entries, recurring, goals }: FormProp
       <NavHeader title="Edit debt" left={{ label: 'Cancel', onPress: () => router.back() }} />
       <DebtFields
         form={form}
+        // Too little left to pay is about the "Left to pay" box, so that's the one outlined.
+        error={error === LESS_THAN_PAID ? DEBT_FORM_ERRORS.balance : error}
         onChange={(next) => {
           setForm(next);
           setError(null);

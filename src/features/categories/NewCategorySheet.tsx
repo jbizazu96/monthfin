@@ -111,6 +111,7 @@ function Sheet({
           label="Name"
           placeholder={kind === 'income' ? 'e.g. Side job' : 'e.g. Pets'}
           value={name}
+          error={!!error}
           maxLength={40}
           autoFocus
           autoCapitalize="sentences"
@@ -122,7 +123,7 @@ function Sheet({
           }}
         />
         {error ? (
-          <AppText color="amberInk" accessibilityLiveRegion="polite">
+          <AppText color="overInk" accessibilityLiveRegion="polite">
             {error}
           </AppText>
         ) : null}

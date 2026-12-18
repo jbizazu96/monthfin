@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { askToSave } from '@/lib/hooks/useUnsavedChanges';
 import { amountTextToCents, formatMoney } from '@/lib/money';
-import { colors, radius, screenPadding, space } from '@/theme';
+import { colors, radius, screenPadding, sizes, space } from '@/theme';
 import type { Cents } from '@/types';
 
 import { AmountPad } from './AmountPad';
@@ -88,7 +88,7 @@ function Sheet({ title, onSave, onCancel, leaveRef }: SheetProps) {
         <AppText variant="h2" accessibilityRole="header" align="center">
           {title}
         </AppText>
-        <View style={styles.field}>
+        <View style={[styles.field, error && styles.fieldError]}>
           <AppText
             variant="display"
             align="center"
@@ -100,7 +100,7 @@ function Sheet({ title, onSave, onCancel, leaveRef }: SheetProps) {
           </AppText>
         </View>
         {error ? (
-          <AppText color="amberInk" align="center" accessibilityLiveRegion="polite">
+          <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
             Type an amount.
           </AppText>
         ) : null}
@@ -137,6 +137,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
     paddingHorizontal: space.lg,
   },
+  fieldError: { borderColor: colors.overBar, borderWidth: sizes.errorBorder },
   buttons: { flexDirection: 'row', gap: space.md },
   button: { flex: 1 },
 });

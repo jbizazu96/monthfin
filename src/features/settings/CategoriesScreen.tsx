@@ -438,6 +438,7 @@ function RenameBody({
         <TextField
           label="Name"
           value={name}
+          error={!!error}
           maxLength={40}
           autoCapitalize="sentences"
           onChangeText={(text) => {
@@ -446,7 +447,7 @@ function RenameBody({
           }}
         />
         {error ? (
-          <AppText color="amberInk" accessibilityLiveRegion="polite">
+          <AppText color="overInk" accessibilityLiveRegion="polite">
             {error}
           </AppText>
         ) : null}

@@ -102,16 +102,25 @@ export interface DebtInput {
   nextDue: DateKey;
 }
 
+/** What readDebtForm (and the forms around it) says is missing; DebtFields outlines that box. */
+export const DEBT_FORM_ERRORS = {
+  name: 'Give this debt a name, like “Car loan”.',
+  balance: 'Add how much is left to pay.',
+  payment: 'Add the monthly payment.',
+  rate: 'Interest should be a percent between 0 and 100, like 4.9.',
+  nextDue: 'Pick the next due date on the calendar.',
+} as const;
+
 /** Turn the form into a debt, or explain what to fix. */
 export function readDebtForm(form: DebtFormState): { debt: DebtInput } | { error: string } {
   const name = form.name.trim();
-  if (!name) return { error: 'Give this debt a name, like “Car loan”.' };
-  if (!form.balanceCents) return { error: 'Add how much is left to pay.' };
+  if (!name) return { error: DEBT_FORM_ERRORS.name };
+  if (!form.balanceCents) return { error: DEBT_FORM_ERRORS.balance };
   const rate = form.rate.trim() === '' ? undefined : Number(form.rate.replace('%', ''));
   if (rate !== undefined && (!Number.isFinite(rate) || rate < 0 || rate > 100)) {
-    return { error: 'Interest should be a percent between 0 and 100, like 4.9.' };
+    return { error: DEBT_FORM_ERRORS.rate };
   }
-  if (!form.nextDue) return { error: 'Pick the next due date on the calendar.' };
+  if (!form.nextDue) return { error: DEBT_FORM_ERRORS.nextDue };
   return {
     debt: {
       name,

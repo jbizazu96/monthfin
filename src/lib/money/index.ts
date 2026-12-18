@@ -8,5 +8,6 @@ export * from './format';
 export * from './goals';
 export * from './income';
 export * from './loan';
+export * from './pay';
 export * from './payoff';
 export * from './summary';

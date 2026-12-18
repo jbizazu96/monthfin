@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
 
 import { centsToInput, groupAmountText, parseAmountInput } from '@/lib/money';
-import { colors, fonts, radius, space, tabularNums } from '@/theme';
+import { colors, fonts, radius, space, tabularNums, sizes } from '@/theme';
 import type { Cents } from '@/types';
 
 export interface MoneyInputProps {
@@ -13,6 +13,8 @@ export interface MoneyInputProps {
   placeholder?: string;
   /** 'pill' is the small right-aligned box in lists (budget amounts). */
   size?: 'pill' | 'field';
+  /** True while the form says this amount is missing: an amber border. */
+  error?: boolean;
 }
 
 /**
@@ -25,6 +27,7 @@ export function MoneyInput({
   accessibilityLabel,
   placeholder = '$0',
   size = 'pill',
+  error,
 }: MoneyInputProps) {
   // Anything that isn't a real amount (null, or a missing value from saved data) shows empty.
   const amount = typeof cents === 'number' && Number.isFinite(cents) ? cents : null;
@@ -56,7 +59,7 @@ export function MoneyInput({
       // "$999,999,999.99": 9 digits, 2 commas, cents.
       maxLength={16}
       maxFontSizeMultiplier={1.6}
-      style={[styles.base, size === 'pill' ? styles.pill : styles.field]}
+      style={[styles.base, size === 'pill' ? styles.pill : styles.field, error && styles.error]}
     />
   );
 }
@@ -76,6 +79,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     ...tabularNums,
   },
+  error: { borderColor: colors.overBar, borderWidth: sizes.errorBorder },
   pill: { minWidth: 112, minHeight: 40, paddingHorizontal: space.md, textAlign: 'right' },
   field: {
     minHeight: 52,

@@ -24,7 +24,8 @@ interface Props {
   max?: DateKey;
   /** Extra line under the box, e.g. "Every month on the 15th". */
   hint?: string;
-  error?: string | null;
+  /** A message under the box, or true for the red outline only (the message is elsewhere). */
+  error?: string | boolean | null;
 }
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -54,8 +55,8 @@ export function DateField({ label, value, onChange, placeholder, min, max, hint,
           strokeWidth={sizes.iconStroke}
         />
       </Pressable>
-      {error ? (
-        <AppText variant="caption" color="amberInk" accessibilityLiveRegion="polite">
+      {typeof error === 'string' && error ? (
+        <AppText variant="caption" color="overInk" accessibilityLiveRegion="polite">
           {error}
         </AppText>
       ) : hint ? (
@@ -217,7 +218,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     paddingHorizontal: space.lg,
   },
-  errorBox: { borderColor: colors.amberBar },
+  errorBox: { borderColor: colors.overBar, borderWidth: sizes.errorBorder },
   pressed: { backgroundColor: colors.mintWash },
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim },
   sheet: {

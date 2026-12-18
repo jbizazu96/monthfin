@@ -122,22 +122,38 @@ export interface LoanInput {
   extraCents: Cents;
 }
 
-/** Check the form; a friendly message for the first thing missing or wrong. */
-export function readLoanForm(form: LoanForm): { input: LoanInput } | { error: string } {
+/** The box a message is about, so the screen can outline it in red. */
+export type LoanField = 'amount' | 'down' | 'rate' | 'months';
+
+/** Check the form; a friendly message for the first thing missing or wrong, and its box. */
+export function readLoanForm(
+  form: LoanForm,
+): { input: LoanInput } | { error: string; field: LoanField } {
   const type = loanType(form.kind);
-  if (!form.amountCents) return { error: `Add the ${type.amountLabel.toLowerCase()}.` };
+  if (!form.amountCents) {
+    return { error: `Add the ${type.amountLabel.toLowerCase()}.`, field: 'amount' };
+  }
   const downCents = type.downPayment ? (form.downCents ?? 0) : 0;
   if (downCents >= form.amountCents) {
-    return { error: 'The down payment covers the whole price, so there is nothing to borrow.' };
+    return {
+      error: 'The down payment covers the whole price, so there is nothing to borrow.',
+      field: 'down',
+    };
   }
   const rateText = form.rate.trim().replace(/%$/, '');
   const apr = Number(rateText);
   if (rateText === '' || !/^\d*\.?\d*$/.test(rateText) || !Number.isFinite(apr) || apr > 100) {
-    return { error: 'Add the interest rate as a percent, like 6.5. Use 0 for no interest.' };
+    return {
+      error: 'Add the interest rate as a percent, like 6.5. Use 0 for no interest.',
+      field: 'rate',
+    };
   }
   const months = Number(form.months.trim());
   if (!Number.isInteger(months) || months < 1 || months > MAX_PAYOFF_MONTHS) {
-    return { error: `Add how many monthly payments, from 1 to ${MAX_PAYOFF_MONTHS}.` };
+    return {
+      error: `Add how many monthly payments, from 1 to ${MAX_PAYOFF_MONTHS}.`,
+      field: 'months',
+    };
   }
   return {
     input: {

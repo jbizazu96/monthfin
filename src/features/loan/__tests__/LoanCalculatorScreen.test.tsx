@@ -17,11 +17,18 @@ const open = () =>
   );
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
+/** Nothing is picked at first: open the type box and pick one from its list. */
+const pickType = async (from: string, to: string) => {
+  await fireEvent.press(screen.getByLabelText(`Type of loan: ${from}`));
+  await fireEvent.press(screen.getByLabelText(to));
+};
+
 jest.mock('expo-router', () => ({ router: { back: jest.fn() }, useIsFocused: () => true }));
 
 describe('Loan calculator', () => {
   it('works out a car loan and shows the math', async () => {
     await open();
+    await pickType('none picked', 'Car');
     await fireEvent.changeText(screen.getByLabelText('Car price'), '30000');
     await fireEvent.changeText(screen.getByLabelText('Down payment'), '5000');
     await fireEvent.changeText(screen.getByLabelText('Interest rate (APR %)'), '7');
@@ -34,6 +41,11 @@ describe('Loan calculator', () => {
 
   it('says what is missing, and clears an old answer when something changes', async () => {
     await open();
+    // Only the type box shows until a type is picked.
+    expect(screen.queryByLabelText('Car price')).toBeNull();
+    await fireEvent.press(screen.getByText('Calculate'));
+    expect(screen.getByText('Pick the type of loan.')).toBeTruthy();
+    await pickType('none picked', 'Car');
     await fireEvent.press(screen.getByText('Calculate'));
     expect(screen.getByText('Add the car price.')).toBeTruthy();
 
@@ -51,7 +63,7 @@ describe('Loan calculator', () => {
 
   it('home loans ask for tax and insurance and add it to the payment', async () => {
     await open();
-    await fireEvent.press(screen.getByText('Home'));
+    await pickType('none picked', 'Home');
     expect(screen.getByLabelText('Number of monthly payments').props.value).toBe('360');
     await fireEvent.changeText(screen.getByLabelText('Home price'), '300000');
     await fireEvent.changeText(screen.getByLabelText('Interest rate (APR %)'), '6.5');
@@ -67,13 +79,14 @@ describe('Loan calculator', () => {
 
   it('starts every field empty when the loan type changes', async () => {
     await open();
+    await pickType('none picked', 'Car');
     await fireEvent.changeText(screen.getByLabelText('Car price'), '30000');
     await fireEvent.changeText(screen.getByLabelText('Down payment'), '5000');
     await fireEvent.changeText(screen.getByLabelText('Interest rate (APR %)'), '7');
     await fireEvent.changeText(screen.getByLabelText('Extra each month'), '100');
     await fireEvent.press(screen.getByText('Calculate'));
     await fireEvent.press(screen.getByText('Done'));
-    await fireEvent.press(screen.getByText('Home'));
+    await pickType('Car', 'Home');
     expect(screen.getByLabelText('Home price').props.value).toBe('');
     expect(screen.getByLabelText('Down payment').props.value).toBe('');
     expect(screen.getByLabelText('Interest rate (APR %)').props.value).toBe('');

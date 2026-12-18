@@ -7,11 +7,12 @@ import {
   AppText,
   Button,
   Card,
-  Chip,
   EmptyState,
   LoadingScreen,
   Money,
+  MoneyInput,
   NavHeader,
+  OptionField,
   Screen,
 } from '@/components';
 import { reportWriteError, saveDebtPlan } from '@/lib/firebase';
@@ -33,9 +34,6 @@ import {
 } from './logic';
 import { useDebtPlanData } from './useDebtPlanData';
 
-/** Picked before any plan is saved: the mockup's middle choice. */
-const DEFAULT_EXTRA: Cents = 10000;
-
 /**
  * Debt payoff plan, "Pick your payoff plan" (B1): snowball and avalanche side by side, with
  * the extra paid each month on top of what they pay now. "Use …" saves the plan.
@@ -45,10 +43,17 @@ export function CompareScreen() {
   const hid = session?.household.id ?? '';
   const data = useDebtPlanData(hid);
   const large = useLargeText();
-  const [picked, setPicked] = useState<{ strategy?: DebtStrategy; extraCents?: Cents }>({});
+  // extraCents null: "Another amount" picked, nothing typed yet.
+  const [picked, setPicked] = useState<{ strategy?: DebtStrategy; extraCents?: Cents | null }>({});
+  // True once "Another amount" is picked: a box to type their own amount shows under the list.
+  const [other, setOther] = useState(false);
+  // Shown once "Use …" is tapped before an amount is picked (the button isn't greyed out for it).
+  const [missingExtra, setMissingExtra] = useState(false);
 
   const strategy = picked.strategy ?? data?.plan?.strategy ?? 'snowball';
-  const extraCents = picked.extraCents ?? data?.plan?.extraCents ?? DEFAULT_EXTRA;
+  // Nothing is picked for them (Josue's rule): empty until they choose, unless a plan is saved.
+  const extraCents: Cents | null =
+    picked.extraCents !== undefined ? picked.extraCents : (data?.plan?.extraCents ?? null);
   // Only while this page is on screen: with the plan's preview on top, saving there goes Home
   // and must not be stopped by this page's question.
   const focused = useIsFocused();
@@ -57,10 +62,11 @@ export function CompareScreen() {
     data !== undefined &&
     data.debts.length > 0 &&
     (picked.strategy !== undefined || picked.extraCents !== undefined) &&
+    extraCents !== null &&
     (strategy !== data.plan?.strategy || extraCents !== data.plan?.extraCents);
 
   function save(): boolean {
-    if (!data) return false;
+    if (!data || extraCents === null) return false;
     saveDebtPlan(hid, {
       strategy,
       extraCents,
@@ -94,22 +100,31 @@ export function CompareScreen() {
   // The rollover (payments of debts already paid off) keeps going to debts, like extra money.
   const run = (s: DebtStrategy, extra: Cents) =>
     runStrategy(data.debts, s, extra + data.rolloverCents, data.currentMonth);
+  // Until an amount is picked, the cards show what they pay now (no extra).
+  const shownExtra = extraCents ?? 0;
   const results: Record<DebtStrategy, StrategyResult | null> = {
-    snowball: run('snowball', extraCents),
-    avalanche: run('avalanche', extraCents),
+    snowball: run('snowball', shownExtra),
+    avalanche: run('avalanche', shownExtra),
   };
   const chosen = results[strategy];
-  const headline = extraHeadline(extraCents, chosen, run(strategy, 0));
+  const headline = extraCents === null ? null : extraHeadline(extraCents, chosen, run(strategy, 0));
   const note = compareNote(results.snowball, results.avalanche);
   const totalCents = data.debts.reduce((sum, d) => sum + d.balanceCents, 0);
   const count = data.debts.length;
-  const choices = EXTRA_CHOICES.includes(extraCents)
-    ? EXTRA_CHOICES
-    : [...EXTRA_CHOICES, extraCents].sort((a, b) => a - b);
+  // A saved amount that isn't one of the usual choices shows as its own option.
+  const savedExtra = data.plan?.extraCents;
+  const choices =
+    savedExtra === undefined || EXTRA_CHOICES.includes(savedExtra)
+      ? EXTRA_CHOICES
+      : [...EXTRA_CHOICES, savedExtra].sort((a, b) => a - b);
   const name = STRATEGIES.find((s) => s.id === strategy)?.name ?? '';
 
   // Only a preview: the plan is saved on the next page, with "Save this plan".
   function use() {
+    if (extraCents === null) {
+      setMissingExtra(true);
+      return;
+    }
     router.push({ pathname: '/debt-plan', params: { strategy, extra: String(extraCents) } });
   }
   const savedResult = data.plan ? run(data.plan.strategy, data.plan.extraCents) : null;
@@ -125,26 +140,63 @@ export function CompareScreen() {
       </AppText>
 
       <View style={styles.section}>
-        <AppText variant="label" color="inkMuted">
-          Extra each month, on top of what you pay now (
-          {formatMoney(data.payingCents, { whole: true })})
-        </AppText>
-        <View style={styles.choices} accessibilityRole="radiogroup" accessibilityLabel="Extra">
-          {choices.map((cents) => (
-            <View key={cents} style={styles.choice}>
-              <Chip
-                shape="tile"
-                label={formatMoney(cents, { whole: true })}
-                accessibilityLabel={`${formatMoney(cents, { whole: true })} extra a month`}
-                selected={cents === extraCents}
-                onPress={() => setPicked((p) => ({ ...p, extraCents: cents }))}
-              />
-            </View>
-          ))}
-        </View>
-        <AppText variant="label" color={chosen ? 'evergreen' : 'amberInk'}>
-          {headline}
-        </AppText>
+        <OptionField
+          label={`Extra each month, on top of what you pay now (${formatMoney(data.payingCents, { whole: true })})`}
+          placeholder="Pick an amount"
+          value={other ? OTHER : extraCents === null ? null : String(extraCents)}
+          options={[
+            ...choices.map((cents) => ({
+              value: String(cents),
+              label:
+                cents === 0 ? '$0 (no extra)' : `${formatMoney(cents, { whole: true })} a month`,
+            })),
+            { value: OTHER, label: 'Another amount' },
+          ]}
+          error={missingExtra && !other}
+          onChange={(value) => {
+            setMissingExtra(false);
+            if (value === OTHER) {
+              setOther(true);
+              setPicked((p) => ({ ...p, extraCents: null }));
+            } else {
+              setOther(false);
+              setPicked((p) => ({ ...p, extraCents: Number(value) }));
+            }
+          }}
+        />
+        {other ? (
+          <View style={styles.other}>
+            <AppText variant="label">Your extra amount a month</AppText>
+            <MoneyInput
+              size="field"
+              cents={extraCents}
+              placeholder="$150"
+              accessibilityLabel="Your extra amount a month"
+              error={missingExtra}
+              onChange={(cents) => {
+                setPicked((p) => ({ ...p, extraCents: cents }));
+                setMissingExtra(false);
+              }}
+            />
+          </View>
+        ) : null}
+        {missingExtra ? (
+          <AppText color="overInk" accessibilityLiveRegion="polite">
+            {other
+              ? 'Type the extra amount you can pay each month.'
+              : 'Pick an extra amount first ($0 is fine).'}
+          </AppText>
+        ) : null}
+        {headline ? (
+          <AppText variant="label" color={chosen ? 'evergreen' : 'amberInk'}>
+            {headline}
+          </AppText>
+        ) : (
+          <AppText variant="caption" color="inkMuted">
+            Showing what you pay now. Pick an extra amount to see how much sooner you’d be
+            debt-free.
+          </AppText>
+        )}
       </View>
 
       <View style={large ? styles.cardsStacked : styles.cards} accessibilityRole="radiogroup">
@@ -280,11 +332,13 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** The "Another amount" option: a box to type their own extra amount appears. */
+const OTHER = 'other';
+
 const styles = StyleSheet.create({
+  other: { gap: space.xs },
   flex: { flex: 1 },
   section: { gap: space.sm },
-  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  choice: { flexGrow: 1, flexBasis: 64 },
   cards: { flexDirection: 'row', gap: space.sm },
   cardsStacked: { gap: space.sm },
   plan: {

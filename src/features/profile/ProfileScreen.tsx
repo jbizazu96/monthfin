@@ -136,7 +136,7 @@ export function ProfileScreen() {
   }
 
   return (
-    <Screen edges={['top']}>
+    <Screen startOnTop edges={['top']}>
       <View style={styles.header}>
         <View
           style={styles.avatar}

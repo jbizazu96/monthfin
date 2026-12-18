@@ -105,6 +105,7 @@ export function JoinHouseholdScreen() {
         label="Your name"
         placeholder="First name"
         value={name}
+        error={error === 'Add your first name, so entries show who added them.'}
         onChangeText={(text) => {
           setName(text);
           setError(null);
@@ -114,7 +115,7 @@ export function JoinHouseholdScreen() {
         maxLength={40}
       />
       {error ? (
-        <AppText color="amberInk" accessibilityLiveRegion="polite">
+        <AppText color="overInk" accessibilityLiveRegion="polite">
           {error}
         </AppText>
       ) : null}

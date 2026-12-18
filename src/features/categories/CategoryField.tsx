@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingVertical: space.sm,
   },
-  boxError: { borderColor: colors.amberBar },
+  boxError: { borderColor: colors.overBar, borderWidth: sizes.errorBorder },
   pressed: { backgroundColor: colors.mintWash },
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim },
   sheet: {

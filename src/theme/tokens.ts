@@ -24,6 +24,7 @@ export const colors = {
   onGreenMuted: '#CFE3DA',
   white: '#FFFFFF',
   black: '#000000',
+  transparent: 'transparent',
   scrim: 'rgba(28, 36, 33, 0.4)',
   // Light red for "spending is more than income" on the green card (All set screen).
   // On evergreen it is 3.3:1, fine for large text only (the 32pt total).
@@ -87,6 +88,8 @@ export const sizes = {
   fabRadius: 20,
   tabBarHeight: 64,
   inputHeight: 52,
+  /** Border of a field that is missing or wrong (red, colors.overBar). */
+  errorBorder: 2,
   iconStroke: 2,
   icon: 22,
   iconSmall: 18,

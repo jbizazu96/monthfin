@@ -174,7 +174,7 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
       footer={
         <>
           {error ? (
-            <AppText color="amberInk" align="center" accessibilityLiveRegion="polite">
+            <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
               {error}
             </AppText>
           ) : null}
@@ -205,7 +205,7 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
         <AppText
           variant="display"
           align="center"
-          style={styles.amount}
+          style={[styles.amount, error === 'Type an amount.' && styles.missing]}
           adjustsFontSizeToFit
           numberOfLines={1}
         >
@@ -283,6 +283,7 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
         label="Note"
         placeholder="e.g. Aldi, weekly groceries"
         value={note}
+        error={error === 'Add a note, so you know later what it was.'}
         maxLength={120}
         multiline
         onChangeText={(text) => {
@@ -298,6 +299,12 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
 }
 
 const styles = StyleSheet.create({
+  missing: {
+    borderWidth: sizes.errorBorder,
+    borderColor: colors.overBar,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+  },
   amount: { fontSize: 52, lineHeight: 60, marginTop: space.sm },
   choices: {
     flexDirection: 'row',

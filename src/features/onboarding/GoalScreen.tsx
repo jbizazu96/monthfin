@@ -218,9 +218,13 @@ export function GoalScreen() {
               label="Goal name"
               placeholder="e.g. New laptop"
               value={form.name}
+              error={error === 'Give your goal a name.'}
               maxLength={40}
               autoCapitalize="sentences"
-              onChangeText={(name) => setForm({ ...form, name })}
+              onChangeText={(name) => {
+                setForm({ ...form, name });
+                setError(null);
+              }}
             />
           )}
           <View style={styles.fieldRow}>
@@ -237,7 +241,11 @@ export function GoalScreen() {
                   size="field"
                   placeholder={form.example}
                   cents={form.targetCents}
-                  onChange={(targetCents) => setForm({ ...form, targetCents })}
+                  onChange={(targetCents) => {
+                    setForm({ ...form, targetCents });
+                    setError(null);
+                  }}
+                  error={error === 'Add how much you want to reach.'}
                   accessibilityLabel="Goal amount"
                 />
               )}
@@ -262,7 +270,7 @@ export function GoalScreen() {
             </AppText>
           ) : null}
           {error ? (
-            <AppText variant="caption" color="amberInk" accessibilityLiveRegion="polite">
+            <AppText variant="caption" color="overInk" accessibilityLiveRegion="polite">
               {error}
             </AppText>
           ) : null}
