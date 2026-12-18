@@ -1,5 +1,5 @@
 // The page the "Confirm email" and "Reset password" email buttons open
-// (https://monthfin.web.app/auth/action?mode=...&oobCode=...&apiKey=...).
+// (https://www.monthfin.com/auth/action?mode=...&oobCode=...&apiKey=...).
 // It talks straight to Firebase Authentication's REST API, so no outside code is loaded.
 // Nothing from the link is stored or sent anywhere else.
 

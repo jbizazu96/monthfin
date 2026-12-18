@@ -29,10 +29,10 @@ export const REPLY_TO = 'info@monthfin.com';
  * MonthFin's own page for the links in "Confirm your email" and "Reset your password"
  * (web/auth/action, on Firebase Hosting). Move to monthfin.app once that domain points here.
  */
-export const ACTION_PAGE = 'https://monthfin.web.app/auth/action';
+export const ACTION_PAGE = 'https://www.monthfin.com/auth/action';
 
 /** The page an email's "Stop these emails" link opens (web/email/unsubscribe). */
-export const UNSUBSCRIBE_PAGE = 'https://monthfin.web.app/email/unsubscribe/';
+export const UNSUBSCRIBE_PAGE = 'https://www.monthfin.com/email/unsubscribe';
 /** Where mail apps send their one-click unsubscribe (the emailUnsubscribe function). */
 export const UNSUBSCRIBE_ENDPOINT =
   'https://us-central1-monthfin.cloudfunctions.net/emailUnsubscribe';

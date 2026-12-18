@@ -1,5 +1,5 @@
 // The page a reminder email's "Stop payday emails" / "Stop check-in emails" link opens
-// (https://monthfin.web.app/email/unsubscribe/?u=...&k=...&t=...). Nothing changes until the
+// (https://www.monthfin.com/email/unsubscribe?u=...&k=...&t=...). Nothing changes until the
 // person taps the button, so a mail scanner opening the link can't unsubscribe anyone.
 
 const ENDPOINT = 'https://us-central1-monthfin.cloudfunctions.net/emailUnsubscribe';

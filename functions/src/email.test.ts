@@ -32,7 +32,7 @@ test('email buttons open MonthFin’s own page', () => {
     'https://monthfin.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=AbC-12_x&apiKey=KEY1&lang=en&continueUrl=x';
   assert.equal(
     actionLink(firebase),
-    'https://monthfin.web.app/auth/action?mode=resetPassword&oobCode=AbC-12_x&apiKey=KEY1',
+    'https://www.monthfin.com/auth/action?mode=resetPassword&oobCode=AbC-12_x&apiKey=KEY1',
   );
   assert.throws(() => actionLink('https://monthfin.firebaseapp.com/__/auth/action?mode=x'));
 });
@@ -100,7 +100,7 @@ test('the new emails say the right thing, with no amounts', () => {
 
 test('unsubscribe links carry the person, the kind and the secret', () => {
   const links = unsubscribeLinks('uid1', 'payday', 'tok');
-  assert.equal(links.page, 'https://monthfin.web.app/email/unsubscribe/?u=uid1&k=payday&t=tok');
+  assert.equal(links.page, 'https://www.monthfin.com/email/unsubscribe?u=uid1&k=payday&t=tok');
   assert.equal(
     links.oneClick,
     'https://us-central1-monthfin.cloudfunctions.net/emailUnsubscribe?u=uid1&k=payday&t=tok',

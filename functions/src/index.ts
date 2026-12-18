@@ -932,7 +932,7 @@ export const checkinEmails = onSchedule(
  * scanner opening the email can't unsubscribe anyone. Needs the person's secret token.
  */
 export const emailUnsubscribe = onRequest(
-  { cors: ['https://monthfin.web.app'] },
+  { cors: ['https://www.monthfin.com', 'https://monthfin.web.app'] },
   async (req, res) => {
     if (req.method !== 'POST') {
       res.status(405).json({ ok: false });

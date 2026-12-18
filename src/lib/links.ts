@@ -6,8 +6,8 @@ import { showNotice } from '@/lib/dialog';
 
 // MonthFin's public pages (Firebase Hosting, web/; built from docs/ by scripts/build-legal.mjs).
 // Move to monthfin.com once that site is up.
-export const PRIVACY_URL = 'https://monthfin.web.app/privacy';
-export const TERMS_URL = 'https://monthfin.web.app/terms';
+export const PRIVACY_URL = 'https://www.monthfin.com/privacy';
+export const TERMS_URL = 'https://www.monthfin.com/terms';
 export const SUPPORT_EMAIL = 'info@monthfin.com';
 
 /** "MonthFin 1.0.0", from app.json. */
