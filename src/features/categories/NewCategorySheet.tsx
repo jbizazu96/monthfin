@@ -45,6 +45,13 @@ export function NewCategorySheet({ visible, kind, onDone, onCancel }: Props) {
   );
 }
 
+/** The new-category form on its own, for a sheet that shows it in place of its content. */
+export function NewCategoryPanel(
+  props: Omit<Props, 'visible'> & { leaveRef: MutableRefObject<() => void> },
+) {
+  return <Sheet {...props} />;
+}
+
 function Sheet({
   kind,
   onDone,

@@ -35,7 +35,7 @@ import { colors, radius, space } from '@/theme';
 import type { DateKey, EntryType } from '@/types';
 
 import { billForPayment } from '@/features/bills/logic';
-import { NewCategorySheet } from '@/features/categories/NewCategorySheet';
+import { CategoryField } from '@/features/categories/CategoryField';
 import { paymentCoversBill, repeatFrom, repeatingPayment, shortDate } from '@/features/debts/logic';
 
 import { dateChipLabel, entryTypeFor, visibleChoices, type Choice, type Kind } from './logic';
@@ -102,10 +102,9 @@ export function AddScreen() {
   // An expense in a bill's category, near its due date, pays that bill (unless unchecked).
   const [paysBill, setPaysBill] = useState(true);
   const [showAll, setShowAll] = useState(false);
-  const [addingCategory, setAddingCategory] = useState(false);
   const [date, setDate] = useState<DateKey | null>(null);
   const [pickingDate, setPickingDate] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   const amountCents = amountTextToCents(amount);
@@ -138,8 +137,14 @@ export function AddScreen() {
                 .map((goal) => ({ id: `${GOAL_PREFIX}${goal.id}`, label: goal.name, quick: true }))
             : []),
         ];
+  const usesCategory = kind === 'expense' || kind === 'income';
+  // A category is always picked by hand (Josue's rule); a debt or savings starts on the first.
   const selectedId =
-    picked[kind] && choices.some((c) => c.id === picked[kind]) ? picked[kind] : choices[0]?.id;
+    picked[kind] && choices.some((c) => c.id === picked[kind])
+      ? picked[kind]
+      : usesCategory
+        ? undefined
+        : choices[0]?.id;
   const { shown, hasMore } = visibleChoices(choices, selectedId, showAll);
   const directions = DIRECTIONS[kind];
   const type = entryTypeFor(kind, direction);
@@ -161,10 +166,12 @@ export function AddScreen() {
   /** What is missing before this can be saved, or null when it is ready. */
   function problem(): string | null {
     if (amountCents <= 0) return 'Type an amount first.';
-    if ((kind === 'expense' || kind === 'income') && !selectedId) return 'Pick a category.';
+    if (usesCategory && !selectedId) return 'Pick a category.';
     if (kind === 'debt' && !selectedId) {
       return 'Add a debt first (Profile → Bills and recurring → Add → Debt payment).';
     }
+    // Only expenses need a note (Josue's rule), so it's clear later what the money went on.
+    if (kind === 'expense' && !note.trim()) return 'Add a note, so you know later what it was.';
     return null;
   }
 
@@ -175,8 +182,8 @@ export function AddScreen() {
       setError(missing);
       return false;
     }
-    const isCategory = kind === 'expense' || kind === 'income';
-    const base = { type, amountCents, date: day, memberId: uid, note: note?.trim() || undefined };
+    const isCategory = usesCategory;
+    const base = { type, amountCents, date: day, memberId: uid, note: note.trim() || undefined };
     // Not awaited: Firestore saves it on the phone at once and sends it when online.
     const goal = selectedId?.startsWith(GOAL_PREFIX)
       ? goals.find((g) => `${GOAL_PREFIX}${g.id}` === selectedId)
@@ -212,7 +219,7 @@ export function AddScreen() {
   /** Clear what was typed for this entry (kind, date and chosen categories stay). */
   function clear() {
     setAmount('');
-    setNote(null);
+    setNote('');
     setDirection(null);
     setRepeat(false);
     setPaysBill(true);
@@ -332,71 +339,59 @@ export function AddScreen() {
           </View>
         ) : null}
 
-        <View style={styles.section}>
-          <AppText variant="caption" color="inkMuted">
-            {kind === 'expense' || kind === 'income'
-              ? 'Category'
-              : kind === 'debt'
-                ? 'Which debt'
-                : 'Which savings'}
-          </AppText>
-          {choices.length === 0 && emptyText ? (
+        {usesCategory ? (
+          <CategoryField
+            hideLabel
+            kind={kind}
+            categories={categories}
+            value={selectedId}
+            error={error === 'Pick a category.'}
+            onChange={(id) => {
+              setPicked({ ...picked, [kind]: id });
+              setError(null);
+            }}
+          />
+        ) : (
+          <View style={styles.section}>
             <AppText variant="caption" color="inkMuted">
-              {emptyText}
+              {kind === 'debt' ? 'Which debt' : 'Which savings'}
             </AppText>
-          ) : kind === 'debt' ? (
-            // Debts, like categories, get tiles as wide as their name, with what's left on
-            // them underneath. All of them show (no "More").
-            <View style={styles.tiles} accessibilityRole="radiogroup">
-              {choices.map((choice) => (
-                <View key={choice.id} style={styles.tile}>
-                  <Chip
-                    shape="tile"
-                    label={choice.label}
-                    subtitle={choice.subtitle}
-                    selected={choice.id === selectedId}
-                    onPress={() => {
-                      setPicked({ ...picked, debt: choice.id });
-                      setError(null);
-                    }}
-                  />
-                </View>
-              ))}
-            </View>
-          ) : (
-            // Each tile is as wide as its name; they wrap onto more lines as needed.
-            <View style={styles.tiles} accessibilityRole="radiogroup">
-              {shown.map((choice) => (
-                <View key={choice.id} style={styles.tile}>
-                  <Chip
-                    shape="tile"
-                    label={choice.label}
-                    selected={choice.id === selectedId}
-                    onPress={() => {
-                      setPicked({ ...picked, [kind]: choice.id });
-                      setError(null);
-                    }}
-                  />
-                </View>
-              ))}
-              {hasMore || showAll ? (
-                <View style={styles.tile}>
-                  <Chip
-                    shape="tile"
-                    label={showAll ? 'Less' : 'More'}
-                    accessibilityLabel={showAll ? 'Show fewer' : 'Show all'}
-                    onPress={() => setShowAll(!showAll)}
-                  />
-                </View>
-              ) : null}
-            </View>
-          )}
-          {kind === 'expense' || kind === 'income' ? (
-            <View style={styles.row}>
-              <Chip label="+ Add category" onPress={() => setAddingCategory(true)} />
-            </View>
-          ) : null}
-        </View>
+            {choices.length === 0 && emptyText ? (
+              <AppText variant="caption" color="inkMuted">
+                {emptyText}
+              </AppText>
+            ) : (
+              // Debts get tiles as wide as their name, with what's left on them underneath;
+              // all of them show. Savings show a few, then "More".
+              <View style={styles.tiles} accessibilityRole="radiogroup">
+                {(kind === 'debt' ? choices : shown).map((choice) => (
+                  <View key={choice.id} style={styles.tile}>
+                    <Chip
+                      shape="tile"
+                      label={choice.label}
+                      subtitle={choice.subtitle}
+                      selected={choice.id === selectedId}
+                      onPress={() => {
+                        setPicked({ ...picked, [kind]: choice.id });
+                        setError(null);
+                      }}
+                    />
+                  </View>
+                ))}
+                {kind !== 'debt' && (hasMore || showAll) ? (
+                  <View style={styles.tile}>
+                    <Chip
+                      shape="tile"
+                      label={showAll ? 'Less' : 'More'}
+                      accessibilityLabel={showAll ? 'Show fewer' : 'Show all'}
+                      onPress={() => setShowAll(!showAll)}
+                    />
+                  </View>
+                ) : null}
+              </View>
+            )}
+          </View>
+        )}
 
         <View style={styles.row}>
           <Chip
@@ -409,11 +404,6 @@ export function AddScreen() {
           <View style={styles.byPill} accessible accessibilityLabel={`Logged by ${myName}`}>
             <AppText variant="label">By: {myName}</AppText>
           </View>
-          <Chip
-            label={note === null ? 'Add note' : 'Note'}
-            selected={note !== null}
-            onPress={() => setNote(note === null ? '' : null)}
-          />
         </View>
         {pickingDate ? (
           <DayPicker
@@ -428,6 +418,18 @@ export function AddScreen() {
             }}
           />
         ) : null}
+        <TextField
+          label="Note"
+          hideLabel
+          placeholder={kind === 'expense' ? 'Note: e.g. Groceries at Costco' : 'Note (optional)'}
+          value={note}
+          maxLength={120}
+          returnKeyType="done"
+          onChangeText={(text) => {
+            setNote(text);
+            setError(null);
+          }}
+        />
         {isPayment && debtAccount ? (
           existingRepeat ? (
             <AppText variant="caption" color="inkMuted">
@@ -462,32 +464,7 @@ export function AddScreen() {
             />
           </View>
         ) : null}
-        {note !== null ? (
-          <TextField
-            label="Note"
-            hideLabel
-            placeholder="e.g. Groceries at Costco"
-            value={note}
-            maxLength={120}
-            autoFocus
-            returnKeyType="done"
-            onChangeText={setNote}
-          />
-        ) : null}
       </ScrollView>
-
-      {kind === 'expense' || kind === 'income' ? (
-        <NewCategorySheet
-          visible={addingCategory}
-          kind={kind}
-          onCancel={() => setAddingCategory(false)}
-          onDone={(id) => {
-            setPicked({ ...picked, [kind]: id });
-            setAddingCategory(false);
-            setError(null);
-          }}
-        />
-      ) : null}
 
       <View style={styles.pad}>
         <AmountPad

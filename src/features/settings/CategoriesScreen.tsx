@@ -169,7 +169,7 @@ function CategoriesForm({
       />
       <AppText color="inkMuted">
         {formatMonth(month, 'MMMM')} plan for each category. Use the arrows to change the order; the
-        top {QUICK_COUNT} show first when you log. Tap a name to rename or archive it.
+        list you pick from when you log follows it. Tap a name to rename or archive it.
       </AppText>
 
       <AppText variant="h2" accessibilityRole="header">
@@ -182,7 +182,6 @@ function CategoriesForm({
             row={row}
             index={index}
             count={spending.length}
-            subtitle={index < QUICK_COUNT ? 'Quick button' : undefined}
             onMove={(step) => reorder('spending', index, step)}
             onEdit={() => setEditing(row)}
             right={

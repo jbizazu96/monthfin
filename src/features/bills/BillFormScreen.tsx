@@ -17,7 +17,7 @@ import {
   SegmentedControl,
   TextField,
 } from '@/components';
-import { NewCategorySheet } from '@/features/categories/NewCategorySheet';
+import { CategoryField } from '@/features/categories/CategoryField';
 import { DebtFields } from '@/features/debts/DebtFields';
 import {
   DEBT_SUGGESTIONS,
@@ -116,7 +116,6 @@ function BillForm({
   );
   const [remind, setRemind] = useState(existing?.remind ?? reminders?.bills ?? true);
   const [error, setError] = useState<string | null>(null);
-  const [addingCategory, setAddingCategory] = useState(false);
   // Adding a debt payment means adding the debt itself, like in onboarding.
   const [debtForm, setDebtForm] = useState<DebtFormState>(debtFormFrom());
   const newDebt = kind === 'debt' && !existing;
@@ -343,49 +342,47 @@ function BillForm({
               setError(null);
             }}
           />
-          <View style={styles.field}>
-            <AppText variant="label" color="inkMuted">
-              {kind === 'debt' ? 'Which debt' : 'Category'}
-            </AppText>
-            {kind === 'debt' && existing ? (
-              <Card flush>
-                <ListRow title={debtName ?? 'Debt'} subtitle="This payment goes to this debt." />
-              </Card>
-            ) : choices.length === 0 && kind === 'debt' ? (
-              <AppText variant="caption" color="inkMuted">
-                No debts yet.
+          {kind === 'debt' ? (
+            <View style={styles.field}>
+              <AppText variant="label" color="inkMuted">
+                Which debt
               </AppText>
-            ) : (
-              <View style={styles.chips} accessibilityRole="radiogroup">
-                {choices.map((choice) => (
-                  <Chip
-                    key={choice.id}
-                    label={choice.label}
-                    selected={choice.id === chosen}
-                    onPress={() => {
-                      setPicked(choice.id);
-                      setError(null);
-                    }}
-                  />
-                ))}
-                {kind !== 'debt' ? (
-                  <Chip label="+ Add category" onPress={() => setAddingCategory(true)} />
-                ) : null}
-              </View>
-            )}
-          </View>
-          {kind !== 'debt' ? (
-            <NewCategorySheet
-              visible={addingCategory}
+              {existing ? (
+                <Card flush>
+                  <ListRow title={debtName ?? 'Debt'} subtitle="This payment goes to this debt." />
+                </Card>
+              ) : choices.length === 0 ? (
+                <AppText variant="caption" color="inkMuted">
+                  No debts yet.
+                </AppText>
+              ) : (
+                <View style={styles.chips} accessibilityRole="radiogroup">
+                  {choices.map((choice) => (
+                    <Chip
+                      key={choice.id}
+                      label={choice.label}
+                      selected={choice.id === chosen}
+                      onPress={() => {
+                        setPicked(choice.id);
+                        setError(null);
+                      }}
+                    />
+                  ))}
+                </View>
+              )}
+            </View>
+          ) : (
+            <CategoryField
               kind={kind === 'income' ? 'income' : 'expense'}
-              onCancel={() => setAddingCategory(false)}
-              onDone={(id) => {
+              categories={categories}
+              value={chosen}
+              error={error === 'Pick a category.'}
+              onChange={(id) => {
                 setPicked(id);
-                setAddingCategory(false);
                 setError(null);
               }}
             />
-          ) : null}
+          )}
         </>
       )}
       <Card flush>

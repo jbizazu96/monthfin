@@ -101,12 +101,12 @@ describe('Categories and budgets', () => {
 
   it('renames and archives through the popup', async () => {
     await open();
-    await fireEvent.press(screen.getByLabelText('Car, Quick button'));
+    await fireEvent.press(screen.getByLabelText('Car'));
     await fireEvent.changeText(screen.getByLabelText('Name'), 'Cars');
     await fireEvent.press(screen.getByText('Done'));
     expect(screen.getByText('Cars')).toBeTruthy();
 
-    await fireEvent.press(screen.getByLabelText('Home, Quick button'));
+    await fireEvent.press(screen.getByLabelText('Home'));
     await fireEvent.press(screen.getByText('Archive this category'));
     await fireEvent.press(screen.getByText('Save'));
 

@@ -29,7 +29,7 @@ import { formatMoney, formatMonth, isDebtAccount, monthOfDateKey } from '@/lib/m
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Account, Category, DateKey, Entry, EntryType } from '@/types';
-import { NewCategorySheet } from '@/features/categories/NewCategorySheet';
+import { CategoryField } from '@/features/categories/CategoryField';
 
 const TYPE_NAMES: Record<EntryType, string> = {
   expense: 'Expense',
@@ -87,7 +87,6 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
   const [categoryId, setCategoryId] = useState(entry.categoryId);
   const [accountId, setAccountId] = useState(entry.accountId);
   const [picking, setPicking] = useState(false);
-  const [addingCategory, setAddingCategory] = useState(false);
   const [date, setDate] = useState<DateKey>(entry.date);
   const [note, setNote] = useState(entry.note ?? '');
   const [error, setError] = useState<string | null>(null);
@@ -121,6 +120,10 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
     }
     if (usesCategory && !categoryId) {
       setError('Pick a category.');
+      return false;
+    }
+    if (entry.type === 'expense' && !note.trim()) {
+      setError('Add a note, so you know later what it was.');
       return false;
     }
     // Not awaited: saved on the phone at once, sent when online.
@@ -225,10 +228,10 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
 
       <Card flush>
         <ListRow title="Type" value={TYPE_NAMES[entry.type]} />
-        {usesCategory || usesAccount ? (
+        {usesAccount ? (
           <ListRow
             divider
-            title={usesCategory ? 'Category' : 'Account'}
+            title="Account"
             value={chosenName}
             showChevron
             onPress={() => setPicking(!picking)}
@@ -242,30 +245,25 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
                 label={choice.label}
                 selected={choice.id === chosenId}
                 onPress={() => {
-                  if (usesCategory) setCategoryId(choice.id);
-                  else setAccountId(choice.id);
+                  setAccountId(choice.id);
                   setPicking(false);
                   setError(null);
                 }}
               />
             ))}
-            {usesCategory ? (
-              <Chip label="+ Add category" onPress={() => setAddingCategory(true)} />
-            ) : null}
           </View>
         ) : null}
         <ListRow divider title="Logged by" value={who} />
       </Card>
 
       {entry.type === 'expense' || entry.type === 'income' ? (
-        <NewCategorySheet
-          visible={addingCategory}
+        <CategoryField
           kind={entry.type}
-          onCancel={() => setAddingCategory(false)}
-          onDone={(id) => {
+          categories={categories}
+          value={categoryId}
+          error={error === 'Pick a category.'}
+          onChange={(id) => {
             setCategoryId(id);
-            setAddingCategory(false);
-            setPicking(false);
             setError(null);
           }}
         />
@@ -287,7 +285,10 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
         value={note}
         maxLength={120}
         multiline
-        onChangeText={setNote}
+        onChangeText={(text) => {
+          setNote(text);
+          setError(null);
+        }}
       />
       <AppText variant="caption" color="inkMuted">
         {added}

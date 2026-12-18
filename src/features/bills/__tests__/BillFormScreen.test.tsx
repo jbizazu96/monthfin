@@ -91,9 +91,11 @@ describe('New recurring item', () => {
     expect(screen.getByText('Bills')).toBeTruthy();
   });
 
-  it('adds a missing category from the form', async () => {
+  it('adds a missing category from the category list', async () => {
     await openForm();
-    await fireEvent.press(screen.getByText('+ Add category'));
+    // One box for the category; its list ends with "Add a new category".
+    await fireEvent.press(screen.getByLabelText('Category: none picked'));
+    await fireEvent.press(screen.getByLabelText('Add a new category'));
     // The popup's Name field comes after the form's own.
     const names = screen.getAllByLabelText('Name');
     await fireEvent.changeText(names[names.length - 1], ' Pets ');
