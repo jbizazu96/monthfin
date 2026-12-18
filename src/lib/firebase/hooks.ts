@@ -1,5 +1,5 @@
 import type { Streak } from '@/lib/streak';
-import { doc, onSnapshot, orderBy, query, where } from '@react-native-firebase/firestore';
+import { doc, limit, onSnapshot, orderBy, query, where } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
 
 import type {
@@ -361,12 +361,14 @@ export function useCoachState(uid: string): CoachState | null | undefined {
 }
 
 /** This person's Coach chats, the most recent first. */
-export function useCoachThreads(uid: string): CoachThread[] | undefined {
+export function useCoachThreads(uid: string, max?: number): CoachThread[] | undefined {
   return useListener<CoachThread[]>(
-    `coachThreads|${uid}`,
+    `coachThreads|${uid}|${max ?? ''}`,
     (onValue, onError) =>
       onSnapshot(
-        query(refs.coachThreads(uid), orderBy('updatedAt', 'desc')),
+        max
+          ? query(refs.coachThreads(uid), orderBy('updatedAt', 'desc'), limit(max))
+          : query(refs.coachThreads(uid), orderBy('updatedAt', 'desc')),
         (s) => onValue(s.docs.map((d) => d.data())),
         onError,
       ),

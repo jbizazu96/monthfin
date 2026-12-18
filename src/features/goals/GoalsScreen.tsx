@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { ArrowUp, Target, Trash2 } from 'lucide-react-native';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -12,8 +13,10 @@ import {
   NavHeader,
   ProgressBar,
   Screen,
+  ViewMore,
 } from '@/components';
 import { useLargeText } from '@/lib/hooks/useLargeText';
+import { pageOf } from '@/lib/hooks/usePaged';
 import { useAccounts, useBalanceEntries, useGoals, useRecurring } from '@/lib/firebase';
 import { formatMoney, toMonthKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
@@ -35,6 +38,8 @@ export function GoalsScreen() {
   const accounts = useAccounts(hid);
   const entries = useBalanceEntries(hid);
   const recurring = useRecurring(hid);
+  // Goals show 10 at a time (the total below still counts them all).
+  const [pages, setPages] = useState(1);
 
   if (!session) return null;
   const currentMonth = toMonthKey(new Date());
@@ -65,7 +70,7 @@ export function GoalsScreen() {
           />
         </Card>
       ) : null}
-      {rows.map(({ goal, status }) => (
+      {pageOf(rows, pages).map(({ goal, status }) => (
         <GoalCard
           key={goal.id}
           goal={goal}
@@ -80,6 +85,10 @@ export function GoalsScreen() {
           }
         />
       ))}
+      <ViewMore
+        hidden={rows.length - pageOf(rows, pages).length}
+        onPress={() => setPages(pages + 1)}
+      />
       {rows.some((r) => r.goal.type === 'save') ? (
         <Card tone="mint" style={styles.total}>
           <ArrowUp size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />

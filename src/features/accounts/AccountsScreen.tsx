@@ -1,11 +1,22 @@
 import { router } from 'expo-router';
 import { ChevronRight, PiggyBank } from 'lucide-react-native';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, LoadingScreen, Money, NavHeader, Screen } from '@/components';
+import {
+  AppText,
+  Button,
+  Card,
+  LoadingScreen,
+  Money,
+  NavHeader,
+  Screen,
+  ViewMore,
+} from '@/components';
 import { DebtLine } from '@/features/debts/DebtLine';
 import { debtRows } from '@/features/debts/logic';
 import { useLargeText } from '@/lib/hooks/useLargeText';
+import { pageOf } from '@/lib/hooks/usePaged';
 import { useAccounts, useBalanceEntries, useGoals, useRecurring } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
 import { formatMoney } from '@/lib/money';
@@ -29,6 +40,9 @@ export function AccountsScreen() {
   const goals = useGoals(hid);
   const month = useToday().slice(0, 7);
   useOrphanSavingsCleanup(hid);
+  // Each list shows 10 at a time (the totals still count them all).
+  const [debtPages, setDebtPages] = useState(1);
+  const [savingsPages, setSavingsPages] = useState(1);
   if (!session) return null;
   if (!accounts || !entries || !recurring || !goals) return <LoadingScreen />;
 
@@ -49,9 +63,13 @@ export function AccountsScreen() {
       </View>
       {debts.length > 0 ? (
         <Card flush>
-          {debts.map((row, index) => (
+          {pageOf(debts, debtPages).map((row, index) => (
             <DebtLine key={row.account.id} row={row} divider={index > 0} />
           ))}
+          <ViewMore
+            hidden={debts.length - pageOf(debts, debtPages).length}
+            onPress={() => setDebtPages(debtPages + 1)}
+          />
         </Card>
       ) : (
         <AppText color="inkMuted">No debts. Nice.</AppText>
@@ -71,9 +89,13 @@ export function AccountsScreen() {
       </View>
       {savings.length > 0 ? (
         <Card flush>
-          {savings.map((row, index) => (
+          {pageOf(savings, savingsPages).map((row, index) => (
             <SavingsLine key={row.account.id} row={row} divider={index > 0} />
           ))}
+          <ViewMore
+            hidden={savings.length - pageOf(savings, savingsPages).length}
+            onPress={() => setSavingsPages(savingsPages + 1)}
+          />
         </Card>
       ) : (
         <AppText color="inkMuted">

@@ -2,9 +2,19 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, LoadingScreen, Money, NavHeader, Screen } from '@/components';
+import {
+  AppText,
+  Button,
+  Card,
+  LoadingScreen,
+  Money,
+  NavHeader,
+  Screen,
+  ViewMore,
+} from '@/components';
 import { confirmDeleteGoal } from '@/features/goals/confirmDeleteGoal';
 import { useAccounts, useBalanceEntries, useGoals, useRecurring } from '@/lib/firebase';
+import { pageOf } from '@/lib/hooks/usePaged';
 import {
   debtBalanceHistory,
   formatMoney,
@@ -26,9 +36,6 @@ import {
   whatIfs,
 } from './logic';
 
-/** How many recent payments show. */
-const RECENT = 5;
-
 /**
  * Mockup 18: Debt detail, opened from Activity. What's left, how it went down this year, when
  * it will be paid off (and how much sooner paying a bit more would make it), recent payments,
@@ -43,6 +50,8 @@ export function DebtScreen() {
   const recurring = useRecurring(hid);
   const goals = useGoals(hid);
   const [extra, setExtra] = useState(0);
+  // Payments, newest first: 10 at a time.
+  const [pages, setPages] = useState(1);
 
   if (!session) return null;
   if (!accounts || !entries) return <LoadingScreen />;
@@ -65,7 +74,8 @@ export function DebtScreen() {
   const monthly = monthlyPayment(account, recurring ?? []);
   const options = whatIfs(balance, account.interestRate, monthly, currentMonth);
   const chosen = options.find((o) => o.extraCents === extra) ?? options[0];
-  const payments = paymentsFor(entries, account.id).slice(0, RECENT);
+  const allPayments = paymentsFor(entries, account.id);
+  const payments = pageOf(allPayments, pages);
   // Its pay-off goal, if there is one (Home opens this page from that goal).
   const goal = (goals ?? []).find((g) => g.type === 'pay_off' && g.accountId === account.id);
   const sinceLabel = since.endsWith('-01-01')
@@ -190,6 +200,10 @@ export function DebtScreen() {
               <Money cents={-entry.amountCents} signed />
             </Pressable>
           ))}
+          <ViewMore
+            hidden={allPayments.length - payments.length}
+            onPress={() => setPages(pages + 1)}
+          />
         </Card>
       ) : (
         <AppText variant="caption" color="inkMuted" align="center">

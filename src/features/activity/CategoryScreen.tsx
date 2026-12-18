@@ -1,16 +1,15 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
   AppText,
-  Button,
   Card,
   LoadingScreen,
   Money,
   NavHeader,
   ProgressBar,
   Screen,
+  ViewMore,
 } from '@/components';
 import { EntryRow, entryNames } from '@/features/entries/EntryRow';
 import {
@@ -20,6 +19,7 @@ import {
   useEntriesInMonth,
   useMonths,
 } from '@/lib/firebase';
+import { usePaged } from '@/lib/hooks/usePaged';
 import { useToday } from '@/lib/hooks/useToday';
 import { categoryStatus, formatMoney, formatMonth, isValidMonthKey, toMonthKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
@@ -27,9 +27,6 @@ import { goBack } from '@/lib/navigation';
 import { space } from '@/theme';
 
 import { budgetColors, categoryAverage, daysLeftInMonth, planForMonth } from './logic';
-
-/** How many entries show before "See all". */
-const FIRST_ENTRIES = 5;
 
 /**
  * Mockup 26: Category detail, opened from Activity: spent vs plan for one month, a gentle note
@@ -49,7 +46,7 @@ export function CategoryScreen() {
   const months = useMonths(hid);
   const budgets = useBudgets(hid);
   const entries = useEntriesInMonth(hid, month, categoryId);
-  const [showAll, setShowAll] = useState(false);
+  const paged = usePaged(entries ?? [], `${month}|${categoryId}`);
 
   if (!session) return null;
   if (!categories || !months || !budgets) return <LoadingScreen />;
@@ -61,7 +58,6 @@ export function CategoryScreen() {
   const average = categoryAverage(categoryId, month, months ?? {});
   const names = entryNames(categories ?? [], accounts ?? [], session.household.members);
   const list = entries ?? [];
-  const shown = showAll ? list : list.slice(0, FIRST_ENTRIES);
   const name = category?.name ?? 'Category';
 
   const over = status.state === 'over' && status.plannedCents > 0;
@@ -119,16 +115,10 @@ export function CategoryScreen() {
         </Card>
       ) : (
         <Card flush>
-          {shown.map((entry, index) => (
+          {paged.shown.map((entry, index) => (
             <EntryRow key={entry.id} entry={entry} names={names} divider={index > 0} showDate />
           ))}
-          {list.length > FIRST_ENTRIES && !showAll ? (
-            <Button
-              variant="text"
-              label={`See all ${list.length}`}
-              onPress={() => setShowAll(true)}
-            />
-          ) : null}
+          <ViewMore hidden={paged.hidden} onPress={paged.showMore} />
         </Card>
       )}
     </Screen>

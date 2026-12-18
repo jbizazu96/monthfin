@@ -1,11 +1,22 @@
 import { format } from 'date-fns';
 import { router } from 'expo-router';
 import { Check, ReceiptText, RefreshCw } from 'lucide-react-native';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Card, EmptyState, Loading, Money, NavHeader, Screen } from '@/components';
+import {
+  AppText,
+  Card,
+  EmptyState,
+  Loading,
+  Money,
+  NavHeader,
+  Screen,
+  ViewMore,
+} from '@/components';
 import { dateBadge } from '@/features/home/logic';
 import { useLargeText } from '@/lib/hooks/useLargeText';
+import { pageOf } from '@/lib/hooks/usePaged';
 import { markBillPaid, reportWriteError, useEntriesInMonth, useRecurring } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
 import { addMonthsToKey, formatMonth, monthOfDateKey, parseDateKey } from '@/lib/money';
@@ -34,6 +45,9 @@ export function BillsScreen() {
   const month = monthOfDateKey(today);
   const recurring = useRecurring(hid);
   const entries = useEntriesInMonth(hid, month);
+  // Each list shows 10 at a time.
+  const [pagesNow, setPagesNow] = useState(1);
+  const [pagesLater, setPagesLater] = useState(1);
 
   if (!session) return null;
   const items = recurring ?? [];
@@ -91,7 +105,7 @@ export function BillsScreen() {
       ) : (
         lines.length > 0 && (
           <Card flush>
-            {lines.map((line, index) => (
+            {pageOf(lines, pagesNow).map((line, index) => (
               <BillLineRow
                 key={`${line.item.id}-${line.date}`}
                 line={line}
@@ -103,6 +117,10 @@ export function BillsScreen() {
                 }
               />
             ))}
+            <ViewMore
+              hidden={lines.length - pageOf(lines, pagesNow).length}
+              onPress={() => setPagesNow(pagesNow + 1)}
+            />
           </Card>
         )
       )}
@@ -116,7 +134,7 @@ export function BillsScreen() {
             <Money cents={laterTotal.paidCents + laterTotal.leftCents} whole />
           </View>
           <Card flush>
-            {later.map((line, index) => (
+            {pageOf(later, pagesLater).map((line, index) => (
               <BillLineRow
                 key={`${line.item.id}-${line.date}`}
                 line={line}
@@ -124,6 +142,10 @@ export function BillsScreen() {
                 onPaid={() => undefined}
               />
             ))}
+            <ViewMore
+              hidden={later.length - pageOf(later, pagesLater).length}
+              onPress={() => setPagesLater(pagesLater + 1)}
+            />
           </Card>
         </View>
       ) : null}

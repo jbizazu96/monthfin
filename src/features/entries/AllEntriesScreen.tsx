@@ -3,8 +3,9 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Card, IconButton, Loading, NavHeader, Screen } from '@/components';
+import { AppText, Card, IconButton, Loading, NavHeader, Screen, ViewMore } from '@/components';
 import { useAccounts, useCategories, useEntriesInMonth } from '@/lib/firebase';
+import { usePaged } from '@/lib/hooks/usePaged';
 import { addMonthsToKey, formatMonth, parseDateKey, toMonthKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { goBack } from '@/lib/navigation';
@@ -25,10 +26,12 @@ export function AllEntriesScreen() {
   const entries = useEntriesInMonth(hid, month);
   const categories = useCategories(hid);
   const accounts = useAccounts(hid);
+  // 10 entries at a time (newest first), grouped by day; a new month starts over.
+  const paged = usePaged(entries ?? [], month);
 
   if (!session) return null;
   const names = entryNames(categories ?? [], accounts ?? [], session.household.members);
-  const days = groupByDay(entries ?? []);
+  const days = groupByDay(paged.shown);
   const isCurrent = month === currentMonth;
 
   return (
@@ -76,6 +79,7 @@ export function AllEntriesScreen() {
           </Card>
         </View>
       ))}
+      <ViewMore hidden={paged.hidden} onPress={paged.showMore} />
     </Screen>
   );
 }
