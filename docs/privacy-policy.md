@@ -47,7 +47,7 @@ Coach is an optional AI helper that answers money questions using your household
 
 Reminders (daily check, bills, paydays, the monthly check-in and the over-budget heads-up) are scheduled on your phone itself. Notifications never show amounts, so nothing private appears on your lock screen.
 
-We also email you: a link to confirm your email when you sign up, a link to reset your password when you ask for one, a note when your password changes, a welcome email once your budget is set up, a note to the budget's owner when someone joins with their invite code, and a last email when you delete your account. Reminders go only to a confirmed email address: on paydays you set up, a short reminder to log your paycheck, and on the 28th of each month, a reminder to do the month-end check-in. You can stop reminder emails with the link at the bottom of each one, or in Profile → Reminders. Emails never include amounts, balances or categories.
+We also email you: a link to confirm your email when you sign up, a link to reset your password when you ask for one, a note when your password changes, a welcome email once your budget is set up, a note to the budget's owner when someone joins with their invite code, and a last email when you delete your account. Reminders go only to a confirmed email address: on paydays you set up, a short reminder to log your paycheck, on the 28th of each month, a reminder to do the month-end check-in, and a kudos email when you earn a win (like reaching a goal or getting halfway there). You can stop reminder emails with the link at the bottom of each one, or in Profile → Reminders. Emails never include amounts, balances or categories.
 
 ## How long we keep it
 

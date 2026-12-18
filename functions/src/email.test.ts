@@ -3,6 +3,9 @@ import { test } from 'node:test';
 
 import {
   accountDeletedEmail,
+  newWinIds,
+  winsEmail,
+  winWords,
   actionLink,
   checkinEmail,
   checkinMonth,
@@ -181,4 +184,43 @@ test('paydays follow the same rules as the app', () => {
   assert.equal(isPayday({ nextDate: '2026-12-20', frequency: 'weekly' }, '2026-12-18'), false);
   assert.equal(isPayday({ nextDate: 'soon', frequency: 'weekly' }, '2026-12-18'), false);
   assert.equal(isPayday({ nextDate: '2026-12-18', frequency: 'daily' }, '2026-12-18'), false);
+});
+
+test('wins in words, with goal names', () => {
+  const names = { g1: 'Vacation' };
+  assert.equal(winWords('goal-g1-50', names)?.title, 'Halfway to Vacation');
+  assert.equal(winWords('goal-g1-100', names)?.title, 'Vacation reached');
+  assert.equal(winWords('goal-g1-25', names)?.title, 'Vacation: 25% there');
+  assert.equal(winWords('goal-gone-100', {})?.title, 'your goal reached');
+  assert.equal(winWords('streak-7', {})?.title, '7-day streak');
+  assert.equal(winWords('checkin-1', {})?.title, 'First check-in');
+  assert.equal(winWords('checkin-3', {})?.line, '3 monthly check-ins in a row.');
+  assert.equal(winWords('debt-free', {})?.weight, 3);
+  assert.equal(winWords('best-month-2026-11', {})?.line, 'November 2026 was your best month yet.');
+  assert.equal(winWords('under-plan-2026-10', {})?.title, 'Under plan');
+  assert.equal(winWords('something-else', {}), null);
+  assert.equal(winWords('best-month-2026-13', {}), null);
+});
+
+test('only badges new in this save count', () => {
+  assert.deepEqual(newWinIds({ a: '1' }, { a: '1', b: '2' }), ['b']);
+  assert.deepEqual(newWinIds(undefined, { a: '1' }), ['a']);
+  assert.deepEqual(newWinIds({ a: '1' }, { a: '1' }), []);
+  assert.deepEqual(newWinIds({}, null), []);
+});
+
+test('the kudos email leads with the biggest win, with no amounts', () => {
+  const streak = winWords('streak-7', {})!;
+  const goal = winWords('goal-g1-100', { g1: '<Trip>' })!;
+  const email = winsEmail('Ana', [streak, goal], 2026, 'https://stop/wins');
+  assert.equal(email.subject, 'Kudos! <Trip> reached');
+  assert.ok(email.html.includes('Way to go, Ana!'));
+  assert.ok(email.html.includes('&lt;Trip&gt;'));
+  assert.ok(!email.html.includes('<Trip>'));
+  assert.ok(email.html.includes('2 new wins'));
+  assert.ok(email.html.includes('Stop wins emails'));
+  assert.ok(!email.html.includes('$'));
+  const two = winsEmail('', [streak, winWords('checkin-1', {})!], 2026, 'https://stop/wins');
+  assert.equal(two.subject, 'Kudos! 2 new wins');
+  assert.equal(winsEmail('', [streak], 2026, 'x').subject, 'Kudos! 7-day streak');
 });

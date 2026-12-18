@@ -49,7 +49,12 @@ import {
   cleanEmail,
   freshPasswordChange,
   isUnsubscribeKind,
+  MAX_WINS_EMAILS_PER_DAY,
   memberJoinedEmail,
+  newWinIds,
+  winsEmail,
+  winWords,
+  type WinWords,
   passwordChangedEmail,
   unsubscribeLinks,
   UNSUBSCRIBE_KINDS,
@@ -1031,6 +1036,66 @@ export const welcomeEmails = onDocumentWritten(
       );
     } catch (error) {
       logger.error('welcome email failed', { code: (error as { code?: string }).code });
+    }
+  },
+);
+
+/**
+ * Kudos email when someone earns new wins (badges): goal halfway and reached, streaks, debts
+ * paid off, check-ins, best month, under plan. The app adds each new badge to
+ * users/{uid}/private/wins; wins saved together share one email. The very first save (wins that
+ * were already true when the app started counting) sends nothing, like the app's quiet first run.
+ * At most 3 a day; only to a confirmed address; off with "Wins email" or the email's link.
+ */
+export const winsEmails = onDocumentWritten(
+  { document: 'users/{uid}/private/wins', secrets: [resendKey] },
+  async (event) => {
+    const before = event.data?.before;
+    const after = event.data?.after;
+    if (!before?.exists || !after?.exists) return;
+    const fresh = newWinIds(before.get('earned'), after.get('earned'));
+    if (fresh.length === 0) return;
+    const uid = event.params.uid;
+    try {
+      const prefs = (await db.doc(`users/${uid}/private/reminders`).get()).data() ?? {};
+      if (prefs.winsEmail === false) return;
+      const user = await getAuth().getUser(uid);
+      if (!user.email || !user.emailVerified) return;
+
+      // Goal names, for "Halfway to Vacation".
+      const goalNames: Record<string, string> = {};
+      const hid = (await db.doc(`users/${uid}`).get()).get('householdId');
+      if (typeof hid === 'string' && fresh.some((id) => id.startsWith('goal-'))) {
+        const goals = await db.collection(`households/${hid}/goals`).get();
+        for (const goal of goals.docs) goalNames[goal.id] = String(goal.get('name') ?? '');
+      }
+      const wins = fresh
+        .map((id) => winWords(id, goalNames))
+        .filter((win): win is WinWords => win !== null);
+      if (wins.length === 0) return;
+
+      const timeZone = typeof prefs.timeZone === 'string' ? prefs.timeZone : '';
+      const today = localDateKey(Date.now(), timeZone);
+      const logRef = db.doc(`emailLog/${uid}`);
+      const allowed = await db.runTransaction(async (tx) => {
+        const log = (await tx.get(logRef)).get('winsSent');
+        const count = log?.day === today && typeof log.count === 'number' ? log.count : 0;
+        if (count >= MAX_WINS_EMAILS_PER_DAY) return false;
+        tx.set(logRef, { winsSent: { day: today, count: count + 1 } }, { merge: true });
+        return true;
+      });
+      if (!allowed) return;
+
+      const unsubscribe = await unsubscribeFor(uid, 'wins');
+      await sendEmail(
+        SENDERS.info,
+        user.email,
+        winsEmail(await firstName(uid), wins, new Date().getFullYear(), unsubscribe.page),
+        'wins',
+        unsubscribe.headers,
+      );
+    } catch (error) {
+      logger.error('wins email failed', { code: (error as { code?: string }).code });
     }
   },
 );

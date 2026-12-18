@@ -211,6 +211,8 @@ export interface ReminderSettings {
   paydayEmail: boolean;
   /** Month-end check-in, also as an email on the 28th at 7 PM (confirmed addresses only). */
   checkinEmail: boolean;
+  /** A kudos email when they earn a win (goal halfway or reached, streaks...). */
+  winsEmail: boolean;
   /** "Food is at 80% of December's plan", and again when it goes over. */
   budgetAlerts: boolean;
   /** A push notification when someone else in the household logs a big expense. */

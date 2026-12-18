@@ -38,7 +38,11 @@ export const UNSUBSCRIBE_ENDPOINT =
   'https://us-central1-monthfin.cloudfunctions.net/emailUnsubscribe';
 
 /** Reminder emails people can stop, and the setting each one turns off (users/{uid}/private/reminders). */
-export const UNSUBSCRIBE_KINDS = { payday: 'paydayEmail', checkin: 'checkinEmail' } as const;
+export const UNSUBSCRIBE_KINDS = {
+  payday: 'paydayEmail',
+  checkin: 'checkinEmail',
+  wins: 'winsEmail',
+} as const;
 export type UnsubscribeKind = keyof typeof UNSUBSCRIBE_KINDS;
 
 export function isUnsubscribeKind(kind: unknown): kind is UnsubscribeKind {
@@ -482,4 +486,143 @@ export function checkinMonth(
   const [y, m, d] = today.split('-').map(Number);
   if (!y || !m || d !== CHECKIN_EMAIL_DAY) return null;
   return { month: `${y}-${pad(m)}`, label: MONTHS[m - 1], nextLabel: MONTHS[m % 12] };
+}
+
+// ---------- wins (kudos) ----------
+
+/** A win in words, for the kudos email. The app's titles (src/features/wins/logic.ts). */
+export interface WinWords {
+  /** Short name, like "Halfway to Vacation". */
+  title: string;
+  /** One sentence. */
+  line: string;
+  /** Bigger wins lead the subject: goal reached 3, debt-free 3, halfway 2, others 1. */
+  weight: number;
+}
+
+const monthName = (key: string): string => {
+  const [y, m] = key.split('-').map(Number);
+  return y && m >= 1 && m <= 12 ? `${MONTHS[m - 1]} ${y}` : '';
+};
+
+/**
+ * Words for a badge id (the same ids the app saves in users/{uid}/private/wins), or null for an
+ * id this doesn't know (it's then left out). `goalNames` maps goal ids to names.
+ */
+export function winWords(id: string, goalNames: Record<string, string>): WinWords | null {
+  const streak = /^streak-(\d+)$/.exec(id);
+  if (streak) {
+    return {
+      title: `${streak[1]}-day streak`,
+      line: `You logged ${streak[1]} days in a row.`,
+      weight: 1,
+    };
+  }
+  if (id === 'checkin-1') {
+    return { title: 'First check-in', line: 'You did your first monthly check-in.', weight: 1 };
+  }
+  const run = /^checkin-(\d+)$/.exec(id);
+  if (run) {
+    return {
+      title: 'Steady planner',
+      line: `${run[1]} monthly check-ins in a row.`,
+      weight: 1,
+    };
+  }
+  if (id === 'debt-first') {
+    return { title: 'First debt paid off', line: 'One of your debts is paid off.', weight: 2 };
+  }
+  if (id === 'cards-paid') {
+    return { title: 'Cards paid off', line: 'Every credit card is paid off.', weight: 2 };
+  }
+  if (id === 'debt-free') {
+    return { title: 'Debt-free', line: 'No debt left. That’s huge.', weight: 3 };
+  }
+  const goal = /^goal-(.+)-(25|50|75|100)$/.exec(id);
+  if (goal) {
+    const name = (goalNames[goal[1]] ?? '').trim().slice(0, 60) || 'your goal';
+    const percent = Number(goal[2]);
+    if (percent === 100) {
+      return { title: `${name} reached`, line: `You reached ${name}. You did it!`, weight: 3 };
+    }
+    if (percent === 50) {
+      return {
+        title: `Halfway to ${name}`,
+        line: `You’re halfway to ${name}. Keep going!`,
+        weight: 2,
+      };
+    }
+    return {
+      title: `${name}: ${percent}% there`,
+      line: `You’re ${percent}% of the way to ${name}.`,
+      weight: 1,
+    };
+  }
+  const best = /^best-month-(\d{4}-\d{2})$/.exec(id);
+  if (best && monthName(best[1])) {
+    return {
+      title: 'Best month',
+      line: `${monthName(best[1])} was your best month yet.`,
+      weight: 1,
+    };
+  }
+  const under = /^under-plan-(\d{4}-\d{2})$/.exec(id);
+  if (under && monthName(under[1])) {
+    return {
+      title: 'Under plan',
+      line: `Every category stayed within plan in ${monthName(under[1])}.`,
+      weight: 1,
+    };
+  }
+  return null;
+}
+
+/** Badge ids in `after` that weren't in `before` (the app adds them as they're earned). */
+export function newWinIds(before: unknown, after: unknown): string[] {
+  const keys = (value: unknown) =>
+    value && typeof value === 'object' ? Object.keys(value as Record<string, unknown>) : [];
+  const had = new Set(keys(before));
+  return keys(after).filter((id) => !had.has(id));
+}
+
+/** Kudos emails a person can get in a day (several wins at once share one email). */
+export const MAX_WINS_EMAILS_PER_DAY = 3;
+
+/** Kudos (info@): one email for the wins earned together. No amounts. */
+export function winsEmail(
+  name: string,
+  wins: WinWords[],
+  year: number,
+  unsubscribeUrl: string,
+): Email {
+  const sorted = [...wins].sort((a, b) => b.weight - a.weight);
+  const top = sorted[0];
+  const subject =
+    sorted.length === 1 || top.weight > 1
+      ? `Kudos! ${top.title}`
+      : `Kudos! ${sorted.length} new wins`;
+  const list = sorted.map(
+    (win) => `<strong>${escapeHtml(win.title)}</strong>: ${escapeHtml(win.line)}`,
+  );
+  return {
+    subject,
+    html: layout(
+      {
+        preview: top.line,
+        title: name.trim() ? `Way to go, ${name.trim()}!` : 'Way to go!',
+        paragraphs: [
+          sorted.length === 1
+            ? 'You just earned a new win in MonthFin:'
+            : `You just earned ${sorted.length} new wins in MonthFin:`,
+          list.join('<br>'),
+          'Small steps add up. See all your wins in MonthFin: Profile, then Wins.',
+        ],
+        footer:
+          'You get this when you earn a win. You can also turn it off in MonthFin: Profile, then Reminders, then “Wins email”.',
+        unsubscribe: { label: 'Stop wins emails', url: unsubscribeUrl },
+      },
+      year,
+    ),
+    text: `${name.trim() ? `Way to go, ${name.trim()}!` : 'Way to go!'}\n\n${sorted.map((win) => `- ${win.title}: ${win.line}`).join('\n')}\n\nSee all your wins in MonthFin: Profile > Wins.\n\nStop wins emails: ${unsubscribeUrl}`,
+  };
 }

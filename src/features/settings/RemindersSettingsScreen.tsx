@@ -32,6 +32,7 @@ type Toggle =
   | 'bills'
   | 'checkin'
   | 'checkinEmail'
+  | 'winsEmail'
   | 'paydays'
   | 'paydayEmail'
   | 'budgetAlerts'
@@ -157,6 +158,13 @@ export function RemindersSettingsScreen() {
           subtitle="Also an email on the 28th at 7 PM. No amounts."
           checked={settings.checkinEmail}
           onToggle={() => toggle('checkinEmail')}
+        />
+        <CheckRow
+          divider
+          title="Wins email"
+          subtitle="A kudos email when you earn a win, like reaching a goal. No amounts."
+          checked={settings.winsEmail}
+          onToggle={() => toggle('winsEmail')}
         />
         <CheckRow
           divider

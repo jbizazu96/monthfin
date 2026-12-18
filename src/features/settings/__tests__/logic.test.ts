@@ -30,6 +30,7 @@ const settings = {
   paydays: true,
   paydayEmail: true,
   checkinEmail: true,
+  winsEmail: true,
   budgetAlerts: true,
   partner: false,
   partnerMinCents: 10000,

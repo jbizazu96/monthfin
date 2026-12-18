@@ -233,6 +233,7 @@ export const remindersConverter = makeConverter<ReminderSettings>((d) => ({
   paydays: asBool(d.paydays, true),
   paydayEmail: asBool(d.paydayEmail, true),
   checkinEmail: asBool(d.checkinEmail, true),
+  winsEmail: asBool(d.winsEmail, true),
   budgetAlerts: asBool(d.budgetAlerts, true),
   partner: asBool(d.partner, false),
   partnerMinCents: asNumber(d.partnerMinCents, 10000),

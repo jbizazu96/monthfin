@@ -52,7 +52,10 @@ export function longestRun(months: MonthKey[]): number {
   return best;
 }
 
-/** Every badge earned so far, worked out from the data. */
+/**
+ * Every badge earned so far, worked out from the data. The kudos email words each id on the
+ * server (winWords in functions/src/email.ts): a new kind of badge needs words there too.
+ */
 export function earnedWins(input: WinsInput): Win[] {
   const wins: Win[] = [];
 

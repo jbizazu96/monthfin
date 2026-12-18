@@ -7,6 +7,7 @@ const ENDPOINT = 'https://us-central1-monthfin.cloudfunctions.net/emailUnsubscri
 const KINDS = {
   payday: { name: 'payday emails', setting: 'Payday email' },
   checkin: { name: 'check-in emails', setting: 'Check-in email' },
+  wins: { name: 'wins emails', setting: 'Wins email' },
 };
 
 const params = new URLSearchParams(location.search);
