@@ -81,7 +81,7 @@ If we change these terms, we'll update the date above and, for important changes
 
 ## The law that applies
 
-These terms are governed by the laws of [state], United States, without regard to its conflict-of-law rules.
+These terms are governed by the laws of the State of Iowa, United States, without regard to its conflict-of-law rules. If you live in another state, you keep any rights that your state's consumer protection laws give you and that can't be waived by an agreement.
 
 ## Contact
 

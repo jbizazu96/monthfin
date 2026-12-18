@@ -62,6 +62,17 @@ Go to Profile → Delete account. What happens next depends on whether others st
 
 Either way, your Coach chats and question counts are deleted with your account.
 
+## Your rights, wherever you live
+
+Some states, like California, Colorado, Virginia and Iowa, give their residents privacy rights. We give the same rights to everyone who uses MonthFin, in every state:
+
+- **See your data:** everything we keep is in the app, and Profile, then Export data, gives you all your entries as a spreadsheet file (CSV).
+- **Fix it:** edit or delete any entry, and change your name in Profile, then Your account.
+- **Delete it:** delete your account from Profile at any time (see "Deleting your account").
+- **No selling:** we don't sell your data or share it for advertising, so there is nothing to opt out of.
+
+For anything else, write to [info@monthfin.com](mailto:info@monthfin.com). We'll answer within 45 days, and using your rights never changes how MonthFin works for you.
+
 ## Children
 
 MonthFin is meant for adults managing a household budget. It is not directed at children. A parent may type a child's first name as a household label; we use it only to label entries.
