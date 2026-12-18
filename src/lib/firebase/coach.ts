@@ -12,17 +12,19 @@ import { reportWriteError } from './errors';
 import { refs } from './paths';
 
 /**
- * "Try Coach" in Meet Coach: remember that this person agreed (users/{uid}.coachConsentAt).
+ * "Start with Coach" in Meet Coach: remember that this person agreed (users/{uid}.coachConsentAt)
+ * and their answer to "Let Coach see notes" (coachNotes), asked there before the first question.
  * askCoach checks it on the server, so the returned promise lets the first question wait until
  * it is saved. Screens don't wait for it otherwise.
  */
-export function saveCoachConsent(uid: string): Promise<void> {
-  return updateDoc(refs.user(uid).withConverter(null), { coachConsentAt: serverTimestamp() }).catch(
-    (error: unknown) => {
-      reportWriteError('saveCoachConsent')(error);
-      throw error;
-    },
-  );
+export function saveCoachConsent(uid: string, notes: boolean): Promise<void> {
+  return updateDoc(refs.user(uid).withConverter(null), {
+    coachConsentAt: serverTimestamp(),
+    coachNotes: notes,
+  }).catch((error: unknown) => {
+    reportWriteError('saveCoachConsent')(error);
+    throw error;
+  });
 }
 
 /** Delete one Coach chat and its messages (Past chats, swipe left). Not awaited by screens. */

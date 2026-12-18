@@ -1,16 +1,25 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, Screen } from '@/components';
+import { AppText, Button, Card, CheckRow, Screen } from '@/components';
 import { COACH_FREE_QUESTIONS, COACH_LIMITS } from '@/lib/coach';
 import { colors, space } from '@/theme';
 
 import { CoachMark } from './ChatParts';
 
 /**
- * First open only: what Coach sees and never sees, who answers, and that it isn't advice.
- * Agreeing saves users/{uid}.coachConsentAt; nothing goes to Coach before that.
+ * First open only: what Coach sees and never sees, who answers, and that it isn't advice. It
+ * also asks about notes up front (off unless they tick it; it can be changed later in Past
+ * chats). Agreeing saves users/{uid}.coachConsentAt and coachNotes; nothing goes to Coach before.
  */
-export function MeetCoach({ onAgree, onNotNow }: { onAgree: () => void; onNotNow: () => void }) {
+export function MeetCoach({
+  onAgree,
+  onNotNow,
+}: {
+  onAgree: (notes: boolean) => void;
+  onNotNow: () => void;
+}) {
+  const [notes, setNotes] = useState(false);
   return (
     <Screen
       edges={['top']}
@@ -22,7 +31,7 @@ export function MeetCoach({ onAgree, onNotNow }: { onAgree: () => void; onNotNow
                 ? `Try ${COACH_FREE_QUESTIONS} free questions`
                 : 'Start with Coach'
             }
-            onPress={onAgree}
+            onPress={() => onAgree(notes)}
           />
           <Button variant="text" label="Not now" onPress={onNotNow} />
         </>
@@ -55,10 +64,20 @@ export function MeetCoach({ onAgree, onNotNow }: { onAgree: () => void; onNotNow
             What it doesn’t see
           </AppText>
           <AppText>
-            People’s names, emails, or bank details. Single entries and notes only if you turn on
-            “Let Coach see notes” in Past chats. MonthFin has no bank connection.
+            People’s names, emails, or bank details. Single entries and notes only if you choose
+            below. MonthFin has no bank connection.
           </AppText>
         </View>
+      </Card>
+
+      <Card flush>
+        <CheckRow
+          title="Let Coach see notes"
+          subtitle="Helps Coach explain where the money went. For categories over their plan, Coach also gets the biggest entries this month: amount and note, including notes your partner typed. No names or dates. You can change this later in Past chats."
+          checked={notes}
+          onToggle={() => setNotes(!notes)}
+          checkboxSide="right"
+        />
       </Card>
 
       <Card tone="mint">

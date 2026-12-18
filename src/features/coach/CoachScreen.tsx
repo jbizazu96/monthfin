@@ -89,8 +89,8 @@ export function CoachScreen() {
   if (!session.profile.coachConsentAt && !agreed) {
     return (
       <MeetCoach
-        onAgree={() => {
-          consentSaved.current = saveCoachConsent(uid);
+        onAgree={(notes) => {
+          consentSaved.current = saveCoachConsent(uid, notes);
           setAgreed(true);
         }}
         onNotNow={() => {
