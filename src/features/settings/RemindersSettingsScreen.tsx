@@ -28,7 +28,15 @@ import { CHECKIN_REMINDER_DAY, nextCheckinLabel } from '@/features/checkin/logic
 import { DAILY_TIMES, timeLabel } from './logic';
 
 type Toggle =
-  'daily' | 'bills' | 'checkin' | 'paydays' | 'paydayEmail' | 'budgetAlerts' | 'partner' | 'quiet';
+  | 'daily'
+  | 'bills'
+  | 'checkin'
+  | 'checkinEmail'
+  | 'paydays'
+  | 'paydayEmail'
+  | 'budgetAlerts'
+  | 'partner'
+  | 'quiet';
 
 const PARTNER_AMOUNTS = [5000, 10000, 25000, 50000];
 const QUIET_STARTS = [21, 22, 23];
@@ -142,6 +150,13 @@ export function RemindersSettingsScreen() {
           subtitle={`Next on ${nextCheckinLabel(reminderMonth)}, 7:00 PM`}
           checked={settings.checkin}
           onToggle={() => toggle('checkin')}
+        />
+        <CheckRow
+          divider
+          title="Check-in email"
+          subtitle="Also an email on the 28th at 7 PM. No amounts."
+          checked={settings.checkinEmail}
+          onToggle={() => toggle('checkinEmail')}
         />
         <CheckRow
           divider

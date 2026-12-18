@@ -2,7 +2,7 @@
 // or deleting one, so these run on the server with admin access and check everything
 // themselves. They never log money amounts, and push messages never contain them.
 
-import { randomInt } from 'node:crypto';
+import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
@@ -11,8 +11,8 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
-import { onDocumentCreated } from 'firebase-functions/v2/firestore';
-import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { logger } from 'firebase-functions';
@@ -41,8 +41,20 @@ import {
 } from './coach';
 
 import {
+  accountDeletedEmail,
   actionLink,
+  checkinEmail,
+  checkinMonth,
+  CHECKIN_EMAIL_HOUR,
   cleanEmail,
+  freshPasswordChange,
+  isUnsubscribeKind,
+  memberJoinedEmail,
+  passwordChangedEmail,
+  unsubscribeLinks,
+  UNSUBSCRIBE_KINDS,
+  type UnsubscribeKind,
+  welcomeEmail,
   isPayday,
   localDateKey,
   LOGO_CID,
@@ -85,6 +97,8 @@ import {
 initializeApp();
 setGlobalOptions({ region: 'us-central1', maxInstances: 5 });
 const db = getFirestore();
+// Resend's key (emails). Defined up here because several functions below send emails.
+const resendKey = defineSecret('RESEND_API_KEY');
 
 function signedInUid(auth: { uid: string } | undefined): string {
   if (!auth) throw new HttpsError('unauthenticated', 'Please sign in first.');
@@ -233,7 +247,7 @@ export const removeMember = onCall(async (request) => {
  * once: it is deleted as soon as someone joins with it. Three wrong codes pause joining for an
  * hour for that account (counted in the same transaction, so tries at once can't slip past).
  */
-export const joinHousehold = onCall(async (request) => {
+export const joinHousehold = onCall({ secrets: [resendKey] }, async (request) => {
   const uid = signedInUid(request.auth);
   const code = normalizeCode(request.data?.code);
   const name = cleanName(request.data?.name);
@@ -243,7 +257,7 @@ export const joinHousehold = onCall(async (request) => {
   const email = typeof request.auth?.token.email === 'string' ? request.auth.token.email : '';
 
   const attemptsRef = db.doc(`joinAttempts/${uid}`);
-  type JoinOutcome = { householdId: string } | { problem: JoinProblem };
+  type JoinOutcome = { householdId: string; joined?: boolean } | { problem: JoinProblem };
   const outcome = await db.runTransaction(async (tx): Promise<JoinOutcome> => {
     const now = Date.now();
     const attempts = asJoinAttempts((await tx.get(attemptsRef)).data());
@@ -300,22 +314,55 @@ export const joinHousehold = onCall(async (request) => {
     tx.delete(inviteRef);
     tx.delete(db.doc(`households/${invite.householdId}/invites/${code}`));
     tx.delete(attemptsRef);
-    return { householdId: invite.householdId };
+    return { householdId: invite.householdId, joined: true };
   });
   if ('problem' in outcome) {
     throw new HttpsError('failed-precondition', JOIN_MESSAGES[outcome.problem]);
   }
+  if (outcome.joined) await tellOwnerSomeoneJoined(outcome.householdId, name);
   return { householdId: outcome.householdId };
 });
+
+/**
+ * Email the household's owner that someone joined with their code (a leaked code shows up at
+ * once). Only to a confirmed address. A failure is logged, never shown to the person joining.
+ */
+async function tellOwnerSomeoneJoined(hid: string, memberName: string): Promise<void> {
+  try {
+    const household = asHousehold((await db.doc(`households/${hid}`).get()).data());
+    if (!household) return;
+    const owner = await getAuth().getUser(household.ownerId);
+    if (!owner.email || !owner.emailVerified) return;
+    const householdName = String((await db.doc(`households/${hid}`).get()).get('name') ?? '');
+    await sendEmail(
+      SENDERS.info,
+      owner.email,
+      memberJoinedEmail(
+        await firstName(household.ownerId),
+        memberName,
+        householdName.slice(0, 60) || 'your budget',
+        new Date().getFullYear(),
+      ),
+      'member-joined',
+    );
+  } catch (error) {
+    logger.error('member joined email failed', { code: (error as { code?: string }).code });
+  }
+}
 
 /**
  * Delete the signed-in person's account. If they were the only member, the household and all
  * of its data go too. Otherwise they leave it (the next member becomes the owner if needed);
  * entries they logged stay with the household. Their Coach chats and counters are deleted.
  */
-export const deleteAccount = onCall(async (request) => {
+export const deleteAccount = onCall({ secrets: [resendKey] }, async (request) => {
   const uid = signedInUid(request.auth);
   const userRef = db.doc(`users/${uid}`);
+  // Read before everything goes: the "account deleted" email needs the address and name.
+  const record = await getAuth()
+    .getUser(uid)
+    .catch(() => null);
+  const name = await firstName(uid);
   const hid = (await userRef.get()).get('householdId');
 
   if (typeof hid === 'string') {
@@ -346,6 +393,14 @@ export const deleteAccount = onCall(async (request) => {
   await db.doc(`emailLog/${uid}`).delete();
   await db.recursiveDelete(userRef);
   await getAuth().deleteUser(uid);
+  if (record?.email && record.emailVerified) {
+    await sendEmail(
+      SENDERS.info,
+      record.email,
+      accountDeletedEmail(name, new Date().getFullYear()),
+      'account-deleted',
+    ).catch(() => undefined);
+  }
   return { deleted: true };
 });
 
@@ -617,9 +672,13 @@ export const cleanCoachChats = onSchedule(
 // fetch: no extra package. The key is the RESEND_API_KEY secret. Logs never hold addresses or
 // email text, only which kind went out.
 
-const resendKey = defineSecret('RESEND_API_KEY');
-
-async function sendEmail(from: string, to: string, email: Email, kind: string): Promise<void> {
+async function sendEmail(
+  from: string,
+  to: string,
+  email: Email,
+  kind: string,
+  headers?: Record<string, string>,
+): Promise<void> {
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -635,6 +694,7 @@ async function sendEmail(from: string, to: string, email: Email, kind: string): 
       html: email.html,
       text: email.text,
       tags: [{ name: 'kind', value: kind }],
+      ...(headers ? { headers } : {}),
       attachments: [
         {
           content: LOGO_PNG_BASE64,
@@ -664,6 +724,34 @@ async function allowEmail(uid: string, field: 'verifySent' | 'resetSent'): Promi
     tx.set(ref, { [field]: times }, { merge: true });
     return true;
   });
+}
+
+/**
+ * The secret in a person's "Stop these emails" links (emailLog/{uid}.unsubscribeToken), made the
+ * first time a reminder email goes out. Without it nobody can turn off someone else's emails.
+ */
+async function unsubscribeToken(uid: string): Promise<string> {
+  const ref = db.doc(`emailLog/${uid}`);
+  const saved = (await ref.get()).get('unsubscribeToken');
+  if (typeof saved === 'string' && saved.length >= 32) return saved;
+  const token = randomBytes(24).toString('hex');
+  await ref.set({ unsubscribeToken: token }, { merge: true });
+  return token;
+}
+
+/** A reminder email's unsubscribe link, and the headers for the mail app's own Unsubscribe. */
+async function unsubscribeFor(
+  uid: string,
+  kind: UnsubscribeKind,
+): Promise<{ page: string; headers: Record<string, string> }> {
+  const links = unsubscribeLinks(uid, kind, await unsubscribeToken(uid));
+  return {
+    page: links.page,
+    headers: {
+      'List-Unsubscribe': `<${links.oneClick}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+  };
 }
 
 /** The person's first name for a greeting (users/{uid}.name), or ''. */
@@ -766,11 +854,13 @@ export const paydayEmails = onSchedule(
           if (!user.email || !user.emailVerified) continue;
           // Marked first, so a retry of this run never sends twice.
           await logRef.set({ paydaySentOn: today }, { merge: true });
+          const unsubscribe = await unsubscribeFor(uid, 'payday');
           await sendEmail(
             SENDERS.info,
             user.email,
-            paydayEmail(await firstName(uid), year),
+            paydayEmail(await firstName(uid), year, unsubscribe.page),
             'payday',
+            unsubscribe.headers,
           );
           sent += 1;
         } catch (error) {
@@ -779,5 +869,168 @@ export const paydayEmails = onSchedule(
       }
     }
     logger.info('paydayEmails', { sent });
+  },
+);
+
+/**
+ * Month-end check-in email: on the 28th at 7 PM local time (like the phone's reminder), once a
+ * month per person, from info@. Skipped when the month's check-in is already done, when "Check-in
+ * email" is off, and for unconfirmed addresses. Runs every hour on the 28th and 29th (UTC), which
+ * covers the 28th's evening in every time zone.
+ */
+export const checkinEmails = onSchedule(
+  { schedule: '0 * 28,29 * *', timeZone: 'UTC', secrets: [resendKey] },
+  async () => {
+    const now = Date.now();
+    const year = new Date(now).getFullYear();
+    let sent = 0;
+    const households = await db.collection('households').get();
+    for (const doc of households.docs) {
+      const household = asHousehold(doc.data());
+      for (const uid of household?.memberIds ?? []) {
+        const prefs = (await db.doc(`users/${uid}/private/reminders`).get()).data() ?? {};
+        if (prefs.checkinEmail === false) continue;
+        const timeZone = typeof prefs.timeZone === 'string' ? prefs.timeZone : '';
+        if (localHour(now, timeZone) < CHECKIN_EMAIL_HOUR) continue;
+        const due = checkinMonth(localDateKey(now, timeZone));
+        if (!due) continue;
+        const logRef = db.doc(`emailLog/${uid}`);
+        if ((await logRef.get()).get('checkinSentFor') === due.month) continue;
+        if ((await db.doc(`households/${doc.id}/checkins/${due.month}`).get()).exists) continue;
+        try {
+          const user = await getAuth().getUser(uid);
+          if (!user.email || !user.emailVerified) continue;
+          // Marked first, so a retry of this run never sends twice.
+          await logRef.set({ checkinSentFor: due.month }, { merge: true });
+          const unsubscribe = await unsubscribeFor(uid, 'checkin');
+          await sendEmail(
+            SENDERS.info,
+            user.email,
+            checkinEmail(await firstName(uid), due.label, due.nextLabel, year, unsubscribe.page),
+            'checkin',
+            unsubscribe.headers,
+          );
+          sent += 1;
+        } catch (error) {
+          logger.error('check-in email failed', { code: (error as { code?: string }).code });
+        }
+      }
+    }
+    logger.info('checkinEmails', { sent });
+  },
+);
+
+/**
+ * "Stop payday emails" / "Stop check-in emails": from the page the email's link opens
+ * (web/email/unsubscribe, which posts here) and from the mail app's own Unsubscribe button
+ * (one-click: a POST to the List-Unsubscribe address). Only POST changes anything, so a link
+ * scanner opening the email can't unsubscribe anyone. Needs the person's secret token.
+ */
+export const emailUnsubscribe = onRequest(
+  { cors: ['https://monthfin.web.app'] },
+  async (req, res) => {
+    if (req.method !== 'POST') {
+      res.status(405).json({ ok: false });
+      return;
+    }
+    const body =
+      req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body) ? req.body : {};
+    const pick = (name: string): string => {
+      const value = body[name] ?? req.query[name];
+      return typeof value === 'string' ? value : '';
+    };
+    const uid = pick('u');
+    const kind = pick('k');
+    const token = pick('t');
+    if (!/^[A-Za-z0-9]{1,128}$/.test(uid) || !isUnsubscribeKind(kind) || !token) {
+      res.status(400).json({ ok: false });
+      return;
+    }
+    const saved = (await db.doc(`emailLog/${uid}`).get()).get('unsubscribeToken');
+    const matches =
+      typeof saved === 'string' &&
+      saved.length === token.length &&
+      timingSafeEqual(Buffer.from(saved), Buffer.from(token));
+    if (!matches) {
+      res.status(403).json({ ok: false });
+      return;
+    }
+    await db
+      .doc(`users/${uid}/private/reminders`)
+      .set({ [UNSUBSCRIBE_KINDS[kind]]: false }, { merge: true });
+    logger.info('unsubscribed', { kind });
+    res.json({ ok: true, kind });
+  },
+);
+
+/**
+ * "Your password was changed": the reset page calls this right after saving a new password.
+ * Anyone can call it, so it only sends when Firebase shows that account's password really
+ * changed in the last few minutes, and once per change. Same answer either way.
+ */
+export const passwordChanged = onCall({ secrets: [resendKey] }, async (request) => {
+  const email = cleanEmail(request.data?.email);
+  if (!email) return { ok: true };
+  try {
+    const user = await getAuth().getUserByEmail(email);
+    const changedMs = freshPasswordChange(
+      { tokensValidAfterTime: user.tokensValidAfterTime, creationTime: user.metadata.creationTime },
+      Date.now(),
+    );
+    if (changedMs === null || !user.email) return { ok: true };
+    const logRef = db.doc(`emailLog/${user.uid}`);
+    const first = await db.runTransaction(async (tx) => {
+      if ((await tx.get(logRef)).get('passwordChangedFor') === changedMs) return false;
+      tx.set(logRef, { passwordChangedFor: changedMs }, { merge: true });
+      return true;
+    });
+    if (!first) return { ok: true };
+    await sendEmail(
+      SENDERS.reset,
+      user.email,
+      passwordChangedEmail(await firstName(user.uid), user.email, new Date().getFullYear()),
+      'password-changed',
+    );
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code !== 'auth/user-not-found') logger.error('passwordChanged failed', { code });
+  }
+  return { ok: true };
+});
+
+/**
+ * Welcome email, once: when onboarding is done (users/{uid}.onboardedAt is set, whether they set
+ * up a budget or joined one with a code). Only to a confirmed address.
+ */
+export const welcomeEmails = onDocumentWritten(
+  { document: 'users/{uid}', secrets: [resendKey] },
+  async (event) => {
+    const before = event.data?.before.data();
+    const after = event.data?.after.data();
+    if (!after?.onboardedAt || before?.onboardedAt) return;
+    const uid = event.params.uid;
+    const logRef = db.doc(`emailLog/${uid}`);
+    try {
+      const user = await getAuth().getUser(uid);
+      if (!user.email || !user.emailVerified) return;
+      const first = await db.runTransaction(async (tx) => {
+        if ((await tx.get(logRef)).get('welcomeSent')) return false;
+        tx.set(logRef, { welcomeSent: true }, { merge: true });
+        return true;
+      });
+      if (!first) return;
+      const hid = typeof after.householdId === 'string' ? after.householdId : '';
+      const household = hid ? asHousehold((await db.doc(`households/${hid}`).get()).data()) : null;
+      const joined = !!household && household.ownerId !== uid;
+      const name = typeof after.name === 'string' ? after.name.slice(0, 60) : '';
+      await sendEmail(
+        SENDERS.info,
+        user.email,
+        welcomeEmail(name, joined, new Date().getFullYear()),
+        'welcome',
+      );
+    } catch (error) {
+      logger.error('welcome email failed', { code: (error as { code?: string }).code });
+    }
   },
 );

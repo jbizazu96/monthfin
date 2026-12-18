@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>MonthFin emails</title>
+    <link rel="icon" href="/logo.png" />
+    <link rel="stylesheet" href="/auth/action/style.css" />
+  </head>
+  <body>
+    <main class="card">
+      <header class="brand">
+        <img src="/logo.png" width="52" height="52" alt="" />
+        <div>
+          <div class="name">MonthFin</div>
+          <div class="tagline">Your money, one month at a time.</div>
+        </div>
+      </header>
+      <div class="bar"></div>
+
+      <!-- One of these sections shows at a time (unsubscribe.js). -->
+      <section id="ask" class="body">
+        <h1 id="ask-title">Stop these emails?</h1>
+        <p id="ask-text">You won’t get these reminder emails anymore.</p>
+        <p id="ask-error" class="error" role="alert" hidden></p>
+        <button id="stop" class="button" type="button">Stop these emails</button>
+      </section>
+
+      <section id="done" class="body" hidden>
+        <div class="icon ok" aria-hidden="true">✓</div>
+        <h1 id="done-title">You’re unsubscribed</h1>
+        <p id="done-text"></p>
+        <a class="button secondary" href="monthfin://">Open MonthFin</a>
+      </section>
+
+      <section id="problem" class="body" hidden>
+        <div class="icon warn" aria-hidden="true">!</div>
+        <h1>This link doesn’t work</h1>
+        <p>
+          Open MonthFin, then Profile, then Reminders, to choose which emails you get.
+        </p>
+        <a class="button secondary" href="monthfin://">Open MonthFin</a>
+      </section>
+
+      <footer>© MonthFin. MonthFin never connects to your bank.</footer>
+    </main>
+    <script src="/email/unsubscribe/unsubscribe.js" type="module"></script>
+  </body>
+</html>

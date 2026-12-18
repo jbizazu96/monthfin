@@ -6,6 +6,7 @@
 const IDENTITY = 'https://identitytoolkit.googleapis.com/v1';
 // MonthFin's own reset email (sendPasswordReset, the same one the app's "Forgot password?" uses).
 const RESET_FUNCTION = 'https://us-central1-monthfin.cloudfunctions.net/sendPasswordReset';
+const PASSWORD_CHANGED_FUNCTION = 'https://us-central1-monthfin.cloudfunctions.net/passwordChanged';
 
 const params = new URLSearchParams(location.search);
 const mode = params.get('mode');
@@ -157,9 +158,22 @@ async function verifyEmail() {
   }
 }
 
+/** "Your password was changed" email (passwordChanged function). Best effort: never blocks. */
+function tellPasswordChanged(email) {
+  if (!email) return;
+  fetch(PASSWORD_CHANGED_FUNCTION, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ data: { email } }),
+    keepalive: true,
+  }).catch(() => undefined);
+}
+
 async function resetPassword() {
+  let accountEmail = '';
   try {
     const { email } = await checkLink('accounts:resetPassword', { oobCode });
+    accountEmail = email ?? '';
     document.getElementById('reset-email').textContent = email ?? 'your account';
     show('reset');
     document.getElementById('password').focus();
@@ -199,6 +213,7 @@ async function resetPassword() {
     try {
       await call('accounts:resetPassword', { oobCode, newPassword: password });
       show('changed');
+      tellPasswordChanged(accountEmail);
     } catch (error) {
       submit.disabled = false;
       submit.textContent = 'Save new password';

@@ -13,7 +13,6 @@ const C = {
   card: '#FFFFFF',
   border: '#E6E1D6',
   divider: '#EFEBE3',
-  onGreenMuted: '#CFE3DA',
 };
 
 /** The content id of the logo attached to every email (see logo.ts). */
@@ -31,6 +30,30 @@ export const REPLY_TO = 'info@monthfin.com';
  * (web/auth/action, on Firebase Hosting). Move to monthfin.app once that domain points here.
  */
 export const ACTION_PAGE = 'https://monthfin.web.app/auth/action';
+
+/** The page an email's "Stop these emails" link opens (web/email/unsubscribe). */
+export const UNSUBSCRIBE_PAGE = 'https://monthfin.web.app/email/unsubscribe/';
+/** Where mail apps send their one-click unsubscribe (the emailUnsubscribe function). */
+export const UNSUBSCRIBE_ENDPOINT =
+  'https://us-central1-monthfin.cloudfunctions.net/emailUnsubscribe';
+
+/** Reminder emails people can stop, and the setting each one turns off (users/{uid}/private/reminders). */
+export const UNSUBSCRIBE_KINDS = { payday: 'paydayEmail', checkin: 'checkinEmail' } as const;
+export type UnsubscribeKind = keyof typeof UNSUBSCRIBE_KINDS;
+
+export function isUnsubscribeKind(kind: unknown): kind is UnsubscribeKind {
+  return typeof kind === 'string' && Object.hasOwn(UNSUBSCRIBE_KINDS, kind);
+}
+
+/** The link (and the one-click address) that stops one kind of reminder email for one person. */
+export function unsubscribeLinks(
+  uid: string,
+  kind: UnsubscribeKind,
+  token: string,
+): { page: string; oneClick: string } {
+  const query = new URLSearchParams({ u: uid, k: kind, t: token }).toString();
+  return { page: `${UNSUBSCRIBE_PAGE}?${query}`, oneClick: `${UNSUBSCRIBE_ENDPOINT}?${query}` };
+}
 
 /**
  * Firebase's link (to its plain default page) turned into a link to MonthFin's page, keeping
@@ -74,6 +97,8 @@ interface Layout {
   note?: string;
   /** Why they got it (escaped). */
   footer: string;
+  /** A "Stop these emails" link under the footer (reminder emails). */
+  unsubscribe?: { label: string; url: string };
 }
 
 const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
@@ -118,7 +143,11 @@ export function layout(content: Layout, year: number): string {
 ${paragraphs}${button}${note}
 </td></tr>
 <tr><td style="padding:20px 32px 28px;border-top:1px solid ${C.divider};">
-<p style="margin:0 0 6px;font-size:13px;line-height:1.5;color:${C.inkMuted};text-align:center;">${content.footer}</p>
+<p style="margin:0 0 6px;font-size:13px;line-height:1.5;color:${C.inkMuted};text-align:center;">${content.footer}</p>${
+    content.unsubscribe
+      ? `\n<p style="margin:0 0 6px;font-size:13px;line-height:1.5;text-align:center;"><a href="${escapeHtml(content.unsubscribe.url)}" style="color:${C.evergreen};">${escapeHtml(content.unsubscribe.label)}</a></p>`
+      : ''
+  }
 <p style="margin:0;font-size:13px;color:${C.inkMuted};text-align:center;">&copy; ${year} MonthFin. MonthFin never connects to your bank.</p>
 </td></tr>
 </table></td></tr></table></body></html>`;
@@ -169,8 +198,10 @@ export function resetEmail(name: string, email: string, link: string, year: numb
   };
 }
 
+const hi = (name: string) => (name.trim() ? `Hi ${name.trim()},` : 'Hi,');
+
 /** On payday (info@): a nudge to log what came in. No amounts, ever. */
-export function paydayEmail(name: string, year: number): Email {
+export function paydayEmail(name: string, year: number, unsubscribeUrl: string): Email {
   return {
     subject: 'It’s payday',
     html: layout(
@@ -182,11 +213,136 @@ export function paydayEmail(name: string, year: number): Email {
           'It only takes a few seconds, and it keeps your plan for the month on track.',
         ],
         footer:
-          'You get this on paydays you set up in MonthFin. To stop these emails, open MonthFin, then Profile, then Reminders, and turn off “Payday email”.',
+          'You get this on paydays you set up in MonthFin. You can also turn it off in MonthFin: Profile, then Reminders, then “Payday email”.',
+        unsubscribe: { label: 'Stop payday emails', url: unsubscribeUrl },
       },
       year,
     ),
-    text: `${name.trim() ? `Happy payday, ${name.trim()}!` : 'Happy payday!'} Your paycheck is due today. Open MonthFin on your phone and log what came in, so your money left this month is right.\n\nTo stop these emails: MonthFin > Profile > Reminders > Payday email.`,
+    text: `${name.trim() ? `Happy payday, ${name.trim()}!` : 'Happy payday!'} Your paycheck is due today. Open MonthFin on your phone and log what came in, so your money left this month is right.\n\nStop payday emails: ${unsubscribeUrl}`,
+  };
+}
+
+/** Month-end check-in (info@), on the 28th at 7 PM like the phone's reminder. No amounts. */
+export function checkinEmail(
+  name: string,
+  monthLabel: string,
+  nextMonthLabel: string,
+  year: number,
+  unsubscribeUrl: string,
+): Email {
+  return {
+    subject: `Time for your ${monthLabel} check-in`,
+    html: layout(
+      {
+        preview: `Look back at ${monthLabel} and plan ${nextMonthLabel}.`,
+        title: 'Time for your month-end check-in',
+        paragraphs: [
+          `${greeting(name)} ${escapeHtml(monthLabel)} is almost over. Open MonthFin on your phone to look back at how the month went and plan ${escapeHtml(nextMonthLabel)}.`,
+          'It takes about five minutes, and a little planning now makes next month easier.',
+        ],
+        footer:
+          'You get this once a month. You can also turn it off in MonthFin: Profile, then Reminders, then “Check-in email”.',
+        unsubscribe: { label: 'Stop check-in emails', url: unsubscribeUrl },
+      },
+      year,
+    ),
+    text: `${hi(name)} ${monthLabel} is almost over. Open MonthFin on your phone to look back at the month and plan ${nextMonthLabel}.\n\nStop check-in emails: ${unsubscribeUrl}`,
+  };
+}
+
+/** Once, when onboarding is done (info@): what to do first. `joined`: they joined with a code. */
+export function welcomeEmail(name: string, joined: boolean, year: number): Email {
+  const steps = [
+    'Log as you go: tap + and add an expense in a few seconds.',
+    'Check Home to see how much money is left this month.',
+    'At the end of the month, do the check-in to look back and plan the next one.',
+    ...(joined ? [] : ['Budgeting with someone? Invite them from Profile, then Invite.']),
+  ];
+  return {
+    subject: 'Welcome to MonthFin',
+    html: layout(
+      {
+        preview: 'Your budget is ready. Here’s how to get the most from it.',
+        title: name.trim() ? `Welcome, ${name.trim()}!` : 'Welcome to MonthFin!',
+        paragraphs: [
+          joined
+            ? 'You’re in! You now share a budget with your household. Here’s how to get going:'
+            : 'Your budget is ready. Here’s how to get going:',
+          steps.map((step) => `• ${escapeHtml(step)}`).join('<br>'),
+          'Questions or ideas? Just reply to this email.',
+        ],
+        footer: 'You got this because you set up MonthFin. We send it only once.',
+      },
+      year,
+    ),
+    text: `${name.trim() ? `Welcome, ${name.trim()}!` : 'Welcome to MonthFin!'}\n\n${steps.map((step) => `- ${step}`).join('\n')}\n\nQuestions or ideas? Just reply to this email.`,
+  };
+}
+
+/** Right after a new password is saved (reset@): so a stranger's change doesn't go unnoticed. */
+export function passwordChangedEmail(name: string, email: string, year: number): Email {
+  return {
+    subject: 'Your MonthFin password was changed',
+    html: layout(
+      {
+        preview: 'If this was you, there’s nothing to do.',
+        title: 'Your password was changed',
+        paragraphs: [
+          `${greeting(name)} the password for ${escapeHtml(email)} was just changed. If this was you, there’s nothing to do.`,
+          'Wasn’t you? Open MonthFin, tap “Forgot password?” to pick a new password right away, and write to info@monthfin.com so we can help.',
+        ],
+        footer: 'We send this every time the password changes, to keep your account safe.',
+      },
+      year,
+    ),
+    text: `${hi(name)} the password for ${email} was just changed. If this was you, there's nothing to do.\n\nWasn't you? Open MonthFin, tap "Forgot password?" to pick a new password, and write to info@monthfin.com.`,
+  };
+}
+
+/** After Delete account (info@): proof it's done, and a warning if it wasn't them. */
+export function accountDeletedEmail(name: string, year: number): Email {
+  return {
+    subject: 'Your MonthFin account is deleted',
+    html: layout(
+      {
+        preview: 'Your account and your personal data are gone.',
+        title: 'Your account is deleted',
+        paragraphs: [
+          `${greeting(name)} your MonthFin account is deleted, along with your settings, Coach chats and other personal data. If you shared a budget, the entries you logged stay with that household.`,
+          'Thanks for using MonthFin. You’re welcome back any time.',
+          'Didn’t delete your account? Write to info@monthfin.com right away.',
+        ],
+        footer: 'This is the last email we send to this address.',
+      },
+      year,
+    ),
+    text: `${hi(name)} your MonthFin account is deleted, along with your settings, Coach chats and other personal data. If you shared a budget, the entries you logged stay with that household.\n\nDidn't delete your account? Write to info@monthfin.com right away.`,
+  };
+}
+
+/** To the owner when someone joins with their invite code (info@). */
+export function memberJoinedEmail(
+  ownerName: string,
+  memberName: string,
+  householdName: string,
+  year: number,
+): Email {
+  const member = memberName.trim() || 'Someone';
+  return {
+    subject: `${member} joined your MonthFin budget`,
+    html: layout(
+      {
+        preview: `${member} used your invite code.`,
+        title: `${member} joined your budget`,
+        paragraphs: [
+          `${greeting(ownerName)} ${escapeHtml(member)} used your invite code and now shares “${escapeHtml(householdName)}” with you. You’ll both see the same budget and entries.`,
+          'Don’t know who this is? Open MonthFin, then Profile, then Invite, and tap Remove.',
+        ],
+        footer: 'You got this because you own this budget in MonthFin.',
+      },
+      year,
+    ),
+    text: `${hi(ownerName)} ${member} used your invite code and now shares "${householdName}" with you.\n\nDon't know who this is? Open MonthFin > Profile > Invite and tap Remove.`,
   };
 }
 
@@ -275,4 +431,55 @@ export function isPayday(
     day = nextPayday(day, item.frequency as Frequency, dueDay);
   }
   return day === today;
+}
+
+/** When a reset counts as a fresh password change worth an email: changed within 10 minutes. */
+export const PASSWORD_CHANGE_WINDOW_MS = 10 * 60 * 1000;
+
+/**
+ * The time of a password change to tell the person about, or null. Firebase moves
+ * `tokensValidAfterTime` (signs other phones out) when the password changes; at sign-up it is
+ * the creation time, which doesn't count.
+ */
+export function freshPasswordChange(
+  user: { tokensValidAfterTime?: string; creationTime?: string },
+  nowMs: number,
+): number | null {
+  const changed = Date.parse(user.tokensValidAfterTime ?? '');
+  const created = Date.parse(user.creationTime ?? '');
+  if (!Number.isFinite(changed)) return null;
+  if (Number.isFinite(created) && changed - created < 60 * 1000) return null;
+  const age = nowMs - changed;
+  return age >= -60 * 1000 && age <= PASSWORD_CHANGE_WINDOW_MS ? changed : null;
+}
+
+/** The check-in email goes out on this day of the month, from this local hour (like the phone). */
+export const CHECKIN_EMAIL_DAY = 28;
+export const CHECKIN_EMAIL_HOUR = 19;
+
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/**
+ * For a local date 'YYYY-MM-DD': the month to check in ('YYYY-MM'), its name and the next
+ * month's name, when it's check-in day; otherwise null.
+ */
+export function checkinMonth(
+  today: string,
+): { month: string; label: string; nextLabel: string } | null {
+  const [y, m, d] = today.split('-').map(Number);
+  if (!y || !m || d !== CHECKIN_EMAIL_DAY) return null;
+  return { month: `${y}-${pad(m)}`, label: MONTHS[m - 1], nextLabel: MONTHS[m % 12] };
 }

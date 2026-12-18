@@ -209,6 +209,8 @@ export interface ReminderSettings {
   paydays: boolean;
   /** On payday, also an email at 9 AM (from info@monthfin.com; confirmed addresses only). */
   paydayEmail: boolean;
+  /** Month-end check-in, also as an email on the 28th at 7 PM (confirmed addresses only). */
+  checkinEmail: boolean;
   /** "Food is at 80% of December's plan", and again when it goes over. */
   budgetAlerts: boolean;
   /** A push notification when someone else in the household logs a big expense. */

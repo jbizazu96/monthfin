@@ -31,6 +31,7 @@ export const DEFAULT_REMINDERS: ReminderSettings = {
   checkin: true,
   paydays: true,
   paydayEmail: true,
+  checkinEmail: true,
   budgetAlerts: true,
   partner: false,
   partnerMinCents: 10000,

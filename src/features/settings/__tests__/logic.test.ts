@@ -29,6 +29,7 @@ const settings = {
   checkin: true,
   paydays: true,
   paydayEmail: true,
+  checkinEmail: true,
   budgetAlerts: true,
   partner: false,
   partnerMinCents: 10000,

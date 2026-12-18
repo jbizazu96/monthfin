@@ -2,8 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  accountDeletedEmail,
   actionLink,
+  checkinEmail,
+  checkinMonth,
   cleanEmail,
+  freshPasswordChange,
+  isUnsubscribeKind,
+  memberJoinedEmail,
+  passwordChangedEmail,
+  unsubscribeLinks,
+  welcomeEmail,
   escapeHtml,
   isPayday,
   localDateKey,
@@ -45,11 +54,93 @@ test('each email has the logo, its button and no amounts', () => {
   const reset = resetEmail('', 'a@b.co', 'https://link', 2026);
   assert.ok(reset.html.includes('Reset password'));
   assert.ok(reset.html.includes('Hi,'));
-  const payday = paydayEmail('Ana', 2026);
+  const payday = paydayEmail('Ana', 2026, 'https://stop/payday');
   assert.equal(payday.subject, 'It’s payday');
   assert.ok(payday.html.includes('Happy payday, Ana!'));
   assert.ok(!payday.html.includes('$'));
   assert.ok(payday.html.includes('Payday email'));
+  assert.ok(payday.html.includes('Stop payday emails'));
+  assert.ok(payday.text.includes('https://stop/payday'));
+});
+
+test('the new emails say the right thing, with no amounts', () => {
+  const checkin = checkinEmail('Ana', 'December', 'January', 2026, 'https://stop/checkin');
+  assert.equal(checkin.subject, 'Time for your December check-in');
+  assert.ok(checkin.html.includes('plan January'));
+  assert.ok(checkin.html.includes('Stop check-in emails'));
+  const welcomeOwner = welcomeEmail('Ana', false, 2026);
+  assert.ok(welcomeOwner.html.includes('Welcome, Ana!'));
+  assert.ok(welcomeOwner.html.includes('Invite'));
+  const welcomeJoined = welcomeEmail('Bo', true, 2026);
+  assert.ok(welcomeJoined.html.includes('You’re in!'));
+  assert.ok(!welcomeJoined.html.includes('Invite them'));
+  const changed = passwordChangedEmail('Ana', 'a@b.co', 2026);
+  assert.ok(changed.html.includes('a@b.co'));
+  assert.ok(changed.html.includes('Forgot password?'));
+  const deleted = accountDeletedEmail('', 2026);
+  assert.ok(deleted.html.includes('Hi,'));
+  assert.ok(deleted.html.includes('info@monthfin.com'));
+  const joined = memberJoinedEmail('Ana', '<Bo>', 'Lee family', 2026);
+  assert.equal(joined.subject, '<Bo> joined your MonthFin budget');
+  assert.ok(joined.html.includes('&lt;Bo&gt;'));
+  assert.ok(!joined.html.includes('<Bo>'));
+  assert.ok(joined.html.includes('Remove'));
+  assert.equal(
+    memberJoinedEmail('Ana', ' ', 'X', 2026).subject,
+    'Someone joined your MonthFin budget',
+  );
+  for (const email of [checkin, welcomeOwner, changed, deleted, joined]) {
+    assert.ok(email.html.includes('cid:monthfin-logo'));
+    assert.ok(!email.html.includes('$'));
+  }
+});
+
+test('unsubscribe links carry the person, the kind and the secret', () => {
+  const links = unsubscribeLinks('uid1', 'payday', 'tok');
+  assert.equal(links.page, 'https://monthfin.web.app/email/unsubscribe/?u=uid1&k=payday&t=tok');
+  assert.equal(
+    links.oneClick,
+    'https://us-central1-monthfin.cloudfunctions.net/emailUnsubscribe?u=uid1&k=payday&t=tok',
+  );
+  assert.equal(isUnsubscribeKind('checkin'), true);
+  assert.equal(isUnsubscribeKind('welcome'), false);
+  assert.equal(isUnsubscribeKind('toString'), false);
+});
+
+test('a password change counts only when it is fresh and not the sign-up', () => {
+  const now = Date.UTC(2026, 11, 18, 12);
+  const created = new Date(Date.UTC(2026, 0, 1)).toUTCString();
+  const at = (ms: number) => new Date(ms).toUTCString();
+  const twoMinAgo = Math.floor((now - 2 * 60 * 1000) / 1000) * 1000;
+  assert.equal(
+    freshPasswordChange({ tokensValidAfterTime: at(twoMinAgo), creationTime: created }, now),
+    twoMinAgo,
+  );
+  // Too old.
+  assert.equal(
+    freshPasswordChange(
+      { tokensValidAfterTime: at(now - 60 * 60 * 1000), creationTime: created },
+      now,
+    ),
+    null,
+  );
+  // Brand-new account: that's the sign-up, not a change.
+  assert.equal(
+    freshPasswordChange({ tokensValidAfterTime: at(twoMinAgo), creationTime: at(twoMinAgo) }, now),
+    null,
+  );
+  assert.equal(freshPasswordChange({}, now), null);
+});
+
+test('the check-in email goes on the 28th', () => {
+  assert.deepEqual(checkinMonth('2026-12-28'), {
+    month: '2026-12',
+    label: 'December',
+    nextLabel: 'January',
+  });
+  assert.equal(checkinMonth('2026-02-28')?.nextLabel, 'March');
+  assert.equal(checkinMonth('2026-12-27'), null);
+  assert.equal(checkinMonth('2026-12-29'), null);
 });
 
 test('at most 3 verification or reset emails an hour', () => {
