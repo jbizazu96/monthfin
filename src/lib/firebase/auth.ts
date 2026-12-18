@@ -42,19 +42,30 @@ export interface SignUpInput {
   password: string;
 }
 
-export async function signUpWithEmail(input: SignUpInput): Promise<void> {
+/**
+ * Create an account, send "Confirm your email", then log out again: nobody uses MonthFin before
+ * confirming (they log in after tapping the link). Everything is awaited because it needs the
+ * new sign-in. `emailSent` is false when the email couldn't go out (they can send it again from
+ * "Check your email" after logging in).
+ */
+export async function signUpWithEmail(input: SignUpInput): Promise<{ emailSent: boolean }> {
   const email = input.email.trim();
   const credential = await createUserWithEmailAndPassword(auth, email, input.password);
   const firstName = input.firstName.trim();
   const lastName = input.lastName.trim();
-  saveNewProfile(credential.user.uid, { firstName, lastName, email });
-  // The rest is not awaited: the account works right away.
-  updateProfile(credential.user, { displayName: `${firstName} ${lastName}`.trim() }).catch(
-    reportWriteError('updateProfile'),
-  );
-  // "Confirm your email" (MonthFin's own email, through Resend): proves the address is theirs,
-  // and payday emails only go to confirmed addresses.
-  sendVerifyEmail().catch(() => undefined);
+  const [, , emailSent] = await Promise.all([
+    saveNewProfile(credential.user.uid, { firstName, lastName, email }),
+    updateProfile(credential.user, { displayName: `${firstName} ${lastName}`.trim() }).catch(
+      reportWriteError('updateProfile'),
+    ),
+    // "Confirm your email" (MonthFin's own email, through Resend).
+    sendVerifyEmail().then(
+      () => true,
+      () => false,
+    ),
+  ]);
+  await signOutUser();
+  return { emailSent };
 }
 
 export async function signInWithEmail(email: string, password: string): Promise<void> {

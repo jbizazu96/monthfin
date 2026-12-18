@@ -36,6 +36,11 @@ export interface Session {
    * Resolves true when it is; the status then moves on by itself.
    */
   recheckEmail: () => Promise<boolean>;
+  /**
+   * Run sign-up (which signs in for a moment, then out again) while the app stays on the sign-up
+   * page, so "Check your email" doesn't flash in between.
+   */
+  whileSigningUp: <T>(task: () => Promise<T>) => Promise<T>;
 }
 
 const SessionContext = createContext<Session | null>(null);
@@ -128,20 +133,35 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return confirmed;
   }, []);
 
+  const [signingUp, setSigningUp] = useState(false);
+  const whileSigningUp = useCallback(async <T,>(task: () => Promise<T>) => {
+    setSigningUp(true);
+    try {
+      return await task();
+    } finally {
+      setSigningUp(false);
+    }
+  }, []);
+
   const emailOk = user ? !needsEmail(user) || confirmedUid === user.uid : true;
   const profile = useDocument(user && emailOk ? user.uid : null, subscribeProfile);
   const household = useDocument(profile?.householdId, subscribeHousehold);
 
   const value = useMemo<Session>(() => {
-    const status = emailOk ? getStatus(user, profile, household) : 'needsEmail';
+    const status = signingUp
+      ? 'signedOut'
+      : emailOk
+        ? getStatus(user, profile, household)
+        : 'needsEmail';
     return {
       status,
       user: user ?? null,
       profile: profile ?? null,
       household: household ?? null,
       recheckEmail,
+      whileSigningUp,
     };
-  }, [user, emailOk, profile, household, recheckEmail]);
+  }, [user, signingUp, emailOk, profile, household, recheckEmail, whileSigningUp]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

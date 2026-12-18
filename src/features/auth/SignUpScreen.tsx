@@ -3,7 +3,10 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, NavHeader, Screen, TextField } from '@/components';
+import { showDialog } from '@/lib/dialog';
 import { friendlyAuthError, signUpWithEmail } from '@/lib/firebase';
+import { goBack } from '@/lib/navigation';
+import { useSession } from '@/lib/session';
 import { space } from '@/theme';
 
 import { PasswordField } from './PasswordField';
@@ -25,6 +28,7 @@ export function SignUpScreen() {
   const [errors, setErrors] = useState<FieldErrors<Form>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { whileSigningUp } = useSession();
 
   const set = (field: keyof Form) => (value: string) => setForm((f) => ({ ...f, [field]: value }));
 
@@ -39,8 +43,16 @@ export function SignUpScreen() {
     setBusy(true);
     try {
       // Creating an account needs the internet, so this one is awaited.
-      await signUpWithEmail(parsed.data);
-      // The auth gate moves on to "Who is this budget for?" by itself.
+      const { emailSent } = await whileSigningUp(() => signUpWithEmail(parsed.data));
+      setBusy(false);
+      showDialog({
+        tone: 'info',
+        title: 'Your account is created',
+        message: emailSent
+          ? `We sent a link to ${parsed.data.email.trim()}. Tap it to confirm your email, then log in.`
+          : 'We couldn’t send the email to confirm it just now. Log in, then tap “Send a new email”.',
+        confirm: { label: 'Back to log in', onPress: () => goBack('/sign-in') },
+      });
     } catch (error) {
       setFormError(friendlyAuthError(error));
       setBusy(false);
