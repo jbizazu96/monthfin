@@ -1,6 +1,14 @@
-import { onAuthStateChanged, type User } from '@react-native-firebase/auth';
+import { getIdToken, onAuthStateChanged, reload, type User } from '@react-native-firebase/auth';
 import { onSnapshot } from '@react-native-firebase/firestore';
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
 
 import { auth, refs } from '@/lib/firebase';
 import type { Household, UserProfile } from '@/types';
@@ -9,17 +17,25 @@ import type { Household, UserProfile } from '@/types';
  * Where the person is in the app:
  * - loading: waiting for Firebase to say who is signed in (splash stays up)
  * - signedOut: show Welcome / Create account
+ * - needsEmail: signed in with email and password, but the email isn't confirmed yet
+ *   ("Check your email"; Apple and Google confirm the email themselves)
  * - needsHousehold: signed in, but no household yet ("Who is this budget for?")
  * - onboarding: household exists, steps 1-4 not finished
  * - ready: the main tabs
  */
-export type SessionStatus = 'loading' | 'signedOut' | 'needsHousehold' | 'onboarding' | 'ready';
+export type SessionStatus =
+  'loading' | 'signedOut' | 'needsEmail' | 'needsHousehold' | 'onboarding' | 'ready';
 
 export interface Session {
   status: SessionStatus;
   user: User | null;
   profile: UserProfile | null;
   household: Household | null;
+  /**
+   * Ask Firebase again whether the email is confirmed (after a tap on the email's link).
+   * Resolves true when it is; the status then moves on by itself.
+   */
+  recheckEmail: () => Promise<boolean>;
 }
 
 const SessionContext = createContext<Session | null>(null);
@@ -96,15 +112,43 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Loadable<User>>(undefined);
   useEffect(() => onAuthStateChanged(auth, (next) => setUser(next)), []);
 
-  const profile = useDocument(user?.uid, subscribeProfile);
+  // Firebase doesn't tell the app when the email's link is tapped (in a browser): reloading
+  // the user is the only way to learn it, and that doesn't re-render. So remember the answer.
+  const [confirmedUid, setConfirmedUid] = useState<string | null>(null);
+  const recheckEmail = useCallback(async () => {
+    const current = auth.currentUser;
+    if (!current) return false;
+    await reload(current).catch(() => undefined);
+    const confirmed = auth.currentUser?.emailVerified ?? false;
+    if (confirmed) {
+      // A fresh sign-in token, so the server sees the confirmed email too.
+      await getIdToken(current, true).catch(() => undefined);
+      setConfirmedUid(current.uid);
+    }
+    return confirmed;
+  }, []);
+
+  const emailOk = user ? !needsEmail(user) || confirmedUid === user.uid : true;
+  const profile = useDocument(user && emailOk ? user.uid : null, subscribeProfile);
   const household = useDocument(profile?.householdId, subscribeHousehold);
 
   const value = useMemo<Session>(() => {
-    const status = getStatus(user, profile, household);
-    return { status, user: user ?? null, profile: profile ?? null, household: household ?? null };
-  }, [user, profile, household]);
+    const status = emailOk ? getStatus(user, profile, household) : 'needsEmail';
+    return {
+      status,
+      user: user ?? null,
+      profile: profile ?? null,
+      household: household ?? null,
+      recheckEmail,
+    };
+  }, [user, emailOk, profile, household, recheckEmail]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+/** Email-and-password accounts must confirm their email before using the app. */
+function needsEmail(user: User): boolean {
+  return !user.emailVerified && user.providerData.some((p) => p.providerId === 'password');
 }
 
 function getStatus(

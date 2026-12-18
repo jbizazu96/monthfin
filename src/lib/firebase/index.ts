@@ -3,7 +3,6 @@ export {
   CANCELLED,
   friendlyAuthError,
   isAppleSignInAvailable,
-  needsEmailConfirm,
   signInWithApple,
   signInWithEmail,
   signInWithGoogle,

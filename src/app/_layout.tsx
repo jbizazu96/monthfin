@@ -106,6 +106,9 @@ function RootNavigator({ ready }: { ready: boolean }) {
       <Stack.Protected guard={status === 'signedOut'}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
+      <Stack.Protected guard={status === 'needsEmail'}>
+        <Stack.Screen name="verify-email" />
+      </Stack.Protected>
       <Stack.Protected guard={status === 'needsHousehold' || status === 'onboarding'}>
         <Stack.Screen name="(onboarding)" />
       </Stack.Protected>

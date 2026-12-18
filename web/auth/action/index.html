@@ -81,6 +81,23 @@
         <p id="problem-text">
           It may have expired or been used already. Open MonthFin to ask for a new one.
         </p>
+        <!-- Only for an old password reset link: send a new one from here. -->
+        <form id="resend-form" novalidate hidden>
+          <label for="resend-email">Your email</label>
+          <div class="field">
+            <input
+              id="resend-email"
+              type="email"
+              autocomplete="email"
+              inputmode="email"
+              maxlength="254"
+              required
+            />
+          </div>
+          <p id="resend-error" class="error" role="alert" hidden></p>
+          <button id="resend-submit" class="button" type="submit">Send a new link</button>
+        </form>
+        <p id="resend-sent" class="sent" role="status" hidden></p>
         <a class="button secondary" href="monthfin://">Open MonthFin</a>
       </section>
 

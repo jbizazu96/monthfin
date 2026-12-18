@@ -4,6 +4,8 @@
 // Nothing from the link is stored or sent anywhere else.
 
 const IDENTITY = 'https://identitytoolkit.googleapis.com/v1';
+// MonthFin's own reset email (sendPasswordReset, the same one the app's "Forgot password?" uses).
+const RESET_FUNCTION = 'https://us-central1-monthfin.cloudfunctions.net/sendPasswordReset';
 
 const params = new URLSearchParams(location.search);
 const mode = params.get('mode');
@@ -42,6 +44,14 @@ async function call(path, body) {
 
 function linkProblem(error) {
   if (error?.code === 'EXPIRED_OOB_CODE' || error?.code === 'INVALID_OOB_CODE') {
+    if (mode === 'resetPassword') {
+      problem(
+        'This link doesn’t work anymore',
+        'It may have expired or been used already. Enter your email and we’ll send you a new one.',
+      );
+      offerNewResetLink();
+      return;
+    }
     problem(
       'This link doesn’t work anymore',
       'It may have expired or been used already. Open MonthFin to ask for a new one.',
@@ -54,6 +64,53 @@ function linkProblem(error) {
       'Check your connection, then tap the button in the email again.',
     );
   }
+}
+
+/**
+ * An old reset link: send a new one right here. The link can't say which email it was for, so
+ * they type it. The answer is the same whether or not the email has an account.
+ */
+function offerNewResetLink() {
+  const form = document.getElementById('resend-form');
+  const input = document.getElementById('resend-email');
+  const errorBox = document.getElementById('resend-error');
+  const submit = document.getElementById('resend-submit');
+  const sent = document.getElementById('resend-sent');
+  form.hidden = false;
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const email = input.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      errorBox.textContent = 'Enter the email you use for MonthFin.';
+      errorBox.hidden = false;
+      input.parentElement.classList.add('bad');
+      return;
+    }
+    errorBox.hidden = true;
+    input.parentElement.classList.remove('bad');
+    submit.disabled = true;
+    submit.textContent = 'Sending…';
+    try {
+      const response = await fetch(RESET_FUNCTION, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ data: { email } }),
+      });
+      if (!response.ok) throw new Error(String(response.status));
+    } catch {
+      submit.disabled = false;
+      submit.textContent = 'Send a new link';
+      errorBox.textContent = 'We couldn’t send it. Check your connection and try again.';
+      errorBox.hidden = false;
+      return;
+    }
+    form.hidden = true;
+    document.getElementById('problem-title').textContent = 'Check your email';
+    document.getElementById('problem-text').hidden = true;
+    sent.textContent = `If ${email} has a MonthFin account, a new link to pick a password is on its way. It can take a minute; check your spam folder too.`;
+    sent.hidden = false;
+  });
 }
 
 /** Same rule as sign-up in the app: 8+ characters with a letter and a number. */

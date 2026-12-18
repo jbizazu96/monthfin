@@ -27,8 +27,6 @@ import { remindersSummary } from '@/features/settings/logic';
 import { useWins } from '@/features/wins/useWins';
 import { WinTile } from '@/features/wins/WinTile';
 
-import { ConfirmEmailCard } from './ConfirmEmailCard';
-
 function byId<T extends { id: string; name: string }>(list: T[] | undefined) {
   return Object.fromEntries((list ?? []).map((item) => [item.id, { name: item.name }]));
 }
@@ -131,8 +129,6 @@ export function ProfileScreen() {
           </AppText>
         </View>
       </View>
-
-      <ConfirmEmailCard email={session.user.email ?? profile.email} />
 
       <View style={styles.winsHeader}>
         <AppText variant="h2" accessibilityRole="header" style={styles.flex}>

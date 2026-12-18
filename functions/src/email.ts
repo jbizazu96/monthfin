@@ -106,11 +106,11 @@ export function layout(content: Layout, year: number): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.linen};">
 <tr><td align="center" style="padding:28px 14px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:${C.card};border:1px solid ${C.border};border-radius:20px;overflow:hidden;">
-<tr><td style="background:${C.evergreen};background-image:linear-gradient(135deg,${C.evergreen},${C.evergreenDark});padding:28px 32px;">
+<tr><td bgcolor="${C.evergreen}" style="background:${C.evergreen};background-image:linear-gradient(135deg,${C.evergreen},${C.evergreenDark});padding:28px 32px;">
 <table role="presentation" cellpadding="0" cellspacing="0"><tr>
 <td style="vertical-align:middle;padding-right:14px;"><img src="cid:${LOGO_CID}" width="52" height="52" alt="MonthFin" style="display:block;border:0;border-radius:14px;"></td>
 <td style="vertical-align:middle;"><div style="font-size:26px;font-weight:700;letter-spacing:-0.5px;color:#FFFFFF;">MonthFin</div>
-<div style="font-size:14px;color:${C.onGreenMuted};padding-top:2px;">Your money, one month at a time.</div></td>
+<div style="font-size:14px;font-weight:500;color:#FFFFFF;padding-top:2px;">Your money, one month at a time.</div></td>
 </tr></table></td></tr>
 <tr><td style="height:4px;background:${C.harvest};font-size:0;line-height:0;">&nbsp;</td></tr>
 <tr><td style="padding:32px 32px 12px;">

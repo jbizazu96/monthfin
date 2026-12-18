@@ -4,12 +4,13 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Logo, Screen, TextField } from '@/components';
-import { friendlyAuthError, sendPasswordReset, signInWithEmail } from '@/lib/firebase';
+import { friendlyAuthError, signInWithEmail } from '@/lib/firebase';
 import { colors, space } from '@/theme';
 
+import { ForgotPasswordPopup } from './ForgotPasswordPopup';
 import { PasswordField } from './PasswordField';
 import { SocialSignIn } from './SocialSignIn';
-import { emailSchema, fieldErrors, signInSchema, type FieldErrors } from './validation';
+import { fieldErrors, signInSchema, type FieldErrors } from './validation';
 
 type Form = { email: string; password: string };
 
@@ -22,6 +23,7 @@ export function SignInScreen() {
   const [errors, setErrors] = useState<FieldErrors<Form>>({});
   const [message, setMessage] = useState<{ text: string; tone: 'info' | 'error' } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
 
   async function submit() {
     const parsed = signInSchema.safeParse(form);
@@ -38,21 +40,6 @@ export function SignInScreen() {
       setMessage({ text: friendlyAuthError(error), tone: 'error' });
       setBusy(false);
     }
-  }
-
-  async function resetPassword() {
-    const email = emailSchema.safeParse(form.email);
-    if (!email.success) {
-      setErrors({ email: 'Enter your email above, then tap “Forgot password?” again.' });
-      return;
-    }
-    setErrors({});
-    try {
-      await sendPasswordReset(email.data);
-    } catch {
-      // Same message either way, so nobody can use this to find out which emails have accounts.
-    }
-    setMessage({ text: 'If that email has an account, a reset link is on its way.', tone: 'info' });
   }
 
   return (
@@ -105,7 +92,7 @@ export function SignInScreen() {
       <Button
         variant="text"
         label="Forgot password?"
-        onPress={resetPassword}
+        onPress={() => setForgotOpen(true)}
         style={styles.forgot}
       />
       <Button label="Log in" onPress={submit} loading={busy} />
@@ -118,6 +105,11 @@ export function SignInScreen() {
         />
         <Button variant="text" label="I have a code" onPress={() => router.push('/join')} />
       </View>
+      <ForgotPasswordPopup
+        visible={forgotOpen}
+        initialEmail={form.email}
+        onClose={() => setForgotOpen(false)}
+      />
     </Screen>
   );
 }

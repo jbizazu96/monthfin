@@ -3,7 +3,6 @@ import {
   createUserWithEmailAndPassword,
   getAdditionalUserInfo,
   GoogleAuthProvider,
-  reload,
   signInWithCredential,
   signInWithEmailAndPassword,
   signOut,
@@ -127,18 +126,6 @@ function saveProfileIfNew(
     lastName: lastName?.trim().slice(0, 60) ?? '',
     email: result.user.email ?? '',
   });
-}
-
-/**
- * Whether the signed-in person still needs to confirm their email: only accounts with a
- * password (Apple and Google confirm it themselves). Reloads first, because the app only learns
- * about a tap on the email's link this way. Offline: answers from what it already knows.
- */
-export async function needsEmailConfirm(): Promise<boolean> {
-  const user = auth.currentUser;
-  if (!user || !user.providerData.some((p) => p.providerId === 'password')) return false;
-  await reload(user).catch(() => undefined);
-  return !(auth.currentUser?.emailVerified ?? true);
 }
 
 export async function signOutUser(): Promise<void> {

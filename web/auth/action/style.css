@@ -171,6 +171,13 @@ input {
   cursor: pointer;
   margin: 8px 0 16px;
 }
+.sent {
+  color: var(--evergreen);
+  background: var(--mint);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 15px;
+}
 .button.secondary {
   background: #fff;
   color: var(--evergreen);
