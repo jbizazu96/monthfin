@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, Screen } from '@/components';
-import { COACH_ENFORCE_LIMITS, COACH_FREE_QUESTIONS } from '@/lib/coach';
+import { COACH_FREE_QUESTIONS, COACH_LIMITS } from '@/lib/coach';
 import { colors, space } from '@/theme';
 
 import { CoachMark } from './ChatParts';
@@ -18,7 +18,7 @@ export function MeetCoach({ onAgree, onNotNow }: { onAgree: () => void; onNotNow
         <>
           <Button
             label={
-              COACH_ENFORCE_LIMITS
+              COACH_LIMITS.paywall
                 ? `Try ${COACH_FREE_QUESTIONS} free questions`
                 : 'Start with Coach'
             }

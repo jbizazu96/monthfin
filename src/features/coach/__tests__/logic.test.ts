@@ -45,22 +45,34 @@ describe('questions left', () => {
 });
 
 describe('pill and limits', () => {
+  const ALL = { paywall: true, dailyCap: true };
+  const NONE = { paywall: false, dailyCap: false };
+  const CAP_ONLY = { paywall: false, dailyCap: true };
+
   it('shows nothing and stops nobody while limits are off', () => {
-    expect(pillText(free(3), today, false)).toBeNull();
-    expect(coachLimit(free(3), today, false)).toBeNull();
+    expect(pillText(free(30), today, NONE)).toBeNull();
+    expect(coachLimit(free(30), today, NONE)).toBeNull();
   });
   it('counts down free questions', () => {
-    expect(pillText(null, today, true)).toBe('3 free questions left');
-    expect(pillText(free(2), today, true)).toBe('1 free question left');
-    expect(pillText(free(3), today, true)).toBe('No free questions left');
-    expect(coachLimit(free(2), today, true)).toBeNull();
-    expect(coachLimit(free(3), today, true)).toBe('paywall');
+    expect(pillText(null, today, ALL)).toBe('3 free questions left');
+    expect(pillText(free(2), today, ALL)).toBe('1 free question left');
+    expect(pillText(free(3), today, ALL)).toBe('No free questions left');
+    expect(coachLimit(free(2), today, ALL)).toBeNull();
+    expect(coachLimit(free(3), today, ALL)).toBe('paywall');
   });
   it('shows Pro questions left today and the cap', () => {
-    expect(pillText(pro(3), today, true)).toBe('Coach Pro · 27 left today');
-    expect(pillText(pro(30), today, true)).toBe('Coach Pro · back at midnight');
-    expect(coachLimit(pro(29), today, true)).toBeNull();
-    expect(coachLimit(pro(30), today, true)).toBe('daily-cap');
+    expect(pillText(pro(3), today, ALL)).toBe('Coach Pro · 27 left today');
+    expect(pillText(pro(30), today, ALL)).toBe('Coach Pro · back at midnight');
+    expect(coachLimit(pro(29), today, ALL)).toBeNull();
+    expect(coachLimit(pro(30), today, ALL)).toBe('daily-cap');
+  });
+  it('with only the daily cap, stops everyone at 30 and warns near the end', () => {
+    expect(coachLimit(free(29), today, CAP_ONLY)).toBeNull();
+    expect(coachLimit(free(30), today, CAP_ONLY)).toBe('daily-cap');
+    expect(pillText(free(10), today, CAP_ONLY)).toBeNull();
+    expect(pillText(free(25), today, CAP_ONLY)).toBe('5 questions left today');
+    expect(pillText(free(29), today, CAP_ONLY)).toBe('1 question left today');
+    expect(pillText(free(30), today, CAP_ONLY)).toBe('Back at midnight');
   });
 });
 

@@ -7,8 +7,14 @@ import { z } from 'zod';
 export const COACH_FREE_QUESTIONS = 3;
 /** Coach Pro: questions a day, reset at midnight in the person's time zone. */
 export const COACH_DAILY_LIMIT = 30;
-/** Off until RevenueCat is in (Josue's choice): counted, but nobody is stopped. */
-export const COACH_ENFORCE_LIMITS = false;
+/** Which limits stop a question. Every question is counted either way. */
+export interface CoachLimits {
+  /** 3 free questions, then Coach Pro. Off until RevenueCat is in (Josue's choice). */
+  paywall: boolean;
+  /** 30 questions a day for everyone (keeps the Anthropic bill safe while the paywall is off). */
+  dailyCap: boolean;
+}
+export const COACH_LIMITS: CoachLimits = { paywall: false, dailyCap: true };
 export const COACH_QUESTION_MAX_CHARS = 500;
 export const COACH_SUMMARY_MAX_CHARS = 2000;
 /** Earlier messages of the chat sent along with a question. */
@@ -109,7 +115,11 @@ export function checkChart(chart: CoachReply['chart'], summary: string): CoachCh
     });
   }
   if (pie && out.length < 2) return null;
-  return { kind: pie ? 'pie' : 'bar', title: shortText(chart.title, CHART_TITLE_MAX) || 'Your numbers', bars: out };
+  return {
+    kind: pie ? 'pie' : 'bar',
+    title: shortText(chart.title, CHART_TITLE_MAX) || 'Your numbers',
+    bars: out,
+  };
 }
 
 /** coach/{uid}: the person's counters. Written only by askCoach. */
@@ -149,23 +159,21 @@ export function coachDayKey(nowMs: number, timeZone: string): string {
 export type CoachStop = 'paywall' | 'daily-cap';
 
 /**
- * Reserve one question. Free: counts toward the 3 free ones. Pro: counts toward today's 30
- * (a new day starts again at 0). Every question also counts toward today's total. With
- * `enforce` off, nobody is stopped. The returned state is what to save.
+ * Reserve one question. Free: counts toward the 3 free ones. Every question counts toward
+ * today's 30 (a new day starts again at 0). `limits` says which of the two stop a question.
+ * The returned state is what to save.
  */
 export function reserveQuestion(
   state: CoachState,
   dayKey: string,
-  enforce: boolean,
+  limits: CoachLimits,
 ): { ok: true; state: CoachState } | { ok: false; stop: CoachStop } {
   const dayCount = state.dayKey === dayKey ? state.dayCount : 0;
-  if (enforce) {
-    if (state.plan === 'free' && state.freeUsed >= COACH_FREE_QUESTIONS) {
-      return { ok: false, stop: 'paywall' };
-    }
-    if (state.plan === 'pro' && dayCount >= COACH_DAILY_LIMIT) {
-      return { ok: false, stop: 'daily-cap' };
-    }
+  if (limits.paywall && state.plan === 'free' && state.freeUsed >= COACH_FREE_QUESTIONS) {
+    return { ok: false, stop: 'paywall' };
+  }
+  if (limits.dailyCap && dayCount >= COACH_DAILY_LIMIT) {
+    return { ok: false, stop: 'daily-cap' };
   }
   return {
     ok: true,

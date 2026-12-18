@@ -94,7 +94,7 @@ export function ComponentsScreen() {
 
       <Section title="Coach">
         <AppText variant="caption" color="inkMuted">
-          The paywall only opens by itself once limits are on (COACH_ENFORCE_LIMITS).
+          The paywall only opens by itself once COACH_LIMITS.paywall is on.
         </AppText>
         <Button variant="secondary" label="Coach Pro sheet" onPress={() => setProSheet(true)} />
         <CoachProSheet visible={proSheet} onClose={() => setProSheet(false)} />

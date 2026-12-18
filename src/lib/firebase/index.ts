@@ -49,7 +49,7 @@ export {
   type CoachQuestion,
   type Invite,
 } from './functions';
-export { deleteCoachThread, saveCoachConsent, setCoachNotes } from './coach';
+export { deleteCoachThread, saveCoachConsent, setCoachNotes, stopUsingCoach } from './coach';
 export {
   fetchAllEntries,
   saveCategories,

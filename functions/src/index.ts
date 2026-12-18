@@ -24,7 +24,7 @@ import {
   claudeMessages,
   coachReply,
   coachDayKey,
-  COACH_ENFORCE_LIMITS,
+  COACH_LIMITS,
   COACH_HISTORY_MESSAGES,
   COACH_MAX_TOKENS,
   COACH_MODEL,
@@ -39,11 +39,16 @@ import {
 } from './coach';
 
 import {
+  addWrongTry,
+  asJoinAttempts,
   asPartnerPrefs,
   cleanName,
+  countsAsWrong,
   INVITE_HOURS,
+  joinLocked,
   joinProblem,
   JOIN_MESSAGES,
+  type JoinProblem,
   leavePlan,
   makeCode,
   normalizeCode,
@@ -133,7 +138,11 @@ export const createInvite = onCall(async (request) => {
   throw new HttpsError('unavailable', 'Could not make a code. Please try again.');
 });
 
-/** Join a household with an invite code. The person's profile then points at it. */
+/**
+ * Join a household with an invite code. The person's profile then points at it. A code works
+ * once: it is deleted as soon as someone joins with it. Three wrong codes pause joining for an
+ * hour for that account (counted in the same transaction, so tries at once can't slip past).
+ */
 export const joinHousehold = onCall(async (request) => {
   const uid = signedInUid(request.auth);
   const code = normalizeCode(request.data?.code);
@@ -143,7 +152,12 @@ export const joinHousehold = onCall(async (request) => {
   if (!name) throw new HttpsError('invalid-argument', 'Add your first name.');
   const email = typeof request.auth?.token.email === 'string' ? request.auth.token.email : '';
 
-  const householdId = await db.runTransaction(async (tx) => {
+  const attemptsRef = db.doc(`joinAttempts/${uid}`);
+  type JoinOutcome = { householdId: string } | { problem: JoinProblem };
+  const outcome = await db.runTransaction(async (tx): Promise<JoinOutcome> => {
+    const now = Date.now();
+    const attempts = asJoinAttempts((await tx.get(attemptsRef)).data());
+    if (joinLocked(attempts, now)) return { problem: 'too-many-tries' };
     const inviteRef = db.doc(`invites/${code}`);
     const invite = asInvite((await tx.get(inviteRef)).data());
     const householdRef = invite ? db.doc(`households/${invite.householdId}`) : null;
@@ -161,15 +175,17 @@ export const joinHousehold = onCall(async (request) => {
 
     const problem = joinProblem({
       uid,
-      nowMs: Date.now(),
+      nowMs: now,
       invite,
       household,
       currentHouseholdId: typeof currentHouseholdId === 'string' ? currentHouseholdId : null,
       currentHouseholdActive: currentActive,
     });
-    if (problem === 'already-member' && invite) return invite.householdId;
+    if (problem === 'already-member' && invite) return { householdId: invite.householdId };
     if (problem || !invite || !householdRef) {
-      throw new HttpsError('failed-precondition', JOIN_MESSAGES[problem ?? 'not-found']);
+      // Saved with this transaction; the error is thrown once it has committed.
+      if (countsAsWrong(problem ?? 'not-found')) tx.set(attemptsRef, addWrongTry(attempts, now));
+      return { problem: problem ?? 'not-found' };
     }
 
     tx.update(householdRef, {
@@ -188,9 +204,16 @@ export const joinHousehold = onCall(async (request) => {
       },
       { merge: true },
     );
-    return invite.householdId;
+    // Used once: the code stops working now, and the wrong tries start over.
+    tx.delete(inviteRef);
+    tx.delete(db.doc(`households/${invite.householdId}/invites/${code}`));
+    tx.delete(attemptsRef);
+    return { householdId: invite.householdId };
   });
-  return { householdId };
+  if ('problem' in outcome) {
+    throw new HttpsError('failed-precondition', JOIN_MESSAGES[outcome.problem]);
+  }
+  return { householdId: outcome.householdId };
 });
 
 /**
@@ -227,6 +250,7 @@ export const deleteAccount = onCall(async (request) => {
 
   // Coach chats and counters are the person's own: they go with the account.
   await db.recursiveDelete(db.doc(`coach/${uid}`));
+  await db.doc(`joinAttempts/${uid}`).delete();
   await db.recursiveDelete(userRef);
   await getAuth().deleteUser(uid);
   return { deleted: true };
@@ -335,7 +359,7 @@ export const askCoach = onCall(
     // Count the question first, so two at once can't both slip past a limit.
     const reserved = await db.runTransaction(async (tx) => {
       const state = asCoachState((await tx.get(coachRef)).data());
-      const result = reserveQuestion(state, dayKey, COACH_ENFORCE_LIMITS);
+      const result = reserveQuestion(state, dayKey, COACH_LIMITS);
       if (result.ok) tx.set(coachRef, result.state);
       return result;
     });

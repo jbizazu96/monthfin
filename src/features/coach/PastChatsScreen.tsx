@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { ChevronRight, MessageCircle, Trash2 } from 'lucide-react-native';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import ReanimatedSwipeable, {
   type SwipeableMethods,
@@ -15,9 +15,11 @@ import {
   Loading,
   NavHeader,
   Screen,
+  ViewMore,
 } from '@/components';
 import { confirmDanger } from '@/lib/dialog';
-import { deleteCoachThread, setCoachNotes, useCoachThreads } from '@/lib/firebase';
+import { deleteCoachThread, setCoachNotes, stopUsingCoach, useCoachThreads } from '@/lib/firebase';
+import { PAGE_SIZE } from '@/lib/hooks/usePaged';
 import { useToday } from '@/lib/hooks/useToday';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
@@ -35,7 +37,12 @@ function openChat(thread: string) {
 export function PastChatsScreen() {
   const session = useHousehold();
   const uid = session?.user.uid ?? '';
-  const threads = useCoachThreads(uid);
+  // Newest first, 10 at a time. One more than shown is read, to know if there are older ones.
+  const [pages, setPages] = useState(1);
+  const shownCount = pages * PAGE_SIZE;
+  const read = useCoachThreads(uid, shownCount + 1);
+  const threads = read?.slice(0, shownCount);
+  const moreOlder = (read?.length ?? 0) > shownCount;
   const today = useToday();
   if (!session) return null;
 
@@ -45,6 +52,19 @@ export function PastChatsScreen() {
       message: 'It goes away from Past chats. This can’t be undone.',
       onConfirm: () => deleteCoachThread(uid, thread.id),
       onCancel: close,
+    });
+  }
+
+  function confirmStop() {
+    confirmDanger({
+      title: 'Stop using Coach?',
+      message:
+        'Coach stops getting your numbers, and all your chats are deleted. You can start again any time from the Coach tab.',
+      confirmLabel: 'Stop and delete',
+      onConfirm: () => {
+        stopUsingCoach(uid);
+        router.navigate('/');
+      },
     });
   }
 
@@ -78,6 +98,11 @@ export function PastChatsScreen() {
               onDelete={(close) => confirmDelete(thread, close)}
             />
           ))}
+          <ViewMore
+            hidden={moreOlder ? 1 : 0}
+            showCount={false}
+            onPress={() => setPages(pages + 1)}
+          />
         </View>
       )}
       <View style={styles.settings}>
@@ -98,6 +123,7 @@ export function PastChatsScreen() {
         Chats are saved to your account only. Your partner can’t see them. Delete a chat by swiping
         left.
       </AppText>
+      <Button variant="text" label="Stop using Coach" onPress={confirmStop} />
     </Screen>
   );
 }

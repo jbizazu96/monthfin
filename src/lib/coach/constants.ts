@@ -6,11 +6,17 @@
 export const COACH_FREE_QUESTIONS = 3;
 /** Coach Pro: questions a day, reset at midnight in the person's time zone. */
 export const COACH_DAILY_LIMIT = 30;
-/**
- * Off until RevenueCat is in (Josue's choice): the counters and the paywall sheet exist, but
- * nobody is stopped at 3 free questions or 30 a day. Turn on together with the function's copy.
- */
-export const COACH_ENFORCE_LIMITS = false;
+/** Which limits stop a question. Every question is counted either way. */
+export interface CoachLimits {
+  /** 3 free questions, then Coach Pro. Off until RevenueCat is in (Josue's choice). */
+  paywall: boolean;
+  /** 30 questions a day for everyone, so nobody can run up the Anthropic bill. */
+  dailyCap: boolean;
+}
+/** Must match COACH_LIMITS in functions/src/coach.ts (the function is what enforces them). */
+export const COACH_LIMITS: CoachLimits = { paywall: false, dailyCap: true };
+/** With only the daily cap on, the pill shows up once this few questions are left today. */
+export const COACH_FEW_LEFT = 5;
 
 /** Longest question a person can type. */
 export const COACH_QUESTION_MAX_CHARS = 500;

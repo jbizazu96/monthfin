@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { AppText, IconButton, LoadingScreen, Screen } from '@/components';
-import { COACH_ENFORCE_LIMITS } from '@/lib/coach';
+import { COACH_LIMITS } from '@/lib/coach';
 import {
   askCoach,
   FunctionError,
@@ -47,11 +47,14 @@ import {
   type CoachProblem,
 } from './logic';
 import { MeetCoach } from './MeetCoach';
+import { isAppQuestion, linkDraft } from './openCoach';
 import { useCoachSummary } from './useCoachSummary';
 
 /**
- * Links into Coach: `q` sends a question (Activity chips, Home card), `thread` opens a past chat
- * ('new' starts a new one). `at` makes each link unique, so the same one can be used twice.
+ * Links into Coach: `q` carries a question, `thread` opens a past chat ('new' starts a new one).
+ * `at` makes each link unique, so the same one can be used twice. A question is sent only when
+ * this app asked for it (openCoach, the Activity chips); from any other link it only fills the
+ * question box, so nothing is asked for the person without them tapping send.
  */
 export type CoachParams = { q?: string; thread?: string; at?: string };
 
@@ -63,6 +66,13 @@ export function CoachScreen() {
   const session = useHousehold();
   const [agreed, setAgreed] = useState(false);
   const consentSaved = useRef<Promise<void> | null>(null);
+  // "Stop using Coach" takes the agreement back: show Meet Coach again.
+  const consented = !!session?.profile.coachConsentAt;
+  const [hadConsent, setHadConsent] = useState(consented);
+  if (consented !== hadConsent) {
+    setHadConsent(consented);
+    if (!consented) setAgreed(false);
+  }
   if (!session) return null;
   const uid = session.user.uid;
 
@@ -134,7 +144,7 @@ function CoachChat({
   const busy = echo !== null && echo.answer === null;
   const scroll = useRef<ScrollViewInstance>(null);
 
-  const limit = coachLimit(coachState ?? null, today, COACH_ENFORCE_LIMITS);
+  const limit = coachLimit(coachState ?? null, today, COACH_LIMITS);
 
   // Leaving Coach (another tab, Past chats, any page) ends the chat on screen: coming back
   // always starts a new one (Josue's rule). Earlier chats are in Past chats. `visit` counts the
@@ -209,7 +219,7 @@ function CoachChat({
     }
   }
 
-  // Links: open a past chat or start a new one (right away, while rendering), or send a
+  // Links: open a past chat or start a new one (right away, while rendering), or handle a
   // question (in an effect, once the numbers are loaded). Each link is handled once.
   const linkKey = `${params.at ?? ''}|${params.thread ?? ''}|${params.q ?? ''}`;
   const linkChat = params.thread && params.thread !== 'new' ? params.thread : null;
@@ -220,11 +230,23 @@ function CoachChat({
     setEcho(null);
     setProblem(null);
   }
+  // From outside the app: a new chat with the question typed in, not sent.
+  const [draftedLink, setDraftedLink] = useState<string | null>(null);
+  if (params.q && draftedLink !== linkKey && !isAppQuestion(params.at, params.q)) {
+    setDraftedLink(linkKey);
+    setThreadId(null);
+    setEcho(null);
+    setProblem(null);
+    setDraft(linkDraft(params.q));
+  }
   const sentLink = useRef<string | null>(null);
   useEffect(() => {
     if (!params.q || sentLink.current === linkKey || summary === undefined) return;
+    if (!isAppQuestion(params.at, params.q)) return;
     sentLink.current = linkKey;
-    // A question from a link starts its own chat (or goes to the chat the link names).
+    // A question from a chip starts its own chat (or goes to the chat the link names).
+    // Sending is the reaction to the link arriving (an outside event), not derived state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void send(params.q, linkChat);
     // send() reads the latest state; the link key is what matters here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -243,7 +265,7 @@ function CoachChat({
 
   const totalsNow = totals ?? emptySummary();
   const debts = (accounts ?? []).filter(isDebtAccount);
-  const pill = pillText(coachState, today, COACH_ENFORCE_LIMITS);
+  const pill = pillText(coachState, today, COACH_LIMITS);
   const overCategory = mostOverCategory(
     categories ?? [],
     totalsNow.byCategory,

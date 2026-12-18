@@ -21,10 +21,7 @@ export function makeCode(random: (max: number) => number): string {
 /** What someone typed, as a code: capitals, no spaces, dashes or "MF-" in front. */
 export function normalizeCode(typed: unknown): string | null {
   if (typeof typed !== 'string') return null;
-  const code = typed
-    .toUpperCase()
-    .replace(/^MF-?/, '')
-    .replace(/[\s-]/g, '');
+  const code = typed.toUpperCase().replace(/^MF-?/, '').replace(/[\s-]/g, '');
   if (code.length !== CODE_LENGTH) return null;
   for (const char of code) if (!CODE_ALPHABET.includes(char)) return null;
   return code;
@@ -54,7 +51,8 @@ export type JoinProblem =
   | 'expired'
   | 'already-member'
   | 'has-household'
-  | 'household-full';
+  | 'household-full'
+  | 'too-many-tries';
 
 /** Why someone can't join with this invite, or null when they can. */
 export function joinProblem(input: {
@@ -83,7 +81,44 @@ export const JOIN_MESSAGES: Record<JoinProblem, string> = {
   'has-household':
     'You already have your own household. To join this one, delete your account first or use a different account.',
   'household-full': 'This household is full.',
+  'too-many-tries':
+    'Too many codes that didn’t work. Wait an hour, then try again with the code from your invite.',
 };
+
+/** Wrong invite codes allowed per account before a pause (Josue's choice: 3). */
+export const MAX_JOIN_TRIES = 3;
+/** How long joining is paused after too many wrong codes. */
+export const JOIN_PAUSE_MS = 60 * 60 * 1000;
+
+/** joinAttempts/{uid}: this person's wrong invite codes. Written only by joinHousehold. */
+export interface JoinAttempts {
+  wrong: number;
+  lockedUntilMs: number;
+}
+
+export function asJoinAttempts(data: Record<string, unknown> | undefined): JoinAttempts {
+  const wrong = typeof data?.wrong === 'number' && data.wrong > 0 ? Math.floor(data.wrong) : 0;
+  const locked = typeof data?.lockedUntilMs === 'number' ? data.lockedUntilMs : 0;
+  return { wrong, lockedUntilMs: locked };
+}
+
+/** Whether joining is paused right now. */
+export function joinLocked(attempts: JoinAttempts, nowMs: number): boolean {
+  return attempts.lockedUntilMs > nowMs;
+}
+
+/** Only a code that doesn't work counts as a wrong try (not "you already have a household"). */
+export function countsAsWrong(problem: JoinProblem | null): boolean {
+  return problem === 'not-found' || problem === 'expired';
+}
+
+/** After a wrong code: one more, and the 3rd pauses joining for an hour (and starts over). */
+export function addWrongTry(attempts: JoinAttempts, nowMs: number): JoinAttempts {
+  const wrong =
+    attempts.lockedUntilMs > 0 && attempts.lockedUntilMs <= nowMs ? 1 : attempts.wrong + 1;
+  if (wrong >= MAX_JOIN_TRIES) return { wrong: 0, lockedUntilMs: nowMs + JOIN_PAUSE_MS };
+  return { wrong, lockedUntilMs: attempts.lockedUntilMs > nowMs ? attempts.lockedUntilMs : 0 };
+}
 
 export interface LeavePlan {
   /** Delete the whole household and everything in it (they were the only member). */
@@ -96,7 +131,8 @@ export interface LeavePlan {
 /** What happens to a household when someone deletes their account. */
 export function leavePlan(household: HouseholdDoc, uid: string): LeavePlan {
   const memberIds = household.memberIds.filter((id) => id !== uid);
-  if (memberIds.length === 0) return { deleteHousehold: true, memberIds, ownerId: household.ownerId };
+  if (memberIds.length === 0)
+    return { deleteHousehold: true, memberIds, ownerId: household.ownerId };
   const ownerId = household.ownerId === uid ? memberIds[0] : household.ownerId;
   return { deleteHousehold: false, memberIds, ownerId };
 }
@@ -129,9 +165,11 @@ export function asPartnerPrefs(data: Record<string, unknown> | undefined): Partn
 export function localHour(nowMs: number, timeZone: string): number {
   const read = (zone: string) =>
     Number(
-      new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: zone }).format(
-        new Date(nowMs),
-      ),
+      new Intl.DateTimeFormat('en-US', {
+        hour: 'numeric',
+        hourCycle: 'h23',
+        timeZone: zone,
+      }).format(new Date(nowMs)),
     );
   try {
     return read(timeZone || 'America/Chicago');

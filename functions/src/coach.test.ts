@@ -10,6 +10,7 @@ import {
   coachDayKey,
   COACH_DAILY_LIMIT,
   COACH_FREE_QUESTIONS,
+  COACH_LIMITS,
   COACH_SYSTEM_PROMPT,
   questionsLeft,
   refundQuestion,
@@ -17,9 +18,13 @@ import {
   summaryAmounts,
   summaryBlock,
   threadTitle,
+  type CoachLimits,
   type CoachState,
 } from './coach';
 
+const ALL: CoachLimits = { paywall: true, dailyCap: true };
+const NONE: CoachLimits = { paywall: false, dailyCap: false };
+const CAP_ONLY: CoachLimits = { paywall: false, dailyCap: true };
 const free: CoachState = { plan: 'free', freeUsed: 0, dayKey: '', dayCount: 0 };
 const pro: CoachState = { plan: 'pro', freeUsed: 3, dayKey: '2026-12-18', dayCount: 0 };
 
@@ -42,28 +47,38 @@ test('the day is the date where the person is', () => {
 test('free questions count to 3, then the paywall when limits are on', () => {
   let state = free;
   for (let i = 0; i < COACH_FREE_QUESTIONS; i++) {
-    const r = reserveQuestion(state, '2026-12-18', true);
+    const r = reserveQuestion(state, '2026-12-18', ALL);
     assert.ok(r.ok);
     state = r.state;
   }
   assert.equal(state.freeUsed, 3);
   assert.equal(state.dayCount, 3);
-  assert.deepEqual(reserveQuestion(state, '2026-12-18', true), { ok: false, stop: 'paywall' });
+  assert.deepEqual(reserveQuestion(state, '2026-12-18', ALL), { ok: false, stop: 'paywall' });
 });
 
 test('with limits off, nobody is stopped but questions still count', () => {
   const state = { ...free, freeUsed: 3 };
-  const r = reserveQuestion(state, '2026-12-18', false);
+  const r = reserveQuestion(state, '2026-12-18', NONE);
   assert.ok(r.ok);
   assert.equal(r.state.freeUsed, 4);
   const busy = { ...pro, dayCount: COACH_DAILY_LIMIT };
-  assert.ok(reserveQuestion(busy, '2026-12-18', false).ok);
+  assert.ok(reserveQuestion(busy, '2026-12-18', NONE).ok);
+});
+
+test('the daily cap alone stops everyone at 30 a day, free or Pro', () => {
+  const day = '2026-12-18';
+  const freeFull = { ...free, freeUsed: 12, dayKey: day, dayCount: COACH_DAILY_LIMIT };
+  assert.deepEqual(reserveQuestion(freeFull, day, CAP_ONLY), { ok: false, stop: 'daily-cap' });
+  assert.ok(reserveQuestion({ ...freeFull, dayCount: 29 }, day, CAP_ONLY).ok);
+  assert.ok(reserveQuestion({ ...free, freeUsed: 12 }, day, CAP_ONLY).ok);
+  assert.ok(reserveQuestion(freeFull, '2026-12-19', CAP_ONLY).ok);
+  assert.deepEqual(COACH_LIMITS, CAP_ONLY);
 });
 
 test('Pro gets 30 a day, and a new day starts at 0', () => {
   const full = { ...pro, dayCount: COACH_DAILY_LIMIT };
-  assert.deepEqual(reserveQuestion(full, '2026-12-18', true), { ok: false, stop: 'daily-cap' });
-  const next = reserveQuestion(full, '2026-12-19', true);
+  assert.deepEqual(reserveQuestion(full, '2026-12-18', ALL), { ok: false, stop: 'daily-cap' });
+  const next = reserveQuestion(full, '2026-12-19', ALL);
   assert.ok(next.ok);
   assert.deepEqual(next.state, { plan: 'pro', freeUsed: 3, dayKey: '2026-12-19', dayCount: 1 });
 });
@@ -157,7 +172,8 @@ const summary = [
 
 test('amounts are read from the summary, in whole dollars', () => {
   const found = summaryAmounts(summary);
-  for (const n of [0, 4200, 3050, 612, 500, 112, 180, 200, -80, 12401]) assert.ok(found.has(n), `${n}`);
+  for (const n of [0, 4200, 3050, 612, 500, 112, 180, 200, -80, 12401])
+    assert.ok(found.has(n), `${n}`);
   assert.ok(!found.has(4.9));
 });
 
@@ -190,17 +206,33 @@ test('a chart with numbers from the summary is kept, in cents', () => {
 test('a chart with a made-up number, no bars, too many bars or a blank label is dropped', () => {
   const bar = { label: 'Food', amount: 612, plan: 500 };
   assert.equal(checkChart(null, summary), null);
-  assert.equal(checkChart({ kind: 'bar', title: 'x', bars: [{ ...bar, amount: 999 }] }, summary), null);
-  assert.equal(checkChart({ kind: 'bar', title: 'x', bars: [{ ...bar, plan: 450 }] }, summary), null);
-  assert.equal(checkChart({ kind: 'bar', title: 'x', bars: [{ ...bar, amount: NaN }] }, summary), null);
+  assert.equal(
+    checkChart({ kind: 'bar', title: 'x', bars: [{ ...bar, amount: 999 }] }, summary),
+    null,
+  );
+  assert.equal(
+    checkChart({ kind: 'bar', title: 'x', bars: [{ ...bar, plan: 450 }] }, summary),
+    null,
+  );
+  assert.equal(
+    checkChart({ kind: 'bar', title: 'x', bars: [{ ...bar, amount: NaN }] }, summary),
+    null,
+  );
   assert.equal(checkChart({ kind: 'bar', title: 'x', bars: [] }, summary), null);
   assert.equal(checkChart({ kind: 'bar', title: 'x', bars: Array(9).fill(bar) }, summary), null);
-  assert.equal(checkChart({ kind: 'bar', title: 'x', bars: [{ ...bar, label: '  ' }] }, summary), null);
+  assert.equal(
+    checkChart({ kind: 'bar', title: 'x', bars: [{ ...bar, label: '  ' }] }, summary),
+    null,
+  );
 });
 
 test('long chart titles and labels are cut, and an empty title gets a default', () => {
   const chart = checkChart(
-    { kind: 'bar', title: ' ', bars: [{ label: 'A very long category name indeed', amount: 612, plan: null }] },
+    {
+      kind: 'bar',
+      title: ' ',
+      bars: [{ label: 'A very long category name indeed', amount: 612, plan: null }],
+    },
     summary,
   );
   assert.equal(chart?.title, 'Your numbers');
@@ -242,7 +274,10 @@ test('a pie keeps its slices above zero, without plans, and needs two of them', 
   const one = { label: 'Food', amount: 612, plan: null };
   assert.equal(checkChart({ kind: 'pie', title: 'x', bars: [one] }, summary), null);
   assert.equal(
-    checkChart({ kind: 'pie', title: 'x', bars: [one, { label: 'Nov', amount: -80, plan: null }] }, summary),
+    checkChart(
+      { kind: 'pie', title: 'x', bars: [one, { label: 'Nov', amount: -80, plan: null }] },
+      summary,
+    ),
     null,
   );
 });

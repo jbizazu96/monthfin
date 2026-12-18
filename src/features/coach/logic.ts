@@ -2,7 +2,13 @@
 
 import { format } from 'date-fns';
 
-import { COACH_DAILY_LIMIT, COACH_FREE_QUESTIONS, COACH_QUESTION_MAX_CHARS } from '@/lib/coach';
+import {
+  COACH_DAILY_LIMIT,
+  COACH_FEW_LEFT,
+  COACH_FREE_QUESTIONS,
+  COACH_QUESTION_MAX_CHARS,
+  type CoachLimits,
+} from '@/lib/coach';
 import { addMonthsToKey, formatMoney, formatMonth, monthOfDateKey } from '@/lib/money';
 import type { Category, CoachChart, CoachState, DateKey, MonthKey } from '@/types';
 
@@ -21,26 +27,33 @@ export function questionsLeft(
   };
 }
 
-/** Whether the next question is stopped (only when limits are on; the function checks too). */
+/** Whether the next question is stopped, by the limits that are on (the function checks too). */
 export function coachLimit(
   state: CoachState | null,
   today: DateKey,
-  enforce: boolean,
+  limits: CoachLimits,
 ): CoachLimit | null {
-  if (!enforce) return null;
   const { freeLeft, todayLeft } = questionsLeft(state, today);
-  if (state?.plan === 'pro') return todayLeft === 0 ? 'daily-cap' : null;
-  return freeLeft === 0 ? 'paywall' : null;
+  if (limits.paywall && state?.plan !== 'pro' && freeLeft === 0) return 'paywall';
+  if (limits.dailyCap && todayLeft === 0) return 'daily-cap';
+  return null;
 }
 
-/** The pill under the title; null while limits are off (nobody is counted down). */
+/**
+ * The pill under the title. With the paywall on: free questions left, or Coach Pro's left
+ * today. With only the daily cap on: nothing until few are left today. Null hides it.
+ */
 export function pillText(
   state: CoachState | null,
   today: DateKey,
-  enforce: boolean,
+  limits: CoachLimits,
 ): string | null {
-  if (!enforce) return null;
   const { freeLeft, todayLeft } = questionsLeft(state, today);
+  if (!limits.paywall) {
+    if (!limits.dailyCap || todayLeft > COACH_FEW_LEFT) return null;
+    if (todayLeft === 0) return 'Back at midnight';
+    return `${todayLeft} ${todayLeft === 1 ? 'question' : 'questions'} left today`;
+  }
   if (state?.plan === 'pro') {
     return todayLeft === 0 ? 'Coach Pro · back at midnight' : `Coach Pro · ${todayLeft} left today`;
   }

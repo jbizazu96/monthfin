@@ -8,6 +8,11 @@ import {
   shouldTellPartner,
   CODE_ALPHABET,
   cleanName,
+  addWrongTry,
+  asJoinAttempts,
+  countsAsWrong,
+  JOIN_PAUSE_MS,
+  joinLocked,
   joinProblem,
   leavePlan,
   makeCode,
@@ -17,7 +22,10 @@ import {
 } from './logic';
 
 test('codes are 6 easy-to-read characters', () => {
-  assert.equal(makeCode(() => 0), '222222');
+  assert.equal(
+    makeCode(() => 0),
+    '222222',
+  );
   const code = makeCode((max) => Math.floor(Math.random() * max));
   assert.equal(code.length, 6);
   for (const char of code) assert.ok(CODE_ALPHABET.includes(char));
@@ -61,13 +69,19 @@ test('who can join', () => {
   assert.equal(joinProblem({ ...base, invite: null }), 'not-found');
   assert.equal(joinProblem({ ...base, household: null }), 'not-found');
   assert.equal(joinProblem({ ...base, nowMs: 2000 }), 'expired');
-  assert.equal(joinProblem({ ...base, household: household(['josue', 'maria']) }), 'already-member');
+  assert.equal(
+    joinProblem({ ...base, household: household(['josue', 'maria']) }),
+    'already-member',
+  );
   assert.equal(
     joinProblem({ ...base, currentHouseholdId: 'h2', currentHouseholdActive: true }),
     'has-household',
   );
   // A household that was deleted (or removed them) doesn't count.
-  assert.equal(joinProblem({ ...base, currentHouseholdId: 'h2', currentHouseholdActive: false }), null);
+  assert.equal(
+    joinProblem({ ...base, currentHouseholdId: 'h2', currentHouseholdActive: false }),
+    null,
+  );
   const full = household(Array.from({ length: MAX_MEMBERS }, (_, i) => `m${i}`));
   assert.equal(joinProblem({ ...base, household: full }), 'household-full');
 });
@@ -118,5 +132,33 @@ test('local hour falls back for unknown time zones; message has no amount', () =
   assert.deepEqual(partnerMessage('Ana'), {
     title: 'Ana logged a big expense',
     body: 'Open MonthFin to see it.',
+  });
+});
+
+test('three wrong codes pause joining for an hour, then it starts over', () => {
+  const now = 1_000_000;
+  let attempts = asJoinAttempts(undefined);
+  assert.deepEqual(attempts, { wrong: 0, lockedUntilMs: 0 });
+  attempts = addWrongTry(attempts, now);
+  attempts = addWrongTry(attempts, now);
+  assert.equal(attempts.wrong, 2);
+  assert.equal(joinLocked(attempts, now), false);
+  attempts = addWrongTry(attempts, now);
+  assert.deepEqual(attempts, { wrong: 0, lockedUntilMs: now + JOIN_PAUSE_MS });
+  assert.equal(joinLocked(attempts, now + JOIN_PAUSE_MS - 1), true);
+  assert.equal(joinLocked(attempts, now + JOIN_PAUSE_MS), false);
+  // After the pause, a wrong code is the first of three again.
+  assert.deepEqual(addWrongTry(attempts, now + JOIN_PAUSE_MS + 5), { wrong: 1, lockedUntilMs: 0 });
+});
+
+test('only codes that do not work count as wrong tries', () => {
+  assert.equal(countsAsWrong('not-found'), true);
+  assert.equal(countsAsWrong('expired'), true);
+  assert.equal(countsAsWrong('has-household'), false);
+  assert.equal(countsAsWrong('household-full'), false);
+  assert.equal(countsAsWrong(null), false);
+  assert.deepEqual(asJoinAttempts({ wrong: 'x', lockedUntilMs: 5 }), {
+    wrong: 0,
+    lockedUntilMs: 5,
   });
 });
