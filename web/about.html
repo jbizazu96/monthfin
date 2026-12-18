@@ -21,6 +21,22 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <link rel="manifest" href="/site.webmanifest" />
 <link rel="stylesheet" href="/site.css" />
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "AboutPage",
+  "url": "https://www.monthfin.com/about",
+  "name": "About MonthFin",
+  "mainEntity": {
+    "@type": "Person",
+    "name": "Josue Ndofusu Bizazu",
+    "jobTitle": "Founder of MonthFin",
+    "image": "https://www.monthfin.com/images/josue.jpg",
+    "alumniOf": { "@type": "CollegeOrUniversity", "name": "Dakota State University" },
+    "worksFor": { "@type": "Organization", "name": "MonthFin", "url": "https://www.monthfin.com" }
+  }
+}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -53,11 +69,6 @@
   </div>
 </section>
 
-<!--
-  Founder story (Josue): add a photo at web/images/josue.jpg and the story here, for example:
-  <section><div class="wrap prose"><h2>My story</h2><img src="/images/josue.jpg" alt="Josue, founder of MonthFin" /> <p>...</p></div></section>
--->
-
 <section>
   <div class="wrap">
     <div class="prose"><h2>What we believe</h2></div>
@@ -70,7 +81,23 @@
   </div>
 </section>
 
-<section class="white">
+<section class="white" aria-labelledby="founder">
+  <div class="wrap founder">
+    <img class="founder-photo" src="/images/josue.jpg" alt="Josue Ndofusu Bizazu, founder of MonthFin, smiling in a dark suit and red tie" width="640" height="800" loading="lazy" />
+    <div class="prose">
+      <p class="eyebrow">Meet the founder</p>
+      <h2 id="founder">Josue Ndofusu Bizazu</h2>
+      <p class="founder-roles">Entrepreneur · Network &amp; Software Engineer · Public Speaker · Youth Leader · Christian</p>
+      <p>Originally from the Democratic Republic of the Congo and now living in the United States as a U.S. citizen, I am an entrepreneur, network and software engineer, public speaker, and youth leader driven by faith, innovation, and a passion for making a meaningful difference in people’s lives.</p>
+      <p>I hold a Bachelor of Science in Network and Security Administration from Dakota State University. My professional background spans network engineering, cybersecurity, IT infrastructure, and software development. As an entrepreneur, I am passionate about turning ideas into practical solutions that address real-world challenges and create opportunities for communities.</p>
+      <p>Beyond technology and business, I am deeply committed to leadership, personal development, and empowering the next generation. Through public speaking, conferences, mentorship, and youth ministry, I strive to inspire young people to discover their purpose, develop their potential, and become leaders who positively influence society.</p>
+      <p>At the heart of everything I do is my Christian faith. It shapes my values, guides my decisions, and defines my understanding of leadership and service. I believe that every individual has a God-given purpose and the ability to make a lasting impact.</p>
+      <p>My mission is to use my knowledge, experiences, and gifts to build solutions, inspire transformation, and leave a legacy that extends beyond my own achievements.</p>
+    </div>
+  </div>
+</section>
+
+<section>
   <div class="wrap">
     <div class="cta">
       <h2>One month at a time.</h2>

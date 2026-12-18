@@ -61,7 +61,7 @@
         ]
       },
       {
-        "source": "**/*.@(png|ttf)",
+        "source": "**/*.@(png|jpg|ttf)",
         "headers": [
           {
             "key": "Cache-Control",

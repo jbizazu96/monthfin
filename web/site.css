@@ -1047,6 +1047,35 @@ section.white {
 .prose h2 {
   margin-bottom: 14px;
 }
+/* About: the founder, photo beside the story (stacked on phones). */
+.founder {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 48px;
+  align-items: start;
+}
+.founder-photo {
+  width: 100%;
+  height: auto;
+  border-radius: 24px;
+  border: 1px solid var(--border);
+  background: var(--track);
+}
+.prose p.founder-roles {
+  color: var(--evergreen);
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 20px;
+}
+@media (max-width: 760px) {
+  .founder {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .founder-photo {
+    max-width: 280px;
+  }
+}
 .values {
   display: grid;
   grid-template-columns: 1fr 1fr;
