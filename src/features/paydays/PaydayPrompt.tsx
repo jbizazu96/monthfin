@@ -40,8 +40,40 @@ export function PaydayPrompt({ householdId, uid }: Props) {
 
   const hide = (target: RecurringItem) =>
     setHidden((current) => new Set(current).add(occurrence(target)));
+
+  return (
+    <PaydaySheet
+      householdId={householdId}
+      uid={uid}
+      item={item}
+      today={today}
+      position={due.length > 1 ? `1 of ${due.length}` : null}
+      onDone={() => item && hide(item)}
+    />
+  );
+}
+
+/**
+ * The payday form in a bottom sheet, for one paycheck's next payday: the popup on payday, and
+ * "Log it" on the Paychecks page. Saving records it; "No paycheck this time" skips it.
+ */
+export function PaydaySheet({
+  householdId,
+  uid,
+  item,
+  today,
+  position = null,
+  onDone,
+}: {
+  householdId: string;
+  uid: string;
+  item: RecurringItem | undefined;
+  today: DateKey;
+  position?: string | null;
+  onDone: () => void;
+}) {
   // Android's back button goes through the form, so it can ask before losing a changed amount.
-  const leaveRef = useRef<() => void>(() => item && hide(item));
+  const leaveRef = useRef<() => void>(onDone);
 
   return (
     <Modal
@@ -60,17 +92,17 @@ export function PaydayPrompt({ householdId, uid }: Props) {
             key={occurrence(item)}
             item={item}
             today={today}
-            position={due.length > 1 ? `1 of ${due.length}` : null}
+            position={position}
             onSave={(amountCents, date) => {
-              hide(item);
+              onDone();
               recordPayday(householdId, item, { amountCents, date, memberId: uid }).catch(
                 reportWriteError('recordPayday'),
               );
             }}
-            onNotYet={() => hide(item)}
+            onNotYet={onDone}
             leaveRef={leaveRef}
             onSkip={() => {
-              hide(item);
+              onDone();
               skipPayday(householdId, item).catch(reportWriteError('skipPayday'));
             }}
           />
@@ -95,8 +127,11 @@ interface FormProps {
 function PaydayForm({ item, today, position, onSave, onNotYet, onSkip, leaveRef }: FormProps) {
   const insets = useSafeAreaInsets();
   const [amount, setAmount] = useState<Cents | null>(item.template.amountCents || null);
-  const [date, setDate] = useState<DateKey>(item.nextDate);
+  // Entered early ("Enter" opens 2 days before payday): today until the money is there.
+  const start = item.nextDate > today ? today : item.nextDate;
+  const [date, setDate] = useState<DateKey>(start);
   const [error, setError] = useState<string | null>(null);
+  const early = item.nextDate > today;
   const expected = format(parseDateKey(item.nextDate), 'EEEE, MMM d');
 
   function save(): boolean {
@@ -110,7 +145,7 @@ function PaydayForm({ item, today, position, onSave, onNotYet, onSkip, leaveRef 
 
   /** "Not paid yet" or back: if the amount or date was changed, ask YES / NO to save it. */
   function notYet() {
-    const changed = amount !== (item.template.amountCents || null) || date !== item.nextDate;
+    const changed = amount !== (item.template.amountCents || null) || date !== start;
     if (changed) askToSave(save, onNotYet, { title: 'Save this paycheck?' });
     else onNotYet();
   }
@@ -137,11 +172,12 @@ function PaydayForm({ item, today, position, onSave, onNotYet, onSkip, leaveRef 
         </View>
         <View style={styles.intro}>
           <AppText variant="h1" accessibilityRole="header">
-            Payday!
+            {early ? 'Enter your paycheck' : 'Payday!'}
           </AppText>
           <AppText color="inkMuted">
-            {item.name} was expected {item.nextDate === today ? 'today' : `on ${expected}`}. Pay can
-            change, so enter what really came in.
+            {item.name} {early ? 'is' : 'was'} expected{' '}
+            {item.nextDate === today ? 'today' : `on ${expected}`}. Pay can change, so enter what
+            really came in.
           </AppText>
         </View>
         <View style={styles.field}>

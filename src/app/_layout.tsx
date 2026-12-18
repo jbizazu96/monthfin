@@ -94,6 +94,7 @@ function RootNavigator({ ready }: { ready: boolean }) {
         <Stack.Screen name="debt-plan/index" />
         <Stack.Screen name="debt-plan/compare" />
         <Stack.Screen name="accounts" />
+        <Stack.Screen name="paychecks" />
         <Stack.Screen name="wins" />
         <Stack.Screen name="settings/categories" />
         <Stack.Screen name="settings/reminders" />

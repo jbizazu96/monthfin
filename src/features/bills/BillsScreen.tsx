@@ -151,16 +151,24 @@ export function BillsScreen() {
       ) : null}
 
       {paycheck ? (
-        <View style={styles.note}>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityHint="Opens Paychecks"
+          onPress={() => router.push('/paychecks')}
+          style={({ pressed }) => [styles.note, pressed && styles.pressed]}
+        >
           <RefreshCw
             size={sizes.iconSmall}
             color={colors.evergreen}
             strokeWidth={sizes.iconStroke}
           />
           <AppText variant="caption" color="inkMuted" style={styles.flex}>
-            {paycheck}
+            {paycheck}{' '}
+            <AppText variant="caption" color="evergreen" style={styles.link}>
+              See paychecks
+            </AppText>
           </AppText>
-        </View>
+        </Pressable>
       ) : null}
     </Screen>
   );
@@ -275,5 +283,6 @@ const styles = StyleSheet.create({
   },
   section: { gap: space.sm },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  note: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  note: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: sizes.touchTarget },
+  link: { textDecorationLine: 'underline' },
 });

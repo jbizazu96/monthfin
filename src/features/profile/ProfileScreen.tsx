@@ -1,3 +1,4 @@
+import { format } from 'date-fns';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { type ReactNode, useState } from 'react';
@@ -20,11 +21,13 @@ import { confirmDanger, showNotice } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
 import { appVersionLabel, contactSupport, openPage, PRIVACY_URL, TERMS_URL } from '@/lib/links';
 import { rateMonthFin } from '@/lib/review';
+import { parseDateKey } from '@/lib/money';
 import { DEFAULT_REMINDERS } from '@/lib/notifications';
 import { useHousehold } from '@/lib/session';
 import { colors, fonts, radius, space } from '@/theme';
 
 import { shareEntriesCsv } from '@/features/settings/exportCsv';
+import { soonestPayday } from '@/features/paydays/logic';
 import { remindersSummary } from '@/features/settings/logic';
 import { useWins } from '@/features/wins/useWins';
 import { WinTile } from '@/features/wins/WinTile';
@@ -63,6 +66,7 @@ export function ProfileScreen() {
 
   if (!session) return null;
   const { profile, household } = session;
+  const nextPay = soonestPayday(recurring ?? [], today);
   const memberNames = household.memberIds.map((id) => household.members[id]?.name ?? 'Member');
   const count = household.memberIds.length;
   const alone = count <= 1;
@@ -196,6 +200,18 @@ export function ProfileScreen() {
           value={categories ? String(categories.length) : ''}
           showChevron
           onPress={() => router.push('/settings/categories')}
+        />
+        <ListRow
+          divider
+          title="Paychecks"
+          value={nextPay ? `Next ${format(parseDateKey(nextPay), 'MMM d')}` : ''}
+          showChevron
+          accessibilityLabel={
+            nextPay
+              ? `Paychecks. Next payday ${format(parseDateKey(nextPay), 'MMMM d')}`
+              : 'Paychecks'
+          }
+          onPress={() => router.push('/paychecks')}
         />
         <ListRow
           divider
