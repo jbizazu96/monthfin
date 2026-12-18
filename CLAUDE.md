@@ -56,7 +56,8 @@ npx eas-cli submit --platform android|ios                   # upload the last pr
 npm --prefix functions run build && npm --prefix functions test     # Cloud Functions build + tests
 firebase deploy --only functions --project monthfin                  # deploy functions
 firebase deploy --only firestore:rules --project monthfin            # deploy security rules
-firebase deploy --only hosting --project monthfin                    # deploy web/ (the email link pages)
+node scripts/build-site.mjs                                          # rebuild guides, Home's guide cards and the sitemap
+firebase deploy --only hosting --project monthfin                    # deploy web/ (website, guides, email link pages)
 ```
 
 Never edit files inside `ios/` or `android/` by hand. Native config goes in `app.json` / config plugins.
@@ -124,7 +125,9 @@ web/                         # Firebase Hosting at https://www.monthfin.com (cus
 firestore.rules              # security rules (the real ones; validated field by field)
 eas.json                     # EAS build profiles
 scripts/build-legal.mjs      # docs/privacy-policy.md + terms-of-use.md -> web/privacy, web/terms (stops while a [placeholder] is left)
-docs/                        # privacy-policy.md, terms-of-use.md (draft), store-listing.md (store text, privacy labels), store/feature-graphic.png
+scripts/build-site.mjs       # docs/guides/*.md -> web/guides/<slug>.html, the Guides page, Home's guide cards (between the guides:start/end markers) and web/sitemap.xml. Run after adding or editing a guide; header and footer are copied from web/index.html
+scripts/markdown.mjs         # the small Markdown converter both builders share
+docs/                        # guides/ (website guides: Markdown with a --- header: title, description, card, topic, home, related, order, updated; facts about the app must match this file), privacy-policy.md, terms-of-use.md (published), store-listing.md (store text, privacy labels), store/feature-graphic.png
 design/                      # mockup PDF + PNGs (reference only)
 ```
 

@@ -216,7 +216,7 @@ p {
   margin-top: 10px;
   border-bottom: 0;
 }
-@media (max-width: 860px) {
+@media (max-width: 1000px) {
   .nav {
     display: none;
   }
@@ -1136,4 +1136,179 @@ section.white {
 
 .w70 {
   width: 70%;
+}
+
+/* ---------- guides (scripts/build-site.mjs) ---------- */
+.crumbs {
+  font-size: 14px;
+  color: var(--ink-muted);
+  margin-bottom: 14px;
+}
+.crumbs a {
+  color: var(--evergreen);
+}
+.guide-meta {
+  margin-top: 14px;
+  font-size: 15px;
+  color: var(--ink-muted);
+}
+.article {
+  /* Lines up with the title above (a .wrap.prose: 760px minus the wrap's side padding). */
+  max-width: 712px;
+  margin: 0 auto;
+}
+.article h2 {
+  font-size: clamp(24px, 3vw, 30px);
+  margin: 44px 0 12px;
+  scroll-margin-top: 90px;
+}
+.article h3 {
+  font-size: 20px;
+  margin: 28px 0 8px;
+}
+.article p,
+.article li {
+  color: var(--ink-muted);
+  font-size: 18px;
+}
+.article p + p {
+  margin-top: 14px;
+}
+.article ul,
+.article ol {
+  padding-left: 24px;
+  margin: 14px 0;
+}
+.article li + li {
+  margin-top: 8px;
+}
+.article strong {
+  color: var(--ink);
+}
+.article a {
+  color: var(--evergreen);
+}
+.article .table {
+  overflow-x: auto;
+  margin: 18px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.article table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+.article th,
+.article td {
+  text-align: left;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--divider);
+}
+.article th {
+  color: var(--ink);
+  background: var(--linen);
+}
+.article tr:last-child td {
+  border-bottom: 0;
+}
+.tip {
+  margin: 22px 0;
+  padding: 16px 20px;
+  border-left: 4px solid var(--harvest);
+  background: var(--card);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.tip p {
+  margin: 0;
+  color: var(--ink);
+}
+.toc {
+  margin: 0 0 32px;
+  padding: 18px 22px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.toc h2 {
+  font-size: 16px;
+  margin: 0 0 8px;
+  font-family: var(--body);
+}
+.toc ol {
+  margin: 0;
+  padding-left: 20px;
+}
+.toc li {
+  font-size: 16px;
+}
+.guide-cta {
+  margin-top: 48px;
+  padding: 28px;
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, var(--evergreen), var(--evergreen-dark));
+  color: #fff;
+}
+.guide-cta h2 {
+  margin: 0 0 8px;
+  color: #fff;
+}
+.guide-cta p {
+  color: var(--on-green-muted);
+  margin: 0 0 18px;
+}
+.disclaimer {
+  margin-top: 28px;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+.guide-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin-top: 28px;
+}
+.guide-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 22px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--ink);
+  text-decoration: none;
+}
+.guide-card:hover,
+.guide-card:focus-visible {
+  border-color: var(--evergreen);
+}
+.guide-card .kind {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--evergreen);
+}
+.guide-card h3 {
+  font-size: 19px;
+}
+.guide-card p {
+  color: var(--ink-muted);
+  font-size: 15px;
+  margin: 0;
+}
+.guide-group + .guide-group {
+  margin-top: 48px;
+}
+@media (max-width: 900px) {
+  .guide-cards {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .guide-cards {
+    grid-template-columns: 1fr;
+  }
 }
