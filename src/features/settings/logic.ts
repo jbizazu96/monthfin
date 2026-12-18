@@ -69,6 +69,44 @@ const planName = (audience: string | undefined) =>
 const peopleWord = (n: number) => (n === 1 ? '1 person' : `${n} people`);
 
 /**
+ * Payment for a bigger plan (Josue's plan: through RevenueCat, like Coach Pro). Off until
+ * RevenueCat is in: until then the owner switches plans for free.
+ */
+export const PLAN_PAYMENTS = false;
+
+export const PLAN_IDS = ['solo', 'couple', 'family'] as const;
+export type PlanId = (typeof PLAN_IDS)[number];
+
+export interface PlanChoice {
+  id: PlanId;
+  name: string;
+  /** "1 person", "2 people", "Up to 5 people". */
+  size: string;
+  /** Too small for the people already in the household. */
+  tooSmall: boolean;
+}
+
+/** The plans in the Change plan sheet, smallest first. */
+export function planChoices(people: number): PlanChoice[] {
+  return PLAN_IDS.map((id) => {
+    const limit = MEMBER_LIMITS[id];
+    return {
+      id,
+      name: PLAN_NAMES[id],
+      size: id === 'family' ? `Up to ${limit} people` : peopleWord(limit),
+      tooSmall: people > limit,
+    };
+  });
+}
+
+/** Why the picked plan can't be saved, or null. */
+export function planProblem(id: PlanId, people: number): string | null {
+  const limit = MEMBER_LIMITS[id];
+  if (people <= limit) return null;
+  return `${PLAN_NAMES[id]} holds ${peopleWord(limit)}, and your household has ${people}. Remove someone first.`;
+}
+
+/**
  * "Couple · 2 of 2 people", for the Invite page. A household set up before the limits can
  * have more people than its type holds: "Just me · 2 people (holds 1)".
  */

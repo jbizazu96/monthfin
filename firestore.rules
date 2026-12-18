@@ -92,6 +92,11 @@ service cloud.firestore {
 
       allow read: if isMember(hid);
 
+      // Same numbers as MEMBER_LIMITS in the app and the functions.
+      function memberLimit(audience) {
+        return audience == 'solo' ? 1 : (audience == 'family' ? 5 : 2);
+      }
+
       // You can only create a household you own, with yourself as the only member.
       // One household per person: only when your profile has none yet, and the same batch
       // must point your profile at this new household. Stops duplicates from repeat taps.
@@ -113,7 +118,12 @@ service cloud.firestore {
         && data().members.keys().hasOnly(resource.data.members.keys())
         && resource.data.members.keys().hasOnly(data().members.keys())
         && data().members.diff(resource.data.members).affectedKeys().hasOnly([me()])
-        && data().members[me()].role == resource.data.members[me()].role;
+        && data().members[me()].role == resource.data.members[me()].role
+        // The plan (Just me 1, Couple 2, Family 5 people) is the owner's to change, and never to
+        // one smaller than the people already in (Change plan; onboarding's first pick too).
+        && (data().audience == resource.data.audience
+          || (resource.data.ownerId == me()
+            && data().memberIds.size() <= memberLimit(data().audience)));
 
       // Deleting a household (and its data) will be a server-side job in Milestone 12.
       allow delete: if false;

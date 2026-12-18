@@ -10,6 +10,7 @@ import { useHousehold } from '@/lib/session';
 import { colors, fonts, radius, sizes, space } from '@/theme';
 
 import { BlurredCode } from './BlurredCode';
+import { PlanSheet } from './PlanSheet';
 import {
   fullMessage,
   fullTitle,
@@ -34,6 +35,7 @@ export function InviteScreen() {
   const [error, setError] = useState<string | null>(null);
   // "Kerene was removed", under the list after the owner removes someone.
   const [removedName, setRemovedName] = useState<string | null>(null);
+  const [planSheet, setPlanSheet] = useState(false);
 
   // Only the answer sets state (not the start), so this can run from the effect below.
   const request = useCallback(() => {
@@ -127,8 +129,25 @@ export function InviteScreen() {
         <ListRow
           title="Household type"
           value={planLine(household.audience, household.memberIds.length)}
+          // Only the owner changes the plan (Josue's rule).
+          showChevron={isOwner}
+          onPress={isOwner ? () => setPlanSheet(true) : undefined}
+          accessibilityLabel={
+            isOwner
+              ? `Household type: ${planLine(household.audience, household.memberIds.length)}. Change plan`
+              : undefined
+          }
         />
       </Card>
+      {isOwner ? (
+        <PlanSheet
+          visible={planSheet}
+          onClose={() => setPlanSheet(false)}
+          householdId={household.id}
+          current={household.audience}
+          people={household.memberIds.length}
+        />
+      ) : null}
 
       {state === 'not-owner' ? (
         <Card tone="mint" style={styles.codeCard}>
@@ -154,6 +173,14 @@ export function InviteScreen() {
               <AppText color="inkMuted" align="center">
                 {fullMessage(household.audience, household.memberIds.length)}
               </AppText>
+              <View style={styles.retry}>
+                <Button
+                  variant="secondary"
+                  label="Change plan"
+                  accessibilityHint="Pick a plan that holds more people"
+                  onPress={() => setPlanSheet(true)}
+                />
+              </View>
             </>
           ) : shownCode ? (
             <>

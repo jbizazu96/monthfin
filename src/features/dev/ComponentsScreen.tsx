@@ -26,6 +26,7 @@ import {
 import { CoachProSheet } from '@/features/coach/CoachProSheet';
 import { BlurredCode } from '@/features/settings/BlurredCode';
 import { CodeBoxes } from '@/features/settings/CodeBoxes';
+import { PlanSheet } from '@/features/settings/PlanSheet';
 import { alertText, reminderContent, sendTestReminder } from '@/lib/notifications';
 import { colors, sizes, space } from '@/theme';
 
@@ -61,6 +62,7 @@ export function ComponentsScreen() {
   const [cents, setCents] = useState<number | null>(98400);
   const [proSheet, setProSheet] = useState(false);
   const [inviteCode, setInviteCode] = useState('');
+  const [planPreview, setPlanPreview] = useState(false);
 
   return (
     <Screen>
@@ -109,6 +111,21 @@ export function ComponentsScreen() {
           Blurred code (a couple with both people in):
         </AppText>
         <BlurredCode />
+        <AppText variant="caption" color="inkMuted">
+          Change plan sheet (a fake household: Switch saves nothing real):
+        </AppText>
+        <Button
+          variant="secondary"
+          label="Change plan sheet"
+          onPress={() => setPlanPreview(true)}
+        />
+        <PlanSheet
+          visible={planPreview}
+          onClose={() => setPlanPreview(false)}
+          householdId="dev-preview"
+          current="couple"
+          people={2}
+        />
       </Section>
 
       <Section title="Logo">

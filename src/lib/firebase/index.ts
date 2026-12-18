@@ -17,6 +17,7 @@ export {
   createHousehold,
   markOnboarded,
   updateHousehold,
+  updateHouseholdPlan,
   updateHouseholdPeople,
 } from './households';
 export { paths, refs, type HouseholdCollection } from './paths';

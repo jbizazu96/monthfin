@@ -1,6 +1,8 @@
 import type { Entry } from '@/types';
 
 import {
+  planChoices,
+  planProblem,
   fullMessage,
   fullTitle,
   planLine,
@@ -107,6 +109,18 @@ describe('invites', () => {
     );
     expect(fullTitle('solo', 1)).toBe('This budget is just for you');
     expect(fullTitle('solo', 2)).toBe('Your household is full');
+  });
+
+  it('lists the plans and which are too small', () => {
+    expect(planChoices(2)).toEqual([
+      { id: 'solo', name: 'Just me', size: '1 person', tooSmall: true },
+      { id: 'couple', name: 'Couple', size: '2 people', tooSmall: false },
+      { id: 'family', name: 'Family', size: 'Up to 5 people', tooSmall: false },
+    ]);
+    expect(planProblem('couple', 2)).toBeNull();
+    expect(planProblem('solo', 2)).toBe(
+      'Just me holds 1 person, and your household has 2. Remove someone first.',
+    );
   });
 
   it('cleans up a typed code', () => {

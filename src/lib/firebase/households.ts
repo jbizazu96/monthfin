@@ -60,6 +60,11 @@ export function createHousehold(input: CreateHouseholdInput): {
   return { householdId: householdRef.id, done: batch.commit() };
 }
 
+/** The owner switches the household's plan (Just me, Couple, Family). Works offline. */
+export function updateHouseholdPlan(hid: string, audience: HouseholdAudience): Promise<void> {
+  return updateDoc(refs.household(hid).withConverter(null), { audience });
+}
+
 /** The person read "You're no longer in ..." and chose what to do next: the note goes. */
 export function clearRemovedNote(uid: string): Promise<void> {
   return updateDoc(refs.user(uid).withConverter(null), { removedFrom: deleteField() });
