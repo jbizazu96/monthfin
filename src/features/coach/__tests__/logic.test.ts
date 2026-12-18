@@ -17,6 +17,9 @@ import {
   shortMoney,
   suggestions,
   threadSubtitle,
+  typedText,
+  typingStep,
+  TYPE_MAX_MS,
 } from '../logic';
 
 const today = '2026-12-17';
@@ -260,5 +263,28 @@ describe('donutPath', () => {
 
   it('draws a whole circle as two halves', () => {
     expect(donutPath(0, 1, 100, 20).match(/M /g)).toHaveLength(2);
+  });
+});
+
+describe('typing effect', () => {
+  const answer = 'You are $112 over.\n\n- Food: $612\nNext: check Activity.';
+
+  it('shows one word, then more as time passes, keeping line breaks', () => {
+    expect(typedText(answer, 0)).toEqual({ shown: 'You', done: false });
+    expect(typedText(answer, 40 * 3).shown).toBe('You are $112 over.');
+    expect(typedText(answer, 40 * 4).shown).toBe('You are $112 over.\n\n-');
+    expect(typedText(answer, 60_000)).toEqual({ shown: answer, done: true });
+  });
+
+  it('a long answer types faster, so it never takes more than 4 seconds', () => {
+    expect(typingStep(50)).toBe(40);
+    expect(typingStep(200)).toBe(20);
+    const long = Array.from({ length: 300 }, () => 'word').join(' ');
+    expect(typedText(long, TYPE_MAX_MS).done).toBe(true);
+    expect(typedText(long, TYPE_MAX_MS / 2).done).toBe(false);
+  });
+
+  it('copes with an empty answer', () => {
+    expect(typedText('', 0)).toEqual({ shown: '', done: true });
   });
 });

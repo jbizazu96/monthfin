@@ -291,3 +291,24 @@ export function donutPath(start: number, end: number, size: number, thickness: n
     'Z',
   ].join(' ');
 }
+
+/** Typing effect for a new answer: about 40 ms a word, and never longer than 4 seconds. */
+export const TYPE_MS_PER_WORD = 40;
+export const TYPE_MAX_MS = 4000;
+
+/** Milliseconds between words for an answer of this many words. */
+export function typingStep(words: number): number {
+  return Math.min(TYPE_MS_PER_WORD, TYPE_MAX_MS / Math.max(1, words));
+}
+
+/**
+ * The part of an answer typed after `elapsedMs`, word by word. Spaces and line breaks are kept
+ * as they are, so paragraphs and "- " lines appear as Coach wrote them.
+ */
+export function typedText(text: string, elapsedMs: number): { shown: string; done: boolean } {
+  const parts = text.split(/(\s+)/); // words at even places, the spaces between at odd ones
+  const words = Math.ceil(parts.length / 2);
+  const count = Math.floor(Math.max(0, elapsedMs) / typingStep(words)) + 1;
+  if (count >= words) return { shown: text, done: true };
+  return { shown: parts.slice(0, count * 2 - 1).join(''), done: false };
+}

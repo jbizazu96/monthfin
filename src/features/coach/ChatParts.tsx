@@ -9,7 +9,7 @@ import { categoryColors, colors, radius, sizes, space, type } from '@/theme';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import type { Cents, CoachChart } from '@/types';
 
-import { canSend, chartColumns, donutPath, pieSlices } from './logic';
+import { canSend, chartColumns, donutPath, pieSlices, typedText, typingStep } from './logic';
 
 /** The small green tile with sparkles (Meet Coach, Coach Pro sheet). */
 export function CoachMark() {
@@ -20,36 +20,76 @@ export function CoachMark() {
   );
 }
 
-/** One message: the person's question on the right (green), Coach's answer on the left. */
+/** A new answer typing itself out: when it started, and what to do once it's all shown. */
+export interface Typing {
+  startedAt: number;
+  onDone: () => void;
+}
+
+/**
+ * The part of `text` typed so far, from `startedAt` (a time, so it carries on where it was if
+ * the bubble is drawn again). Calls `onDone` when everything is shown.
+ */
+function useTyped(text: string, typing: Typing | undefined): string {
+  const [now, setNow] = useState(() => Date.now());
+  const step = typingStep(text.split(/\s+/).length);
+  const result = typing ? typedText(text, now - typing.startedAt) : { shown: text, done: true };
+  useEffect(() => {
+    if (!typing) return;
+    if (result.done) {
+      typing.onDone();
+      return;
+    }
+    const timer = setTimeout(() => setNow(Date.now()), step);
+    return () => clearTimeout(timer);
+  }, [typing, result.done, now, step]);
+  return result.shown;
+}
+
+/**
+ * One message: the person's question on the right (green), Coach's answer on the left. A new
+ * answer can type itself out (`typing`): tapping it shows the rest, screen readers get it all
+ * at once, and its chart and note show when the typing is done.
+ */
 export function Bubble({
   role,
   text,
   note,
   chart,
+  typing,
 }: {
   role: 'user' | 'coach';
   text: string;
   note?: string;
   chart?: CoachChart | null;
+  typing?: Typing;
 }) {
   const mine = role === 'user';
+  const shown = useTyped(text, typing);
   return (
     <View style={[styles.bubbleWrap, mine ? styles.mineWrap : styles.coachWrap]}>
-      <View
+      <Pressable
         style={[styles.bubble, mine ? styles.mine : styles.coach]}
         accessible
         accessibilityLabel={`${mine ? 'You' : 'Coach'}: ${text}`}
+        accessibilityHint={typing ? 'Shows the whole answer' : undefined}
+        disabled={!typing}
+        onPress={typing?.onDone}
       >
-        <AppText color={mine ? 'white' : 'ink'} selectable>
-          {text}
+        <AppText color={mine ? 'white' : 'ink'} selectable={!typing}>
+          {shown}
         </AppText>
-      </View>
-      {chart && !mine ? <ChartCard chart={chart} /> : null}
-      {note ? (
-        <AppText variant="small" color="inkMuted" style={styles.note}>
-          {note}
-        </AppText>
-      ) : null}
+      </Pressable>
+      {typing ? null : (
+        <>
+          {chart && !mine ? <ChartCard chart={chart} /> : null}
+          {note ? (
+            <AppText variant="small" color="inkMuted" style={styles.note}>
+              {note}
+            </AppText>
+          ) : null}
+        </>
+      )}
     </View>
   );
 }

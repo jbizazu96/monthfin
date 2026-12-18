@@ -1,6 +1,7 @@
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { History, SquarePen } from 'lucide-react-native';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useReducedMotion } from 'react-native-reanimated';
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { AppText, IconButton, LoadingScreen, Screen } from '@/components';
@@ -33,7 +34,15 @@ import type { CoachChart } from '@/types';
 
 import { planForMonth } from '@/features/activity/logic';
 
-import { Bubble, DailyCapCard, InputBar, ProblemCard, SnapshotCard, TypingDots } from './ChatParts';
+import {
+  Bubble,
+  DailyCapCard,
+  InputBar,
+  ProblemCard,
+  SnapshotCard,
+  TypingDots,
+  type Typing,
+} from './ChatParts';
 import { CoachProSheet } from './CoachProSheet';
 import {
   answerNote,
@@ -143,6 +152,15 @@ function CoachChat({
   const [sheet, setSheet] = useState(false);
   const busy = echo !== null && echo.answer === null;
   const scroll = useRef<ScrollViewInstance>(null);
+  // The newest answer types itself out (not past ones, and not with "Reduce motion" on). It is
+  // matched by its words, so it keeps typing when the saved copy replaces the one on its way.
+  const reduceMotion = useReducedMotion();
+  const [fresh, setFresh] = useState<{ text: string; startedAt: number } | null>(null);
+  const typing = useMemo<Typing | undefined>(
+    () => (fresh ? { startedAt: fresh.startedAt, onDone: () => setFresh(null) } : undefined),
+    [fresh],
+  );
+  const typingFor = (text: string) => (fresh && fresh.text === text ? typing : undefined);
 
   const limit = coachLimit(coachState ?? null, today, COACH_LIMITS);
 
@@ -158,6 +176,7 @@ function CoachChat({
       setVisit(visit + 1);
       setThreadId(null);
       setEcho(null);
+      setFresh(null);
       setProblem(null);
       setDraft('');
       setSheet(false);
@@ -205,6 +224,7 @@ function CoachChat({
         chart: result.chart,
         before,
       });
+      if (!reduceMotion) setFresh({ text: result.answer, startedAt: Date.now() });
       setThreadId(result.threadId);
     } catch (error) {
       if (currentVisit.current !== sentOn) return;
@@ -372,6 +392,7 @@ function CoachChat({
             text={message.text}
             chart={message.chart}
             note={message.id === lastCoach ? answerNote(month) : undefined}
+            typing={message.id === lastCoach ? typingFor(message.text) : undefined}
           />
         ))}
         {showEcho ? (
@@ -383,6 +404,7 @@ function CoachChat({
                 text={showEcho.answer}
                 chart={showEcho.chart}
                 note={answerNote(month)}
+                typing={typingFor(showEcho.answer)}
               />
             ) : (
               <TypingDots />
