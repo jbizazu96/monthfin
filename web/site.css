@@ -1057,6 +1057,18 @@ section.white {
 }
 .founder-section .prose p {
   color: var(--on-green-muted);
+  line-height: 1.5;
+}
+/* The story's paragraphs (not the label or the roles line): justified. On phones, words may
+   break with a hyphen, so short lines don't open wide gaps between words. */
+.founder-section .prose p:not(.eyebrow):not(.founder-roles) {
+  text-align: justify;
+}
+@media (max-width: 760px) {
+  .founder-section .prose p:not(.eyebrow):not(.founder-roles) {
+    hyphens: auto;
+    -webkit-hyphens: auto;
+  }
 }
 .founder-section .prose p.eyebrow {
   color: var(--harvest);
