@@ -347,6 +347,17 @@ export function syncReminders(
     .catch(onError);
 }
 
+/**
+ * Cancel every reminder scheduled on this phone (no household anymore, for example after being
+ * removed from one), so another household's bills stop showing up. The next sync starts fresh.
+ */
+export function clearScheduledReminders(): void {
+  lastSync = '';
+  syncQueue = syncQueue
+    .then(() => Notifications.cancelAllScheduledNotificationsAsync())
+    .catch(() => undefined);
+}
+
 /** Dev builds only: show one reminder in 5 seconds, to check how it looks and where a tap goes. */
 export async function sendTestReminder(content: {
   title: string;

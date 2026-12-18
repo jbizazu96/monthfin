@@ -80,6 +80,14 @@ export const userConverter = makeConverter<UserProfile>((d) => ({
   createdAt: toDate(d.createdAt),
   coachConsentAt: toDate(d.coachConsentAt),
   coachNotes: asBool(d.coachNotes),
+  removedFrom:
+    d.removedFrom && typeof d.removedFrom === 'object'
+      ? {
+          householdName: asString(d.removedFrom.householdName),
+          ownerName: asString(d.removedFrom.ownerName),
+          at: toDate(d.removedFrom.at),
+        }
+      : null,
 }));
 
 export const householdConverter = makeConverter<Household>((d, id) => ({

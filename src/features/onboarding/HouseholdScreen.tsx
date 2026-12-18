@@ -7,6 +7,7 @@ import { createHousehold, reportWriteError, signOutUser, updateHousehold } from 
 import { useSession } from '@/lib/session';
 
 import { useOnboarding } from './OnboardingContext';
+import { RemovedNotice } from './RemovedNotice';
 import { space } from '@/theme';
 import type { HouseholdAudience } from '@/types';
 
@@ -96,6 +97,11 @@ export function HouseholdScreen() {
       setPendingNext(null);
       setError('We couldn’t save that. Check your connection and try again.');
     });
+  }
+
+  // Removed from a household by its owner: say so first, with the ways on.
+  if (user && profile?.removedFrom && !household) {
+    return <RemovedNotice uid={user.uid} removed={profile.removedFrom} />;
   }
 
   return (

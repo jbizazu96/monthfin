@@ -9,7 +9,7 @@ import type { ErrorBoundaryProps } from 'expo-router';
 
 import { DialogHost, ErrorScreen } from '@/components';
 
-import { configureNotifications } from '@/lib/notifications';
+import { clearScheduledReminders, configureNotifications } from '@/lib/notifications';
 import { SessionProvider, useSession } from '@/lib/session';
 import { colors, fontAssets } from '@/theme';
 
@@ -50,6 +50,11 @@ function RootNavigator({ ready }: { ready: boolean }) {
   const [status, setStatus] = useState(liveStatus);
   if (liveStatus !== 'loading' && liveStatus !== status) setStatus(liveStatus);
   const loading = !ready || status === 'loading';
+
+  // No household on this phone anymore (for example, removed from one): its reminders stop.
+  useEffect(() => {
+    if (status === 'needsHousehold') clearScheduledReminders();
+  }, [status]);
 
   useEffect(() => {
     if (!loading) SplashScreen.hideAsync().catch(() => undefined);

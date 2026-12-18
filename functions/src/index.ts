@@ -56,6 +56,7 @@ import {
   normalizeCode,
   partnerMessage,
   REMOVE_MESSAGES,
+  removedNote,
   removeProblem,
   shouldTellPartner,
   type HouseholdDoc,
@@ -74,6 +75,7 @@ function signedInUid(auth: { uid: string } | undefined): string {
 function asHousehold(data: FirebaseFirestore.DocumentData | undefined): HouseholdDoc | null {
   if (!data || !Array.isArray(data.memberIds)) return null;
   return {
+    name: typeof data.name === 'string' ? data.name : undefined,
     ownerId: String(data.ownerId ?? ''),
     memberIds: data.memberIds.map(String),
     members: (data.members ?? {}) as HouseholdDoc['members'],
@@ -166,9 +168,10 @@ async function deleteCodes(codes: string[], hid: string): Promise<void> {
 }
 
 /**
- * The owner removes someone from the household. That person stops seeing it (their app goes
- * back to "Who is this budget for?"); entries they logged stay with the household. Nobody can
- * remove the owner.
+ * The owner removes someone from the household. That person stops seeing it; their profile gets
+ * a `removedFrom` note, so their app explains what happened and offers to start their own budget
+ * or join with a new code. Entries they logged stay with the household. Nobody can remove the
+ * owner.
  */
 export const removeMember = onCall(async (request) => {
   const uid = signedInUid(request.auth);
@@ -197,6 +200,7 @@ export const removeMember = onCall(async (request) => {
       tx.update(memberRef, {
         householdId: FieldValue.delete(),
         onboardedAt: FieldValue.delete(),
+        removedFrom: { ...removedNote(household), at: FieldValue.serverTimestamp() },
       });
     }
     return null;
@@ -267,6 +271,8 @@ export const joinHousehold = onCall(async (request) => {
         email: user.get('email') ?? email,
         householdId: invite.householdId,
         onboardedAt: FieldValue.serverTimestamp(),
+        // In a household again: a note about an earlier removal no longer applies.
+        removedFrom: FieldValue.delete(),
         ...(user.exists ? {} : { lastName: '', createdAt: FieldValue.serverTimestamp() }),
       },
       { merge: true },

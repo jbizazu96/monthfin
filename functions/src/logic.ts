@@ -52,6 +52,19 @@ export function removeProblem(
   return null;
 }
 
+/**
+ * The note left on a removed person's profile (users/{uid}.removedFrom), so their app can say
+ * what happened: which household, and who to ask for a new code. Names only, never amounts.
+ */
+export function removedNote(household: HouseholdDoc): { householdName: string; ownerName: string } {
+  const clip = (text: string | undefined, fallback: string) =>
+    (text ?? '').trim().slice(0, 60) || fallback;
+  return {
+    householdName: clip(household.name, 'your shared budget'),
+    ownerName: clip(household.members[household.ownerId]?.name, 'The owner'),
+  };
+}
+
 export const REMOVE_MESSAGES: Record<RemoveProblem, string> = {
   'not-owner': 'Only the person who set up the household can remove people.',
   'is-owner': 'The person who set up the household can’t be removed.',
@@ -96,6 +109,8 @@ export interface InviteDoc {
 }
 
 export interface HouseholdDoc {
+  /** The household's name ("Josue's household"). */
+  name?: string;
   ownerId: string;
   memberIds: string[];
   members: Record<string, { name: string; role: string }>;

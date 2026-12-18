@@ -20,6 +20,7 @@ import {
   memberLimit,
   inviteProblem,
   removeProblem,
+  removedNote,
   normalizeCode,
   type HouseholdDoc,
 } from './logic';
@@ -123,6 +124,16 @@ test('only the owner removes, and never the owner', () => {
   assert.equal(removeProblem(h, 'kerene', 'josue'), 'not-owner');
   assert.equal(removeProblem(h, 'josue', 'josue'), 'is-owner');
   assert.equal(removeProblem(h, 'josue', 'maria'), 'not-member');
+});
+
+test('the note left for a removed person', () => {
+  const h = { ...household(['josue', 'kerene']), name: ' Josue’s household ' };
+  assert.deepEqual(removedNote(h), { householdName: 'Josue’s household', ownerName: 'josue' });
+  const bare = { ...household(['josue']), members: {} };
+  assert.deepEqual(removedNote(bare), {
+    householdName: 'your shared budget',
+    ownerName: 'The owner',
+  });
 });
 
 test('leaving a household', () => {

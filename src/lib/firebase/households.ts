@@ -1,4 +1,9 @@
-import { serverTimestamp, updateDoc, writeBatch } from '@react-native-firebase/firestore';
+import {
+  deleteField,
+  serverTimestamp,
+  updateDoc,
+  writeBatch,
+} from '@react-native-firebase/firestore';
 
 import type { HouseholdAudience } from '@/types';
 
@@ -46,11 +51,18 @@ export function createHousehold(input: CreateHouseholdInput): {
       email: input.email,
       householdId: householdRef.id,
       onboardedAt: null,
+      // A new budget of their own: an old "you were removed" note no longer applies.
+      removedFrom: deleteField(),
       ...(input.hasProfile ? {} : { lastName: '', createdAt: serverTimestamp() }),
     },
     { merge: true },
   );
   return { householdId: householdRef.id, done: batch.commit() };
+}
+
+/** The person read "You're no longer in ..." and chose what to do next: the note goes. */
+export function clearRemovedNote(uid: string): Promise<void> {
+  return updateDoc(refs.user(uid).withConverter(null), { removedFrom: deleteField() });
 }
 
 /** Mark onboarding finished for this person. */

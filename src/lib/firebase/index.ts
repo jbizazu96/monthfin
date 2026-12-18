@@ -13,6 +13,7 @@ export {
   type SocialResult,
 } from './auth';
 export {
+  clearRemovedNote,
   createHousehold,
   markOnboarded,
   updateHousehold,

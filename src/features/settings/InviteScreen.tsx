@@ -32,6 +32,8 @@ export function InviteScreen() {
   // When the code arrived, for "Works for N more hours" (render must not read the clock).
   const [receivedAt, setReceivedAt] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  // "Kerene was removed", under the list after the owner removes someone.
+  const [removedName, setRemovedName] = useState<string | null>(null);
 
   // Only the answer sets state (not the start), so this can run from the effect below.
   const request = useCallback(() => {
@@ -79,14 +81,17 @@ export function InviteScreen() {
       message: `${member.name} won’t see this budget anymore. Entries they logged stay here.`,
       confirmLabel: 'Remove',
       onConfirm: () => {
-        removeMember(member.uid).catch((e: unknown) =>
-          showNotice({
-            tone: 'warning',
-            title: 'Couldn’t remove them',
-            message:
-              e instanceof FunctionError ? e.message : 'Something went wrong. Please try again.',
-          }),
-        );
+        setRemovedName(null);
+        removeMember(member.uid)
+          .then(() => setRemovedName(member.name))
+          .catch((e: unknown) =>
+            showNotice({
+              tone: 'warning',
+              title: 'Couldn’t remove them',
+              message:
+                e instanceof FunctionError ? e.message : 'Something went wrong. Please try again.',
+            }),
+          );
       },
     });
   }
@@ -224,6 +229,11 @@ export function InviteScreen() {
           />
         ))}
       </Card>
+      {removedName ? (
+        <AppText color="inkMuted" align="center" accessibilityLiveRegion="polite">
+          {removedName} was removed. MonthFin will let them know.
+        </AppText>
+      ) : null}
     </Screen>
   );
 }

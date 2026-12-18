@@ -41,7 +41,12 @@ service cloud.firestore {
     // ---------- users ----------
     match /users/{userId} {
       function validUser() {
-        return data().keys().hasOnly(['name', 'lastName', 'email', 'householdId', 'onboardedAt', 'createdAt', 'coachConsentAt', 'coachNotes'])
+        return data().keys().hasOnly(['name', 'lastName', 'email', 'householdId', 'onboardedAt', 'createdAt', 'coachConsentAt', 'coachNotes', 'removedFrom'])
+          // "You're no longer in ..." note: written only by the removeMember function. The person
+          // can keep it as it is or delete it (after reading it), never write or change one.
+          && (!('removedFrom' in data())
+            || (resource != null && 'removedFrom' in resource.data
+              && data().removedFrom == resource.data.removedFrom))
           && isText(data().name, 1, 60)
           // When the person agreed in Meet Coach. Nothing goes to Coach before it is set.
           && optional('coachConsentAt', data().coachConsentAt is timestamp)

@@ -45,6 +45,15 @@ export interface UserProfile {
   coachConsentAt: Date | null;
   /** "Let Coach see notes": Coach also gets the biggest entries of over-plan categories. */
   coachNotes: boolean;
+  /** Left by the removeMember function when the owner removed this person; null otherwise. */
+  removedFrom: RemovedFrom | null;
+}
+
+/** Which household the person was removed from, and who to ask for a new code. */
+export interface RemovedFrom {
+  householdName: string;
+  ownerName: string;
+  at: Date | null;
 }
 
 export interface Household {
