@@ -97,6 +97,7 @@ function RootNavigator({ ready }: { ready: boolean }) {
         <Stack.Screen name="wins" />
         <Stack.Screen name="settings/categories" />
         <Stack.Screen name="settings/reminders" />
+        <Stack.Screen name="settings/account" />
         <Stack.Screen name="settings/invite" />
         <Stack.Screen
           name="checkin"

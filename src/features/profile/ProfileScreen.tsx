@@ -18,6 +18,8 @@ import {
 } from '@/lib/firebase';
 import { confirmDanger, showNotice } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
+import { appVersionLabel, contactSupport, openPage, PRIVACY_URL, TERMS_URL } from '@/lib/links';
+import { rateMonthFin } from '@/lib/review';
 import { DEFAULT_REMINDERS } from '@/lib/notifications';
 import { useHousehold } from '@/lib/session';
 import { colors, fonts, radius, space } from '@/theme';
@@ -79,6 +81,15 @@ export function ProfileScreen() {
       });
     } finally {
       setExporting(false);
+    }
+  }
+
+  async function rate() {
+    if (!(await rateMonthFin())) {
+      showNotice({
+        title: 'Thanks for wanting to rate us!',
+        message: 'Rating opens once MonthFin is in the App Store and Google Play.',
+      });
     }
   }
 
@@ -204,6 +215,14 @@ export function ProfileScreen() {
 
       <Card flush>
         <ListRow
+          title="Your account"
+          value={profile.name}
+          showChevron
+          accessibilityLabel="Your account: name, email and password"
+          onPress={() => router.push('/settings/account')}
+        />
+        <ListRow
+          divider
           title="Reminders"
           value={remindersSummary(reminders)}
           showChevron
@@ -217,6 +236,13 @@ export function ProfileScreen() {
           accessibilityLabel="Export data as a CSV file"
           onPress={exporting ? undefined : exportData}
         />
+      </Card>
+
+      <Card flush>
+        <ListRow title="Contact us" value="Email" showChevron onPress={contactSupport} />
+        <ListRow divider title="Rate MonthFin" showChevron onPress={rate} />
+        <ListRow divider title="Privacy Policy" showChevron onPress={() => openPage(PRIVACY_URL)} />
+        <ListRow divider title="Terms of Use" showChevron onPress={() => openPage(TERMS_URL)} />
       </Card>
 
       {__DEV__ ? (
@@ -244,6 +270,9 @@ export function ProfileScreen() {
         No bank connection. Your data is only what you type, and it is never sold. Coach sends your
         household’s totals (and notes, if you turn that on) and your question to Anthropic only
         after you agree in Meet Coach.
+      </AppText>
+      <AppText variant="caption" color="inkMuted" align="center">
+        {appVersionLabel()}
       </AppText>
     </Screen>
   );

@@ -1,11 +1,14 @@
 import {
   AppleAuthProvider,
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
   getAdditionalUserInfo,
   GoogleAuthProvider,
   signInWithCredential,
   signInWithEmailAndPassword,
+  reauthenticateWithCredential,
   signOut,
+  updatePassword,
   updateProfile,
   type UserCredential,
 } from '@react-native-firebase/auth';
@@ -17,7 +20,7 @@ import { Platform } from 'react-native';
 import { auth } from './app';
 import { reportWriteError } from './errors';
 import { saveNewProfile } from './profile';
-import { sendVerifyEmail } from './functions';
+import { sendVerifyEmail, tellPasswordChanged } from './functions';
 import { forgetPush } from './push';
 import { forgetStreak } from './streak';
 
@@ -137,6 +140,49 @@ function saveProfileIfNew(
     lastName: lastName?.trim().slice(0, 60) ?? '',
     email: result.user.email ?? '',
   });
+}
+
+/** How the signed-in person logs in: their own password, Apple or Google. */
+export type SignInMethod = 'password' | 'apple' | 'google' | 'other';
+
+export function signInMethod(): SignInMethod {
+  const providers = auth.currentUser?.providerData.map((p) => p.providerId) ?? [];
+  if (providers.includes('password')) return 'password';
+  if (providers.includes('apple.com')) return 'apple';
+  if (providers.includes('google.com')) return 'google';
+  return 'other';
+}
+
+/**
+ * Change the password while logged in (Profile, Your account). Firebase asks for the current
+ * password first. Then "Your password was changed" goes out by email (best effort).
+ */
+export async function changePassword(current: string, next: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user?.email) throw Object.assign(new Error('Not signed in'), { code: 'auth/no-user' });
+  await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, current));
+  await updatePassword(user, next);
+  tellPasswordChanged(user.email).catch(() => undefined);
+}
+
+/** Change password errors in plain words. */
+export function changePasswordError(error: unknown): string {
+  switch (codeOf(error)) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+      return 'Your current password isn’t right. Try again.';
+    case 'auth/weak-password':
+    case 'auth/password-does-not-meet-requirements':
+      return 'Pick a stronger password: at least 8 characters, with a letter and a number.';
+    case 'auth/too-many-requests':
+      return 'Too many tries. Wait a few minutes, then try again.';
+    case 'auth/network-request-failed':
+      return 'You’re offline. Connect to the internet to change your password.';
+    case 'auth/requires-recent-login':
+      return 'For your safety, log out and log in again, then change your password.';
+    default:
+      return 'Something went wrong. Please try again.';
+  }
 }
 
 export async function signOutUser(): Promise<void> {

@@ -72,4 +72,4 @@ If this policy changes, we will update the date above and, for important changes
 
 ## Contact
 
-Questions or requests: [contact email]
+Questions or requests: write to [info@monthfin.com](mailto:info@monthfin.com). You can also use Profile → Contact us in the app.

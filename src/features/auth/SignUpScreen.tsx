@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText, Button, NavHeader, Screen, TextField } from '@/components';
 import { showDialog } from '@/lib/dialog';
 import { friendlyAuthError, signUpWithEmail } from '@/lib/firebase';
+import { openPage, PRIVACY_URL, TERMS_URL } from '@/lib/links';
 import { goBack } from '@/lib/navigation';
 import { useSession } from '@/lib/session';
 import { space } from '@/theme';
@@ -65,7 +66,27 @@ export function SignUpScreen() {
         <>
           <Button label="Create account" onPress={submit} loading={busy} />
           <AppText variant="caption" color="inkMuted" align="center">
-            By continuing you agree to the Terms and Privacy Policy.
+            By continuing you agree to the{' '}
+            <AppText
+              variant="caption"
+              color="evergreen"
+              accessibilityRole="link"
+              onPress={() => openPage(TERMS_URL)}
+              style={styles.link}
+            >
+              Terms of Use
+            </AppText>{' '}
+            and{' '}
+            <AppText
+              variant="caption"
+              color="evergreen"
+              accessibilityRole="link"
+              onPress={() => openPage(PRIVACY_URL)}
+              style={styles.link}
+            >
+              Privacy Policy
+            </AppText>
+            .
           </AppText>
         </>
       }
@@ -159,4 +180,5 @@ const styles = StyleSheet.create({
   // Side by side, but each takes the full row when large text makes them too narrow.
   names: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   name: { flexGrow: 1, flexBasis: 140 },
+  link: { textDecorationLine: 'underline' },
 });

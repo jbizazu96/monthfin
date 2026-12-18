@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 
 import { rememberStreak, reportWriteError, saveEarnedWins, useStreak } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
+import { maybeAskForReview } from '@/lib/review';
 import { showToast } from '@/lib/toast';
 
 import { newWins } from './logic';
@@ -31,6 +32,15 @@ export function WinsWatcher({ hid, uid }: { hid: string; uid: string }): null {
     // Check-in badges are already celebrated on the check-in's Done screen.
     for (const win of fresh.filter((w) => !w.id.startsWith('checkin-'))) {
       showToast(`New win: ${win.title}`, win.body);
+    }
+    // A happy moment (goal reached, debt paid off...): a good time to ask for a store rating.
+    // Not on the first run, which only saves what was already true.
+    if (wins.record && fresh.length > 0) {
+      maybeAskForReview(
+        uid,
+        fresh.map((w) => w.id),
+        today,
+      ).catch(() => undefined);
     }
     // Runs when the set of earned badges changes, not on every data update.
     // eslint-disable-next-line react-hooks/exhaustive-deps

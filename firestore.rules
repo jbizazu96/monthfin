@@ -66,7 +66,7 @@ service cloud.firestore {
       match /private/{docId} {
         allow read, delete: if signedIn() && me() == userId;
         allow write: if signedIn() && me() == userId
-          && docId in ['streak', 'reminders', 'checkin', 'alerts', 'wins'];
+          && docId in ['streak', 'reminders', 'checkin', 'alerts', 'wins', 'review'];
       }
       // One document per phone for push notifications; the id is the phone's FCM token.
       match /pushTokens/{token} {

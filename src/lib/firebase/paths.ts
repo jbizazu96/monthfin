@@ -24,14 +24,16 @@ import {
 
 // Every Firestore path in the app comes from here, already typed with its converter.
 // Layout (see CLAUDE.md "Data model"):
-//   users/{uid}, users/{uid}/private/{streak|reminders|checkin|alerts|wins}, users/{uid}/pushTokens
+//   users/{uid}, users/{uid}/private/{streak|reminders|checkin|alerts|wins|review}, users/{uid}/pushTokens
 //   households/{hid} and its subcollections
 //   coach/{uid}, coach/{uid}/threads/{id}, coach/{uid}/threads/{id}/messages/{id}
 
 export const paths = {
   user: (uid: string) => `users/${uid}`,
-  userPrivate: (uid: string, docId: 'streak' | 'reminders' | 'checkin' | 'alerts' | 'wins') =>
-    `users/${uid}/private/${docId}`,
+  userPrivate: (
+    uid: string,
+    docId: 'streak' | 'reminders' | 'checkin' | 'alerts' | 'wins' | 'review',
+  ) => `users/${uid}/private/${docId}`,
   /** One document per phone that gets push notifications; the id is the FCM token. */
   pushTokens: (uid: string) => `users/${uid}/pushTokens`,
   household: (hid: string) => `households/${hid}`,
@@ -59,6 +61,8 @@ export const refs = {
   user: (uid: string) => doc(db, paths.user(uid)).withConverter(userConverter),
   streak: (uid: string) => doc(db, paths.userPrivate(uid, 'streak')).withConverter(streakConverter),
   wins: (uid: string) => doc(db, paths.userPrivate(uid, 'wins')).withConverter(winsConverter),
+  /** When MonthFin last asked for a store rating: { askedOn: 'YYYY-MM-DD' }. */
+  review: (uid: string) => doc(db, paths.userPrivate(uid, 'review')),
   reminders: (uid: string) =>
     doc(db, paths.userPrivate(uid, 'reminders')).withConverter(remindersConverter),
   household: (hid: string) => doc(db, paths.household(hid)).withConverter(householdConverter),

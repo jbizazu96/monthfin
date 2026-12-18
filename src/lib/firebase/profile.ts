@@ -1,5 +1,6 @@
-import { serverTimestamp, setDoc } from '@react-native-firebase/firestore';
+import { serverTimestamp, setDoc, writeBatch } from '@react-native-firebase/firestore';
 
+import { db } from './app';
 import { refs } from './paths';
 import { reportWriteError } from './errors';
 
@@ -23,4 +24,15 @@ export function saveNewProfile(uid: string, profile: NewProfile): Promise<void> 
     onboardedAt: null,
     createdAt: serverTimestamp(),
   }).catch(reportWriteError('saveNewProfile'));
+}
+
+/**
+ * Your account: change your first and last name. The household's member list shows the first
+ * name too, so both change together. Not awaited: it saves offline and syncs later.
+ */
+export function updateMyName(uid: string, hid: string, firstName: string, lastName: string): void {
+  const batch = writeBatch(db);
+  batch.update(refs.user(uid).withConverter(null), { name: firstName, lastName });
+  batch.update(refs.household(hid).withConverter(null), { [`members.${uid}.name`]: firstName });
+  batch.commit().catch(reportWriteError('updateMyName'));
 }

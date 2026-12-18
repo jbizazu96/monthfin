@@ -1,13 +1,17 @@
 export { auth, db } from './app';
 export {
   CANCELLED,
+  changePassword,
+  changePasswordError,
   friendlyAuthError,
   isAppleSignInAvailable,
   signInWithApple,
   signInWithEmail,
+  signInMethod,
   signInWithGoogle,
   signOutUser,
   signUpWithEmail,
+  type SignInMethod,
   type SignUpInput,
   type SocialResult,
 } from './auth';
@@ -50,6 +54,7 @@ export {
   type CoachAnswer,
   type CoachQuestion,
   sendPasswordReset,
+  tellPasswordChanged,
   sendVerifyEmail,
   type Invite,
 } from './functions';
@@ -101,7 +106,7 @@ export {
   useRecurring,
   useReminderSettings,
 } from './hooks';
-export { saveNewProfile } from './profile';
+export { saveNewProfile, updateMyName } from './profile';
 export {
   deletePushToken,
   readAlertRecord,
