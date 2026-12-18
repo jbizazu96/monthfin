@@ -133,6 +133,7 @@ function page({ path, title, description, ld, main }) {
 <link rel="manifest" href="/site.webmanifest" />
 <script type="application/ld+json">${JSON.stringify(ld)}</script>
 <link rel="stylesheet" href="/site.css" />
+<script src="/menu.js" defer></script>
 </head>
 <body>
 ${guidesHeader}
