@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -23,7 +23,8 @@ import {
   StepHeader,
   TextField,
 } from '@/components';
-import { CoachProSheet } from '@/features/coach/CoachProSheet';
+import { ProSheet } from '@/features/pro/ProSheet';
+import type { ProSheetReason } from '@/features/pro/logic';
 import { BlurredCode } from '@/features/settings/BlurredCode';
 import { CodeBoxes } from '@/features/settings/CodeBoxes';
 import { PlanSheet } from '@/features/settings/PlanSheet';
@@ -60,7 +61,16 @@ export function ComponentsScreen() {
   const [checked, setChecked] = useState(true);
   const [pad, setPad] = useState('24.50');
   const [cents, setCents] = useState<number | null>(98400);
-  const [proSheet, setProSheet] = useState(false);
+  // ?pro=coach|upgrade|couple opens the MonthFin Pro sheet right away (for checking it).
+  const { pro } = useLocalSearchParams<{ pro?: string }>();
+  const [proSheet, setProSheet] = useState<ProSheetReason | null>(null);
+  const [proLink, setProLink] = useState<string | undefined>(undefined);
+  if (pro !== proLink) {
+    // A new link: open its sheet (state adjusted while rendering, not in an effect).
+    setProLink(pro);
+    if (pro === 'coach') setProSheet({ kind: 'coach', month: '2026-12' });
+    else if (pro === 'upgrade' || pro === 'couple') setProSheet({ kind: pro });
+  }
   const [inviteCode, setInviteCode] = useState('');
   const [planPreview, setPlanPreview] = useState(false);
 
@@ -99,10 +109,28 @@ export function ComponentsScreen() {
 
       <Section title="Coach">
         <AppText variant="caption" color="inkMuted">
-          The paywall only opens by itself once COACH_LIMITS.paywall is on.
+          The MonthFin Pro sheet only opens by itself once COACH_LIMITS.paywall is on.
         </AppText>
-        <Button variant="secondary" label="Coach Pro sheet" onPress={() => setProSheet(true)} />
-        <CoachProSheet visible={proSheet} onClose={() => setProSheet(false)} />
+        <Button
+          variant="secondary"
+          label="Pro sheet: free questions used"
+          onPress={() => setProSheet({ kind: 'coach', month: '2026-12' })}
+        />
+        <Button
+          variant="secondary"
+          label="Pro sheet: Upgrade"
+          onPress={() => setProSheet({ kind: 'upgrade' })}
+        />
+        <Button
+          variant="secondary"
+          label="Pro sheet: Couple"
+          onPress={() => setProSheet({ kind: 'couple' })}
+        />
+        <ProSheet
+          visible={proSheet !== null}
+          reason={proSheet ?? { kind: 'upgrade' }}
+          onClose={() => setProSheet(null)}
+        />
       </Section>
 
       <Section title="Invite code boxes">

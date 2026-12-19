@@ -18,6 +18,7 @@ import {
   useCoachState,
   useMonth,
 } from '@/lib/firebase';
+import { ProSheet } from '@/features/pro/ProSheet';
 import { useToday } from '@/lib/hooks/useToday';
 import {
   emptySummary,
@@ -43,7 +44,6 @@ import {
   TypingDots,
   type Typing,
 } from './ChatParts';
-import { CoachProSheet } from './CoachProSheet';
 import {
   answerNote,
   coachLimit,
@@ -419,7 +419,7 @@ function CoachChat({
         ) : null}
       </ScrollView>
 
-      <CoachProSheet visible={sheet} onClose={() => setSheet(false)} />
+      <ProSheet visible={sheet} reason={{ kind: 'coach', month }} onClose={() => setSheet(false)} />
     </Screen>
   );
 }

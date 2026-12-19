@@ -1,0 +1,296 @@
+import { Check, Sparkles, X } from 'lucide-react-native';
+import { useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { AppText, Button, DialogHost, IconButton, SegmentedControl } from '@/components';
+import { showNotice } from '@/lib/dialog';
+import { useLargeText } from '@/lib/hooks/useLargeText';
+import { openPage, PRIVACY_URL, TERMS_URL } from '@/lib/links';
+import {
+  bestYearlySaving,
+  billingNote,
+  planPrice,
+  type Billing,
+  type ProPlan,
+  type ProPlanId,
+} from '@/lib/plans';
+import { buyPlan, restorePurchases, useStorePrices } from '@/lib/purchases';
+import { colors, radius, screenPadding, sizes, space } from '@/theme';
+
+import { buyLabel, proSheetText, sheetPlans, startingPlan, type ProSheetReason } from './logic';
+
+/** Until RevenueCat is in, buying and restoring say this (nothing is sold yet). */
+function comingSoon() {
+  showNotice({
+    title: 'Coming soon',
+    message: 'MonthFin Pro isn’t available yet. For now everything is open: enjoy it all for free.',
+  });
+}
+
+function somethingWentWrong() {
+  showNotice({
+    tone: 'warning',
+    title: 'That didn’t go through',
+    message: 'Nothing was charged. Check your connection and try again.',
+  });
+}
+
+/**
+ * The MonthFin Pro sheet (design: Josue's mockup, without the free trial): why it opened,
+ * Yearly or Monthly, the plan cards (Single and Couple, or only Couple for inviting), the buy
+ * button, Restore purchase, Not now, and the store's small print with Terms and Privacy
+ * (Apple requires them). Buying goes through src/lib/purchases.
+ */
+export function ProSheet({
+  visible,
+  reason,
+  onClose,
+}: {
+  visible: boolean;
+  reason: ProSheetReason;
+  onClose: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const plans = sheetPlans(reason);
+  const [picked, setPicked] = useState<ProPlanId | null>(null);
+  const [billing, setBilling] = useState<Billing>('yearly');
+  const [busy, setBusy] = useState(false);
+  const prices = useStorePrices();
+  const planId = picked && plans.some((p) => p.id === picked) ? picked : startingPlan(reason);
+  const plan = plans.find((p) => p.id === planId) ?? plans[0];
+  const text = proSheetText(reason);
+  const store = (p: ProPlan) => prices[`${p.id}-${billing}`];
+
+  async function buy() {
+    if (busy) return;
+    setBusy(true);
+    const result = await buyPlan(plan.id, billing);
+    setBusy(false);
+    if (result === 'coming-soon') comingSoon();
+    else if (result === 'failed') somethingWentWrong();
+    else if (result === 'bought') onClose();
+  }
+
+  async function restore() {
+    const result = await restorePurchases();
+    if (result === 'coming-soon') comingSoon();
+    else if (result === 'failed') somethingWentWrong();
+    else if (result === 'nothing')
+      showNotice({
+        title: 'Nothing to restore',
+        message: 'We didn’t find a MonthFin Pro plan on this App Store or Google Play account.',
+      });
+    else onClose();
+  }
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View style={styles.scrim}>
+        <View
+          style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}
+          accessibilityViewIsModal
+        >
+          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+            <View style={styles.top}>
+              <View style={styles.mark}>
+                <Sparkles size={sizes.icon} color={colors.harvest} strokeWidth={sizes.iconStroke} />
+              </View>
+              <IconButton
+                bordered
+                accessibilityLabel="Close"
+                onPress={onClose}
+                icon={
+                  <X size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
+                }
+              />
+            </View>
+            <AppText variant="h1" accessibilityRole="header">
+              {text.title}
+            </AppText>
+            <AppText color="inkMuted">{text.message}</AppText>
+
+            <SegmentedControl
+              accessibilityLabel="Billing"
+              value={billing}
+              onChange={setBilling}
+              options={[
+                { value: 'yearly', label: `Yearly · Save up to ${bestYearlySaving(plans)}%` },
+                { value: 'monthly', label: 'Monthly' },
+              ]}
+            />
+
+            <View style={styles.plans} accessibilityRole="radiogroup">
+              {plans.map((p) => (
+                <PlanCard
+                  key={p.id}
+                  plan={p}
+                  billing={billing}
+                  store={store(p)}
+                  selected={p.id === plan.id}
+                  onPress={() => setPicked(p.id)}
+                />
+              ))}
+            </View>
+
+            <Button label={buyLabel(plan)} onPress={buy} loading={busy} />
+            <View style={styles.links}>
+              <Button
+                variant="text"
+                label="Restore purchase"
+                onPress={restore}
+                style={styles.link}
+              />
+              <Button variant="text" label="Not now" onPress={onClose} style={styles.link} />
+            </View>
+            <AppText variant="caption" color="inkMuted" align="center">
+              {billingNote(plan, billing, store(plan))}
+            </AppText>
+            <View style={styles.legal}>
+              <Button
+                variant="text"
+                label="Terms of Use"
+                onPress={() => openPage(TERMS_URL)}
+                style={styles.link}
+              />
+              <Button
+                variant="text"
+                label="Privacy Policy"
+                onPress={() => openPage(PRIVACY_URL)}
+                style={styles.link}
+              />
+            </View>
+          </ScrollView>
+        </View>
+      </View>
+      {/* "Coming soon" and other notices open over this sheet. */}
+      <DialogHost active={visible} />
+    </Modal>
+  );
+}
+
+function PlanCard({
+  plan,
+  billing,
+  store,
+  selected,
+  onPress,
+}: {
+  plan: ProPlan;
+  billing: Billing;
+  store: Parameters<typeof planPrice>[2];
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const large = useLargeText();
+  const price = planPrice(plan, billing, store);
+  const label = [
+    plan.name,
+    plan.people === 2 ? '2 people' : null,
+    plan.blurb,
+    `${price.price} ${billing === 'yearly' ? 'a year' : 'a month'}`,
+    price.perMonth,
+    ...plan.features,
+  ]
+    .filter(Boolean)
+    .join('. ');
+
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={[styles.card, selected && styles.cardSelected]}
+    >
+      <View style={[styles.cardTop, large && styles.cardTopLarge]}>
+        <View style={styles.flex}>
+          <View style={styles.nameRow}>
+            <AppText variant="h2">{plan.name}</AppText>
+            {plan.people === 2 ? (
+              <View style={styles.pill}>
+                <AppText variant="label">2 people</AppText>
+              </View>
+            ) : null}
+          </View>
+          <AppText color="inkMuted">{plan.blurb}</AppText>
+        </View>
+        <View style={large ? undefined : styles.priceBox}>
+          <AppText>
+            <AppText variant="money">{price.price}</AppText>
+            <AppText color="inkMuted"> {price.per}</AppText>
+          </AppText>
+          {price.perMonth ? (
+            <AppText variant="caption" color="inkMuted">
+              {price.perMonth}
+            </AppText>
+          ) : null}
+        </View>
+      </View>
+      <View style={styles.features}>
+        {plan.features.map((feature) => (
+          <View key={feature} style={styles.feature}>
+            <Check size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+            <AppText style={styles.flex}>{feature}</AppText>
+          </View>
+        ))}
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim },
+  sheet: {
+    maxHeight: '94%',
+    backgroundColor: colors.linen,
+    borderTopLeftRadius: radius.xxl,
+    borderTopRightRadius: radius.xxl,
+  },
+  content: { padding: screenPadding, gap: space.md },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  mark: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.md,
+    backgroundColor: colors.evergreen,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  plans: { gap: space.md },
+  card: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    padding: space.lg,
+    gap: space.md,
+  },
+  cardSelected: {
+    borderColor: colors.evergreen,
+    borderWidth: 2,
+    backgroundColor: colors.mintWash,
+  },
+  cardTop: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
+  cardTopLarge: { flexDirection: 'column', gap: space.xs },
+  flex: { flex: 1 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
+  pill: {
+    backgroundColor: colors.harvest,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.sm,
+    paddingVertical: 2,
+  },
+  priceBox: { alignItems: 'flex-end' },
+  features: { gap: space.sm },
+  feature: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  links: { flexDirection: 'row', justifyContent: 'space-between' },
+  legal: { flexDirection: 'row', justifyContent: 'center', gap: space.lg },
+  link: { paddingHorizontal: 0 },
+});
