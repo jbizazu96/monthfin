@@ -27,6 +27,7 @@ MonthFin, including Coach, gives general information and guidance only. It is no
 
 - A household shares one budget. Everyone in it can see and change the household's budget and entries.
 - The person who set up the household is its owner. Only the owner can invite people and remove members, and change the household's plan.
+- A free household is for 1 person. Sharing a budget with a partner (2 people) comes with MonthFin Pro Couple, paid by the owner (see "Paid plans"). An invite code works once.
 - If you're removed from a household or leave it, the entries you logged stay with that household.
 - Invite only people you trust with your household's money information.
 
@@ -34,19 +35,28 @@ MonthFin, including Coach, gives general information and guidance only. It is no
 
 - Coach is an optional AI helper. Before your first question, it tells you what it sees and asks you to agree.
 - Coach's answers are written by an AI model (Claude, by Anthropic). They can be incomplete or wrong. Don't rely on them alone.
-- Free accounts get a few questions. There is also a daily limit for everyone, so the service stays fair and affordable.
+- Free accounts get 3 questions a month. MonthFin Pro gives up to 30 questions a day, charts in Coach's answers, and a look back over 12 months. The daily limit applies to everyone, so the service stays fair and affordable.
 - Don't use Coach to make it produce harmful, illegal or misleading content.
 
 ## Paid plans
 
-Some features (like Coach Pro, or a bigger household plan) may need a paid subscription.
+MonthFin is free for 1 person. **MonthFin Pro** is an optional subscription with two plans:
 
-- **Billing:** you buy subscriptions through the App Store (Apple) or Google Play. Their terms and payment methods apply, and they handle charges.
+- **Single** (1 person): up to 30 Coach questions a day, charts in Coach's answers, Coach looking back 12 months, a PDF monthly report and a year in review.
+- **Couple** (2 people): everything in Single for both of you, each with your own login, and one shared budget. Only the household's owner pays; the partner who joins with the owner's invite code gets MonthFin Pro while the plan is active.
+
+How it works:
+
+- **Billing:** you buy MonthFin Pro through the App Store (Apple) or Google Play. Their terms and payment methods apply, and they handle charges. The price is shown in the app before you buy, in your local currency.
+- **No free trial:** the 3 free Coach questions each month let you try Coach first.
 - **Renewal:** subscriptions renew automatically at the end of each period (monthly or yearly) at the price shown when you bought them, until you cancel.
-- **Cancelling:** cancel any time in your App Store or Google Play account settings, at least 24 hours before the period ends. You keep the paid features until the end of the period you paid for.
+- **Cancelling:** cancel any time in your App Store or Google Play account settings (in MonthFin: Profile → Your plan → Manage subscription), at least 24 hours before the period ends. You keep MonthFin Pro until the end of the period you paid for. Your budget and entries stay; you continue on the free plan.
+- **When a Couple plan ends:** the partner gets an email and a notice in the app, and keeps MonthFin Pro and the shared budget for 7 more days. After that the partner continues on their own free budget. The entries they logged stay with the household.
+- **Changing plans:** to go from Couple to Single, the owner first removes the partner. If you join someone's Couple budget while paying for your own Single plan, cancel your Single plan in the store so you don't pay twice; we tell you in the app.
+- **Restoring:** on a new phone, sign in with the same account and tap Restore purchase.
 - **Refunds:** Apple and Google decide refunds under their own rules. We can't issue refunds for store purchases ourselves.
 - **Price changes:** if a price changes, the store will tell you before it applies, as its rules require.
-- **Deleting your account doesn't cancel a subscription.** Cancel it in the store too.
+- **Deleting your account doesn't cancel a subscription.** Cancel it in the store first; the app reminds you.
 
 ## Your content
 

@@ -8,17 +8,18 @@ MonthFin is a money app for families. You type in your own expenses, income, deb
 
 ## What we collect
 
-| What                                                                                                                           | Why                                                                                                         |
-| ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| Your name and email address                                                                                                    | To create your account and sign you in (email and password, Sign in with Apple, or Google).                 |
-| What you type in: amounts, dates, categories, notes, budgets, debts, savings goals, bills and paychecks                        | This is your budget. The app needs it to show money left, spending by category, debt left and savings.      |
-| Household details: the household name, and the first names you enter for your partner and children                             | To label who logged what, and to share one budget with the people you invite.                               |
-| Your reminder settings and time zone                                                                                           | To send reminders at the times you choose, and to respect your quiet hours.                                 |
-| A notification token for your phone                                                                                            | Only if you turn on Partner activity, so we can tell you when someone in your household logs a big expense. |
-| Your logging streak and the badges you've earned                                                                               | To show your streak and badges.                                                                             |
-| Coach (only if you use it): your questions, Coach's answers, how many questions you've asked, and when you agreed to use Coach | To answer your questions, keep your past chats, and count free and Coach Pro questions.                     |
+| What                                                                                                                                     | Why                                                                                                         |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Your name and email address                                                                                                              | To create your account and sign you in (email and password, Sign in with Apple, or Google).                 |
+| What you type in: amounts, dates, categories, notes, budgets, debts, savings goals, bills and paychecks                                  | This is your budget. The app needs it to show money left, spending by category, debt left and savings.      |
+| Household details: the household name, and the first names you enter for your partner and children                                       | To label who logged what, and to share one budget with the people you invite.                               |
+| Your reminder settings and time zone                                                                                                     | To send reminders at the times you choose, and to respect your quiet hours.                                 |
+| A notification token for your phone                                                                                                      | Only if you turn on Partner activity, so we can tell you when someone in your household logs a big expense. |
+| Your logging streak and the badges you've earned                                                                                         | To show your streak and badges.                                                                             |
+| Coach (only if you use it): your questions, Coach's answers, how many questions you've asked, and when you agreed to use Coach           | To answer your questions, keep your past chats, and count free and MonthFin Pro questions.                  |
+| MonthFin Pro (only if you subscribe): your plan (Single or Couple), monthly or yearly, when it renews or ends, and whether it will renew | To give you, and your partner on a Couple plan, the features you paid for.                                  |
 
-We don't collect your location, contacts, photos, bank details or card numbers, or any advertising identifier.
+We don't collect your location, contacts, photos, bank details or card numbers, or any advertising identifier. Payments are handled by Apple or Google; we never see your card.
 
 ## Who can see it
 
@@ -26,6 +27,9 @@ We don't collect your location, contacts, photos, bank details or card numbers, 
 - **Google Firebase**, which stores the data and handles sign-in for us. Google processes it only to provide that service. Data is encrypted between your phone and the server.
 - **Apple and Google notification services**, which deliver partner-activity notifications. These notifications never include amounts or categories.
 - **Resend**, which sends MonthFin's emails for us (confirming your email, resetting your password, account notices and reminders). It gets your email address and first name, and the email itself. For a "someone joined your budget" email, it also gets the name the new member typed and your household's name. Our emails never include amounts, balances or categories.
+- **RevenueCat**, only if you buy or restore MonthFin Pro. RevenueCat checks your App Store or Google Play purchase for us and tells us which plan you have and when it renews or ends. It gets your MonthFin account ID (a random code, not your name or email), your purchase receipts and plan, and basic technical details such as your device type, app version, country and IP address. It never gets your budget, amounts or notes. [Check RevenueCat's current privacy terms and data list before publishing.]
+- **Apple and Google**, when you subscribe: they handle payment under their own privacy policies.
+- **Your partner, on a Couple plan:** they can see that your Couple plan is active and when it ends, because it gives them MonthFin Pro. They never see your payment details.
 - **Anthropic**, only when you use Coach. See "Coach" below.
 
 We don't sell or rent your data. We don't share it with advertisers or data brokers.
@@ -34,7 +38,7 @@ We don't sell or rent your data. We don't share it with advertisers or data brok
 
 Coach is an optional AI helper that answers money questions using your household's MonthFin numbers. Before your first question, Coach explains what it sees and asks you to agree. Nothing is sent until you do.
 
-- **What goes to Anthropic with each question:** your question, your last few messages in that chat, and a short summary of your household's totals: this month's income, spending, savings and money left; spending and plan by category; debt and savings balances; goals; and the totals of the last 3 months. The summary includes everyone in the household, because the budget is shared. It also names your categories, debts, savings accounts and goals.
+- **What goes to Anthropic with each question:** your question, your last few messages in that chat, and a short summary of your household's totals: this month's income, spending, savings and money left; spending and plan by category; debt and savings balances; goals; and the totals of the last 3 finished months (12 with MonthFin Pro). The summary includes everyone in the household, because the budget is shared. It also names your categories, debts, savings accounts and goals.
 - **Notes, only if you turn them on:** with "Let Coach see notes" (off by default; you choose when you first meet Coach, and can change it any time in Past chats), Coach also gets the biggest entries of this month in categories that are over their plan: each one's amount and note, including notes other members of your household typed. Never their date or who logged them. You can turn it off any time.
 - **How long chats are kept:** a Coach chat, with its questions and answers, is deleted automatically after 30 days without a new question. Asking in a chat starts the 30 days again. You can delete a chat sooner by swiping it left in Past chats.
 - **Stopping:** "Stop using Coach" in Past chats takes back your agreement and deletes all your Coach chats. Nothing more is sent unless you agree again.
@@ -43,11 +47,15 @@ Coach is an optional AI helper that answers money questions using your household
 - **Your chats** are saved to your account so you can read them again. They are private to you: other members of your household can't see them.
 - **Coach gives general guidance, not financial, tax or legal advice.**
 
+## PDF report and year in review
+
+With MonthFin Pro, the PDF monthly report is made on your phone from your household's numbers. It isn't uploaded anywhere unless you choose to send or save it somewhere from the share sheet. The year in review is shown in the app from the same numbers.
+
 ## Notifications
 
 Reminders (daily check, bills, paydays, the monthly check-in and the over-budget heads-up) are scheduled on your phone itself. Notifications never show amounts, so nothing private appears on your lock screen.
 
-We also email you: a link to confirm your email when you sign up, a link to reset your password when you ask for one, a note when your password changes, a welcome email once your budget is set up, a note to the budget's owner when someone joins with their invite code, and a last email when you delete your account. Reminders go only to a confirmed email address: on paydays you set up, a short reminder to log your paycheck, on the 28th of each month, a reminder to do the month-end check-in, and a kudos email when you earn a win (like reaching a goal or getting halfway there). You can stop reminder emails with the link at the bottom of each one, or in Profile → Reminders. Emails never include amounts, balances or categories.
+We also email you: a link to confirm your email when you sign up, a link to reset your password when you ask for one, a note when your password changes, a welcome email once your budget is set up, a note to the budget's owner when someone joins with their invite code, a note when a Couple plan ends (to the owner and the partner), and a last email when you delete your account. Reminders go only to a confirmed email address: on paydays you set up, a short reminder to log your paycheck, on the 28th of each month, a reminder to do the month-end check-in, and a kudos email when you earn a win (like reaching a goal or getting halfway there). You can stop reminder emails with the link at the bottom of each one, or in Profile → Reminders. Emails never include amounts, balances or categories.
 
 ## How long we keep it
 
@@ -60,7 +68,7 @@ Go to Profile → Delete account. What happens next depends on whether others st
 - **If you are the last member**, we delete your account and the whole household: entries, budgets, debts, goals and bills.
 - **If other members remain**, you leave the household and we delete your account and your personal settings. The entries you logged stay in the shared budget for the others.
 
-Either way, your Coach chats and question counts are deleted with your account.
+Either way, your Coach chats, question counts and MonthFin Pro record are deleted with your account. Deleting your account doesn't cancel a store subscription: cancel it in the App Store or Google Play first. Apple, Google and RevenueCat keep purchase records under their own rules, for example for tax and refunds.
 
 ## Your rights, wherever you live
 

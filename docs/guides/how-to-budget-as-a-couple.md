@@ -6,7 +6,7 @@ topic: Couples and families
 home: yes
 related: family-budget, monthly-budget-check-in, track-your-spending
 order: 1
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 Money is one of the most common things couples argue about. Usually it's not because one person is "bad with money". It's because two people are making decisions with different information and different ideas of what the money is for.
@@ -71,4 +71,4 @@ Couples stay motivated when they're working toward something together: an emerge
 
 ## How MonthFin helps
 
-MonthFin is built for couples. The person who sets up the budget invites their partner with a 6-character code, and you both log from your own phones into one budget, seeing the same numbers and who logged what. You can turn on a heads-up when your partner logs a big expense (you pick the amount; it never shows amounts on the lock screen). Shared goals, a debt payoff plan and a monthly check-in keep you both on the same page.
+MonthFin is built for couples. With MonthFin Pro Couple (one plan covers both of you), the person who sets up the budget invites their partner with a 6-character code, and you both log from your own phones into one budget, seeing the same numbers and who logged what. You can turn on a heads-up when your partner logs a big expense (you pick the amount; it never shows amounts on the lock screen). Shared goals, a debt payoff plan and a monthly check-in keep you both on the same page.

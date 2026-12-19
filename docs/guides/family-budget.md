@@ -6,7 +6,7 @@ topic: Couples and families
 home: yes
 related: how-to-budget-as-a-couple, budget-categories, savings-goals
 order: 2
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 A family budget has more moving parts than a single person's: more people spending, more surprises, and costs that change as kids grow. The good news is that the basics are the same. You need one plan, everyone working from the same numbers, and a regular moment to adjust.
@@ -61,4 +61,4 @@ Families face more surprises: a sick kid, a broken washer, a car repair. An [eme
 
 ## How MonthFin helps
 
-MonthFin's Family plan lets up to 5 people share one budget, each logging from their own phone. Everyone sees the same money left this month and the same goals, while each person keeps their own reminders. Repeating bills and paydays are remembered for you, and the monthly check-in helps you plan next month as a family.
+MonthFin is free for one person, and with MonthFin Pro Couple the two adults who run the household share one budget, each logging from their own phone. Kids' costs (school, clothes, activities) get their own categories, so the whole family's money is in one place. You both see the same money left this month and the same goals, while each of you keeps your own reminders. Repeating bills and paydays are remembered for you, and the monthly check-in helps you plan next month as a family.

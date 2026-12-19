@@ -6,7 +6,7 @@ Text to paste into App Store Connect and the Google Play Console. Character limi
 
 - **App name** [30]: MonthFin
 - **Category:** Finance
-- **Price:** Free
+- **Price:** Free, with in-app purchases (MonthFin Pro subscriptions)
 - **Age rating:** 4+ (App Store) / Everyone (Play). No ads, no user-to-user chat, no gambling.
 - **Privacy policy URL:** [needs a public page, e.g. monthfin.com/privacy, with the text of docs/privacy-policy.md]
 - **Support URL / email:** [contact email or monthfin.com/support]
@@ -42,13 +42,18 @@ SAVE FOR WHAT MATTERS
 • Celebrate when you reach them
 
 PLAN TOGETHER
-• Invite your partner with a code; you share one budget
+• With MonthFin Pro Couple, invite your partner with a code; you share one budget
 • Bills and paychecks remembered for you
 • A monthly check-in to look back and plan next month
 
 GENTLE REMINDERS
 • A daily nudge, bills due soon, paydays and the month-end check-in
 • Quiet hours, and no amounts ever shown on your lock screen
+
+MONTHFIN PRO (OPTIONAL)
+• Single: up to 30 Coach questions a day, charts in Coach's answers, Coach looks back 12 months, a PDF monthly report and your year in review
+• Couple: everything in Single for both of you, each with your own login, in one shared budget
+• Subscriptions renew automatically until cancelled in your App Store or Google Play settings. Terms: https://www.monthfin.com/terms · Privacy: https://www.monthfin.com/privacy
 
 PRIVATE BY DESIGN
 • No bank connection, no ads, no tracking
@@ -59,18 +64,33 @@ PRIVATE BY DESIGN
 - **Short description** [80]: Family budget app: log spending, see money left, pay off debt. No bank link.
 - **Full description** [4000]: same as the App Store description above.
 
+## In-app subscriptions (MonthFin Pro)
+
+Create the same products in App Store Connect and the Play Console (ids `monthfin_pro_single_monthly`, `monthfin_pro_single_yearly`, `monthfin_pro_couple_monthly`, `monthfin_pro_couple_yearly`), in one subscription group "MonthFin Pro" (Couple ranked above Single), no free trial or intro offer. [Check the product ids against RevenueCat when step 8 starts.]
+
+| Product         | Price  | Period  | Display name                | Description [45]                         |
+| --------------- | ------ | ------- | --------------------------- | ---------------------------------------- |
+| Single, monthly | $4.99  | 1 month | MonthFin Pro Single         | Coach every day, PDF report, year review |
+| Single, yearly  | $39.99 | 1 year  | MonthFin Pro Single, yearly | Coach every day, PDF report, year review |
+| Couple, monthly | $7.99  | 1 month | MonthFin Pro Couple         | Everything in Single, for both of you    |
+| Couple, yearly  | $59.99 | 1 year  | MonthFin Pro Couple, yearly | Everything in Single, for both of you    |
+
+App Store review of subscriptions needs, in the app (all in `ProSheet`): price and length of each plan, Restore purchase, and links to the Terms of Use and Privacy Policy; the App Store description above links them too. Add a screenshot of the subscription sheet for review.
+
 ## App privacy (App Store "nutrition label")
 
 Data used to track you: **None**.
 
 Data linked to you, all for **App Functionality** only:
 
-| Type           | Items                                                                            |
-| -------------- | -------------------------------------------------------------------------------- |
-| Contact Info   | Name, Email Address                                                              |
-| Financial Info | Other Financial Info (amounts typed in by the user)                              |
-| User Content   | Other User Content (notes, category and goal names; Coach questions and answers) |
-| Identifiers    | User ID                                                                          |
+| Type           | Items                                                                                                                                                       |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contact Info   | Name, Email Address                                                                                                                                         |
+| Financial Info | Other Financial Info (amounts typed in by the user)                                                                                                         |
+| User Content   | Other User Content (notes, category and goal names; Coach questions and answers)                                                                            |
+| Identifiers    | User ID                                                                                                                                                     |
+| Purchases      | Purchase History (MonthFin Pro, through RevenueCat)                                                                                                         |
+| Diagnostics    | Other Diagnostic Data (device type, app version, sent to RevenueCat with purchases) [Check against RevenueCat's App Store privacy guide before submitting.] |
 
 ## Data safety (Google Play)
 
@@ -78,6 +98,8 @@ Data linked to you, all for **App Functionality** only:
   - Personal info: Name, Email address, User IDs
   - Financial info: Other financial info
   - App activity: Other user-generated content
+  - Financial info: Purchase history (MonthFin Pro, through RevenueCat, a service provider)
+  - Device or other IDs: through RevenueCat, only with purchases [Check against RevenueCat's Data safety guide before submitting.]
 - Purpose: App functionality and account management only.
 - Shared with third parties: **No**. Firebase is a service provider; sharing within your own household is not "sharing" under Play's definition. Anthropic receives a summary of totals (and, only if the person turns on "Let Coach see notes", the biggest entries of over-plan categories with their notes) and the question only when the person uses Coach, and processes it on MonthFin's behalf to answer (a service provider). [Check this against Play's current definition of "sharing" and Apple's third-party partner rules before submitting.]
 - App activity also includes: Coach questions and answers (other user-generated content), for app functionality.
@@ -95,4 +117,5 @@ Data linked to you, all for **App Functionality** only:
 
 - **App Store review account:** give Apple a demo email and password with sample data already entered.
 - **Sign in with Apple** is offered next to Google sign-in, as Apple requires.
-- **Account deletion** is in Profile → Delete account (Apple guideline 5.1.1(v)).
+- **Account deletion** is in Profile → Delete account (Apple guideline 5.1.1(v)). With an active subscription it first says to cancel it in the store (Manage subscription).
+- **Subscriptions:** the subscription sheet opens from Profile → Your plan, and after the 3 free Coach questions of the month. Give Apple a sandbox tester; the review account should start on the free plan.
