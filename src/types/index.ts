@@ -230,8 +230,10 @@ export interface ReminderSettings {
 /** coach/{uid}: this person's Coach counters. Written only by the askCoach function. */
 export interface CoachState {
   plan: 'free' | 'pro';
-  /** Free questions used so far (3 free ones in all). */
+  /** Free questions used in `freeMonth` (3 free ones a month). */
   freeUsed: number;
+  /** The month `freeUsed` counts, 'YYYY-MM' ('' before the first question). */
+  freeMonth: string;
   /** The day `dayCount` counts, 'YYYY-MM-DD' in the person's time zone. */
   dayKey: string;
   dayCount: number;

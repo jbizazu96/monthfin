@@ -2,13 +2,13 @@
 // to change. The askCoach Cloud Function (functions/) keeps its own copy of the limits: it is a
 // separate package and the only place that enforces them.
 
-/** Questions every account gets before Coach Pro. */
+/** Free questions every person gets each month (Josue's choice), before Coach Pro. */
 export const COACH_FREE_QUESTIONS = 3;
 /** Coach Pro: questions a day, reset at midnight in the person's time zone. */
 export const COACH_DAILY_LIMIT = 30;
 /** Which limits stop a question. Every question is counted either way. */
 export interface CoachLimits {
-  /** 3 free questions, then Coach Pro. Off until RevenueCat is in (Josue's choice). */
+  /** 3 free questions a month, then Coach Pro. Off until RevenueCat is in (Josue's choice). */
   paywall: boolean;
   /** 30 questions a day for everyone, so nobody can run up the Anthropic bill. */
   dailyCap: boolean;
@@ -32,9 +32,12 @@ export const COACH_HISTORY_MESSAGES = 6;
  */
 export const COACH_CHAT_DAYS = 30;
 
-/** Coach Pro plans. Couple and family prices are not decided yet. */
+/**
+ * Coach Pro plans (Josue's choice): Single and Couple only. In a family the parents are the
+ * couple; anyone else can take a Single. Families stay at the heart of MonthFin (the free
+ * Family household, guides and advice); only the paid plan has no Family tier.
+ */
 export const COACH_PLANS = [
-  { id: 'single', name: 'Single', people: 1, monthlyCents: 699, yearlyCents: 4999 },
-  { id: 'couple', name: 'Couple', people: 2, monthlyCents: null, yearlyCents: null },
-  { id: 'family', name: 'Family', people: 5, monthlyCents: null, yearlyCents: null },
+  { id: 'single', name: 'Single', people: 1, monthlyCents: 499, yearlyCents: 3999 },
+  { id: 'couple', name: 'Couple', people: 2, monthlyCents: 799, yearlyCents: 5999 },
 ] as const;

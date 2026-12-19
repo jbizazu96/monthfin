@@ -246,6 +246,7 @@ export const remindersConverter = makeConverter<ReminderSettings>((d) => ({
 export const coachStateConverter = makeConverter<CoachState>((d) => ({
   plan: d.plan === 'pro' ? 'pro' : 'free',
   freeUsed: asNumber(d.freeUsed),
+  freeMonth: asString(d.freeMonth),
   dayKey: asString(d.dayKey),
   dayCount: asNumber(d.dayCount),
 }));

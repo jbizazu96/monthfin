@@ -3,13 +3,13 @@
 
 import { z } from 'zod';
 
-/** Questions every account gets before Coach Pro. */
+/** Free questions every person gets each month (Josue's choice), before Coach Pro. */
 export const COACH_FREE_QUESTIONS = 3;
 /** Coach Pro: questions a day, reset at midnight in the person's time zone. */
 export const COACH_DAILY_LIMIT = 30;
 /** Which limits stop a question. Every question is counted either way. */
 export interface CoachLimits {
-  /** 3 free questions, then Coach Pro. Off until RevenueCat is in (Josue's choice). */
+  /** 3 free questions a month, then Coach Pro. Off until RevenueCat is in (Josue's choice). */
   paywall: boolean;
   /** 30 questions a day for everyone (keeps the Anthropic bill safe while the paywall is off). */
   dailyCap: boolean;
@@ -137,9 +137,17 @@ export function checkChart(chart: CoachReply['chart'], summary: string): CoachCh
 /** coach/{uid}: the person's counters. Written only by askCoach. */
 export interface CoachState {
   plan: 'free' | 'pro';
+  /** Free questions used in `freeMonth`. A new month starts again at 0. */
   freeUsed: number;
+  /** The month `freeUsed` counts, 'YYYY-MM' where the person is ('' before the first one). */
+  freeMonth: string;
   dayKey: string;
   dayCount: number;
+}
+
+/** Free questions used this month (`dayKey`'s month); 0 in a new month. */
+export function freeUsedIn(state: CoachState, dayKey: string): number {
+  return state.freeMonth === dayKey.slice(0, 7) ? state.freeUsed : 0;
 }
 
 export function asCoachState(data: Record<string, unknown> | undefined): CoachState {
@@ -147,6 +155,7 @@ export function asCoachState(data: Record<string, unknown> | undefined): CoachSt
   return {
     plan: data?.plan === 'pro' ? 'pro' : 'free',
     freeUsed: count(data?.freeUsed),
+    freeMonth: typeof data?.freeMonth === 'string' ? data.freeMonth : '',
     dayKey: typeof data?.dayKey === 'string' ? data.dayKey : '',
     dayCount: count(data?.dayCount),
   };
@@ -171,9 +180,9 @@ export function coachDayKey(nowMs: number, timeZone: string): string {
 export type CoachStop = 'paywall' | 'daily-cap';
 
 /**
- * Reserve one question. Free: counts toward the 3 free ones. Every question counts toward
- * today's 30 (a new day starts again at 0). `limits` says which of the two stop a question.
- * The returned state is what to save.
+ * Reserve one question. Free: counts toward this month's 3 free ones (a new month starts again
+ * at 0). Every question counts toward today's 30 (a new day starts again at 0). `limits` says
+ * which of the two stop a question. The returned state is what to save.
  */
 export function reserveQuestion(
   state: CoachState,
@@ -181,7 +190,8 @@ export function reserveQuestion(
   limits: CoachLimits,
 ): { ok: true; state: CoachState } | { ok: false; stop: CoachStop } {
   const dayCount = state.dayKey === dayKey ? state.dayCount : 0;
-  if (limits.paywall && state.plan === 'free' && state.freeUsed >= COACH_FREE_QUESTIONS) {
+  const freeUsed = freeUsedIn(state, dayKey);
+  if (limits.paywall && state.plan === 'free' && freeUsed >= COACH_FREE_QUESTIONS) {
     return { ok: false, stop: 'paywall' };
   }
   if (limits.dailyCap && dayCount >= COACH_DAILY_LIMIT) {
@@ -191,7 +201,7 @@ export function reserveQuestion(
     ok: true,
     state: {
       ...state,
-      freeUsed: state.plan === 'free' ? state.freeUsed + 1 : state.freeUsed,
+      ...(state.plan === 'free' ? { freeUsed: freeUsed + 1, freeMonth: dayKey.slice(0, 7) } : {}),
       dayKey,
       dayCount: dayCount + 1,
     },
@@ -202,7 +212,10 @@ export function reserveQuestion(
 export function refundQuestion(state: CoachState, dayKey: string): CoachState {
   return {
     ...state,
-    freeUsed: state.plan === 'free' ? Math.max(0, state.freeUsed - 1) : state.freeUsed,
+    freeUsed:
+      state.plan === 'free' && state.freeMonth === dayKey.slice(0, 7)
+        ? Math.max(0, state.freeUsed - 1)
+        : state.freeUsed,
     dayCount: state.dayKey === dayKey ? Math.max(0, state.dayCount - 1) : state.dayCount,
   };
 }
@@ -219,7 +232,7 @@ export function questionsLeft(
   const today = state.dayKey === dayKey ? state.dayCount : 0;
   return {
     plan: state.plan,
-    freeLeft: Math.max(0, COACH_FREE_QUESTIONS - state.freeUsed),
+    freeLeft: Math.max(0, COACH_FREE_QUESTIONS - freeUsedIn(state, dayKey)),
     todayLeft: Math.max(0, COACH_DAILY_LIMIT - today),
   };
 }

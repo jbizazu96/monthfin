@@ -710,7 +710,7 @@ section.white {
 /* ---------- who it's for ---------- */
 .plans {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 18px;
 }
 .plan {
@@ -898,9 +898,9 @@ section.white {
 /* ---------- pricing ---------- */
 .prices {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 18px;
-  max-width: 880px;
+  max-width: 1120px;
   margin: 0 auto;
 }
 .price {
@@ -936,7 +936,22 @@ section.white {
   color: var(--ink-muted);
   margin-bottom: 14px;
 }
-@media (max-width: 760px) {
+.price .amount .per {
+  font-family: var(--body);
+  font-size: 16px;
+  letter-spacing: 0;
+  color: var(--ink-muted);
+}
+.price p.who {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--evergreen);
+  margin-bottom: 8px;
+}
+.price li.base {
+  font-weight: 600;
+}
+@media (max-width: 960px) {
   .prices {
     grid-template-columns: 1fr;
   }

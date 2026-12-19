@@ -28,12 +28,14 @@ const today = '2026-12-17';
 const free = (freeUsed: number): CoachState => ({
   plan: 'free',
   freeUsed,
+  freeMonth: '2026-12',
   dayKey: today,
   dayCount: freeUsed,
 });
 const pro = (dayCount: number, dayKey = today): CoachState => ({
   plan: 'pro',
   freeUsed: 3,
+  freeMonth: '2026-12',
   dayKey,
   dayCount,
 });
@@ -47,6 +49,10 @@ describe('questions left', () => {
     expect(questionsLeft(pro(30, '2026-12-16'), today).todayLeft).toBe(30);
     expect(questionsLeft(free(5), today).freeLeft).toBe(0);
   });
+  it('gives 3 new free questions each month', () => {
+    expect(questionsLeft(free(3), '2027-01-01').freeLeft).toBe(3);
+    expect(questionsLeft({ ...free(3), freeMonth: '' }, today).freeLeft).toBe(3);
+  });
 });
 
 describe('pill and limits', () => {
@@ -59,9 +65,9 @@ describe('pill and limits', () => {
     expect(coachLimit(free(30), today, NONE)).toBeNull();
   });
   it('counts down free questions', () => {
-    expect(pillText(null, today, ALL)).toBe('3 free questions left');
-    expect(pillText(free(2), today, ALL)).toBe('1 free question left');
-    expect(pillText(free(3), today, ALL)).toBe('No free questions left');
+    expect(pillText(null, today, ALL)).toBe('3 free questions left this month');
+    expect(pillText(free(2), today, ALL)).toBe('1 free question left this month');
+    expect(pillText(free(3), today, ALL)).toBe('No free questions left this month');
     expect(coachLimit(free(2), today, ALL)).toBeNull();
     expect(coachLimit(free(3), today, ALL)).toBe('paywall');
   });

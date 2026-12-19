@@ -28,15 +28,14 @@ function comingSoon() {
 }
 
 /**
- * The Coach Pro sheet: opens when the free questions are used up (only while limits are on).
- * Single, Couple and Family plans; couple and family prices aren't decided yet.
+ * The Coach Pro sheet: opens when this month's free questions are used up (only while limits
+ * are on). Single and Couple plans, monthly or yearly.
  */
 export function CoachProSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const [planId, setPlanId] = useState<PlanId>('single');
   const [billing, setBilling] = useState<Billing>('yearly');
   const plan = COACH_PLANS.find((p) => p.id === planId) ?? COACH_PLANS[0];
-  const priced = plan.monthlyCents !== null && plan.yearlyCents !== null;
 
   return (
     <Modal
@@ -67,8 +66,8 @@ export function CoachProSheet({ visible, onClose }: { visible: boolean; onClose:
               Keep the conversation going
             </AppText>
             <AppText color="inkMuted">
-              You’ve used your {COACH_FREE_QUESTIONS} free questions. Coach Pro answers your money
-              questions every day.
+              You’ve used this month’s {COACH_FREE_QUESTIONS} free questions. Coach Pro answers your
+              money questions every day.
             </AppText>
             <View style={styles.perks}>
               {[
@@ -94,34 +93,30 @@ export function CoachProSheet({ visible, onClose }: { visible: boolean; onClose:
               options={COACH_PLANS.map((p) => ({ value: p.id, label: p.name }))}
             />
 
-            {plan.monthlyCents !== null && plan.yearlyCents !== null ? (
-              <View style={styles.options}>
-                <PriceOption
-                  selected={billing === 'yearly'}
-                  onPress={() => setBilling('yearly')}
-                  title="Yearly"
-                  badge={`Save ${yearlySaving(plan.monthlyCents, plan.yearlyCents)}%`}
-                  detail={`${formatMoney(Math.round(plan.yearlyCents / 12))} a month, billed yearly`}
-                  price={formatMoney(plan.yearlyCents)}
-                />
-                <PriceOption
-                  selected={billing === 'monthly'}
-                  onPress={() => setBilling('monthly')}
-                  title="Monthly"
-                  detail="Cancel anytime"
-                  price={formatMoney(plan.monthlyCents)}
-                />
-              </View>
-            ) : (
-              <View style={styles.later}>
-                <AppText variant="bodyStrong">{plan.name} plan prices are coming soon</AppText>
-                <AppText variant="caption" color="inkMuted">
-                  One plan for {plan.people === 2 ? 'both of you' : 'everyone in the household'}.
-                </AppText>
-              </View>
-            )}
+            <View style={styles.options}>
+              <PriceOption
+                selected={billing === 'yearly'}
+                onPress={() => setBilling('yearly')}
+                title="Yearly"
+                badge={`Save ${yearlySaving(plan.monthlyCents, plan.yearlyCents)}%`}
+                detail={`${formatMoney(Math.round(plan.yearlyCents / 12))} a month, billed yearly`}
+                price={formatMoney(plan.yearlyCents)}
+              />
+              <PriceOption
+                selected={billing === 'monthly'}
+                onPress={() => setBilling('monthly')}
+                title="Monthly"
+                detail="Cancel anytime"
+                price={formatMoney(plan.monthlyCents)}
+              />
+            </View>
+            <AppText variant="caption" color="inkMuted" align="center">
+              {plan.people === 2
+                ? 'One plan for both of you: you and your partner each get Coach Pro.'
+                : 'Coach Pro for you.'}
+            </AppText>
 
-            <Button label="Start Coach Pro" onPress={comingSoon} disabled={!priced} />
+            <Button label="Start Coach Pro" onPress={comingSoon} />
             <View style={styles.links}>
               <Button
                 variant="text"
@@ -221,14 +216,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: space.sm,
     paddingVertical: 2,
-  },
-  later: {
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.lg,
-    padding: space.lg,
-    gap: space.xs,
   },
   links: { flexDirection: 'row', justifyContent: 'space-between' },
   link: { paddingHorizontal: 0 },

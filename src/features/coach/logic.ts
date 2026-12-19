@@ -22,8 +22,10 @@ export function questionsLeft(
   today: DateKey,
 ): { freeLeft: number; todayLeft: number } {
   const usedToday = state && state.dayKey === today ? state.dayCount : 0;
+  // Free questions are per month: a new month starts again at 3.
+  const freeUsed = state && state.freeMonth === today.slice(0, 7) ? state.freeUsed : 0;
   return {
-    freeLeft: Math.max(0, COACH_FREE_QUESTIONS - (state?.freeUsed ?? 0)),
+    freeLeft: Math.max(0, COACH_FREE_QUESTIONS - freeUsed),
     todayLeft: Math.max(0, COACH_DAILY_LIMIT - usedToday),
   };
 }
@@ -58,8 +60,8 @@ export function pillText(
   if (state?.plan === 'pro') {
     return todayLeft === 0 ? 'Coach Pro · back at midnight' : `Coach Pro · ${todayLeft} left today`;
   }
-  if (freeLeft === 0) return 'No free questions left';
-  return `${freeLeft} free ${freeLeft === 1 ? 'question' : 'questions'} left`;
+  if (freeLeft === 0) return 'No free questions left this month';
+  return `${freeLeft} free ${freeLeft === 1 ? 'question' : 'questions'} left this month`;
 }
 
 /** A question can be sent when it has words and fits the 500 characters. */
@@ -86,7 +88,7 @@ export const PROBLEM_TEXT: Record<CoachProblem, string> = {
   offline: 'Coach needs a connection. Your entries still save offline.',
   failed: "Coach couldn't answer just now. Try again.",
   deleted: 'That chat was deleted. Start a new one.',
-  paywall: "You've used your free questions.",
+  paywall: "You've used this month's free questions.",
   'daily-cap': "That's all the questions for today. Coach is back at midnight.",
 };
 

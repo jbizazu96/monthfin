@@ -28,7 +28,7 @@ export function MeetCoach({
           <Button
             label={
               COACH_LIMITS.paywall
-                ? `Try ${COACH_FREE_QUESTIONS} free questions`
+                ? `Try ${COACH_FREE_QUESTIONS} free questions a month`
                 : 'Start with Coach'
             }
             onPress={() => onAgree(notes)}

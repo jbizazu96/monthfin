@@ -520,7 +520,7 @@ export const askCoach = onCall(
       throw new HttpsError(
         'resource-exhausted',
         reserved.stop === 'paywall'
-          ? "You've used your free questions."
+          ? "You've used this month's free questions."
           : "That's all the questions for today. Coach is back tomorrow.",
         { reason: reserved.stop },
       );
