@@ -5,19 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText, Button, DialogHost, IconButton, SegmentedControl } from '@/components';
 import { showNotice } from '@/lib/dialog';
-import { COACH_DAILY_LIMIT, COACH_FREE_QUESTIONS, COACH_PLANS } from '@/lib/coach';
+import { COACH_DAILY_LIMIT, COACH_FREE_QUESTIONS } from '@/lib/coach';
 import { formatMoney } from '@/lib/money';
+import { PRO_PLANS, yearlySavingPercent, type Billing, type ProPlanId } from '@/lib/plans';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 
 import { CoachMark } from './ChatParts';
-
-type PlanId = (typeof COACH_PLANS)[number]['id'];
-type Billing = 'yearly' | 'monthly';
-
-/** How much a year of monthly payments the yearly price saves, rounded down to whole percent. */
-function yearlySaving(monthlyCents: number, yearlyCents: number): number {
-  return Math.floor((1 - yearlyCents / (monthlyCents * 12)) * 100);
-}
 
 /** Until RevenueCat is in, buying shows this (Josue's choice: the sheet exists, nothing is sold). */
 function comingSoon() {
@@ -33,9 +26,9 @@ function comingSoon() {
  */
 export function CoachProSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const insets = useSafeAreaInsets();
-  const [planId, setPlanId] = useState<PlanId>('single');
+  const [planId, setPlanId] = useState<ProPlanId>('single');
   const [billing, setBilling] = useState<Billing>('yearly');
-  const plan = COACH_PLANS.find((p) => p.id === planId) ?? COACH_PLANS[0];
+  const plan = PRO_PLANS.find((p) => p.id === planId) ?? PRO_PLANS[0];
 
   return (
     <Modal
@@ -90,7 +83,7 @@ export function CoachProSheet({ visible, onClose }: { visible: boolean; onClose:
               accessibilityLabel="Plan"
               value={planId}
               onChange={setPlanId}
-              options={COACH_PLANS.map((p) => ({ value: p.id, label: p.name }))}
+              options={PRO_PLANS.map((p) => ({ value: p.id, label: p.name }))}
             />
 
             <View style={styles.options}>
@@ -98,7 +91,7 @@ export function CoachProSheet({ visible, onClose }: { visible: boolean; onClose:
                 selected={billing === 'yearly'}
                 onPress={() => setBilling('yearly')}
                 title="Yearly"
-                badge={`Save ${yearlySaving(plan.monthlyCents, plan.yearlyCents)}%`}
+                badge={`Save ${yearlySavingPercent(plan.monthlyCents, plan.yearlyCents)}%`}
                 detail={`${formatMoney(Math.round(plan.yearlyCents / 12))} a month, billed yearly`}
                 price={formatMoney(plan.yearlyCents)}
               />

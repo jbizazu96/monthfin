@@ -25,6 +25,7 @@
     "expo-image": "~58.0.19",
     "expo-linking": "~58.0.17",
     "expo-notifications": "~58.1.12",
+    "expo-print": "~58.0.9",
     "expo-router": "~58.1.1",
     "expo-sharing": "~58.0.24",
     "expo-splash-screen": "~58.0.15",
@@ -80,7 +81,9 @@
       "src/lib/money/**/*.ts",
       "!src/lib/money/index.ts",
       "src/lib/coach/**/*.ts",
-      "!src/lib/coach/index.ts"
+      "!src/lib/coach/index.ts",
+      "src/lib/plans/**/*.ts",
+      "!src/lib/plans/index.ts"
     ],
     "coverageThreshold": {
       "./src/lib/money/": {
@@ -90,6 +93,12 @@
         "statements": 100
       },
       "./src/lib/coach/": {
+        "branches": 100,
+        "functions": 100,
+        "lines": 100,
+        "statements": 100
+      },
+      "./src/lib/plans/": {
         "branches": 100,
         "functions": 100,
         "lines": 100,

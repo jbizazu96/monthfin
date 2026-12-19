@@ -32,12 +32,4 @@ export const COACH_HISTORY_MESSAGES = 6;
  */
 export const COACH_CHAT_DAYS = 30;
 
-/**
- * Coach Pro plans (Josue's choice): Single and Couple only. In a family the parents are the
- * couple; anyone else can take a Single. Families stay at the heart of MonthFin (the free
- * Family household, guides and advice); only the paid plan has no Family tier.
- */
-export const COACH_PLANS = [
-  { id: 'single', name: 'Single', people: 1, monthlyCents: 499, yearlyCents: 3999 },
-  { id: 'couple', name: 'Couple', people: 2, monthlyCents: 799, yearlyCents: 5999 },
-] as const;
+// The paid plans (MonthFin Pro Single and Couple) are in src/lib/plans.
