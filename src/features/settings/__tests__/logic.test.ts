@@ -94,16 +94,17 @@ describe('invites', () => {
     expect(inviteState(couple, 'j')).toBe('code');
     expect(inviteState({ ...couple, memberIds: ['j', 'k'] }, 'j')).toBe('full');
     expect(inviteState({ ...couple, memberIds: ['j', 'k'] }, 'k')).toBe('not-owner');
-    const family = { ownerId: 'j', memberIds: ['j', 'k', 'a'], audience: 'family' };
-    expect(inviteState(family, 'j')).toBe('code');
-    expect(inviteState(family, 'a')).toBe('not-owner');
-    expect(memberLimit('family')).toBe(5);
+    // An old Family household holds 2, like a couple.
+    const family = { ownerId: 'j', memberIds: ['j', 'k'], audience: 'family' };
+    expect(inviteState(family, 'j')).toBe('full');
+    expect(inviteState(family, 'k')).toBe('not-owner');
+    expect(memberLimit('family')).toBe(2);
     expect(inviteState({ ownerId: 'j', memberIds: ['j'], audience: 'solo' }, 'j')).toBe('full');
     expect(planLine('couple', 2)).toBe('Couple · 2 of 2 people');
     expect(planLine('solo', 1)).toBe('Just me · 1 of 1 person');
-    expect(planLine('family', 3)).toBe('Family · 3 of 5 people');
+    expect(planLine('family', 3)).toBe('Couple · 3 people (holds 2)');
     expect(fullMessage('solo', 1)).toContain('just you');
-    expect(fullMessage('family', 5)).toContain('up to 5 people');
+    expect(fullMessage('family', 2)).toContain('you’re both in');
     expect(fullMessage('couple', 2)).toContain('you’re both in');
     // Set up before the limits: more people than the type holds.
     expect(planLine('solo', 2)).toBe('Just me · 2 people (holds 1)');
@@ -118,7 +119,6 @@ describe('invites', () => {
     expect(planChoices(2)).toEqual([
       { id: 'solo', name: 'Just me', size: '1 person', tooSmall: true },
       { id: 'couple', name: 'Couple', size: '2 people', tooSmall: false },
-      { id: 'family', name: 'Family', size: 'Up to 5 people', tooSmall: false },
     ]);
     expect(planProblem('couple', 2)).toBeNull();
     expect(planProblem('solo', 2)).toBe(

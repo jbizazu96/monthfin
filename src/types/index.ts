@@ -27,7 +27,8 @@ export const ENTRY_TYPES: readonly EntryType[] = [
 export type Frequency = 'weekly' | 'biweekly' | 'monthly' | 'yearly';
 
 /** Who the budget is for (onboarding screen 3). */
-export type HouseholdAudience = 'solo' | 'couple' | 'family';
+/** Just me or Couple. Family is no longer offered (MonthFin Pro); old ones read as couple. */
+export type HouseholdAudience = 'solo' | 'couple';
 
 export type MemberRole = 'owner' | 'member';
 
@@ -63,12 +64,14 @@ export interface Household {
   memberIds: string[];
   members: Record<string, { name: string; role: MemberRole }>;
   audience: HouseholdAudience;
-  /** Couple or family: the partner's first name, used before they join ("Maria's paycheck"). */
+  /** Couple: the partner's first name, used before they join ("Maria's paycheck"). */
   partnerName: string;
-  /** Family: children's first names. */
+  /** Children's first names (optional labels). */
   children: string[];
   currency: 'USD';
   createdAt: Date | null;
+  /** The owner's MonthFin Pro Couple plan (written only by the server), so the partner has Pro. */
+  couple: { ownerId: string; expiresOn: DateKey } | null;
 }
 
 export interface Category {

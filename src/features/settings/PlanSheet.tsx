@@ -13,7 +13,7 @@ import type { HouseholdAudience } from '@/types';
 import { PLAN_PAYMENTS, planChoices, planProblem, type PlanId } from './logic';
 
 /**
- * Change plan (owner only, from the Invite page): Just me, Couple or Family. A plan smaller than
+ * Change plan (owner only, from the Invite page): Just me or Couple. A plan smaller than
  * the people already in can't be picked until someone is removed. Bigger plans will be paid for
  * through RevenueCat (PLAN_PAYMENTS); until then switching is free.
  */

@@ -27,6 +27,7 @@ import {
 //   users/{uid}, users/{uid}/private/{streak|reminders|checkin|alerts|wins|review}, users/{uid}/pushTokens
 //   households/{hid} and its subcollections
 //   coach/{uid}, coach/{uid}/threads/{id}, coach/{uid}/threads/{id}/messages/{id}
+//   subscriptions/{uid}
 
 export const paths = {
   user: (uid: string) => `users/${uid}`,
@@ -43,6 +44,8 @@ export const paths = {
   coach: (uid: string) => `coach/${uid}`,
   coachThreads: (uid: string) => `coach/${uid}/threads`,
   coachMessages: (uid: string, threadId: string) => `coach/${uid}/threads/${threadId}/messages`,
+  /** MonthFin Pro: the person's own subscription (written only by the server). */
+  subscription: (uid: string) => `subscriptions/${uid}`,
 };
 
 export type HouseholdCollection =

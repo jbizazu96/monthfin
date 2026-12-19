@@ -121,6 +121,7 @@ export { forgetStreak, logNothingSpent, rememberStreak, saveEarnedWins } from '.
 export {
   useCoachMessages,
   useCoachState,
+  useOwnSubscription,
   useCoachThreads,
   useStreak,
   useWinsRecord,

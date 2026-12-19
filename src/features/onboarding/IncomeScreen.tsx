@@ -46,12 +46,12 @@ export function IncomeScreen() {
   const { draft, update } = useOnboarding();
   const today = toDateKey(new Date());
   const [incomes, setIncomes] = useState<IncomeDraft[]>(() => {
-    // One paycheck card for you, one for your partner (couple, or family with a partner),
+    // One paycheck card for you, one for your partner (couple),
     // then any "other income". Answers already given are kept, even after going back and
     // changing the pick on the first screen.
     const audience = draft.audience ?? session?.household.audience ?? 'solo';
     const partnerName = (draft.people?.partnerName ?? session?.household.partnerName ?? '').trim();
-    const hasPartner = audience === 'couple' || (audience === 'family' && partnerName !== '');
+    const hasPartner = audience !== 'solo';
     const card = (role: 'me' | 'partner'): IncomeDraft => ({
       key: newKey('income'),
       who: '',

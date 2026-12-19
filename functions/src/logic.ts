@@ -6,17 +6,17 @@ export const CODE_LENGTH = 6;
 /** How long an invite code works. */
 export const INVITE_HOURS = 48;
 /**
- * How many people each household type holds (Josue's rule): "Just me" 1, a couple 2, a family
- * 5. Once it's full there are no more codes. Same numbers in src/features/settings/logic.ts.
+ * How many people each household type holds (Josue's rule): "Just me" 1, a couple 2. Family
+ * is no longer offered (MonthFin Pro); an old 'family' household holds 2 like a couple. Once
+ * it's full there are no more codes. Same numbers in src/features/settings/logic.ts.
  */
-export const MEMBER_LIMITS = { solo: 1, couple: 2, family: 5 } as const;
-/** The most any household can hold (a family). */
-export const MAX_MEMBERS = MEMBER_LIMITS.family;
+export const MEMBER_LIMITS = { solo: 1, couple: 2 } as const;
+/** The most any household can hold (a couple). */
+export const MAX_MEMBERS = MEMBER_LIMITS.couple;
 
-/** How many people a household can have. A household without a type counts as a couple. */
+/** How many people a household can have. Anything but "Just me" counts as a couple. */
 export function memberLimit(audience: string | undefined): number {
-  if (audience === 'solo' || audience === 'family') return MEMBER_LIMITS[audience];
-  return MEMBER_LIMITS.couple;
+  return audience === 'solo' ? MEMBER_LIMITS.solo : MEMBER_LIMITS.couple;
 }
 
 /** Whether the household has room for one more person. */
@@ -24,17 +24,28 @@ export function hasRoom(household: Pick<HouseholdDoc, 'memberIds' | 'audience'>)
   return household.memberIds.length < memberLimit(household.audience);
 }
 
-export type InviteProblem = 'not-owner' | 'full';
+export type InviteProblem = 'not-owner' | 'needs-couple' | 'full';
 
-/** Why this person can't get an invite code, or null. Only the owner invites (Josue's rule). */
-export function inviteProblem(household: HouseholdDoc, uid: string): InviteProblem | null {
+/**
+ * Why this person can't get an invite code, or null. Only the owner invites (Josue's rule).
+ * `paysForCouple`: whether the owner pays for MonthFin Pro Couple, which inviting needs; null
+ * while subscriptions aren't live (then the household type alone decides).
+ */
+export function inviteProblem(
+  household: HouseholdDoc,
+  uid: string,
+  paysForCouple: boolean | null = null,
+): InviteProblem | null {
   if (household.ownerId !== uid) return 'not-owner';
+  if (paysForCouple === false) return 'needs-couple';
+  if (paysForCouple) return household.memberIds.length < MEMBER_LIMITS.couple ? null : 'full';
   if (!hasRoom(household)) return 'full';
   return null;
 }
 
 export const INVITE_MESSAGES: Record<InviteProblem, string> = {
   'not-owner': 'Only the person who set up the household can invite people.',
+  'needs-couple': 'Inviting your partner comes with MonthFin Pro Couple.',
   full: 'Your household is full, so there’s no code to share.',
 };
 
@@ -114,7 +125,7 @@ export interface HouseholdDoc {
   ownerId: string;
   memberIds: string[];
   members: Record<string, { name: string; role: string }>;
-  /** 'solo' | 'couple' | 'family' (a couple holds 2 people). */
+  /** 'solo' | 'couple' (an old 'family' holds 2 like a couple). */
   audience?: string;
 }
 

@@ -89,15 +89,15 @@ test('who can join', () => {
   );
   const full = {
     ...household(Array.from({ length: MAX_MEMBERS }, (_, i) => `m${i}`)),
-    audience: 'family',
+    audience: 'couple',
   };
   assert.equal(joinProblem({ ...base, household: full }), 'household-full');
 });
 
-test('just me holds 1, a couple 2, a family 5', () => {
+test('just me holds 1, a couple 2, an old family household 2', () => {
   assert.equal(memberLimit('solo'), 1);
   assert.equal(memberLimit('couple'), 2);
-  assert.equal(memberLimit('family'), 5);
+  assert.equal(memberLimit('family'), 2);
   assert.equal(memberLimit(undefined), 2);
   const solo = { ...household(['josue']), audience: 'solo' };
   assert.equal(joinProblem({ ...base, household: solo }), 'household-full');
@@ -115,7 +115,16 @@ test('only the owner invites, while there is room', () => {
   assert.equal(inviteProblem(both, 'kerene'), 'not-owner');
   assert.equal(inviteProblem(both, 'josue'), 'full');
   const family = { ...household(['josue', 'kerene']), audience: 'family' };
-  assert.equal(inviteProblem(family, 'josue'), null);
+  assert.equal(inviteProblem(family, 'josue'), 'full');
+});
+
+test('with MonthFin Pro live, only an owner paying for Couple invites one person', () => {
+  const solo = { ...household(['josue']), audience: 'solo' };
+  assert.equal(inviteProblem(solo, 'josue', false), 'needs-couple');
+  assert.equal(inviteProblem(solo, 'josue', true), null);
+  const both = { ...household(['josue', 'kerene']), audience: 'couple' };
+  assert.equal(inviteProblem(both, 'josue', true), 'full');
+  assert.equal(inviteProblem(both, 'kerene', true), 'not-owner');
 });
 
 test('only the owner removes, and never the owner', () => {

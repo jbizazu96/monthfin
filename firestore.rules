@@ -86,11 +86,14 @@ service cloud.firestore {
     // ---------- households ----------
     match /households/{hid} {
       function validHousehold() {
-        return data().keys().hasOnly(['name', 'ownerId', 'memberIds', 'members', 'audience', 'partnerName', 'children', 'currency', 'createdAt'])
+        return data().keys().hasOnly(['name', 'ownerId', 'memberIds', 'members', 'audience', 'partnerName', 'children', 'currency', 'createdAt', 'couple'])
           && isText(data().name, 1, 60)
           && optional('partnerName', isText(data().partnerName, 0, 40))
           && optional('children', data().children is list && data().children.size() <= 12)
-          && data().audience in ['solo', 'couple', 'family']
+          // Family is no longer offered (MonthFin Pro: Just me or Couple); an old 'family'
+          // household may keep it (checked in update), and holds 2 like a couple.
+          && (data().audience in ['solo', 'couple']
+            || (resource != null && data().audience == resource.data.audience))
           && data().currency == 'USD'
           && data().members is map;
       }
@@ -99,7 +102,7 @@ service cloud.firestore {
 
       // Same numbers as MEMBER_LIMITS in the app and the functions.
       function memberLimit(audience) {
-        return audience == 'solo' ? 1 : (audience == 'family' ? 5 : 2);
+        return audience == 'solo' ? 1 : 2;
       }
 
       // You can only create a household you own, with yourself as the only member.
@@ -111,6 +114,7 @@ service cloud.firestore {
         && validHousehold()
         && data().ownerId == me()
         && data().memberIds == [me()]
+        && !('couple' in data())
         && data().members.keys().hasOnly([me()])
         && data().members[me()].role == 'owner'
         && isText(data().members[me()].name, 1, 60);
@@ -119,12 +123,13 @@ service cloud.firestore {
       // owner, the member list, the currency, or anyone else's entry in `members` here.
       allow update: if isMember(hid)
         && validHousehold()
-        && unchanged(['ownerId', 'memberIds', 'currency', 'createdAt'])
+        // couple (the owner's paid Couple plan) is written only by the server.
+        && unchanged(['ownerId', 'memberIds', 'currency', 'createdAt', 'couple'])
         && data().members.keys().hasOnly(resource.data.members.keys())
         && resource.data.members.keys().hasOnly(data().members.keys())
         && data().members.diff(resource.data.members).affectedKeys().hasOnly([me()])
         && data().members[me()].role == resource.data.members[me()].role
-        // The plan (Just me 1, Couple 2, Family 5 people) is the owner's to change, and never to
+        // The plan (Just me 1, Couple 2 people) is the owner's to change, and never to
         // one smaller than the people already in (Change plan; onboarding's first pick too).
         && (data().audience == resource.data.audience
           || (resource.data.ownerId == me()
@@ -278,6 +283,12 @@ service cloud.firestore {
     // Counters, chats and messages are private to the person and written only by the askCoach
     // Cloud Function (admin access skips these rules). Nobody else, not even a partner, can read them.
     // The person can delete a chat and its messages (Past chats: swipe left), never the counters.
+    // MonthFin Pro: the person's own subscription, kept from the store by the server only.
+    match /subscriptions/{userId} {
+      allow read: if signedIn() && me() == userId;
+      allow write: if false;
+    }
+
     match /coach/{userId} {
       allow read: if signedIn() && me() == userId;
       allow write: if false;

@@ -1,0 +1,105 @@
+// MonthFin Pro on the server: who has Pro and what happens when a Couple plan ends. Pure (no
+// Firebase), so it can be tested. Same rules as src/lib/plans in the app (a separate package).
+
+/** Off until RevenueCat is in: Pro checks are skipped. Same as SUBSCRIPTIONS_LIVE in the app. */
+export const PRO_LIVE = false;
+
+/** Days the partner keeps Pro and the shared budget after the owner's Couple plan ends. */
+export const COUPLE_GRACE_DAYS = 7;
+
+export type ProPlanId = 'single' | 'couple';
+
+/** subscriptions/{uid}: written only by the server, from the store (RevenueCat). */
+export interface OwnSubscription {
+  plan: ProPlanId;
+  billing: 'monthly' | 'yearly';
+  /** The last day paid for, 'YYYY-MM-DD'. */
+  expiresOn: string;
+  willRenew: boolean;
+}
+
+/** households/{hid}.couple: the owner's Couple plan, so the partner's Pro can be checked. */
+export interface HouseholdCouple {
+  ownerId: string;
+  expiresOn: string;
+  /** Set once the "plan ended" emails went out for this expiresOn. */
+  endNoticeFor?: string;
+}
+
+const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
+export function asSubscription(data: Record<string, unknown> | undefined): OwnSubscription | null {
+  if (!data) return null;
+  const plan = data.plan === 'single' || data.plan === 'couple' ? data.plan : null;
+  if (!plan || typeof data.expiresOn !== 'string' || !DAY_KEY.test(data.expiresOn)) return null;
+  return {
+    plan,
+    billing: data.billing === 'monthly' ? 'monthly' : 'yearly',
+    expiresOn: data.expiresOn,
+    willRenew: data.willRenew === true,
+  };
+}
+
+export function asCouple(value: unknown): HouseholdCouple | null {
+  if (!value || typeof value !== 'object') return null;
+  const data = value as Record<string, unknown>;
+  if (typeof data.ownerId !== 'string' || !data.ownerId) return null;
+  if (typeof data.expiresOn !== 'string' || !DAY_KEY.test(data.expiresOn)) return null;
+  return {
+    ownerId: data.ownerId,
+    expiresOn: data.expiresOn,
+    ...(typeof data.endNoticeFor === 'string' ? { endNoticeFor: data.endNoticeFor } : {}),
+  };
+}
+
+/** 'YYYY-MM-DD' plus some days (UTC calendar). */
+export function addDaysToKey(day: string, days: number): string {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** The last day the partner keeps access after a Couple plan ends. */
+export function graceEndsOn(couple: HouseholdCouple): string {
+  return addDaysToKey(couple.expiresOn, COUPLE_GRACE_DAYS);
+}
+
+/** Whether this person has Pro today: their own plan, or their household owner's Couple plan. */
+export function hasPro(input: {
+  uid: string;
+  own: OwnSubscription | null;
+  couple: HouseholdCouple | null;
+  today: string;
+}): boolean {
+  const { uid, own, couple, today } = input;
+  if (own && today <= own.expiresOn) return true;
+  if (!couple || couple.ownerId === uid) return false;
+  return today <= graceEndsOn(couple);
+}
+
+/** Whether the owner pays for Couple today (needed to invite a partner). */
+export function paysForCouple(own: OwnSubscription | null, today: string): boolean {
+  return !!own && own.plan === 'couple' && today <= own.expiresOn;
+}
+
+/**
+ * What the nightly job does with a household's Couple plan:
+ * - none: still paid, or nothing to do.
+ * - notify: it ended; email the partner and the owner once (partner keeps access for now).
+ * - end: the grace days are over; the partner moves to their own free budget.
+ */
+export function coupleStep(couple: HouseholdCouple, today: string): 'none' | 'notify' | 'end' {
+  if (today <= couple.expiresOn) return 'none';
+  if (today > graceEndsOn(couple)) return 'end';
+  return couple.endNoticeFor === couple.expiresOn ? 'none' : 'notify';
+}
+
+/** The subscription record to keep for someone, and the household copy for a Couple owner. */
+export function coupleCopy(
+  uid: string,
+  own: OwnSubscription | null,
+  isOwner: boolean,
+): HouseholdCouple | null {
+  if (!own || own.plan !== 'couple' || !isOwner) return null;
+  return { ownerId: uid, expiresOn: own.expiresOn };
+}

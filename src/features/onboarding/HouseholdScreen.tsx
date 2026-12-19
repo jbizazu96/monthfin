@@ -13,11 +13,10 @@ import type { HouseholdAudience } from '@/types';
 
 const AUDIENCES: { value: HouseholdAudience; title: string; subtitle: string }[] = [
   { value: 'solo', title: 'Just me', subtitle: 'I manage my own money' },
-  { value: 'couple', title: 'Me and my partner', subtitle: 'Two people, one shared budget' },
   {
-    value: 'family',
-    title: 'My family',
-    subtitle: 'Up to 5 people: partner, kids or relatives who share expenses',
+    value: 'couple',
+    title: 'Me and my partner',
+    subtitle: 'Two people, one shared budget, kids included',
   },
 ];
 
@@ -25,7 +24,7 @@ const MAX_NAME = 40;
 const NAME_MISSING = 'Add your first name so we know what to call you.';
 const BUDGET_NAME_MISSING = 'Give your budget a name.';
 
-/** Couples and families say who else is in the household next; one person goes to income. */
+/** Couples say who else is in the household next; one person goes to income. */
 function nextStep(audience: HouseholdAudience): Href {
   return audience === 'solo' ? '/income' : '/people';
 }

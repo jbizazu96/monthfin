@@ -1,3 +1,4 @@
+import type { OwnSubscription } from '@/lib/plans';
 import type { Streak } from '@/lib/streak';
 import type {
   DocumentData,
@@ -98,14 +99,38 @@ export const householdConverter = makeConverter<Household>((d, id) => ({
     ? d.memberIds.filter((m: unknown): m is string => typeof m === 'string')
     : [],
   members: (d.members ?? {}) as Household['members'],
-  audience: d.audience === 'solo' || d.audience === 'family' ? d.audience : 'couple',
+  audience: d.audience === 'solo' ? 'solo' : 'couple',
   partnerName: asString(d.partnerName),
   children: Array.isArray(d.children)
     ? d.children.filter((c: unknown): c is string => typeof c === 'string')
     : [],
   currency: 'USD',
   createdAt: toDate(d.createdAt),
+  couple: asCouple(d.couple),
 }));
+
+const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
+function asCouple(value: unknown): Household['couple'] {
+  if (!value || typeof value !== 'object') return null;
+  const data = value as Record<string, unknown>;
+  if (typeof data.ownerId !== 'string' || typeof data.expiresOn !== 'string') return null;
+  return DAY_KEY.test(data.expiresOn) ? { ownerId: data.ownerId, expiresOn: data.expiresOn } : null;
+}
+
+/** subscriptions/{uid}: their own MonthFin Pro plan, kept by the server from the store. */
+export function asOwnSubscription(d: DocumentData | undefined): OwnSubscription | null {
+  if (!d) return null;
+  const plan = d.plan === 'single' || d.plan === 'couple' ? d.plan : null;
+  const expiresOn = asString(d.expiresOn);
+  if (!plan || !DAY_KEY.test(expiresOn)) return null;
+  return {
+    plan,
+    billing: d.billing === 'monthly' ? 'monthly' : 'yearly',
+    expiresOn,
+    willRenew: d.willRenew === true,
+  };
+}
 
 export const categoryConverter = makeConverter<Category>((d, id) => ({
   id,

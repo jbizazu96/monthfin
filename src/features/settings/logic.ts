@@ -52,17 +52,17 @@ export function inviteTimeLeft(expiresAtMs: number, nowMs: number): string {
 export const CODE_LENGTH = 6;
 
 /**
- * How many people each household type holds (Josue's rule): "Just me" 1, a couple 2, a family
- * 5. The same numbers as the functions (functions/src/logic.ts), which enforce them.
+ * How many people each household type holds (Josue's rule): "Just me" 1, a couple 2. Family is
+ * no longer offered. The same numbers as the functions (functions/src/logic.ts), which enforce
+ * them.
  */
-export const MEMBER_LIMITS = { solo: 1, couple: 2, family: 5 } as const;
+export const MEMBER_LIMITS = { solo: 1, couple: 2 } as const;
 
 export function memberLimit(audience: string | undefined): number {
-  if (audience === 'solo' || audience === 'family') return MEMBER_LIMITS[audience];
-  return MEMBER_LIMITS.couple;
+  return audience === 'solo' ? MEMBER_LIMITS.solo : MEMBER_LIMITS.couple;
 }
 
-const PLAN_NAMES: Record<string, string> = { solo: 'Just me', couple: 'Couple', family: 'Family' };
+const PLAN_NAMES: Record<string, string> = { solo: 'Just me', couple: 'Couple' };
 
 const planName = (audience: string | undefined) =>
   PLAN_NAMES[audience ?? 'couple'] ?? PLAN_NAMES.couple;
@@ -74,13 +74,13 @@ const peopleWord = (n: number) => (n === 1 ? '1 person' : `${n} people`);
  */
 export const PLAN_PAYMENTS = false;
 
-export const PLAN_IDS = ['solo', 'couple', 'family'] as const;
+export const PLAN_IDS = ['solo', 'couple'] as const;
 export type PlanId = (typeof PLAN_IDS)[number];
 
 export interface PlanChoice {
   id: PlanId;
   name: string;
-  /** "1 person", "2 people", "Up to 5 people". */
+  /** "1 person", "2 people". */
   size: string;
   /** Too small for the people already in the household. */
   tooSmall: boolean;
@@ -93,7 +93,7 @@ export function planChoices(people: number): PlanChoice[] {
     return {
       id,
       name: PLAN_NAMES[id],
-      size: id === 'family' ? `Up to ${limit} people` : peopleWord(limit),
+      size: peopleWord(limit),
       tooSmall: people > limit,
     };
   });
@@ -130,8 +130,6 @@ export function fullMessage(audience: string | undefined, people: number): strin
     return `A “${planName(audience)}” budget holds ${peopleWord(limit)}, and yours already has ${people}, so there’s no code to share.`;
   if (audience === 'solo')
     return 'This budget is set up for just you, so there’s no code to share.';
-  if (audience === 'family')
-    return `A family budget holds up to ${MEMBER_LIMITS.family} people, and yours is full, so there’s no code to share.`;
   return 'A couple’s budget is for 2 people, and you’re both in, so there’s no code to share.';
 }
 

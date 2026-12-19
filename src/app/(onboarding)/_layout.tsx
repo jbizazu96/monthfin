@@ -7,7 +7,7 @@ import { colors } from '@/theme';
 export const unstable_settings = { anchor: 'household' };
 
 /**
- * "Who is this budget for?" first, then (couple or family) "Who's in your household?",
+ * "Who is this budget for?" first, then (couple) "Who's in your household?",
  * steps 1-4, Reminders and All set. Every screen has Back, and the first one stays
  * reachable so people can change their pick. Each Continue navigates to the next screen;
  * the screens after the first need the household, so they wait until it exists.

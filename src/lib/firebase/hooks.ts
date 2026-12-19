@@ -1,3 +1,4 @@
+import type { OwnSubscription } from '@/lib/plans';
 import type { Streak } from '@/lib/streak';
 import { doc, limit, onSnapshot, orderBy, query, where } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
@@ -21,7 +22,7 @@ import type {
 } from '@/types';
 
 import { db } from './app';
-import type { WinsRecord } from './converters';
+import { asOwnSubscription, type WinsRecord } from './converters';
 import { paths, refs } from './paths';
 
 // Small typed hooks that keep a Firestore listener open while a screen is mounted.
@@ -379,6 +380,20 @@ export function useCoachState(uid: string): CoachState | null | undefined {
     `coach|${uid}`,
     (onValue, onError) =>
       onSnapshot(refs.coach(uid), (s) => onValue(s.exists() ? (s.data() ?? null) : null), onError),
+    null,
+  );
+}
+
+/** Their own MonthFin Pro subscription (null: none). Read-only: the server keeps it. */
+export function useOwnSubscription(uid: string): OwnSubscription | null | undefined {
+  return useListener<OwnSubscription | null>(
+    `subscription|${uid}`,
+    (onValue, onError) =>
+      onSnapshot(
+        doc(db, paths.subscription(uid)),
+        (s) => onValue(asOwnSubscription(s.exists() ? s.data() : undefined)),
+        onError,
+      ),
     null,
   );
 }

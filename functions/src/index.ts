@@ -45,6 +45,8 @@ import {
   actionLink,
   checkinEmail,
   checkinMonth,
+  coupleEndedOwnerEmail,
+  coupleEndedPartnerEmail,
   CHECKIN_EMAIL_HOUR,
   cleanEmail,
   freshPasswordChange,
@@ -73,6 +75,16 @@ import {
   type Email,
 } from './email';
 import { LOGO_PNG_BASE64 } from './logo';
+import {
+  asCouple,
+  asSubscription,
+  coupleStep,
+  graceEndsOn,
+  hasPro,
+  paysForCouple,
+  PRO_LIVE,
+  type HouseholdCouple,
+} from './plans';
 import {
   addWrongTry,
   asJoinAttempts,
@@ -104,6 +116,22 @@ setGlobalOptions({ region: 'us-central1', maxInstances: 5 });
 const db = getFirestore();
 // Resend's key (emails). Defined up here because several functions below send emails.
 const resendKey = defineSecret('RESEND_API_KEY');
+
+/** Today's date, 'YYYY-MM-DD' in UTC: subscriptions count whole days. */
+function utcToday(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** A person's own MonthFin Pro subscription (subscriptions/{uid}), or null. */
+async function ownSubscription(uid: string) {
+  return asSubscription((await db.doc(`subscriptions/${uid}`).get()).data());
+}
+
+/** The household's copy of its owner's Couple plan, or null. */
+async function householdCouple(hid: unknown): Promise<HouseholdCouple | null> {
+  if (typeof hid !== 'string') return null;
+  return asCouple((await db.doc(`households/${hid}`).get()).get('couple'));
+}
 
 function signedInUid(auth: { uid: string } | undefined): string {
   if (!auth) throw new HttpsError('unauthenticated', 'Please sign in first.');
@@ -146,7 +174,9 @@ export const createInvite = onCall(async (request) => {
   if (!household?.memberIds.includes(uid)) {
     throw new HttpsError('permission-denied', 'You are not in this household.');
   }
-  const problem = inviteProblem(household, uid);
+  // With MonthFin Pro live, inviting a partner needs the owner's own Couple plan.
+  const couplePaid = PRO_LIVE ? paysForCouple(await ownSubscription(uid), utcToday()) : null;
+  const problem = inviteProblem(household, uid, couplePaid);
   const existing = await db.collection(`households/${hid}/invites`).get();
   if (problem) {
     // A household that's full has no use for an old code: it stops working.
@@ -384,6 +414,10 @@ export const deleteAccount = onCall({ secrets: [resendKey] }, async (request) =>
           memberIds: plan.memberIds,
           ownerId: plan.ownerId,
           [`members.${uid}`]: FieldValue.delete(),
+          // Their Couple plan doesn't pass to whoever stays (their store subscription is theirs).
+          ...(asCouple((await householdRef.get()).get('couple'))?.ownerId === uid
+            ? { couple: FieldValue.delete() }
+            : {}),
           ...(plan.ownerId !== household.ownerId
             ? { [`members.${plan.ownerId}.role`]: 'owner' }
             : {}),
@@ -394,6 +428,7 @@ export const deleteAccount = onCall({ secrets: [resendKey] }, async (request) =>
 
   // Coach chats and counters are the person's own: they go with the account.
   await db.recursiveDelete(db.doc(`coach/${uid}`));
+  await db.doc(`subscriptions/${uid}`).delete();
   await db.doc(`joinAttempts/${uid}`).delete();
   await db.doc(`emailLog/${uid}`).delete();
   await db.recursiveDelete(userRef);
@@ -508,10 +543,22 @@ export const askCoach = onCall(
       throw new HttpsError('not-found', 'That chat was deleted.');
     }
     const dayKey = coachDayKey(Date.now(), input.timeZone);
+    // MonthFin Pro (their own plan, or their partner's Couple): more questions and charts.
+    const pro = PRO_LIVE
+      ? hasPro({
+          uid,
+          own: await ownSubscription(uid),
+          couple: await householdCouple(user.get('householdId')),
+          today: utcToday(),
+        })
+      : false;
 
     // Count the question first, so two at once can't both slip past a limit.
     const reserved = await db.runTransaction(async (tx) => {
-      const state = asCoachState((await tx.get(coachRef)).data());
+      const stored = asCoachState((await tx.get(coachRef)).data());
+      const state = PRO_LIVE
+        ? { ...stored, plan: pro ? ('pro' as const) : ('free' as const) }
+        : stored;
       const result = reserveQuestion(state, dayKey, COACH_LIMITS);
       if (result.ok) tx.set(coachRef, result.state);
       return result;
@@ -581,6 +628,11 @@ export const askCoach = onCall(
         answer = reply.answer.trim();
         chart = checkChart(reply.chart, input.summary);
         if (reply.chart && !chart) logger.info('askCoach: chart dropped');
+        // Charts in Coach's answers come with MonthFin Pro.
+        if (chart && PRO_LIVE && !pro) {
+          chart = null;
+          answer = `${answer}\n\nCharts come with MonthFin Pro.`;
+        }
       }
     } catch (error) {
       logger.warn('askCoach: Claude API error', {
@@ -1099,3 +1151,114 @@ export const winsEmails = onDocumentWritten(
     }
   },
 );
+
+/**
+ * Every morning, check households whose owner's MonthFin Pro Couple plan has ended (the store
+ * stopped renewing it). The day after: one calm email to the partner and one to the owner; the
+ * partner keeps Pro and the shared budget for COUPLE_GRACE_DAYS (7). After that, the partner
+ * moves to their own free budget (like being removed, with a note saying why; their entries
+ * stay) and the household becomes "Just me". Renewing in time moves expiresOn forward, so
+ * nothing happens. Logs only counts.
+ */
+export const coupleEndings = onSchedule(
+  { schedule: 'every day 06:00', timeZone: 'America/New_York', secrets: [resendKey] },
+  async () => {
+    const today = utcToday();
+    const ended = await db.collection('households').where('couple.expiresOn', '<', today).get();
+    let notified = 0;
+    let finished = 0;
+    for (const doc of ended.docs) {
+      const couple = asCouple(doc.get('couple'));
+      const household = asHousehold(doc.data());
+      if (!couple || !household) continue;
+      const step = coupleStep(couple, today);
+      const partners = household.memberIds.filter((id) => id !== couple.ownerId);
+      try {
+        if (step === 'notify') {
+          await sendCoupleEndedEmails(household, couple, partners);
+          await doc.ref.update({ 'couple.endNoticeFor': couple.expiresOn });
+          notified++;
+        } else if (step === 'end') {
+          await endCouple(doc.ref, couple, partners);
+          finished++;
+        }
+      } catch (error) {
+        logger.error('coupleEndings: household failed', {
+          code: (error as { code?: string }).code,
+        });
+      }
+    }
+    logger.info('coupleEndings: done', { checked: ended.size, notified, finished });
+  },
+);
+
+/** The two "Couple plan ended" emails, to confirmed addresses only. */
+async function sendCoupleEndedEmails(
+  household: HouseholdDoc,
+  couple: HouseholdCouple,
+  partners: string[],
+): Promise<void> {
+  const lastDay = graceEndsOn(couple);
+  const year = new Date().getFullYear();
+  const nameOf = (id: string) => household.members[id]?.name ?? '';
+  const send = async (uid: string, email: (address: string) => Email, kind: string) => {
+    const record = await getAuth()
+      .getUser(uid)
+      .catch(() => null);
+    if (record?.email && record.emailVerified) {
+      await sendEmail(SENDERS.info, record.email, email(record.email), kind);
+    }
+  };
+  for (const partner of partners) {
+    await send(
+      partner,
+      () => coupleEndedPartnerEmail(nameOf(partner), nameOf(couple.ownerId), lastDay, year),
+      'couple-ended-partner',
+    );
+  }
+  await send(
+    couple.ownerId,
+    () => coupleEndedOwnerEmail(nameOf(couple.ownerId), nameOf(partners[0] ?? ''), lastDay, year),
+    'couple-ended-owner',
+  );
+}
+
+/**
+ * The grace days are over: each partner leaves for their own free budget (a removedFrom note
+ * with reason 'plan-ended', so their app explains it), and the household is "Just me" again.
+ */
+async function endCouple(
+  householdRef: FirebaseFirestore.DocumentReference,
+  couple: HouseholdCouple,
+  partners: string[],
+): Promise<void> {
+  await db.runTransaction(async (tx) => {
+    const household = asHousehold((await tx.get(householdRef)).data());
+    const current = asCouple((await tx.get(householdRef)).get('couple'));
+    // Renewed (or changed) since the query: leave it.
+    if (!household || current?.expiresOn !== couple.expiresOn) return;
+    const members = await Promise.all(partners.map((id) => tx.get(db.doc(`users/${id}`))));
+    const note = removedNote(household);
+    tx.update(householdRef, {
+      memberIds: household.memberIds.filter((id) => !partners.includes(id)),
+      ...Object.fromEntries(partners.map((id) => [`members.${id}`, FieldValue.delete()])),
+      couple: FieldValue.delete(),
+      audience: 'solo',
+    });
+    for (const member of members) {
+      if (member.exists && member.get('householdId') === householdRef.id) {
+        tx.update(member.ref, {
+          householdId: FieldValue.delete(),
+          onboardedAt: FieldValue.delete(),
+          removedFrom: { ...note, reason: 'plan-ended', at: FieldValue.serverTimestamp() },
+        });
+      }
+    }
+  });
+  // Codes for a partner no longer work.
+  const codes = await db.collection(`households/${householdRef.id}/invites`).get();
+  await deleteCodes(
+    codes.docs.map((d) => d.id),
+    householdRef.id,
+  );
+}

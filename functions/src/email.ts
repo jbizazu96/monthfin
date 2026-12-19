@@ -350,6 +350,83 @@ export function memberJoinedEmail(
   };
 }
 
+/** "Dec 26" from 'YYYY-MM-DD' (no time zones involved). */
+export function shortDate(day: string): string {
+  const [, month, date] = day.split('-').map(Number);
+  const names = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return `${names[(month ?? 1) - 1] ?? ''} ${date ?? ''}`.trim();
+}
+
+/**
+ * To the partner, the day after the owner's MonthFin Pro Couple plan ended: nothing changes
+ * until `lastDay`, then they continue on their own free budget. Calm, no blame, no amounts.
+ */
+export function coupleEndedPartnerEmail(
+  partnerName: string,
+  ownerName: string,
+  lastDay: string,
+  year: number,
+): Email {
+  const owner = ownerName.trim() || 'Your partner';
+  const until = shortDate(lastDay);
+  return {
+    subject: `${owner}’s MonthFin Pro Couple plan has ended`,
+    html: layout(
+      {
+        preview: `You keep MonthFin Pro and your shared budget until ${until}.`,
+        title: 'Your shared plan has ended',
+        paragraphs: [
+          `${greeting(partnerName)} ${escapeHtml(owner)}’s MonthFin Pro Couple plan has ended. Nothing changes for now: you keep MonthFin Pro and your shared budget until ${until}.`,
+          `If ${escapeHtml(owner)} renews before then, everything carries on. If not, you’ll continue on MonthFin Free with your own budget. The entries you logged stay in the shared budget.`,
+        ],
+        footer: 'You got this because you share a budget in MonthFin.',
+      },
+      year,
+    ),
+    text: `${hi(partnerName)} ${owner}'s MonthFin Pro Couple plan has ended. You keep MonthFin Pro and your shared budget until ${until}.\n\nIf ${owner} renews before then, everything carries on. If not, you'll continue on MonthFin Free with your own budget. The entries you logged stay in the shared budget.`,
+  };
+}
+
+/** To the owner, the same day: their partner stays until `lastDay` unless they renew. */
+export function coupleEndedOwnerEmail(
+  ownerName: string,
+  partnerName: string,
+  lastDay: string,
+  year: number,
+): Email {
+  const partner = partnerName.trim() || 'Your partner';
+  const until = shortDate(lastDay);
+  return {
+    subject: 'Your MonthFin Pro Couple plan has ended',
+    html: layout(
+      {
+        preview: `${partner} keeps your shared budget until ${until}.`,
+        title: 'Your Couple plan has ended',
+        paragraphs: [
+          `${greeting(ownerName)} your MonthFin Pro Couple plan has ended. ${escapeHtml(partner)} keeps MonthFin Pro and your shared budget until ${until}.`,
+          'To keep budgeting together, renew Couple in MonthFin: Profile, then Your plan. Your budget and entries stay either way.',
+        ],
+        footer: 'You got this because you own this budget in MonthFin.',
+      },
+      year,
+    ),
+    text: `${hi(ownerName)} your MonthFin Pro Couple plan has ended. ${partner} keeps MonthFin Pro and your shared budget until ${until}.\n\nTo keep budgeting together, renew Couple in MonthFin: Profile > Your plan. Your budget and entries stay either way.`,
+  };
+}
+
 // ---------- when emails go ----------
 
 /** Verification and reset emails allowed per person in an hour (stops inbox flooding). */

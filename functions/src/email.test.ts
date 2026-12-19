@@ -25,6 +25,9 @@ import {
   paydayEmail,
   resetEmail,
   verifyEmail,
+  coupleEndedOwnerEmail,
+  coupleEndedPartnerEmail,
+  shortDate,
 } from './email';
 
 test('email buttons open MonthFin’s own page', () => {
@@ -223,4 +226,16 @@ test('the kudos email leads with the biggest win, with no amounts', () => {
   const two = winsEmail('', [streak, winWords('checkin-1', {})!], 2026, 'https://stop/wins');
   assert.equal(two.subject, 'Kudos! 2 new wins');
   assert.equal(winsEmail('', [streak], 2026, 'x').subject, 'Kudos! 7-day streak');
+});
+
+test('tells the partner and the owner calmly when Couple ends', () => {
+  assert.equal(shortDate('2026-12-26'), 'Dec 26');
+  const partner = coupleEndedPartnerEmail('Sam', '<Alex>', '2026-12-26', 2026);
+  assert.equal(partner.subject, '<Alex>’s MonthFin Pro Couple plan has ended');
+  assert.match(partner.html, /&lt;Alex&gt;/);
+  assert.match(partner.text, /until Dec 26/);
+  assert.doesNotMatch(partner.text, /\$/);
+  const owner = coupleEndedOwnerEmail('Alex', '', '2027-01-02', 2026);
+  assert.equal(owner.subject, 'Your MonthFin Pro Couple plan has ended');
+  assert.match(owner.text, /Your partner keeps MonthFin Pro and your shared budget until Jan 2/);
 });
