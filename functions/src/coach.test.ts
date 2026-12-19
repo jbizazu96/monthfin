@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  COACH_SUMMARY_MAX_CHARS,
   chatCutoffMs,
   COACH_CHAT_DAYS,
   asCoachState,
@@ -160,7 +161,11 @@ test('input is checked', () => {
     !askCoachInput.safeParse({ question: 'x'.repeat(501), summary: '', timeZone: 'x' }).success,
   );
   assert.ok(
-    !askCoachInput.safeParse({ question: 'q', summary: 'x'.repeat(2001), timeZone: 'x' }).success,
+    !askCoachInput.safeParse({
+      question: 'q',
+      summary: 'x'.repeat(COACH_SUMMARY_MAX_CHARS + 1),
+      timeZone: 'x',
+    }).success,
   );
   assert.ok(
     !askCoachInput.safeParse({ threadId: '../x', question: 'q', summary: '', timeZone: 'x' })

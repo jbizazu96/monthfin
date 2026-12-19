@@ -3,7 +3,7 @@ import { formatMonth, monthsBetween } from '@/lib/money/dates';
 import { moneyLeft, spending } from '@/lib/money/summary';
 import type { Cents, DateKey, MonthKey, MonthSummary } from '@/types';
 
-import { COACH_SUMMARY_MAX_CHARS } from './constants';
+import { COACH_PAST_MONTHS, COACH_SUMMARY_MAX_CHARS } from './constants';
 
 // The plain-text month summary Coach answers from (design: MonthFin-Coach-workflow.pdf).
 // Built on the phone from the household's totals and sent to the askCoach Cloud Function only
@@ -61,7 +61,7 @@ export interface CoachSummaryInput {
   debts: CoachDebt[];
   savings: CoachSaving[];
   goals: CoachGoal[];
-  /** Up to the last 3 finished months that have entries, newest first. */
+  /** The last finished months that have entries, newest first (3 on Free, 12 with Pro). */
   pastMonths: CoachPastMonth[];
   /** The saved payoff plan, if any: "Snowball, +$200 a month, debt-free May 2028". */
   debtPlan?: string | null;
@@ -218,7 +218,7 @@ export function buildCoachSummary(input: CoachSummaryInput): string {
     { title: 'Goals:', ...list(input.goals, MAX_ITEMS.goals, goalLine) },
     {
       title: 'Last finished months:',
-      lines: input.pastMonths.slice(0, 3).map(pastLine),
+      lines: input.pastMonths.slice(0, COACH_PAST_MONTHS.pro).map(pastLine),
       hidden: 0,
     },
     {
@@ -232,6 +232,12 @@ export function buildCoachSummary(input: CoachSummaryInput): string {
   // debts), one at a time, each counted in "and N more".
   const trimOrder = [5, 0, 3, 2, 1];
   let text = render(header, sections);
+  // Months past the usual 3 go first (oldest first), then the lists.
+  const past = sections[4];
+  while (text.length > COACH_SUMMARY_MAX_CHARS && past.lines.length > COACH_PAST_MONTHS.free) {
+    past.lines.pop();
+    text = render(header, sections);
+  }
   for (const index of trimOrder) {
     const s = sections[index];
     while (text.length > COACH_SUMMARY_MAX_CHARS && s.lines.length > 0) {

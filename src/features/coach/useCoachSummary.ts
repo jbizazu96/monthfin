@@ -1,4 +1,5 @@
-import { buildCoachSummary, debtPlanLine } from '@/lib/coach';
+import { buildCoachSummary, COACH_PAST_MONTHS, debtPlanLine } from '@/lib/coach';
+import { hasProFeature, SUBSCRIPTIONS_LIVE } from '@/lib/plans';
 import {
   useAccounts,
   useBalanceEntries,
@@ -18,9 +19,9 @@ import { planForMonth } from '@/features/activity/logic';
 import { planDebts, rolloverCents, runStrategy, strategyInfo } from '@/features/debtPlan/logic';
 import { monthlyPayment } from '@/features/debts/logic';
 import { goalStatus } from '@/features/goals/logic';
+import { useProAccess } from '@/features/pro/useProAccess';
 
 /** Finished months sent with a question. */
-const PAST_MONTHS = 3;
 
 /**
  * The month summary Coach answers from, built from the household's totals on this phone
@@ -40,6 +41,9 @@ export function useCoachSummary(hid: string, shareNotes = false): string | undef
   const recurring = useRecurring(hid);
   const goals = useGoals(hid);
   const plan = useDebtPlan(hid);
+  // MonthFin Pro: Coach looks back 12 finished months instead of 3.
+  const access = useProAccess();
+  const pro = access ? hasProFeature(access, SUBSCRIPTIONS_LIVE) : false;
   // This month's entries are read only when notes are shared ('' keeps the listener idle).
   const monthEntries = useEntriesInMonth(shareNotes ? hid : '', month);
 
@@ -105,7 +109,7 @@ export function useCoachSummary(hid: string, shareNotes = false): string | undef
     pastMonths: Object.entries(months)
       .filter(([key, summary]) => key < month && summary.entryCount > 0)
       .sort(([a], [b]) => b.localeCompare(a))
-      .slice(0, PAST_MONTHS)
+      .slice(0, pro ? COACH_PAST_MONTHS.pro : COACH_PAST_MONTHS.free)
       .map(([key, summary]) => ({ month: key, summary })),
     entries: shareNotes
       ? (monthEntries ?? [])

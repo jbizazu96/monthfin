@@ -38,6 +38,7 @@ import { colors, radius, sizes, space } from '@/theme';
 
 import { CoachChips } from '@/features/coach/CoachChips';
 import { activityQuestions, mostOverCategory } from '@/features/coach/logic';
+import { MonthReportButton } from '@/features/report/MonthReportButton';
 
 import { IncomeSpendingChart } from './IncomeSpendingChart';
 import {
@@ -234,6 +235,16 @@ export function ActivityScreen() {
               </Card>
             </View>
           ) : null}
+
+          <MonthReportButton
+            month={month}
+            summaries={summaries}
+            categories={categories}
+            budgets={budgets}
+            accounts={accounts}
+            balanceEntries={balanceEntries}
+            recurring={recurring}
+          />
         </>
       )}
     </Screen>

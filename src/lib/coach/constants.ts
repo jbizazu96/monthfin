@@ -20,8 +20,10 @@ export const COACH_FEW_LEFT = 5;
 
 /** Longest question a person can type. */
 export const COACH_QUESTION_MAX_CHARS = 500;
-/** Longest month summary sent with a question. */
-export const COACH_SUMMARY_MAX_CHARS = 2000;
+/** Longest month summary sent with a question (room for 12 past months with MonthFin Pro). */
+export const COACH_SUMMARY_MAX_CHARS = 3000;
+/** Finished months Coach sees: 3 on Free, 12 with MonthFin Pro ("Coach looks back 12 months"). */
+export const COACH_PAST_MONTHS = { free: 3, pro: 12 } as const;
 /** Earlier messages of the chat sent with a question. */
 export const COACH_HISTORY_MESSAGES = 6;
 

@@ -141,6 +141,17 @@ describe('buildCoachSummary', () => {
     expect(text).toContain('- and 4 more');
   });
 
+  const twelveMonths = Array.from({ length: 12 }, (_, i) => ({
+    month: `2025-${String(12 - i).padStart(2, '0')}`,
+    summary: december,
+  }));
+
+  it('looks back 12 months with MonthFin Pro when there is room', () => {
+    const text = buildCoachSummary({ ...base, pastMonths: twelveMonths });
+    expect(text.match(/^- \w{3} \d{4}: income/gm)).toHaveLength(12);
+    expect(text).toContain('- Jan 2025: income');
+  });
+
   it('trims lists to stay under the limit, then cuts as a last resort', () => {
     const long = (n: number) => 'x'.repeat(28) + n;
     const big: CoachSummaryInput = {
@@ -164,13 +175,16 @@ describe('buildCoachSummary', () => {
         targetCents: 2,
         targetMonth: '2027-01',
       })),
+      pastMonths: twelveMonths,
     };
-    const text = buildCoachSummary(big);
+    const text = buildCoachSummary({ ...big, debtPlan: 'p'.repeat(900) });
     expect(text.length).toBeLessThanOrEqual(COACH_SUMMARY_MAX_CHARS);
     expect(text).toMatch(/- and \d+ more/);
     expect(text).toContain('Debts (total');
+    // Months past the usual 3 went first.
+    expect(text.match(/^- \w{3} \d{4}: income/gm)).toHaveLength(3);
 
-    const huge = buildCoachSummary({ ...big, debtPlan: 'y'.repeat(2500) });
+    const huge = buildCoachSummary({ ...big, debtPlan: 'y'.repeat(4000) });
     expect(huge.length).toBe(COACH_SUMMARY_MAX_CHARS);
     expect(huge.endsWith('…')).toBe(true);
   });

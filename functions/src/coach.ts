@@ -16,7 +16,7 @@ export interface CoachLimits {
 }
 export const COACH_LIMITS: CoachLimits = { paywall: false, dailyCap: true };
 export const COACH_QUESTION_MAX_CHARS = 500;
-export const COACH_SUMMARY_MAX_CHARS = 2000;
+export const COACH_SUMMARY_MAX_CHARS = 3000;
 /** Earlier messages of the chat sent along with a question. */
 export const COACH_HISTORY_MESSAGES = 6;
 
