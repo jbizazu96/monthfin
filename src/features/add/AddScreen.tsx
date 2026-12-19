@@ -41,23 +41,24 @@ import { CategoryField } from '@/features/categories/CategoryField';
 import { paymentCoversBill, repeatFrom, repeatingPayment, shortDate } from '@/features/debts/logic';
 
 import { dateChipLabel, entryTypeFor, visibleChoices, type Choice, type Kind } from './logic';
+import { useT, type TextKey } from '@/lib/i18n';
 
-const KINDS: { value: Kind; label: string }[] = [
-  { value: 'expense', label: 'Expense' },
-  { value: 'income', label: 'Income' },
-  { value: 'debt', label: 'Debt' },
-  { value: 'savings', label: 'Savings' },
+const KINDS: { value: Kind; label: TextKey }[] = [
+  { value: 'expense', label: 'add.expense' },
+  { value: 'income', label: 'add.income' },
+  { value: 'debt', label: 'add.debt' },
+  { value: 'savings', label: 'add.savings' },
 ];
 
 /** Debt and Savings go both ways; the first option is the usual one. */
-const DIRECTIONS: Partial<Record<Kind, { value: EntryType; label: string }[]>> = {
+const DIRECTIONS: Partial<Record<Kind, { value: EntryType; label: TextKey }[]>> = {
   debt: [
-    { value: 'debt_payment', label: 'Payment' },
-    { value: 'new_debt', label: 'Borrowed more' },
+    { value: 'debt_payment', label: 'add.payment' },
+    { value: 'new_debt', label: 'add.borrowed' },
   ],
   savings: [
-    { value: 'savings_deposit', label: 'Put in' },
-    { value: 'savings_withdrawal', label: 'Took out' },
+    { value: 'savings_deposit', label: 'add.putIn' },
+    { value: 'savings_withdrawal', label: 'add.tookOut' },
   ],
 };
 
@@ -79,6 +80,7 @@ const DAYS_BACK = 31;
  * the screen down or the Android back button first asks "Save this entry?" (YES / NO).
  */
 export function AddScreen() {
+  const t = useT();
   // Debt detail's "Log a payment" opens this on Debt with that debt picked.
   const params = useLocalSearchParams<{ kind?: string; account?: string }>();
   const startKind = KINDS.some((k) => k.value === params.kind) ? (params.kind as Kind) : 'expense';
@@ -107,7 +109,7 @@ export function AddScreen() {
   const [date, setDate] = useState<DateKey | null>(null);
   const [pickingDate, setPickingDate] = useState(false);
   const [note, setNote] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<TextKey | null>(null);
 
   const amountCents = amountTextToCents(amount);
   const unsaved = amountCents > 0;
@@ -128,7 +130,11 @@ export function AddScreen() {
               quick: true,
               subtitle:
                 kind === 'debt'
-                  ? `${formatMoney(Math.max(0, debtBalance(account, balanceEntries)), { whole: true })} left`
+                  ? t('add.left', {
+                      amount: formatMoney(Math.max(0, debtBalance(account, balanceEntries)), {
+                        whole: true,
+                      }),
+                    })
                   : undefined,
             })),
           // Savings goals made before goals had their own savings account: picking one
@@ -152,7 +158,7 @@ export function AddScreen() {
   const type = entryTypeFor(kind, direction);
   const day = date ?? today;
   const myName = session?.household.members[uid]?.name ?? session?.profile.name ?? '';
-  const kindLabel = KINDS.find((k) => k.value === kind)?.label.toLowerCase() ?? 'entry';
+  const kindLabel = t(KINDS.find((k) => k.value === kind)?.label ?? 'add.expense').toLowerCase();
   const isPayment = type === 'debt_payment';
   const debtAccount = isPayment ? accounts.find((a) => a.id === selectedId) : undefined;
   // A debt with a repeating payment: a payment logged here near its due date counts as that
@@ -173,11 +179,11 @@ export function AddScreen() {
     !matchingBill(recurring, { categoryId: selectedId, note, amountCents });
 
   /** What is missing before this can be saved, or null when it is ready. */
-  function problem(): string | null {
+  function problem(): TextKey | null {
     if (amountCents <= 0) return AMOUNT_MISSING;
-    if (usesCategory && !selectedId) return 'Pick a category.';
+    if (usesCategory && !selectedId) return 'add.pickCategory';
     if (kind === 'debt' && !selectedId) {
-      return 'Add a debt first (Profile → Bills and recurring → Add → Debt payment).';
+      return 'add.addDebtFirst';
     }
     // Only expenses need a note (Josue's rule), so it's clear later what the money went on.
     if (kind === 'expense' && !note.trim()) return NOTE_MISSING;
@@ -226,8 +232,8 @@ export function AddScreen() {
         { repeat: { name, remind: reminders?.bills ?? true, ...next } },
       ).catch(reportWriteError('createPayment'));
       showToast(
-        'Added to Bills',
-        `${name} repeats every month, next on ${shortDate(next.nextDate)}.`,
+        t('cards.addedToBills'),
+        t('cards.repeatsNext', { name, date: shortDate(next.nextDate) }),
       );
     } else {
       createEntry(hid, {
@@ -252,8 +258,8 @@ export function AddScreen() {
   /** YES / NO before losing a typed amount. `then` runs after saving (YES) or clearing (NO). */
   function askToSave(then: () => void) {
     askYesNo({
-      title: 'Save this entry?',
-      message: `You typed ${formatMoney(amountCents)} for this ${kindLabel}. Do you want to save it?`,
+      title: t('add.saveEntry'),
+      message: t('add.typed', { amount: formatMoney(amountCents), kind: kindLabel }),
       onNo: () => {
         clear();
         then();
@@ -303,11 +309,7 @@ export function AddScreen() {
   if (!session) return null;
 
   const emptyText =
-    kind === 'debt'
-      ? 'No debts yet. Add one in Profile → Bills and recurring → Add → Debt payment.'
-      : kind === 'savings'
-        ? 'Saved to your savings. Add a savings goal to track it.'
-        : null;
+    kind === 'debt' ? t('add.noDebts') : kind === 'savings' ? t('add.savingsNoGoal') : null;
 
   return (
     <Screen
@@ -316,22 +318,22 @@ export function AddScreen() {
         <>
           {error ? (
             <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
-              {error}
+              {t(error)}
             </AppText>
           ) : null}
-          <Button label={isPayment ? 'Save payment' : 'Save'} onPress={save} />
+          <Button label={isPayment ? t('add.savePayment') : t('common.save')} onPress={save} />
         </>
       }
     >
       <NavHeader
-        title={isPayment ? 'Debt payment' : 'New entry'}
-        left={{ label: 'Cancel', onPress: () => goBack('/') }}
+        title={isPayment ? t('entryTypes.debt_payment') : t('add.newEntry')}
+        left={{ label: t('common.cancel'), onPress: () => goBack('/') }}
       />
       <SegmentedControl
-        options={KINDS}
+        options={KINDS.map((option) => ({ ...option, label: t(option.label) }))}
         value={kind}
         onChange={changeKind}
-        accessibilityLabel="Entry type"
+        accessibilityLabel={t('add.entryType')}
       />
       <AppText
         variant="display"
@@ -355,7 +357,7 @@ export function AddScreen() {
             {directions.map((option) => (
               <Chip
                 key={option.value}
-                label={option.label}
+                label={t(option.label)}
                 selected={type === option.value}
                 onPress={() => setDirection(option.value)}
               />
@@ -369,7 +371,7 @@ export function AddScreen() {
             kind={kind}
             categories={categories}
             value={selectedId}
-            error={error === 'Pick a category.'}
+            error={error === 'add.pickCategory'}
             onChange={(id) => {
               setPicked({ ...picked, [kind]: id });
               setError(null);
@@ -378,7 +380,7 @@ export function AddScreen() {
         ) : (
           <View style={styles.section}>
             <AppText variant="caption" color="inkMuted">
-              {kind === 'debt' ? 'Which debt' : 'Which savings'}
+              {t(kind === 'debt' ? 'add.whichDebt' : 'add.whichSavings')}
             </AppText>
             {choices.length === 0 && emptyText ? (
               <AppText variant="caption" color="inkMuted">
@@ -406,8 +408,8 @@ export function AddScreen() {
                   <View style={styles.tile}>
                     <Chip
                       shape="tile"
-                      label={showAll ? 'Less' : 'More'}
-                      accessibilityLabel={showAll ? 'Show fewer' : 'Show all'}
+                      label={t(showAll ? 'add.less' : 'add.more')}
+                      accessibilityLabel={t(showAll ? 'add.showFewer' : 'add.showAll')}
                       onPress={() => setShowAll(!showAll)}
                     />
                   </View>
@@ -420,18 +422,22 @@ export function AddScreen() {
         <View style={styles.row}>
           <Chip
             label={dateChipLabel(day, today)}
-            accessibilityLabel={`Date: ${dateChipLabel(day, today)}. Change date`}
+            accessibilityLabel={t('add.dateLabel', { date: dateChipLabel(day, today) })}
             selected={pickingDate}
             onPress={() => setPickingDate(!pickingDate)}
           />
           {/* Entries always record who logged them (the security rules require it). */}
-          <View style={styles.byPill} accessible accessibilityLabel={`Logged by ${myName}`}>
-            <AppText variant="label">By: {myName}</AppText>
+          <View
+            style={styles.byPill}
+            accessible
+            accessibilityLabel={t('add.loggedBy', { name: myName })}
+          >
+            <AppText variant="label">{t('add.by', { name: myName })}</AppText>
           </View>
         </View>
         {pickingDate ? (
           <DayPicker
-            label="Date"
+            label={t('add.date')}
             value={day}
             today={today}
             days={DAYS_BACK}
@@ -443,9 +449,9 @@ export function AddScreen() {
           />
         ) : null}
         <TextField
-          label="Note"
+          label={t('add.note')}
           hideLabel
-          placeholder={kind === 'expense' ? 'Note: e.g. Groceries at Costco' : 'Note (optional)'}
+          placeholder={t(kind === 'expense' ? 'add.noteExpense' : 'add.noteOptional')}
           value={note}
           error={error === NOTE_MISSING}
           maxLength={120}
@@ -459,18 +465,16 @@ export function AddScreen() {
           existingRepeat ? (
             <AppText variant="caption" color="inkMuted">
               {covers
-                ? `Counts as the ${shortDate(covers.nextDate)} payment. The next one moves to the month after.`
-                : `Repeats every month, next on ${shortDate(existingRepeat.nextDate)}.`}
+                ? t('add.countsAs', { date: shortDate(covers.nextDate) })
+                : t('add.repeats', { date: shortDate(existingRepeat.nextDate) })}
             </AppText>
           ) : (
             <View style={styles.repeat}>
               <CheckRow
-                title="Repeat every month"
-                subtitle={
-                  reminders?.bills === false
-                    ? `Next one on ${shortDate(repeatFrom(day).nextDate)}.`
-                    : `We'll remind you on ${shortDate(repeatFrom(day).nextDate)} and you just tap Paid.`
-                }
+                title={t('add.repeatMonthly')}
+                subtitle={t(reminders?.bills === false ? 'add.nextOn' : 'add.remindOn', {
+                  date: shortDate(repeatFrom(day).nextDate),
+                })}
                 checked={repeat}
                 onToggle={() => setRepeat(!repeat)}
                 checkboxSide="right"
@@ -481,12 +485,13 @@ export function AddScreen() {
         {canRepeatExpense ? (
           <View style={styles.repeat}>
             <CheckRow
-              title="Repeat every month"
-              subtitle={
-                reminders?.bills === false
-                  ? `Adds it to Bills, next on ${shortDate(repeatFrom(day).nextDate)}.`
-                  : `Adds it to Bills. We'll remind you before ${shortDate(repeatFrom(day).nextDate)}.`
-              }
+              title={t('add.repeatMonthly')}
+              subtitle={t(
+                reminders?.bills === false ? 'add.addsToBills' : 'add.addsToBillsRemind',
+                {
+                  date: shortDate(repeatFrom(day).nextDate),
+                },
+              )}
               checked={repeat}
               onToggle={() => setRepeat(!repeat)}
               checkboxSide="right"
@@ -496,8 +501,8 @@ export function AddScreen() {
         {bill ? (
           <View style={styles.repeat}>
             <CheckRow
-              title={`This pays the ${bill.name} bill`}
-              subtitle={`Due ${shortDate(bill.nextDate)}. Bills then shows it as paid.`}
+              title={t('add.paysBill', { name: bill.name })}
+              subtitle={t('add.paysBillDue', { date: shortDate(bill.nextDate) })}
               checked={paysBill}
               onToggle={() => setPaysBill(!paysBill)}
               checkboxSide="right"
@@ -520,8 +525,8 @@ export function AddScreen() {
 }
 
 // Each message outlines its own field in red, so the eye goes straight to what's missing.
-const AMOUNT_MISSING = 'Type an amount first.';
-const NOTE_MISSING = 'Add a note, so you know later what it was.';
+const AMOUNT_MISSING: TextKey = 'add.amountMissing';
+const NOTE_MISSING: TextKey = 'add.noteMissing';
 
 const styles = StyleSheet.create({
   missing: {

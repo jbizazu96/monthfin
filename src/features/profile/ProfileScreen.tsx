@@ -1,4 +1,3 @@
-import { format } from 'date-fns';
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
 import { type ReactNode, useState } from 'react';
@@ -22,7 +21,6 @@ import { openManageSubscriptions } from '@/lib/purchases';
 import { useToday } from '@/lib/hooks/useToday';
 import { appVersionLabel, contactSupport, openPage, PRIVACY_URL, TERMS_URL } from '@/lib/links';
 import { rateMonthFin } from '@/lib/review';
-import { parseDateKey } from '@/lib/money';
 import { DEFAULT_REMINDERS } from '@/lib/notifications';
 import { useHousehold } from '@/lib/session';
 import { colors, fonts, radius, space } from '@/theme';
@@ -34,6 +32,8 @@ import { ProSheet, useProAccess } from '@/features/pro';
 import { deleteWarning, type ProSheetReason } from '@/features/pro/logic';
 import { useWins } from '@/features/wins/useWins';
 import { WinTile } from '@/features/wins/WinTile';
+import { t, useT } from '@/lib/i18n';
+import { shortDate } from '@/features/debts/logic';
 
 function byId<T extends { id: string; name: string }>(list: T[] | undefined) {
   return Object.fromEntries((list ?? []).map((item) => [item.id, { name: item.name }]));
@@ -53,20 +53,27 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 /** "Free", "Pro Single", "Pro Couple". */
 function planLabel(plan: 'free' | 'single' | 'couple'): string {
-  return plan === 'free' ? 'Free' : `Pro ${plan === 'single' ? 'Single' : 'Couple'}`;
+  return t(
+    plan === 'free'
+      ? 'profile.free'
+      : plan === 'single'
+        ? 'profile.proSingle'
+        : 'profile.proCouple',
+  );
 }
 
 /** The harvest "Upgrade" tag on a Profile row. */
 function UpgradePill() {
   return (
     <View style={styles.pill}>
-      <AppText variant="label">Upgrade</AppText>
+      <AppText variant="label">{t('profile.upgrade')}</AppText>
     </View>
   );
 }
 
 /** Mockup 14: Profile, the way into settings. Wins (badges) come with Milestone 13. */
 export function ProfileScreen() {
+  useT();
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const uid = session?.user.uid ?? '';
@@ -86,7 +93,9 @@ export function ProfileScreen() {
   if (!session) return null;
   const { profile, household } = session;
   const nextPay = soonestPayday(recurring ?? [], today);
-  const memberNames = household.memberIds.map((id) => household.members[id]?.name ?? 'Member');
+  const memberNames = household.memberIds.map(
+    (id) => household.members[id]?.name ?? t('profile.member'),
+  );
   const count = household.memberIds.length;
   const alone = count <= 1;
   // The 4 newest badges; until there are 4, the next ones to win, greyed out.
@@ -111,8 +120,8 @@ export function ProfileScreen() {
     } catch {
       showNotice({
         tone: 'warning',
-        title: 'Export didn’t work',
-        message: 'Please try again in a moment.',
+        title: t('profile.exportFailed'),
+        message: t('activity.reportTryAgain'),
       });
     } finally {
       setExporting(false);
@@ -122,8 +131,8 @@ export function ProfileScreen() {
   async function rate() {
     if (!(await rateMonthFin())) {
       showNotice({
-        title: 'Thanks for wanting to rate us!',
-        message: 'Rating opens once MonthFin is in the App Store and Google Play.',
+        title: t('profile.rateThanks'),
+        message: t('profile.rateLater'),
       });
     }
   }
@@ -133,11 +142,10 @@ export function ProfileScreen() {
     if (deleteWarning(access)) {
       showDialog({
         tone: 'warning',
-        title: 'Cancel your subscription first',
-        message:
-          'Deleting your account doesn’t stop MonthFin Pro billing. Cancel it in the App Store or Google Play, then delete your account.',
-        confirm: { label: 'Manage subscription', onPress: openManageSubscriptions },
-        cancel: { label: 'Delete anyway', onPress: askDelete },
+        title: t('profile.cancelFirst'),
+        message: t('profile.cancelFirstBody'),
+        confirm: { label: t('profile.manage'), onPress: openManageSubscriptions },
+        cancel: { label: t('profile.deleteAnyway'), onPress: askDelete },
       });
       return;
     }
@@ -146,10 +154,10 @@ export function ProfileScreen() {
 
   function askDelete() {
     confirmDanger({
-      title: 'Delete your account?',
+      title: t('profile.deleteTitle'),
       message: alone
-        ? 'This deletes your account and everything in this household: entries, budgets, debts, goals and bills. It can’t be undone.'
-        : `This deletes your account and removes you from ${household.name}. Your entries stay, so the budget still adds up for the others. It can’t be undone.`,
+        ? t('profile.deleteAlone')
+        : t('profile.deleteShared', { household: household.name }),
       onConfirm: () => void runDelete(),
     });
   }
@@ -164,8 +172,8 @@ export function ProfileScreen() {
       setDeleting(false);
       showNotice({
         tone: 'warning',
-        title: 'Your account wasn’t deleted',
-        message: e instanceof FunctionError ? e.message : 'Please try again in a moment.',
+        title: t('profile.notDeleted'),
+        message: e instanceof FunctionError ? e.message : t('activity.reportTryAgain'),
       });
     }
   }
@@ -187,30 +195,30 @@ export function ProfileScreen() {
             {profile.name}
           </AppText>
           <AppText variant="caption" color="inkMuted">
-            {household.name} · {count} {count === 1 ? 'member' : 'members'} · USD
+            {household.name} · {t('profile.members', { count })} · USD
           </AppText>
         </View>
       </View>
 
       <View style={styles.winsHeader}>
         <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
-          Wins
+          {t('profile.wins')}
         </AppText>
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel="See all wins"
+          accessibilityLabel={t('profile.seeAllWins')}
           onPress={() => router.push('/wins')}
           hitSlop={10}
         >
           <AppText variant="label" color="evergreen">
-            See all
+            {t('home.seeAll')}
           </AppText>
         </Pressable>
       </View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Your wins"
-        accessibilityHint="Opens all your streaks and badges"
+        accessibilityLabel={t('profile.yourWins')}
+        accessibilityHint={t('profile.winsHint')}
         onPress={() => router.push('/wins')}
       >
         <Card style={styles.winsRow}>
@@ -219,87 +227,92 @@ export function ProfileScreen() {
           ))}
         </Card>
       </Pressable>
-      <Group title="Household">
+      <Group title={t('profile.household')}>
         <ListRow
-          title="Household members"
+          title={t('profile.householdMembers')}
           value={memberNames.join(', ')}
           showChevron
-          accessibilityLabel={`Household members: ${memberNames.join(', ')}. Invite your partner`}
+          accessibilityLabel={t('profile.membersLabel', { names: memberNames.join(', ') })}
           onPress={() => router.push('/settings/invite')}
         />
         {access?.plan === 'single' && access.via === 'own' ? (
           <ListRow
             divider
-            title="Upgrade to Couple"
-            subtitle="Share your budget with your partner"
+            title={t('profile.upgradeCouple')}
+            subtitle={t('profile.upgradeCoupleSub')}
             right={<UpgradePill />}
-            accessibilityLabel="Upgrade to Couple: share your budget with your partner"
+            accessibilityLabel={t('profile.upgradeCoupleLabel')}
             onPress={() => setProSheet({ kind: 'couple' })}
           />
         ) : null}
       </Group>
 
-      <Group title="Budget">
+      <Group title={t('profile.budget')}>
         <ListRow
-          title="Categories and budgets"
+          title={t('profile.categories')}
           value={categories ? String(categories.length) : ''}
           showChevron
           onPress={() => router.push('/settings/categories')}
         />
         <ListRow
           divider
-          title="Paychecks"
-          value={nextPay ? `Next ${format(parseDateKey(nextPay), 'MMM d')}` : ''}
+          title={t('profile.paychecks')}
+          value={nextPay ? t('profile.nextPay', { date: shortDate(nextPay) }) : ''}
           showChevron
           accessibilityLabel={
             nextPay
-              ? `Paychecks. Next payday ${format(parseDateKey(nextPay), 'MMMM d')}`
-              : 'Paychecks'
+              ? t('profile.nextPayLabel', { date: shortDate(nextPay) })
+              : t('profile.paychecks')
           }
           onPress={() => router.push('/paychecks')}
         />
         <ListRow
           divider
-          title="Recurring bills and income"
+          title={t('profile.recurring')}
           value={recurring ? String(recurring.length) : ''}
           showChevron
           onPress={() => router.push('/bills')}
         />
-        <ListRow divider title="All entries" showChevron onPress={() => router.push('/entries')} />
         <ListRow
           divider
-          title="Monthly check-in"
+          title={t('profile.allEntries')}
+          showChevron
+          onPress={() => router.push('/entries')}
+        />
+        <ListRow
+          divider
+          title={t('profile.checkin')}
           showChevron
           onPress={() => router.push('/checkin/recap')}
         />
       </Group>
 
-      <Group title="Debts and goals">
+      <Group title={t('profile.debtsGoals')}>
         <ListRow
-          title="Debts and savings"
+          title={t('profile.debtsSavings')}
           value={accounts ? String(accounts.length) : ''}
           showChevron
           onPress={() => router.push('/accounts')}
         />
         <ListRow
           divider
-          title="Goals"
+          title={t('profile.goals')}
           value={goals ? String(goals.length) : ''}
           showChevron
           onPress={() => router.push('/goals')}
         />
       </Group>
 
-      <Group title="Account">
+      <Group title={t('profile.account')}>
         <ListRow
-          title="Your plan"
+          title={t('profile.yourPlan')}
           value={access?.status === 'free' ? undefined : access ? planLabel(access.plan) : ''}
           right={access?.status === 'free' ? <UpgradePill /> : undefined}
           showChevron={access?.status !== 'free'}
           accessibilityLabel={
             access?.status === 'free'
-              ? 'Your plan: Free. Upgrade to MonthFin Pro'
-              : `Your plan: ${access ? planLabel(access.plan) : ''}`
+              ? t('profile.planFreeLabel')
+              : t('profile.planLabel', { plan: access ? planLabel(access.plan) : '' })
           }
           onPress={() =>
             access?.status === 'free' ? setProSheet({ kind: 'upgrade' }) : router.push('/plan')
@@ -307,41 +320,56 @@ export function ProfileScreen() {
         />
         <ListRow
           divider
-          title="Your account"
+          title={t('profile.yourAccount')}
           value={profile.name}
           showChevron
-          accessibilityLabel="Your account: name, email and password"
+          accessibilityLabel={t('profile.yourAccountLabel')}
           onPress={() => router.push('/settings/account')}
         />
         <ListRow
           divider
-          title="Reminders"
+          title={t('profile.reminders')}
           value={remindersSummary(reminders)}
           showChevron
           onPress={() => router.push('/settings/reminders')}
         />
         <ListRow
           divider
-          title="Export data"
-          value={exporting ? 'Preparing…' : 'CSV'}
+          title={t('profile.exportData')}
+          value={exporting ? t('profile.preparing') : 'CSV'}
           showChevron
-          accessibilityLabel="Export data as a CSV file"
+          accessibilityLabel={t('profile.exportLabel')}
           onPress={exporting ? undefined : exportData}
         />
       </Group>
 
-      <Group title="Help">
-        <ListRow title="Contact us" value="Email" showChevron onPress={contactSupport} />
-        <ListRow divider title="Rate MonthFin" showChevron onPress={rate} />
-        <ListRow divider title="Privacy Policy" showChevron onPress={() => openPage(PRIVACY_URL)} />
-        <ListRow divider title="Terms of Use" showChevron onPress={() => openPage(TERMS_URL)} />
+      <Group title={t('profile.help')}>
+        <ListRow
+          title={t('profile.contact')}
+          value={t('profile.email')}
+          showChevron
+          onPress={contactSupport}
+        />
+        <ListRow divider title={t('profile.rate')} showChevron onPress={rate} />
+        <ListRow
+          divider
+          title={t('profile.privacy')}
+          showChevron
+          onPress={() => openPage(PRIVACY_URL)}
+        />
+        <ListRow
+          divider
+          title={t('profile.terms')}
+          showChevron
+          onPress={() => openPage(TERMS_URL)}
+        />
       </Group>
 
       {__DEV__ ? (
-        <Group title="Developer">
+        <Group title={t('profile.developer')}>
           <ListRow
-            title="Component gallery"
-            subtitle="Developer only"
+            title={t('profile.gallery')}
+            subtitle={t('profile.developerOnly')}
             showChevron
             onPress={() => router.push('/dev/components')}
           />
@@ -355,19 +383,17 @@ export function ProfileScreen() {
       />
 
       <AppText variant="caption" color="inkMuted">
-        Signed in as {profile.email}
+        {t('profile.signedInAs', { email: profile.email })}
       </AppText>
-      <Button variant="secondary" label="Log out" onPress={() => signOutUser()} />
+      <Button variant="secondary" label={t('common.logOut')} onPress={() => signOutUser()} />
       <Button
         variant="text"
-        label={deleting ? 'Deleting…' : 'Delete account'}
+        label={deleting ? t('profile.deleting') : t('profile.deleteAccount')}
         disabled={deleting}
         onPress={confirmDelete}
       />
       <AppText variant="caption" color="inkMuted">
-        No bank connection. Your data is only what you type, and it is never sold. Coach sends your
-        household’s totals (and notes, if you turn that on) and your question to Anthropic only
-        after you agree in Meet Coach.
+        {t('profile.privacyNote')}
       </AppText>
       <AppText variant="caption" color="inkMuted" align="center">
         {appVersionLabel()}

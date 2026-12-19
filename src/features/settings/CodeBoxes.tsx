@@ -14,6 +14,7 @@ import { AppText } from '@/components';
 import { colors, fonts, radius, space, sizes } from '@/theme';
 
 import { cleanTypedCode, CODE_LENGTH } from './logic';
+import { t } from '@/lib/i18n';
 
 /**
  * The invite code as 6 boxes, one character each. A see-through text field sits on top of
@@ -61,8 +62,8 @@ export function CodeBoxes({
         onChangeText={(text) => onChange(cleanTypedCode(text))}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        accessibilityLabel="Invite code"
-        accessibilityHint="6 letters and numbers"
+        accessibilityLabel={t('invite.code')}
+        accessibilityHint={t('invite.codeHint')}
         autoCapitalize="characters"
         autoCorrect={false}
         autoComplete="off"

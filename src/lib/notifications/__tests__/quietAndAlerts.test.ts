@@ -1,3 +1,5 @@
+import { setPickedLanguage } from '@/lib/i18n';
+
 import { alertLevels, alertText, nextAlerts } from '../budgetAlerts';
 import {
   dailyReminderTimes,
@@ -39,6 +41,12 @@ describe('quiet hours', () => {
     expect(quietLabel(night)).toBe('10 PM to 7 AM');
     expect(hourLabel(0)).toBe('12 AM');
     expect(hourLabel(12)).toBe('12 PM');
+  });
+
+  it('labels hours the French way', () => {
+    setPickedLanguage('fr');
+    expect(quietLabel(night)).toBe('de 22 h à 7 h');
+    setPickedLanguage(null);
   });
 });
 

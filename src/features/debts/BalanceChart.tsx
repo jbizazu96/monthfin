@@ -6,6 +6,7 @@ import { AppText } from '@/components';
 import { formatMoney } from '@/lib/money';
 import { colors, space } from '@/theme';
 import type { Cents } from '@/types';
+import { useT } from '@/lib/i18n';
 
 const HEIGHT = 120;
 
@@ -24,6 +25,7 @@ interface Props {
  * dot, and the first and last balances written underneath.
  */
 export function BalanceChart({ balances, label }: Props) {
+  const t = useT();
   const data: Point[] = balances.map((cents, index) => ({ index, balance: cents / 100 }));
   const top = Math.max(1, ...data.map((d) => d.balance));
   const first = balances[0] ?? 0;
@@ -34,7 +36,11 @@ export function BalanceChart({ balances, label }: Props) {
         style={styles.chart}
         accessible
         accessibilityRole="image"
-        accessibilityLabel={`${label}: from ${formatMoney(first, { whole: true })} to ${formatMoney(last, { whole: true })}`}
+        accessibilityLabel={t('activity.balanceChart', {
+          label,
+          first: formatMoney(first, { whole: true }),
+          last: formatMoney(last, { whole: true }),
+        })}
       >
         <CartesianChart
           data={data}

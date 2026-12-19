@@ -4,20 +4,25 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, CategoryIcon, Money } from '@/components';
 import { useLargeText } from '@/lib/hooks/useLargeText';
-import { formatMoney, formatMonth } from '@/lib/money';
+import { formatMoney, monthInText } from '@/lib/money';
 import { colors, sizes, space } from '@/theme';
 
 import type { DebtRow } from './logic';
+import { useT } from '@/lib/i18n';
 
 /** One debt: what's left and when it'll be paid off. Opens Debt detail. */
 export function DebtLine({ row, divider }: { row: DebtRow; divider: boolean }) {
   const large = useLargeText();
+  const t = useT();
   const { account, leftCents, debtFreeMonth } = row;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${account.name}, ${formatMoney(leftCents, { whole: true })} left`}
-      accessibilityHint="Shows this debt"
+      accessibilityLabel={t('activity.debtLeft', {
+        name: account.name,
+        amount: formatMoney(leftCents, { whole: true }),
+      })}
+      accessibilityHint={t('home.goalHintDebt')}
       onPress={() => router.push({ pathname: '/debts/[id]', params: { id: account.id } })}
       style={({ pressed }) => [
         styles.debtLine,
@@ -32,10 +37,10 @@ export function DebtLine({ row, divider }: { row: DebtRow; divider: boolean }) {
         </AppText>
         <AppText variant="caption" color="inkMuted">
           {leftCents <= 0
-            ? 'Paid off'
+            ? t('activity.paidOff')
             : debtFreeMonth
-              ? `Debt-free ${formatMonth(debtFreeMonth, 'MMM yyyy')}`
-              : 'No payoff date yet'}
+              ? t('activity.debtFree', { month: monthInText(debtFreeMonth, 'MMM yyyy') })
+              : t('activity.noPayoff')}
         </AppText>
         {large ? <Money cents={leftCents} whole /> : null}
       </View>

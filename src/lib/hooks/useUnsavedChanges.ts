@@ -1,6 +1,7 @@
 import { usePreventRemove } from 'expo-router';
 
 import { askYesNo } from '@/lib/dialog';
+import { t } from '@/lib/i18n';
 
 export interface SavePrompt {
   /** e.g. "Save your changes?" */
@@ -15,8 +16,8 @@ export interface SavePrompt {
  */
 export function askToSave(save: () => boolean, then: () => void, prompt: SavePrompt = {}): void {
   askYesNo({
-    title: prompt.title ?? 'Save your changes?',
-    message: prompt.message ?? 'You changed something here. Do you want to save it?',
+    title: prompt.title ?? t('notify.saveChanges'),
+    message: prompt.message ?? t('notify.saveChangesBody'),
     onYes: () => {
       if (save()) then();
     },

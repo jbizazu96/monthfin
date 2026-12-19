@@ -1,8 +1,15 @@
 import { budgetColors } from '@/features/activity/logic';
-import { categoryStatus, formatMoney, formatMonth, moneyLeft, parseDateKey } from '@/lib/money';
+import { currentLanguage, t } from '@/lib/i18n';
+import {
+  categoryStatus,
+  formatDate,
+  formatMoney,
+  formatMonth,
+  moneyLeft,
+  parseDateKey,
+} from '@/lib/money';
 import { colors } from '@/theme';
 import type { Category, Cents, DateKey, Entry, MonthKey, MonthSummary } from '@/types';
-import { format } from 'date-fns';
 
 /**
  * MonthFin Pro: the PDF monthly report. Everything here is plain data and text, so it can be
@@ -110,7 +117,7 @@ export function buildMonthReport(input: MonthReportInput): MonthReport {
     .slice(0, REPORT_TOP_EXPENSES)
     .map((e) => ({
       date: e.date,
-      category: (e.categoryId && names.get(e.categoryId)) || 'Other',
+      category: (e.categoryId && names.get(e.categoryId)) || t('report.other'),
       note: e.note ?? '',
       amountCents: e.amountCents,
     }));
@@ -142,7 +149,7 @@ function lineState(planned: Cents, spent: Cents): ReportCategoryLine['state'] {
 
 /** "MonthFin December 2026.pdf" */
 export function reportFileName(month: MonthKey): string {
-  return `MonthFin ${formatMonth(month)}.pdf`;
+  return t('report.fileName', { month: formatMonth(month) });
 }
 
 /** Makes text safe to put inside HTML (names and notes are typed by people). */
@@ -156,7 +163,7 @@ export function escapeHtml(text: string): string {
 }
 
 const money = (cents: Cents) => escapeHtml(formatMoney(cents, { whole: true }));
-const day = (date: DateKey) => format(parseDateKey(date), 'MMM d');
+const day = (date: DateKey) => formatDate(parseDateKey(date), t('dates.monthDay'));
 
 /** One short sentence about the month, never a scolding one. */
 export function reportHeadline(report: MonthReport): string {
@@ -164,11 +171,11 @@ export function reportHeadline(report: MonthReport): string {
   const planned = report.categories.filter((c) => c.state !== 'none').length;
   const left =
     report.leftCents >= 0
-      ? `You kept ${formatMoney(report.leftCents, { whole: true })} after spending and saving.`
-      : `You spent ${formatMoney(-report.leftCents, { whole: true })} more than came in.`;
+      ? t('report.kept', { amount: formatMoney(report.leftCents, { whole: true }) })
+      : t('report.spentMore', { amount: formatMoney(-report.leftCents, { whole: true }) });
   if (planned === 0) return left;
-  if (over === 0) return `${left} Every planned category stayed within its plan.`;
-  return `${left} ${planned - over} of ${planned} planned categories stayed within plan.`;
+  if (over === 0) return t('report.allWithin', { left });
+  return t('report.someWithin', { left, within: planned - over, planned });
 }
 
 const STATE_COLOR: Record<ReportCategoryLine['state'], string> = {
@@ -184,10 +191,10 @@ function categoryRow(line: ReportCategoryLine): string {
     line.state === 'over' ? colors.overInk : line.state === 'at' ? colors.evergreen : colors.ink;
   const note =
     line.state === 'none'
-      ? 'no plan'
+      ? t('report.noPlan')
       : line.state === 'over'
-        ? `${money(line.spentCents - line.plannedCents)} over`
-        : `of ${money(line.plannedCents)}`;
+        ? t('report.over', { amount: money(line.spentCents - line.plannedCents) })
+        : t('report.of', { amount: money(line.plannedCents) });
   const bar =
     line.state === 'none'
       ? ''
@@ -204,24 +211,26 @@ export function monthReportHtml(report: MonthReport): string {
   const previous =
     report.previousLeftCents === null
       ? ''
-      : `<div class="small">Last month: ${money(report.previousLeftCents)}</div>`;
+      : `<div class="small">${t('report.lastMonth', { amount: money(report.previousLeftCents) })}</div>`;
   const sections: string[] = [];
   // Debts and goals show today's balances; for an earlier month, say so.
-  const today = report.madeOn.slice(0, 7) === report.month ? '' : ' today';
+  const earlier = report.madeOn.slice(0, 7) !== report.month;
 
-  sections.push(`<h2>Budget by category</h2>
+  sections.push(`<h2>${t('report.byCategory')}</h2>
 ${
   report.categories.length === 0
-    ? `<p class="muted">No spending or plans this month.</p>`
+    ? `<p class="muted">${t('report.noSpending')}</p>`
     : `<table>${report.categories.map(categoryRow).join('')}
-<tr class="total"><td>Total</td><td class="num">${money(report.spentCents)}</td><td class="num muted">${
-        report.plannedTotalCents > 0 ? `of ${money(report.plannedTotalCents)}` : ''
+<tr class="total"><td>${t('report.total')}</td><td class="num">${money(report.spentCents)}</td><td class="num muted">${
+        report.plannedTotalCents > 0
+          ? t('report.of', { amount: money(report.plannedTotalCents) })
+          : ''
       }</td></tr></table>`
 }`);
 
   if (report.income.length > 0) {
     sections.push(
-      `<h2>Money in</h2><table>${report.income
+      `<h2>${t('report.moneyIn')}</h2><table>${report.income
         .map(
           (i) =>
             `<tr><td class="name">${escapeHtml(i.name)}</td><td class="num">${money(i.amountCents)}</td></tr>`,
@@ -232,7 +241,7 @@ ${
 
   if (report.topExpenses.length > 0) {
     sections.push(
-      `<h2>Biggest expenses</h2><table>${report.topExpenses
+      `<h2>${t('report.biggest')}</h2><table>${report.topExpenses
         .map(
           (e) => `<tr><td class="date">${escapeHtml(day(e.date))}</td>
 <td><div class="name">${escapeHtml(e.note || e.category)}</div><div class="small">${escapeHtml(e.category)}</div></td>
@@ -244,36 +253,35 @@ ${
 
   if (report.debts.length > 0) {
     const total = report.debts.reduce((sum, d) => sum + d.leftCents, 0);
-    sections.push(`<h2>Debts${today}</h2><table>${report.debts
+    sections.push(`<h2>${earlier ? t('report.debtsToday') : t('report.debts')}</h2><table>${report.debts
       .map(
         (d) =>
           `<tr><td><div class="name">${escapeHtml(d.name)}</div><div class="small">${
             d.leftCents === 0
-              ? 'Paid off'
+              ? t('report.paidOff')
               : d.debtFreeMonth
-                ? `Paid off by ${escapeHtml(formatMonth(d.debtFreeMonth))}`
-                : 'Payoff date: not yet'
-          }</div></td><td class="num">${money(d.leftCents)} left</td></tr>`,
+                ? t('report.paidOffBy', { month: escapeHtml(formatMonth(d.debtFreeMonth)) })
+                : t('report.payoffNotYet')
+          }</div></td><td class="num">${t('report.left', { amount: money(d.leftCents) })}</td></tr>`,
       )
       .join('')}
-<tr class="total"><td>Total left · paid ${money(report.debtPaidCents)} this month</td><td class="num">${money(total)}</td></tr></table>`);
+<tr class="total"><td>${t('report.totalLeft', { amount: money(report.debtPaidCents) })}</td><td class="num">${money(total)}</td></tr></table>`);
   }
 
   if (report.goals.length > 0) {
     sections.push(
-      `<h2>Goals${today}</h2><table>${report.goals
+      `<h2>${earlier ? t('report.goalsToday') : t('report.goals')}</h2><table>${report.goals
         .map((g) => {
           const share = g.targetCents > 0 ? Math.min(1, g.doneCents / g.targetCents) : 0;
-          const verb = g.kind === 'save' ? 'saved' : 'paid';
           return `<tr><td><div class="name">${escapeHtml(g.name)}</div>
 <div class="track"><div class="fill" style="width:${Math.round(share * 100)}%;background:${colors.evergreen}"></div></div></td>
-<td class="num">${money(g.doneCents)} ${verb}</td><td class="num muted">of ${money(g.targetCents)}</td></tr>`;
+<td class="num">${t(g.kind === 'save' ? 'report.saved' : 'report.paid', { amount: money(g.doneCents) })}</td><td class="num muted">${t('report.of', { amount: money(g.targetCents) })}</td></tr>`;
         })
         .join('')}</table>`,
     );
   }
 
-  return `<!DOCTYPE html><html><head><meta charset="utf-8">
+  return `<!DOCTYPE html><html lang="${currentLanguage()}"><head><meta charset="utf-8">
 <title>MonthFin ${monthName}</title>
 <style>
 @page { margin: 36px; }
@@ -308,18 +316,20 @@ tr:first-child td { border-top: none; }
 <div class="top">
 <div class="brand"><span class="mark">M</span>MonthFin</div>
 <h1>${monthName}</h1>
-<div class="who">${escapeHtml(report.householdName)} · monthly report</div>
+<div class="who">${escapeHtml(report.householdName)} · ${t('report.monthly')}</div>
 <div class="headline">${escapeHtml(reportHeadline(report))}</div>
 </div>
 <div class="stats">
-<div class="stat"><div class="label">Money in</div><div class="value">${money(report.incomeCents)}</div></div>
-<div class="stat"><div class="label">Spent</div><div class="value">${money(report.spentCents + report.debtPaidCents)}</div><div class="small">${
-    report.debtPaidCents > 0 ? `incl. ${money(report.debtPaidCents)} debt payments` : '&nbsp;'
+<div class="stat"><div class="label">${t('report.moneyIn')}</div><div class="value">${money(report.incomeCents)}</div></div>
+<div class="stat"><div class="label">${t('report.spent')}</div><div class="value">${money(report.spentCents + report.debtPaidCents)}</div><div class="small">${
+    report.debtPaidCents > 0
+      ? t('report.inclDebt', { amount: money(report.debtPaidCents) })
+      : '&nbsp;'
   }</div></div>
-<div class="stat"><div class="label">Saved</div><div class="value">${money(report.savedCents)}</div></div>
-<div class="stat"><div class="label">Money left</div><div class="value" style="color:${leftColor}">${money(report.leftCents)}</div>${previous}</div>
+<div class="stat"><div class="label">${t('report.savedLabel')}</div><div class="value">${money(report.savedCents)}</div></div>
+<div class="stat"><div class="label">${t('report.moneyLeft')}</div><div class="value" style="color:${leftColor}">${money(report.leftCents)}</div>${previous}</div>
 </div>
 ${sections.join('\n')}
-<div class="foot">Made with MonthFin on ${escapeHtml(format(parseDateKey(report.madeOn), 'MMMM d, yyyy'))} from the amounts you entered. MonthFin never connects to a bank.</div>
+<div class="foot">${escapeHtml(t('report.foot', { date: formatDate(parseDateKey(report.madeOn), t('report.footDate')) }))}</div>
 </body></html>`;
 }

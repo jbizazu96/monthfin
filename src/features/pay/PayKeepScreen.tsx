@@ -9,12 +9,14 @@ import { goBack } from '@/lib/navigation';
 import { colors, radius, sizes, space } from '@/theme';
 
 import { frequencyLabel, fromPayParams, readFrequency } from './logic';
+import { t, useT } from '@/lib/i18n';
 
 /**
  * Pay calculator, step 4: the share of gross pay they keep, the per-paycheck numbers and
  * take-home a month and an hour. Nothing is saved; Done goes back to Home.
  */
 export function PayKeepScreen() {
+  useT();
   const params = useLocalSearchParams<Record<string, string>>();
   const input = fromPayParams(params);
   const takeHome = Number(params.take);
@@ -23,8 +25,11 @@ export function PayKeepScreen() {
   if (!input || !(takeHome > 0)) {
     return (
       <Screen>
-        <NavHeader title="What you keep" left={{ label: 'Back', onPress: () => goBack('/pay') }} />
-        <AppText color="inkMuted">Type your pay first.</AppText>
+        <NavHeader
+          title={t('pay.keepTitle')}
+          left={{ label: t('common.back'), onPress: () => goBack('/pay') }}
+        />
+        <AppText color="inkMuted">{t('pay.typeFirst')}</AppText>
       </Screen>
     );
   }
@@ -35,38 +40,43 @@ export function PayKeepScreen() {
   const share = Math.min(1, kept.keptShare);
 
   return (
-    <Screen footer={<Button label="Done" onPress={() => router.dismissTo('/')} />}>
-      <NavHeader title="What you keep" left={{ label: 'Back', onPress: () => goBack('/pay') }} />
+    <Screen footer={<Button label={t('pay.done')} onPress={() => router.dismissTo('/')} />}>
+      <NavHeader
+        title={t('pay.keepTitle')}
+        left={{ label: t('common.back'), onPress: () => goBack('/pay') }}
+      />
 
       <Card style={styles.gap}>
         <AppText variant="caption" color="inkMuted">
-          You keep about
+          {t('pay.keepAbout')}
         </AppText>
         <AppText variant="display" color="evergreen">
-          {percent}%
+          {t('pay.percent', { percent })}
         </AppText>
         <AppText variant="caption" color="inkMuted">
-          of your gross pay on each paycheck
+          {t('pay.ofGross')}
         </AppText>
         <View
           style={styles.bar}
           accessible
-          accessibilityLabel={`Take-home ${percent}%, taxes and deductions ${Math.max(0, 100 - percent)}%`}
+          accessibilityLabel={t('pay.barLabel', {
+            kept: percent,
+            taxes: Math.max(0, 100 - percent),
+          })}
         >
           <View style={[styles.takeHome, { flex: share }]} />
           <View style={[styles.taxes, { flex: 1 - share }]} />
         </View>
         <View style={styles.legend} importantForAccessibility="no-hide-descendants">
-          <Legend color={colors.evergreen} label="Take-home" />
-          <Legend color={colors.harvest} label="Taxes and deductions" />
+          <Legend color={colors.evergreen} label={t('pay.takeHome')} />
+          <Legend color={colors.harvest} label={t('pay.taxes')} />
         </View>
       </Card>
 
       {kept.moreThanGross ? (
         <Card tone="amber">
           <AppText color="amberInk" accessibilityLiveRegion="polite">
-            Your take-home is more than the gross pay from your numbers. Check your hours, rate or
-            how often you’re paid.
+            {t('pay.moreThanGross')}
           </AppText>
         </Card>
       ) : null}
@@ -74,19 +84,14 @@ export function PayKeepScreen() {
       <Card flush>
         <View style={styles.row}>
           <AppText variant="h2" accessibilityRole="header">
-            Per paycheck ({frequencyLabel(frequency).toLowerCase()})
+            {t('pay.perPaycheck', { often: frequencyLabel(frequency).toLowerCase() })}
           </AppText>
         </View>
-        <Line label="Gross pay" cents={kept.grossCents} large={large} />
+        <Line label={t('pay.gross')} cents={kept.grossCents} large={large} />
+        <Line label={t('pay.taxes')} cents={-kept.deductionsCents} color="amberInk" large={large} />
         <Line
-          label="Taxes and deductions"
-          cents={-kept.deductionsCents}
-          color="amberInk"
-          large={large}
-        />
-        <Line
-          label="Take-home"
-          extra=" (you typed)"
+          label={t('pay.takeHome')}
+          extra={t('pay.youTyped')}
           cents={kept.takeHomeCents}
           color="evergreen"
           strong
@@ -97,13 +102,13 @@ export function PayKeepScreen() {
       <View style={large ? styles.stack : styles.pair}>
         <Card style={[styles.tile, styles.gapSmall]}>
           <AppText variant="caption" color="inkMuted">
-            Take-home a month
+            {t('pay.aMonth')}
           </AppText>
           <Money cents={kept.monthlyCents} variant="money" />
         </Card>
         <Card style={[styles.tile, styles.gapSmall]}>
           <AppText variant="caption" color="inkMuted">
-            Take-home an hour
+            {t('pay.anHourKept')}
           </AppText>
           <Money cents={kept.hourlyCents} variant="money" />
         </Card>
@@ -112,8 +117,7 @@ export function PayKeepScreen() {
       <Card tone="mint" style={styles.note}>
         <Info size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
         <AppText variant="caption" style={styles.flex}>
-          MonthFin’s budget only counts the income you log. When a paycheck lands, add it as Income
-          with the exact amount.
+          {t('pay.logNote')}
         </AppText>
       </Card>
     </Screen>

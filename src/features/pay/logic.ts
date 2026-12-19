@@ -1,4 +1,5 @@
 import {
+  decimalMark,
   formatMoney,
   PAY_LIMITS,
   type PayBasis,
@@ -8,6 +9,7 @@ import {
   WEEKS_A_YEAR,
 } from '@/lib/money';
 import type { Cents, RecurringItem } from '@/types';
+import { currentLanguage, t } from '@/lib/i18n';
 
 /** What the Pay calculator form holds while it's being filled in. */
 export interface PayForm {
@@ -24,7 +26,8 @@ export function startPayForm(basis: PayBasis = 'hourly'): PayForm {
 
 /** Whole or half hours ("37.5"); NaN when it isn't a number. */
 function readNumber(text: string): number {
-  const cleaned = text.trim();
+  // French writes 37,5 for 37.5.
+  const cleaned = text.trim().replace(',', '.');
   if (cleaned === '') return 0;
   return /^\d+(\.\d+)?$/.test(cleaned) ? Number(cleaned) : NaN;
 }
@@ -44,13 +47,13 @@ export function readPayForm(form: PayForm): {
   let problem: string | null = null;
   let problemField: 'hours' | 'overtime' | null = null;
   if (Number.isNaN(hours) || Number.isNaN(overtime)) {
-    problem = 'Use numbers only, like 40 or 37.5.';
+    problem = t('pay.numbersOnly');
     problemField = Number.isNaN(hours) ? 'hours' : 'overtime';
   } else if (hours > PAY_LIMITS.hours) {
-    problem = `Hours a week go up to ${PAY_LIMITS.hours}.`;
+    problem = t('pay.hoursMax', { max: PAY_LIMITS.hours });
     problemField = 'hours';
   } else if (overtime > PAY_LIMITS.overtime) {
-    problem = `Overtime goes up to ${PAY_LIMITS.overtime} hours a week.`;
+    problem = t('pay.overtimeMax', { max: PAY_LIMITS.overtime });
     problemField = 'overtime';
   }
   const filled = (form.amountCents ?? 0) > 0 && hours > 0;
@@ -99,30 +102,46 @@ export function shortMoney(cents: Cents): string {
   return formatMoney(cents, { whole: Math.round(cents) % 100 === 0 });
 }
 
-const plural = (n: number, one: string, many: string) =>
-  `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+const plural = (n: number, key: 'pay.hours' | 'pay.weeks' | 'pay.overtimeHours') =>
+  t(key, { count: n, n: n.toLocaleString(currentLanguage() === 'fr' ? 'fr-FR' : 'en-US') });
 
 /** The green card: the number they didn't type, and a sentence with their own hours. */
 export function payHeadline(
   input: PayInput,
   pay: PayBreakdown,
 ): { label: string; cents: Cents; sentence: string } {
-  const at = `at ${plural(input.hoursPerWeek, 'hour', 'hours')} a week for ${plural(input.weeksPerYear, 'week', 'weeks')} (${plural(pay.totalHours, 'hour', 'hours')})`;
+  const at = t('pay.at', {
+    hours: plural(input.hoursPerWeek, 'pay.hours'),
+    weeks: plural(input.weeksPerYear, 'pay.weeks'),
+    total: plural(pay.totalHours, 'pay.hours'),
+  });
   if (input.basis === 'yearly') {
     return {
-      label: 'An hour, before taxes',
+      label: t('pay.anHour'),
       cents: pay.hourly,
-      sentence: `${shortMoney(pay.yearly)} a year is ${formatMoney(pay.hourly)} an hour before taxes, ${at}.`,
+      sentence: t('pay.yearlySentence', {
+        yearly: shortMoney(pay.yearly),
+        hourly: formatMoney(pay.hourly),
+        at,
+      }),
     };
   }
   const overtime =
     input.overtimeHours > 0
-      ? `, plus ${plural(input.overtimeHours, 'overtime hour', 'overtime hours')} a week at ${formatMoney(pay.overtimeRate)}`
+      ? t('pay.plusOvertime', {
+          hours: plural(input.overtimeHours, 'pay.overtimeHours'),
+          rate: formatMoney(pay.overtimeRate),
+        })
       : '';
   return {
-    label: 'A year, before taxes',
+    label: t('pay.aYear'),
     cents: pay.yearly,
-    sentence: `At ${shortMoney(pay.hourly)} an hour, you make ${shortMoney(pay.yearly)} a year before taxes, ${at}${overtime}.`,
+    sentence: t('pay.hourlySentence', {
+      hourly: shortMoney(pay.hourly),
+      yearly: shortMoney(pay.yearly),
+      at,
+      overtime,
+    }),
   };
 }
 
@@ -136,31 +155,29 @@ export interface PayRow {
 /** The "Pay breakdown" card, from an hour to a year. */
 export function payRows(input: PayInput, pay: PayBreakdown): PayRow[] {
   const dayHours = input.hoursPerWeek / 5;
-  const day = Number.isInteger(dayHours) ? String(dayHours) : dayHours.toFixed(1);
+  const day = (Number.isInteger(dayHours) ? String(dayHours) : dayHours.toFixed(1)).replace(
+    '.',
+    decimalMark(),
+  );
   return [
-    { label: 'Hourly', cents: pay.hourly, entered: input.basis === 'hourly' },
-    { label: `Daily (${day} hrs)`, cents: pay.daily, entered: false },
+    { label: t('pay.hourly'), cents: pay.hourly, entered: input.basis === 'hourly' },
+    { label: t('pay.daily', { hours: day }), cents: pay.daily, entered: false },
     {
-      label: input.overtimeHours > 0 ? 'Weekly (with overtime)' : 'Weekly',
+      label: input.overtimeHours > 0 ? t('pay.weeklyOvertime') : t('pay.weekly'),
       cents: pay.weekly,
       entered: false,
     },
-    { label: 'Every 2 weeks', cents: pay.biweekly, entered: false },
-    { label: 'Twice a month', cents: pay.semimonthly, entered: false },
-    { label: 'Monthly', cents: pay.monthly, entered: false },
-    { label: 'Yearly', cents: pay.yearly, entered: input.basis === 'yearly' },
+    { label: t('pay.biweekly'), cents: pay.biweekly, entered: false },
+    { label: t('pay.semimonthly'), cents: pay.semimonthly, entered: false },
+    { label: t('pay.monthly'), cents: pay.monthly, entered: false },
+    { label: t('pay.yearly'), cents: pay.yearly, entered: input.basis === 'yearly' },
   ];
 }
 
-export const FREQUENCIES: { value: PayFrequency; label: string }[] = [
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'biweekly', label: 'Every 2 weeks' },
-  { value: 'semimonthly', label: 'Twice a month' },
-  { value: 'monthly', label: 'Monthly' },
-];
+export const FREQUENCIES: PayFrequency[] = ['weekly', 'biweekly', 'semimonthly', 'monthly'];
 
 export function frequencyLabel(frequency: PayFrequency): string {
-  return FREQUENCIES.find((f) => f.value === frequency)?.label ?? 'Every 2 weeks';
+  return t(`pay.${frequency}`);
 }
 
 /**
@@ -174,5 +191,5 @@ export function paycheckFrequency(items: RecurringItem[], uid: string): PayFrequ
 }
 
 export function readFrequency(value: string | undefined): PayFrequency {
-  return FREQUENCIES.find((f) => f.value === value)?.value ?? 'biweekly';
+  return FREQUENCIES.find((f) => f === value) ?? 'biweekly';
 }

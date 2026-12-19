@@ -15,7 +15,7 @@ import {
 } from '@/lib/firebase';
 import { confirmDanger } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
-import { t } from '@/lib/i18n';
+import { t, useT } from '@/lib/i18n';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { debtBalance } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
@@ -31,8 +31,6 @@ import {
   type DebtFormState,
 } from './debtForm';
 import { monthlyPayment, repeatingPayment } from './logic';
-
-const LESS_THAN_PAID = 'That’s less than the payments logged allow. Check the amount left to pay.';
 
 /**
  * Edit debt (from Debt detail): the same fields as adding one. "Left to pay" is today's
@@ -74,6 +72,7 @@ interface FormProps {
 }
 
 function EditDebtForm({ hid, uid, account, entries, recurring, goals }: FormProps) {
+  useT();
   const today = useToday();
   const reminders = useReminderSettings(uid);
   const repeat = repeatingPayment(recurring, account.id);
@@ -99,7 +98,7 @@ function EditDebtForm({ hid, uid, account, entries, recurring, goals }: FormProp
       result.debt.balanceCents,
     );
     if (opening === null) {
-      return fail(LESS_THAN_PAID);
+      return fail(t('debt.lessThanPaid'));
     }
     const { nextDue, balanceCents: _left, ...rest } = result.debt;
     // Not awaited: saved on the phone at once and sent when online.
@@ -121,9 +120,8 @@ function EditDebtForm({ hid, uid, account, entries, recurring, goals }: FormProp
 
   function confirmDelete() {
     confirmDanger({
-      title: `Delete “${account.name}”?`,
-      message:
-        'Its monthly payment and pay-off goal go too. Payments already logged stay in your history.',
+      title: t('debt.deleteTitle', { name: account.name }),
+      message: t('debt.deleteBody'),
       onConfirm: () => {
         deleteDebt(hid, account.id, recurring, goals).catch(reportWriteError('deleteDebt'));
         allowLeaving();
@@ -142,15 +140,18 @@ function EditDebtForm({ hid, uid, account, entries, recurring, goals }: FormProp
               {error}
             </AppText>
           ) : null}
-          <Button label="Save" onPress={save} />
+          <Button label={t('common.save')} onPress={save} />
         </>
       }
     >
-      <NavHeader title="Edit debt" left={{ label: 'Cancel', onPress: () => router.back() }} />
+      <NavHeader
+        title={t('debt.editTitle')}
+        left={{ label: t('common.cancel'), onPress: () => router.back() }}
+      />
       <DebtFields
         form={form}
         // Too little left to pay is about the "Left to pay" box, so that's the one outlined.
-        error={error === LESS_THAN_PAID ? t(DEBT_FORM_ERRORS.balance) : error}
+        error={error === t('debt.lessThanPaid') ? t(DEBT_FORM_ERRORS.balance) : error}
         onChange={(next) => {
           setForm(next);
           setError(null);
@@ -159,16 +160,16 @@ function EditDebtForm({ hid, uid, account, entries, recurring, goals }: FormProp
         earliest={repeat && repeat.nextDate < today ? repeat.nextDate : today}
       />
       <AppText variant="caption" color="inkMuted">
-        A monthly payment of $0 stops its bill and reminder.
+        {t('debt.zeroStops')}
       </AppText>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Delete ${account.name}`}
+        accessibilityLabel={t('debt.deleteName', { name: account.name })}
         onPress={confirmDelete}
         style={({ pressed }) => [styles.delete, pressed && styles.deletePressed]}
       >
         <AppText variant="bodyStrong" color="amberInk">
-          Delete debt
+          {t('debt.deleteDebt')}
         </AppText>
       </Pressable>
     </Screen>

@@ -2,9 +2,9 @@ import {
   addMonthsToKey,
   debtBalance,
   formatMoney,
-  formatMonth,
   goalOnTrack,
   goalPace,
+  monthInText,
   monthsBetween,
   payoffMonth,
   savingsBalance,
@@ -12,6 +12,7 @@ import {
 import { monthlyPayment } from '@/features/debts/logic';
 import { purchaseKind } from '@/features/purchase/logic';
 import type { Account, Cents, Entry, Goal, MonthKey, MonthSummary, RecurringItem } from '@/types';
+import { t } from '@/lib/i18n';
 
 /** Everything a goal card shows (mockup 21). */
 export interface GoalStatus {
@@ -69,16 +70,19 @@ function saveStatus(
   const reached = saved >= goal.targetCents;
   const onTrack = reached || goalOnTrack(planned, pace);
   const line = reached
-    ? 'Goal reached!'
+    ? t('goals.reached')
     : onTrack
-      ? `On track · ${formatMoney(planned, { whole: true })} a month`
-      : `Behind · add ${formatMoney(pace - planned, { whole: true })} more a month to catch up`;
+      ? t('goals.onTrack', { amount: formatMoney(planned, { whole: true }) })
+      : t('goals.behindAdd', { amount: formatMoney(pace - planned, { whole: true }) });
   return {
     doneCents: Math.min(saved, goal.targetCents),
     targetCents: goal.targetCents,
     share: goal.targetCents > 0 ? Math.min(1, saved / goal.targetCents) : 1,
     reached,
-    kindLabel: `${goal.purchase ? purchaseKind(goal.purchase.kind).label : 'Save'} · by ${formatMonth(goal.targetDate, 'MMM yyyy')}`,
+    kindLabel: t('goals.saveBy', {
+      kind: goal.purchase ? purchaseKind(goal.purchase.kind).label : t('goals.save'),
+      month: monthInText(goal.targetDate, 'MMM yyyy'),
+    }),
     line,
     onTrack,
     paceCents: pace,
@@ -104,18 +108,18 @@ function payOffStatus(
   );
   const onTrack = reached || (month !== null && month <= goal.targetDate);
   const line = reached
-    ? 'Paid off!'
+    ? t('goals.paidOff')
     : month === null
-      ? 'Add a monthly payment to see your pace'
+      ? t('goals.addPayment')
       : onTrack
-        ? `On track · ${formatMoney(monthly, { whole: true })} a month`
-        : `Behind · paid off ${formatMonth(month, 'MMM yyyy')} at this pace`;
+        ? t('goals.onTrack', { amount: formatMoney(monthly, { whole: true }) })
+        : t('goals.behindPaidOff', { month: monthInText(month, 'MMM yyyy') });
   return {
     doneCents: done,
     targetCents: goal.targetCents,
     share: goal.targetCents > 0 ? done / goal.targetCents : 1,
     reached,
-    kindLabel: `Debt · ${formatMonth(month ?? goal.targetDate, 'MMM yyyy')}`,
+    kindLabel: t('goals.debtMonth', { month: monthInText(month ?? goal.targetDate, 'MMM yyyy') }),
     line,
     onTrack,
     paceCents: 0,
@@ -147,23 +151,25 @@ export function afterDepositLine(
   currentMonth: MonthKey,
 ): string {
   const percent = Math.min(100, Math.floor((afterCents / Math.max(goal.targetCents, 1)) * 100));
-  if (afterCents >= goal.targetCents) return 'That reaches your goal!';
-  if (plannedCents <= 0) return `${percent}% there`;
+  if (afterCents >= goal.targetCents) return t('goals.reachesGoal');
+  if (plannedCents <= 0) return t('goals.percentThere', { percent });
   const finish = addMonthsToKey(
     currentMonth,
     Math.ceil((goal.targetCents - afterCents) / plannedCents),
   );
-  const word = finish <= goal.targetDate ? 'on track for' : 'at this pace,';
-  return `${percent}% there · ${word} ${formatMonth(finish, 'MMM yyyy')}`;
+  return t(finish <= goal.targetDate ? 'goals.onTrackFor' : 'goals.atThisPace', {
+    percent,
+    month: monthInText(finish, 'MMM yyyy'),
+  });
 }
 
 /** "You did it 2 months early." on the Goal reached screen. */
 export function reachedLine(targetDate: MonthKey, currentMonth: MonthKey): string {
   const early = monthsBetween(currentMonth, targetDate);
-  if (early > 1) return `You did it ${early} months early.`;
-  if (early === 1) return 'You did it a month early.';
-  if (early === 0) return 'You did it right on time.';
-  return 'You did it!';
+  if (early > 1) return t('goals.monthsEarly', { count: early });
+  if (early === 1) return t('goals.monthEarly');
+  if (early === 0) return t('goals.onTime');
+  return t('goals.didIt');
 }
 
 /**

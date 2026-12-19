@@ -51,13 +51,14 @@ import {
   coachSubtitle,
   mostOverCategory,
   pillText,
-  PROBLEM_TEXT,
+  problemText,
   suggestions,
   type CoachProblem,
 } from './logic';
 import { MeetCoach } from './MeetCoach';
 import { isAppQuestion, linkDraft } from './openCoach';
 import { useCoachSummary } from './useCoachSummary';
+import { t, useT } from '@/lib/i18n';
 
 /**
  * Links into Coach: `q` carries a question, `thread` opens a past chat ('new' starts a new one).
@@ -133,6 +134,7 @@ function CoachChat({
   shareNotes: boolean;
   consentSaved: RefObject<Promise<void> | null>;
 }) {
+  useT();
   const params = useLocalSearchParams<CoachParams>();
   const today = useToday();
   const month = monthOfDateKey(today);
@@ -319,7 +321,7 @@ function CoachChat({
       <View style={styles.header}>
         <View style={styles.titles}>
           <AppText variant="h1" accessibilityRole="header">
-            Coach
+            {t('coach.title')}
           </AppText>
           <AppText variant="caption" color="inkMuted">
             {coachSubtitle(today)}
@@ -337,7 +339,7 @@ function CoachChat({
         </View>
         <IconButton
           bordered
-          accessibilityLabel="Past chats"
+          accessibilityLabel={t('coach.pastChats')}
           onPress={() => router.push('/coach/history')}
           icon={
             <History size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
@@ -345,7 +347,7 @@ function CoachChat({
         />
         <IconButton
           bordered
-          accessibilityLabel="New chat"
+          accessibilityLabel={t('coach.newChat')}
           onPress={newChat}
           icon={
             <SquarePen size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
@@ -369,7 +371,7 @@ function CoachChat({
               spentCents={spending(totalsNow)}
               debtCents={debts.length ? totalDebt(accounts ?? [], entries ?? []) : null}
             />
-            <AppText variant="h2">Try asking</AppText>
+            <AppText variant="h2">{t('coach.tryAsking')}</AppText>
             {suggestions(overCategory, debts.length > 0).map((question) => (
               <Pressable
                 key={question}
@@ -413,7 +415,7 @@ function CoachChat({
         ) : null}
         {problem && problem.kind !== 'paywall' && problem.kind !== 'daily-cap' ? (
           <ProblemCard
-            text={PROBLEM_TEXT[problem.kind]}
+            text={problemText(problem.kind)}
             onRetry={problem.kind === 'deleted' ? undefined : () => void send(problem.question)}
           />
         ) : null}

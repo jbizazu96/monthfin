@@ -24,13 +24,13 @@ import {
   Screen,
   TextField,
 } from '@/components';
-import { formatMoney } from '@/lib/money';
+import { decimalMark, formatMoney } from '@/lib/money';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 
 import {
   calculateLoan,
   extraLine,
-  LOAN_TYPES,
+  loanTypes,
   loanType,
   mathLines,
   readLoanForm,
@@ -40,6 +40,7 @@ import {
   type LoanKind,
   type LoanResult,
 } from './logic';
+import { t, useT } from '@/lib/i18n';
 
 const LOAN_ICONS: Record<LoanKind, LucideIcon> = {
   car: Car,
@@ -66,6 +67,7 @@ function startForm(kind: LoanKind): LoanForm {
  * paying extra would save. Nothing is saved, so closing never asks.
  */
 export function LoanCalculatorScreen() {
+  useT();
   // Before a type is picked the form shows with general labels (Other) and no length chosen.
   const [form, setForm] = useState<LoanForm>(() => ({ ...startForm('other'), months: '' }));
   const [result, setResult] = useState<LoanResult | null>(null);
@@ -86,7 +88,7 @@ export function LoanCalculatorScreen() {
 
   function calculate() {
     if (!typePicked) {
-      setError('Pick the type of loan.');
+      setError(t('loan.pickType'));
       setMissing('type');
       return;
     }
@@ -102,18 +104,21 @@ export function LoanCalculatorScreen() {
   }
 
   return (
-    <Screen footer={<Button label="Calculate" onPress={calculate} />}>
-      <NavHeader title="Loan calculator" left={{ label: 'Close', onPress: () => router.back() }} />
+    <Screen footer={<Button label={t('loan.calculate')} onPress={calculate} />}>
+      <NavHeader
+        title={t('loan.title')}
+        left={{ label: t('loan.close'), onPress: () => router.back() }}
+      />
 
       <OptionField
-        label="Type of loan"
+        label={t('loan.type')}
         value={typePicked ? form.kind : null}
-        placeholder="Pick the type of loan"
+        placeholder={t('loan.pickType').replace(/\.$/, '')}
         error={missing === 'type'}
-        options={LOAN_TYPES.map((t) => ({
-          value: t.kind,
-          label: t.label,
-          icon: LOAN_ICONS[t.kind],
+        options={loanTypes().map((option) => ({
+          value: option.kind,
+          label: option.label,
+          icon: LOAN_ICONS[option.kind],
         }))}
         onChange={(kind) => {
           // A new type starts empty (only the usual length for it is filled in).
@@ -146,33 +151,33 @@ export function LoanCalculatorScreen() {
       </Field>
 
       {type.downPayment ? (
-        <Field label="Down payment (optional)">
+        <Field label={t('loan.down')}>
           <MoneyInput
             size="field"
             cents={form.downCents}
             placeholder={form.kind === 'home' ? 7000000 : 500000}
             onChange={(downCents) => change({ downCents })}
             error={missing === 'down'}
-            accessibilityLabel="Down payment"
+            accessibilityLabel={t('loan.downLabel')}
           />
         </Field>
       ) : null}
 
       <TextField
-        label="Interest rate (APR %)"
-        placeholder={`e.g. ${type.rateExample}`}
+        label={t('loan.rate')}
+        placeholder={t('loan.rateExample', { rate: type.rateExample.replace('.', decimalMark()) })}
         value={form.rate}
         onChangeText={(rate) => change({ rate })}
         error={missing === 'rate'}
         keyboardType="decimal-pad"
         inputMode="decimal"
         maxLength={6}
-        hint="The yearly rate from the lender. Use 0 for no interest."
+        hint={t('loan.rateHint')}
       />
 
       <View style={styles.section}>
         <TextField
-          label="Number of monthly payments"
+          label={t('loan.count')}
           value={form.months}
           onChangeText={(months) => change({ months: months.replace(/[^0-9]/g, '') })}
           error={missing === 'months'}
@@ -193,24 +198,24 @@ export function LoanCalculatorScreen() {
       </View>
 
       {type.taxAndInsurance ? (
-        <Field label="Property tax and insurance per month (optional)">
+        <Field label={t('loan.tax')}>
           <MoneyInput
             size="field"
             cents={form.taxCents}
             placeholder={45000}
             onChange={(taxCents) => change({ taxCents })}
-            accessibilityLabel="Property tax and insurance per month"
+            accessibilityLabel={t('loan.taxLabel')}
           />
         </Field>
       ) : null}
 
-      <Field label="Pay extra each month (optional)">
+      <Field label={t('loan.extra')}>
         <MoneyInput
           size="field"
           cents={form.extraCents}
           placeholder={10000}
           onChange={(extraCents) => change({ extraCents })}
-          accessibilityLabel="Extra each month"
+          accessibilityLabel={t('loan.extraLabel')}
         />
       </Field>
 
@@ -263,24 +268,26 @@ function ResultSheet({ result, onClose }: { result: LoanResult; onClose: () => v
         accessibilityViewIsModal
       >
         <AppText variant="h2" accessibilityRole="header">
-          Your {loanType(input.kind).label.toLowerCase()} loan
+          {loanType(input.kind).yourLoan}
         </AppText>
         <ScrollView contentContainerStyle={styles.section} showsVerticalScrollIndicator={false}>
           <Card tone="green" style={styles.answer}>
             <AppText variant="caption" color="onGreenMuted">
-              Monthly payment
+              {t('loan.monthly')}
             </AppText>
             <Money cents={result.monthlyTotalCents} variant="display" color="white" />
             {input.taxCents > 0 ? (
               <AppText variant="caption" color="onGreenMuted">
-                Loan {formatMoney(plan.paymentCents)} + {formatMoney(input.taxCents)} tax and
-                insurance
+                {t('loan.withTax', {
+                  loan: formatMoney(plan.paymentCents),
+                  tax: formatMoney(input.taxCents),
+                })}
               </AppText>
             ) : null}
             <View style={styles.stats}>
-              <Stat label="Borrowed" cents={input.principalCents} />
-              <Stat label="Interest" cents={plan.totalInterestCents} />
-              <Stat label="Total paid" cents={plan.totalPaidCents} />
+              <Stat label={t('loan.borrowed')} cents={input.principalCents} />
+              <Stat label={t('loan.interest')} cents={plan.totalInterestCents} />
+              <Stat label={t('loan.totalPaid')} cents={plan.totalPaidCents} />
             </View>
           </Card>
 
@@ -292,7 +299,7 @@ function ResultSheet({ result, onClose }: { result: LoanResult; onClose: () => v
 
           <Card style={styles.math}>
             <AppText variant="h2" accessibilityRole="header">
-              How it&apos;s figured
+              {t('loan.how')}
             </AppText>
             {mathLines(result).map((line) => (
               <View key={line.label} style={styles.mathLine}>
@@ -303,12 +310,11 @@ function ResultSheet({ result, onClose }: { result: LoanResult; onClose: () => v
               </View>
             ))}
             <AppText variant="caption" color="inkMuted">
-              Each month, interest is added on what is still owed and the payment comes off. The
-              last payment may differ by a few cents. Lenders may add fees, so this is an estimate.
+              {t('loan.howNote')}
             </AppText>
           </Card>
         </ScrollView>
-        <Button label="Done" onPress={onClose} />
+        <Button label={t('loan.done')} onPress={onClose} />
       </View>
     </View>
   );

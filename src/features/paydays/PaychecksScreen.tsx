@@ -1,4 +1,4 @@
-import { differenceInCalendarDays, format } from 'date-fns';
+import { differenceInCalendarDays } from 'date-fns';
 import { router } from 'expo-router';
 import { Check, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
@@ -15,13 +15,20 @@ import {
   Screen,
   ViewMore,
 } from '@/components';
-import { FREQUENCY_LABELS } from '@/features/bills/logic';
+import { frequencyLabel } from '@/features/bills/logic';
 import { dateBadge } from '@/features/home/logic';
 import { useAllCategories, useEntriesInMonth, useRecurring } from '@/lib/firebase';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { pageOf } from '@/lib/hooks/usePaged';
 import { useToday } from '@/lib/hooks/useToday';
-import { addMonthsToKey, formatMoney, monthOfDateKey, parseDateKey } from '@/lib/money';
+import {
+  addMonthsToKey,
+  formatDate,
+  formatMoney,
+  monthInText,
+  monthOfDateKey,
+  parseDateKey,
+} from '@/lib/money';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
@@ -29,8 +36,9 @@ import type { DateKey, Entry, RecurringItem } from '@/types';
 
 import { incomeTotals, otherIncome, paychecksForMonth, type PaycheckLine } from './logic';
 import { PaydaySheet } from './PaydayPrompt';
+import { t, useT, type TextKey } from '@/lib/i18n';
 
-const dayLabel = (date: DateKey) => format(parseDateKey(date), 'EEE, MMM d');
+const dayLabel = (date: DateKey) => formatDate(parseDateKey(date), t('dates.weekdayDay'));
 
 /**
  * Paychecks (Josue's request): for the month picked, each paycheck's paydays, what came in, what's
@@ -41,6 +49,7 @@ export function PaychecksScreen() {
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const uid = session?.user.uid ?? '';
+  useT();
   const today = useToday();
   const thisMonth = monthOfDateKey(today);
   const [month, setMonth] = useState(thisMonth);
@@ -59,20 +68,20 @@ export function PaychecksScreen() {
   const others = otherIncome(items, entries ?? [], month);
   const totals = incomeTotals(summaries, others);
   const loading = recurring === undefined || entries === undefined;
-  const nameOf = (entry: Entry) => members[entry.memberId]?.name ?? 'Someone';
+  const nameOf = (entry: Entry) => members[entry.memberId]?.name ?? t('paychecks.someone');
 
   return (
     <Screen>
       <NavHeader
-        title="Paychecks"
-        left={{ label: 'Back', onPress: () => goBack('/profile') }}
+        title={t('paychecks.title')}
+        left={{ label: t('common.back'), onPress: () => goBack('/profile') }}
         right={{
-          label: 'Add',
+          label: t('common.add'),
           onPress: () => router.push({ pathname: '/bills/new', params: { kind: 'income' } }),
         }}
       />
       <MonthField
-        label="Month"
+        label={t('paychecks.month')}
         value={month}
         onChange={setMonth}
         min={addMonthsToKey(thisMonth, -24)}
@@ -81,21 +90,19 @@ export function PaychecksScreen() {
 
       <Card tone="green" style={styles.hero}>
         <AppText variant="caption" color="onGreenMuted">
-          Total in {format(parseDateKey(`${month}-01`), 'MMMM')}
+          {t('paychecks.totalIn', { month: monthInText(month, 'MMMM') })}
         </AppText>
         <Money cents={totals.totalCents} whole variant="display" color="white" />
         <View style={large ? styles.statsStacked : styles.stats}>
-          <Stat label="Paychecks" cents={totals.paychecksCents} large={large} />
-          <Stat label="Other income" cents={totals.otherCents} large={large} />
+          <Stat label={t('paychecks.paychecks')} cents={totals.paychecksCents} large={large} />
+          <Stat label={t('paychecks.otherIncome')} cents={totals.otherCents} large={large} />
         </View>
       </Card>
 
       {totals.missed > 0 ? (
         <Card style={styles.warning}>
           <AppText color="amberInk" accessibilityLiveRegion="polite">
-            {totals.missed === 1
-              ? '1 payday has passed without a paycheck logged. If it came in, tap “Enter”.'
-              : `${totals.missed} paydays have passed without a paycheck logged. If they came in, tap “Enter”.`}
+            {t('paychecks.missed', { count: totals.missed })}
           </AppText>
         </Card>
       ) : null}
@@ -107,9 +114,9 @@ export function PaychecksScreen() {
             icon={
               <Wallet size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
             }
-            title="No paychecks yet"
-            body="Add each paycheck that repeats, for you and anyone you share the budget with, and we’ll remind you on payday."
-            actionLabel="Add a paycheck"
+            title={t('paychecks.emptyTitle')}
+            body={t('paychecks.emptyBody')}
+            actionLabel={t('paychecks.addPaycheck')}
             onAction={() => router.push({ pathname: '/bills/new', params: { kind: 'income' } })}
           />
         </Card>
@@ -120,7 +127,7 @@ export function PaychecksScreen() {
             <View key={item.id} style={styles.section}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityHint="Change or stop this paycheck"
+                accessibilityHint={t('paychecks.changeOrStop')}
                 onPress={() => router.push({ pathname: '/bills/[id]', params: { id: item.id } })}
                 style={({ pressed }) => [styles.header, pressed && styles.pressedText]}
               >
@@ -128,31 +135,33 @@ export function PaychecksScreen() {
                   {item.name}
                 </AppText>
                 <AppText variant="caption" color="inkMuted">
-                  {FREQUENCY_LABELS[item.frequency]}
+                  {frequencyLabel(item.frequency)}
                 </AppText>
               </Pressable>
               <Card flush>
                 <View style={styles.facts}>
                   <Fact
-                    label="Last"
+                    label={t('paychecks.last')}
                     value={
                       last
                         ? `${dayLabel(last.date)} · ${formatMoney(last.amountCents ?? 0)}`
-                        : 'None received this month'
+                        : t('paychecks.noneReceived')
                     }
                   />
                   <Fact
-                    label="Next"
+                    label={t('paychecks.next')}
                     value={
                       next
-                        ? `${dayLabel(next.date)}${next.inMonth ? '' : ' (next month)'}`
-                        : 'Log the one that’s waiting first'
+                        ? next.inMonth
+                          ? dayLabel(next.date)
+                          : t('paychecks.nextMonth', { date: dayLabel(next.date) })
+                        : t('paychecks.logWaiting')
                     }
                   />
                 </View>
                 {lines.length === 0 ? (
                   <View style={[styles.row, styles.divider]}>
-                    <AppText color="inkMuted">No payday this month.</AppText>
+                    <AppText color="inkMuted">{t('paychecks.noPayday')}</AppText>
                   </View>
                 ) : (
                   lines.map((line) => (
@@ -175,7 +184,7 @@ export function PaychecksScreen() {
       {!loading && others.length > 0 ? (
         <View style={styles.section}>
           <AppText variant="h2" accessibilityRole="header">
-            Other money in
+            {t('paychecks.otherMoney')}
           </AppText>
           <Card flush>
             {pageOf(others, otherPages).map((entry, index) => (
@@ -185,7 +194,7 @@ export function PaychecksScreen() {
                   <AppText variant="bodyStrong">
                     {entry.note ||
                       categories?.find((c) => c.id === entry.categoryId)?.name ||
-                      'Income'}
+                      t('paychecks.income')}
                   </AppText>
                   <AppText variant="caption" color="inkMuted">
                     {dayLabel(entry.date)}
@@ -263,14 +272,14 @@ function Badge({ date, tone }: { date: DateKey; tone: Tone }) {
 /** A payday "Enter" already opened for: "Payday tomorrow" / "Payday in 2 days". */
 function soonLabel(date: DateKey, today: DateKey): string {
   const days = differenceInCalendarDays(parseDateKey(date), parseDateKey(today));
-  return days === 1 ? 'Payday tomorrow' : `Payday in ${days} days`;
+  return t('paychecks.paydayIn', { count: days });
 }
 
-const STATUS: Record<PaycheckLine['state'], string> = {
-  received: 'Received',
-  missed: 'Not logged yet',
-  today: 'Payday today',
-  coming: 'Coming',
+const STATUS: Record<PaycheckLine['state'], TextKey> = {
+  received: 'paychecks.received',
+  missed: 'paychecks.notLogged',
+  today: 'paychecks.today',
+  coming: 'paychecks.coming',
 };
 
 function PaydayRow({
@@ -295,24 +304,25 @@ function PaydayRow({
     : line.state === 'missed' || line.state === 'today'
       ? 'due'
       : 'later';
-  const detail = received && showLoggedBy && loggedBy ? ` · logged by ${loggedBy}` : '';
+  const detail =
+    received && showLoggedBy && loggedBy ? t('paychecks.loggedBy', { name: loggedBy }) : '';
   const action = line.canEnter ? (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Enter ${name} for ${dayLabel(line.date)}`}
+      accessibilityLabel={t('paychecks.enterFor', { name, date: dayLabel(line.date) })}
       onPress={onLog}
       hitSlop={6}
       style={({ pressed }) => [styles.logButton, pressed && styles.pressed]}
     >
       <AppText variant="label" color="evergreen">
-        Enter
+        {t('paychecks.enter')}
       </AppText>
     </Pressable>
   ) : line.amountCents !== null ? (
     <Money cents={line.amountCents} variant="bodyStrong" />
   ) : null;
   const status =
-    line.state === 'coming' && line.canEnter ? soonLabel(line.date, today) : STATUS[line.state];
+    line.state === 'coming' && line.canEnter ? soonLabel(line.date, today) : t(STATUS[line.state]);
   return (
     <View
       style={[styles.row, styles.divider]}

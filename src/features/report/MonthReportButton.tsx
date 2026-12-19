@@ -26,6 +26,7 @@ import { planForMonth } from '@/features/activity/logic';
 
 import { buildMonthReport } from './logic';
 import { shareMonthReport } from './shareReport';
+import { useT } from '@/lib/i18n';
 
 /**
  * Activity: "Monthly report (PDF)" for the month on screen (MonthFin Pro). Without Pro it opens
@@ -48,6 +49,7 @@ export function MonthReportButton({
   balanceEntries: Entry[] | undefined;
   recurring: RecurringItem[] | undefined;
 }) {
+  const t = useT();
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const entries = useEntriesInMonth(hid, month);
@@ -104,8 +106,8 @@ export function MonthReportButton({
     } catch {
       showNotice({
         tone: 'warning',
-        title: 'The report didn’t work',
-        message: 'Please try again in a moment.',
+        title: t('activity.reportFailed'),
+        message: t('activity.reportTryAgain'),
       });
     } finally {
       setBusy(false);
@@ -116,8 +118,8 @@ export function MonthReportButton({
     <>
       <Button
         variant="secondary"
-        label="Monthly report (PDF)"
-        accessibilityHint="Makes a PDF of this month that you can save, print or send"
+        label={t('activity.report')}
+        accessibilityHint={t('activity.reportHint')}
         loading={busy || !ready}
         onPress={() => void make()}
         icon={

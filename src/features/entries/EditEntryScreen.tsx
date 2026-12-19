@@ -1,4 +1,3 @@
-import { format } from 'date-fns';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -25,20 +24,21 @@ import {
 import { askToSave } from '@/lib/hooks/useUnsavedChanges';
 import { confirmDanger } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
-import { formatMoney, formatMonth, isDebtAccount, monthOfDateKey } from '@/lib/money';
+import { formatDate, formatMoney, isDebtAccount, monthInText, monthOfDateKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Account, Category, DateKey, Entry, EntryType } from '@/types';
 import { CategoryField } from '@/features/categories/CategoryField';
+import { t, type TextKey, useT } from '@/lib/i18n';
 
-const TYPE_NAMES: Record<EntryType, string> = {
-  expense: 'Expense',
-  income: 'Income',
-  debt_payment: 'Debt payment',
-  new_debt: 'Borrowed',
-  savings_deposit: 'Put in savings',
-  savings_withdrawal: 'Took from savings',
-  adjustment: 'Adjustment',
+const TYPE_NAMES: Record<EntryType, TextKey> = {
+  expense: 'entryTypes.expense',
+  income: 'entryTypes.income',
+  debt_payment: 'entryTypes.debt_payment',
+  new_debt: 'entries.borrowed',
+  savings_deposit: 'entries.putIn',
+  savings_withdrawal: 'entries.tookOut',
+  adjustment: 'entryTypes.adjustment',
 };
 
 /** Mockup 27: Edit an entry. Opens from any entry row (Home, Category detail). */
@@ -54,8 +54,11 @@ export function EditEntryScreen() {
   if (entry === null) {
     return (
       <Screen>
-        <NavHeader title="Entry" left={{ label: 'Back', onPress: () => router.back() }} />
-        <AppText color="inkMuted">This entry was deleted.</AppText>
+        <NavHeader
+          title={t('notify.entry')}
+          left={{ label: t('common.back'), onPress: () => router.back() }}
+        />
+        <AppText color="inkMuted">{t('notify.entryDeleted')}</AppText>
       </Screen>
     );
   }
@@ -81,6 +84,7 @@ interface FormProps {
 }
 
 function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
+  const t = useT();
   const today = useToday();
   const [amountCents, setAmountCents] = useState(entry.amountCents);
   const [showPad, setShowPad] = useState(false);
@@ -103,7 +107,7 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
         )
         .map((a) => ({ id: a.id, label: a.name }));
   const chosenId = usesCategory ? categoryId : accountId;
-  const chosenName = choices.find((c) => c.id === chosenId)?.label ?? 'None';
+  const chosenName = choices.find((c) => c.id === chosenId)?.label ?? t('entries.none');
 
   const changed =
     amountCents !== entry.amountCents ||
@@ -115,15 +119,15 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
   /** Save the change. Returns false (and shows why) when something is missing. */
   function write(): boolean {
     if (amountCents <= 0) {
-      setError('Type an amount.');
+      setError(t('components.typeAmount'));
       return false;
     }
     if (usesCategory && !categoryId) {
-      setError('Pick a category.');
+      setError(t('add.pickCategory'));
       return false;
     }
     if (entry.type === 'expense' && !note.trim()) {
-      setError('Add a note, so you know later what it was.');
+      setError(t('add.noteMissing'));
       return false;
     }
     // Not awaited: saved on the phone at once, sent when online.
@@ -139,7 +143,7 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
   }
 
   const allowLeaving = usePreventRemove(changed, ({ repeat }) => {
-    askToSave(write, repeat, { message: 'You changed this entry. Do you want to save it?' });
+    askToSave(write, repeat, { message: t('entries.changed') });
   });
 
   function save() {
@@ -154,8 +158,11 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
 
   function confirmDelete() {
     confirmDanger({
-      title: 'Delete this entry?',
-      message: `${formatMoney(entry.amountCents)} comes off ${formatMonth(monthOfDateKey(entry.date), 'MMMM')}’s totals. This can’t be undone.`,
+      title: t('entries.deleteTitle'),
+      message: t('entries.deleteBody', {
+        amount: formatMoney(entry.amountCents),
+        month: monthInText(monthOfDateKey(entry.date), 'MMMM'),
+      }),
       onConfirm: () => {
         deleteEntry(hid, entry).catch(reportWriteError('deleteEntry'));
         allowLeaving();
@@ -164,10 +171,10 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
     });
   }
 
-  const who = members[entry.memberId]?.name ?? 'Someone';
+  const who = members[entry.memberId]?.name ?? t('entries.someone');
   const added = entry.createdAt
-    ? `Added ${format(entry.createdAt, "MMM d 'at' h:mm a")} by ${who}`
-    : `Added by ${who}`;
+    ? t('entries.addedAt', { date: formatDate(entry.createdAt, t('dates.dayTime')), name: who })
+    : t('entries.addedBy', { name: who });
 
   return (
     <Screen
@@ -180,39 +187,39 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
           ) : null}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Delete entry"
+            accessibilityLabel={t('entries.delete')}
             onPress={confirmDelete}
             style={({ pressed }) => [styles.delete, pressed && styles.deletePressed]}
           >
             <AppText variant="bodyStrong" color="amberInk">
-              Delete entry
+              {t('entries.delete')}
             </AppText>
           </Pressable>
         </>
       }
     >
       <NavHeader
-        title="Edit entry"
-        left={{ label: 'Cancel', onPress: () => router.back() }}
-        right={{ label: 'Save', onPress: save }}
+        title={t('entries.edit')}
+        left={{ label: t('common.cancel'), onPress: () => router.back() }}
+        right={{ label: t('common.save'), onPress: save }}
       />
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Amount ${formatMoney(amountCents)}. Change amount`}
+        accessibilityLabel={t('entries.amountLabel', { amount: formatMoney(amountCents) })}
         onPress={() => setShowPad(true)}
       >
         <AppText
           variant="display"
           align="center"
-          style={[styles.amount, error === 'Type an amount.' && styles.missing]}
+          style={[styles.amount, error === t('components.typeAmount') && styles.missing]}
           adjustsFontSizeToFit
           numberOfLines={1}
         >
           {formatMoney(amountCents)}
         </AppText>
         <AppText variant="caption" color="evergreen" align="center">
-          Tap to change
+          {t('entries.tapToChange')}
         </AppText>
       </Pressable>
       {/* The amount changes in its own popup; Save there updates it here, Cancel keeps it. */}
@@ -227,11 +234,11 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
       />
 
       <Card flush>
-        <ListRow title="Type" value={TYPE_NAMES[entry.type]} />
+        <ListRow title={t('entries.type')} value={t(TYPE_NAMES[entry.type])} />
         {usesAccount ? (
           <ListRow
             divider
-            title="Account"
+            title={t('entries.account')}
             value={chosenName}
             showChevron
             onPress={() => setPicking(!picking)}
@@ -253,7 +260,7 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
             ))}
           </View>
         ) : null}
-        <ListRow divider title="Logged by" value={who} />
+        <ListRow divider title={t('entries.loggedBy')} value={who} />
       </Card>
 
       {entry.type === 'expense' || entry.type === 'income' ? (
@@ -261,7 +268,7 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
           kind={entry.type}
           categories={categories}
           value={categoryId}
-          error={error === 'Pick a category.'}
+          error={error === t('add.pickCategory')}
           onChange={(id) => {
             setCategoryId(id);
             setError(null);
@@ -269,21 +276,21 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
         />
       ) : null}
       <DateField
-        label="Date"
+        label={t('add.date')}
         value={date}
         max={today}
         hint={
           monthOfDateKey(date) !== entry.month
-            ? `This moves it to ${formatMonth(monthOfDateKey(date), 'MMMM')}.`
+            ? t('entries.movesTo', { month: monthInText(monthOfDateKey(date), 'MMMM') })
             : undefined
         }
         onChange={setDate}
       />
       <TextField
-        label="Note"
-        placeholder="e.g. Aldi, weekly groceries"
+        label={t('add.note')}
+        placeholder={t('entries.noteExample')}
         value={note}
-        error={error === 'Add a note, so you know later what it was.'}
+        error={error === t('add.noteMissing')}
         maxLength={120}
         multiline
         onChangeText={(text) => {

@@ -2,21 +2,23 @@ import { Sparkles } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components';
-import { formatMonth } from '@/lib/money';
 import { colors, radius, sizes, space } from '@/theme';
 import type { MonthKey } from '@/types';
 
 import { openCoach } from './openCoach';
+import { monthInText } from '@/lib/money';
+import { useT } from '@/lib/i18n';
 
 /** Activity: "Ask Coach about December" with question chips. A chip opens Coach and sends it. */
 export function CoachChips({ month, questions }: { month: MonthKey; questions: string[] }) {
+  const t = useT();
   if (questions.length === 0) return null;
   return (
     <View style={styles.box}>
       <View style={styles.title}>
         <Sparkles size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
         <AppText variant="label" color="evergreen" accessibilityRole="header">
-          Ask Coach about {formatMonth(month, 'MMMM')}
+          {t('activity.askCoachAbout', { month: monthInText(month, 'MMMM') })}
         </AppText>
       </View>
       <View style={styles.chips}>
@@ -25,7 +27,7 @@ export function CoachChips({ month, questions }: { month: MonthKey; questions: s
             key={question}
             accessibilityRole="button"
             accessibilityLabel={question}
-            accessibilityHint="Opens Coach and asks this"
+            accessibilityHint={t('activity.asksThis')}
             onPress={() => openCoach(question)}
             style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
           >

@@ -1,7 +1,9 @@
-import { addDays, differenceInCalendarDays, endOfMonth, format } from 'date-fns';
+import { addDays, differenceInCalendarDays, endOfMonth } from 'date-fns';
 
+import { t } from '@/lib/i18n';
 import {
   debtBalance,
+  formatDate,
   parseDateKey,
   savingsBalance,
   toDateKey,
@@ -38,16 +40,19 @@ export function billsDueSoon(
 /** "Due today", "Due tomorrow", "Due in 3 days", "1 day late", "5 days late". */
 export function dueLabel(due: DateKey, today: DateKey): string {
   const days = differenceInCalendarDays(parseDateKey(due), parseDateKey(today));
-  if (days === 0) return 'Due today';
-  if (days === 1) return 'Due tomorrow';
-  if (days > 1) return `Due in ${days} days`;
-  return days === -1 ? '1 day late' : `${-days} days late`;
+  if (days === 0) return t('home.dueToday');
+  if (days === 1) return t('home.dueTomorrow');
+  if (days > 1) return t('home.dueIn', { count: days });
+  return t('home.late', { count: -days });
 }
 
 /** The small calendar badge: "DEC" and "18". */
 export function dateBadge(date: DateKey): { month: string; day: string } {
   const parsed = parseDateKey(date);
-  return { month: format(parsed, 'MMM').toUpperCase(), day: format(parsed, 'd') };
+  return {
+    month: formatDate(parsed, 'MMM').replace('.', '').toUpperCase(),
+    day: formatDate(parsed, 'd'),
+  };
 }
 
 /** Entry types that bring money in (shown with +); everything else is money going out (-). */
@@ -59,15 +64,10 @@ export function signedAmount(entry: Pick<Entry, 'type' | 'amountCents'>): number
   return MONEY_IN.includes(entry.type) ? entry.amountCents : -entry.amountCents;
 }
 
-const TYPE_NAMES: Record<EntryType, string> = {
-  expense: 'Expense',
-  income: 'Income',
-  debt_payment: 'Debt payment',
-  savings_deposit: 'Savings',
-  savings_withdrawal: 'From savings',
-  new_debt: 'New debt',
-  adjustment: 'Adjustment',
-};
+/** "Expense", "Debt payment", … in the person's language. */
+export function entryTypeName(type: EntryType): string {
+  return t(`entryTypes.${type}`);
+}
 
 /**
  * Title and subtitle of an entry row: "Groceries" / "Food · Maria".
@@ -84,11 +84,11 @@ export function entryLabels(
   const what =
     (entry.categoryId && names.categories[entry.categoryId]?.name) ||
     (entry.accountId && names.accounts[entry.accountId]?.name) ||
-    TYPE_NAMES[entry.type];
+    entryTypeName(entry.type);
   const who = names.members[entry.memberId]?.name;
   const note = entry.note?.trim();
   if (note) return { title: note, subtitle: who ? `${what} · ${who}` : what };
-  return { title: what, subtitle: who ?? TYPE_NAMES[entry.type] };
+  return { title: what, subtitle: who ?? entryTypeName(entry.type) };
 }
 
 /** How much of the income is spent, 0 to 1, for the bar on the Home card. */

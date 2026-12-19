@@ -40,22 +40,30 @@ import {
 } from '@/lib/firebase';
 import { confirmDanger } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
-import { t } from '@/lib/i18n';
+import { t, type TextKey, useT } from '@/lib/i18n';
 import { askToSave, useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { isDebtAccount, parseDateKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Cents, DateKey, EntryType, Frequency, RecurringItem } from '@/types';
 
-import { FREQUENCY_LABELS, repeatHint } from './logic';
+import { frequencyLabel, repeatHint } from './logic';
 
 type Kind = 'bill' | 'income' | 'debt';
 
-const KINDS: { value: Kind; label: string }[] = [
-  { value: 'bill', label: 'Bill' },
-  { value: 'income', label: 'Income' },
-  { value: 'debt', label: 'Debt payment' },
-];
+function kinds(): { value: Kind; label: string }[] {
+  return [
+    { value: 'bill', label: t('bills.form.bill') },
+    { value: 'income', label: t('bills.form.income') },
+    { value: 'debt', label: t('bills.form.debt') },
+  ];
+}
+
+const STARTED: Record<Kind, TextKey> = {
+  bill: 'bills.form.startedBill',
+  income: 'bills.form.startedIncome',
+  debt: 'bills.form.startedDebt',
+};
 
 const ENTRY_TYPE: Record<Kind, EntryType> = {
   bill: 'expense',
@@ -84,8 +92,8 @@ export function BillFormScreen() {
   if (id && !existing) {
     return (
       <Screen>
-        <NavHeader left={{ label: 'Back', onPress: () => router.back() }} />
-        <AppText color="inkMuted">This bill isn’t here anymore.</AppText>
+        <NavHeader left={{ label: t('common.back'), onPress: () => router.back() }} />
+        <AppText color="inkMuted">{t('bills.form.gone')}</AppText>
       </Screen>
     );
   }
@@ -104,6 +112,7 @@ function BillForm({
   existing?: RecurringItem;
   startKind: Kind;
 }) {
+  useT();
   const today = useToday();
   const categories = useCategories(hid) ?? [];
   const accounts = useAccounts(hid) ?? [];
@@ -154,10 +163,10 @@ function BillForm({
   function write(): boolean {
     if (newDebt) return writeNewDebt();
     const finalName = name.trim() || debtName || '';
-    if (!finalName) return fail('Give it a name.');
-    if (!amount || amount <= 0) return fail('Type the amount.');
-    if (!nextDate) return fail('Pick when it’s due next.');
-    if (!chosen) return fail(kind === 'debt' ? 'Pick the debt.' : 'Pick a category.');
+    if (!finalName) return fail(t('bills.form.noName'));
+    if (!amount || amount <= 0) return fail(t('bills.form.noAmount'));
+    if (!nextDate) return fail(t('bills.form.noDate'));
+    if (!chosen) return fail(t(kind === 'debt' ? 'bills.form.noDebt' : 'bills.form.noCategory'));
     const input = {
       name: finalName,
       template: {
@@ -204,10 +213,9 @@ function BillForm({
       setKind(next);
     };
     if (dirty) {
-      const what = KINDS.find((k) => k.value === kind)?.label.toLowerCase() ?? 'item';
       askToSave(write, switchTo, {
-        title: 'Save this first?',
-        message: `You started a ${what}. Do you want to save it before switching?`,
+        title: t('bills.form.saveFirst'),
+        message: t(STARTED[kind]),
       });
     } else {
       switchTo();
@@ -223,9 +231,9 @@ function BillForm({
   function confirmDelete() {
     if (!existing) return;
     confirmDanger({
-      title: `Stop “${existing.name}”?`,
-      message: 'It won’t show in bills or send reminders anymore. Payments already logged stay.',
-      confirmLabel: 'Stop it',
+      title: t('bills.form.stopTitle', { name: existing.name }),
+      message: t('bills.form.stopBody'),
+      confirmLabel: t('bills.form.stopIt'),
       onConfirm: () => {
         deleteRecurring(hid, existing.id).catch(reportWriteError('deleteRecurring'));
         allowLeaving();
@@ -235,7 +243,9 @@ function BillForm({
   }
 
   const remindTitle =
-    kind === 'income' ? 'Ask me on payday' : `Remind ${reminders?.billDaysBefore ?? 2} days before`;
+    kind === 'income'
+      ? t('bills.form.askOnPayday')
+      : t('bills.form.remindBefore', { count: reminders?.billDaysBefore ?? 2 });
 
   return (
     <Screen
@@ -246,21 +256,21 @@ function BillForm({
               {error}
             </AppText>
           ) : null}
-          <Button label={newDebt ? 'Add debt' : 'Save'} onPress={save} />
+          <Button label={newDebt ? t('bills.form.addDebt') : t('common.save')} onPress={save} />
         </>
       }
     >
       <NavHeader
-        title={existing ? 'Edit recurring item' : 'New recurring item'}
-        left={{ label: 'Cancel', onPress: () => router.back() }}
+        title={existing ? t('bills.form.editTitle') : t('bills.form.newTitle')}
+        left={{ label: t('common.cancel'), onPress: () => router.back() }}
       />
       {/* Editing keeps its type: a bill doesn't turn into a paycheck. */}
       {existing ? null : (
         <SegmentedControl
-          options={KINDS}
+          options={kinds()}
           value={kind}
           onChange={changeKind}
-          accessibilityLabel="What repeats"
+          accessibilityLabel={t('bills.form.whatRepeats')}
         />
       )}
       {newDebt ? (
@@ -291,16 +301,16 @@ function BillForm({
       ) : (
         <>
           <TextField
-            label="Name"
+            label={t('bills.form.name')}
             placeholder={
               kind === 'income'
-                ? 'e.g. Paycheck'
+                ? t('bills.form.egPaycheck')
                 : kind === 'debt'
-                  ? 'e.g. Car loan'
-                  : 'e.g. Car insurance'
+                  ? t('bills.form.egCarLoan')
+                  : t('bills.form.egInsurance')
             }
             value={name}
-            error={error === 'Give it a name.'}
+            error={error === t('bills.form.noName')}
             maxLength={60}
             onChangeText={(text) => {
               setName(text);
@@ -309,29 +319,29 @@ function BillForm({
           />
           <View style={styles.field}>
             <AppText variant="label" color="inkMuted">
-              {kind === 'income' ? 'About how much' : 'Amount'}
+              {kind === 'income' ? t('bills.form.aboutHowMuch') : t('bills.form.amount')}
             </AppText>
             <MoneyInput
               size="field"
               placeholder={14800}
               cents={amount}
-              error={error === 'Type the amount.'}
+              error={error === t('bills.form.noAmount')}
               onChange={(cents) => {
                 setAmount(cents);
                 setError(null);
               }}
-              accessibilityLabel="Amount"
+              accessibilityLabel={t('bills.form.amount')}
             />
           </View>
           <View style={styles.field}>
             <AppText variant="label" color="inkMuted">
-              How often
+              {t('bills.form.howOften')}
             </AppText>
             <View style={styles.chips} accessibilityRole="radiogroup">
               {FREQUENCIES.map((f) => (
                 <Chip
                   key={f}
-                  label={FREQUENCY_LABELS[f]}
+                  label={frequencyLabel(f)}
                   selected={frequency === f}
                   onPress={() => setFrequency(f)}
                 />
@@ -339,9 +349,9 @@ function BillForm({
             </View>
           </View>
           <DateField
-            label="Next due"
+            label={t('bills.form.nextDue')}
             value={nextDate}
-            error={error === 'Pick when it’s due next.'}
+            error={error === t('bills.form.noDate')}
             min={existing ? undefined : today}
             hint={nextDate ? repeatHint(frequency, nextDate) : undefined}
             onChange={(date) => {
@@ -352,18 +362,21 @@ function BillForm({
           {kind === 'debt' ? (
             <View style={styles.field}>
               <AppText variant="label" color="inkMuted">
-                Which debt
+                {t('bills.form.whichDebt')}
               </AppText>
               {existing ? (
                 <Card flush>
-                  <ListRow title={debtName ?? 'Debt'} subtitle="This payment goes to this debt." />
+                  <ListRow
+                    title={debtName ?? t('bills.form.debt1')}
+                    subtitle={t('bills.form.goesToDebt')}
+                  />
                 </Card>
               ) : choices.length === 0 ? (
                 <AppText variant="caption" color="inkMuted">
-                  No debts yet.
+                  {t('bills.form.noDebts')}
                 </AppText>
               ) : (
-                <MissingBox missing={error === 'Pick the debt.'}>
+                <MissingBox missing={error === t('bills.form.noDebt')}>
                   <View style={styles.chips} accessibilityRole="radiogroup">
                     {choices.map((choice) => (
                       <Chip
@@ -385,7 +398,7 @@ function BillForm({
               kind={kind === 'income' ? 'income' : 'expense'}
               categories={categories}
               value={chosen}
-              error={error === 'Pick a category.'}
+              error={error === t('bills.form.noCategory')}
               onChange={(id) => {
                 setPicked(id);
                 setError(null);
@@ -405,12 +418,16 @@ function BillForm({
       {existing ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Stop ${existing.name}`}
+          accessibilityLabel={t('bills.form.stopName', { name: existing.name })}
           onPress={confirmDelete}
           style={({ pressed }) => [styles.delete, pressed && styles.deletePressed]}
         >
           <AppText variant="bodyStrong" color="amberInk">
-            Stop this {kind === 'income' ? 'income' : kind === 'debt' ? 'payment' : 'bill'}
+            {kind === 'income'
+              ? t('bills.form.stopIncome')
+              : kind === 'debt'
+                ? t('bills.form.stopPayment')
+                : t('bills.form.stopBill')}
           </AppText>
         </Pressable>
       ) : null}

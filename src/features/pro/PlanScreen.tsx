@@ -12,6 +12,7 @@ import { colors, radius, sizes, space } from '@/theme';
 import { planView, type ProSheetReason } from './logic';
 import { ProSheet } from './ProSheet';
 import { useProAccess } from './useProAccess';
+import { t, useT } from '@/lib/i18n';
 
 /**
  * Your plan (Profile → Account): Free or MonthFin Pro Single / Couple, when it renews or ends,
@@ -20,6 +21,7 @@ import { useProAccess } from './useProAccess';
  * plan sees whose plan it is and has nothing to manage.
  */
 export function PlanScreen() {
+  useT();
   const session = useHousehold();
   const access = useProAccess();
   const [sheet, setSheet] = useState<ProSheetReason | null>(null);
@@ -36,31 +38,27 @@ export function PlanScreen() {
   async function restore() {
     const result = await restorePurchases();
     if (result === 'coming-soon')
-      showNotice({
-        title: 'Coming soon',
-        message:
-          'MonthFin Pro isn’t available yet. For now everything is open: enjoy it all for free.',
-      });
+      showNotice({ title: t('pro.comingSoon'), message: t('pro.comingSoonBody') });
     else if (result === 'nothing')
-      showNotice({
-        title: 'Nothing to restore',
-        message: 'We didn’t find a MonthFin Pro plan on this App Store or Google Play account.',
-      });
+      showNotice({ title: t('pro.nothing'), message: t('pro.nothingBody') });
     else if (result === 'failed')
       showNotice({
         tone: 'warning',
-        title: 'That didn’t go through',
-        message: 'Check your connection and try again.',
+        title: t('pro.failed'),
+        message: t('pro.failedRestore'),
       });
   }
 
   return (
     <Screen>
-      <NavHeader title="Your plan" left={{ label: 'Profile', onPress: () => goBack() }} />
+      <NavHeader
+        title={t('pro.yourPlan')}
+        left={{ label: t('components.tabProfile'), onPress: () => goBack() }}
+      />
 
       <View style={styles.hero}>
         <AppText variant="label" color="harvest" style={styles.eyebrow}>
-          YOUR PLAN
+          {t('pro.yourPlanEyebrow')}
         </AppText>
         <AppText variant="h1" color="white" accessibilityRole="header">
           {view.name}
@@ -75,7 +73,7 @@ export function PlanScreen() {
 
       <View style={styles.section}>
         <AppText variant="h2" accessibilityRole="header">
-          What’s included
+          {t('pro.whatsIncluded')}
         </AppText>
         <Card style={styles.features}>
           {view.features.map((feature) => (
@@ -85,7 +83,7 @@ export function PlanScreen() {
                 color={colors.evergreen}
                 strokeWidth={sizes.iconStroke}
               />
-              <AppText style={styles.flex}>{feature}</AppText>
+              <AppText style={styles.flex}>{t(feature)}</AppText>
             </View>
           ))}
         </Card>
@@ -96,30 +94,25 @@ export function PlanScreen() {
           <Button
             label={
               view.tone === 'warning'
-                ? 'Renew Couple'
+                ? t('pro.renewCouple')
                 : view.upgrade === 'couple'
-                  ? 'Upgrade to Couple'
-                  : 'See MonthFin Pro'
+                  ? t('pro.upgradeCouple')
+                  : t('pro.seePro')
             }
             onPress={() => setSheet({ kind: view.upgrade === 'couple' ? 'couple' : 'upgrade' })}
           />
         ) : null}
         {view.manage ? (
-          <Button
-            variant="secondary"
-            label="Manage subscription"
-            onPress={openManageSubscriptions}
-          />
+          <Button variant="secondary" label={t('pro.manage')} onPress={openManageSubscriptions} />
         ) : null}
         {view.switchNote ? (
           <AppText variant="caption" color="inkMuted">
             {view.switchNote}
           </AppText>
         ) : null}
-        {view.restore ? <Button variant="text" label="Restore purchase" onPress={restore} /> : null}
+        {view.restore ? <Button variant="text" label={t('pro.restore')} onPress={restore} /> : null}
         <AppText variant="caption" color="inkMuted" align="center">
-          Subscriptions are billed and cancelled through the App Store or Google Play. MonthFin
-          never sees your card.
+          {t('pro.storeNote')}
         </AppText>
       </View>
 

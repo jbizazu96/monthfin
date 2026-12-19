@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money/format';
 
 import type { Billing, ProPlan } from './constants';
@@ -41,17 +42,19 @@ export function bestYearlySaving(plans: readonly ProPlan[]): number {
 export function planPrice(plan: ProPlan, billing: Billing, store?: StorePrice): PlanPrice {
   const cents = store?.cents ?? (billing === 'yearly' ? plan.yearlyCents : plan.monthlyCents);
   const price = store?.text ?? formatMoney(cents);
-  if (billing === 'monthly') return { price, per: '/month', perMonth: null, cents };
+  if (billing === 'monthly') return { price, per: t('pro.perMonth'), perMonth: null, cents };
   // Rounded down to the cent, so "$3.33 a month" is never more than the real share.
-  return { price, per: '/year', perMonth: `${formatMoney(Math.floor(cents / 12))} a month`, cents };
+  return {
+    price,
+    per: t('pro.perYear'),
+    perMonth: t('pro.aMonth', { amount: formatMoney(Math.floor(cents / 12)) }),
+    cents,
+  };
 }
 
 /** The small print under the buy button (no free trial, Josue's rule). */
 export function billingNote(plan: ProPlan, billing: Billing, store?: StorePrice): string {
   const { price } = planPrice(plan, billing, store);
-  const period = billing === 'yearly' ? 'a year' : 'a month';
-  return (
-    `${price} ${period}, renews automatically. Billed through the App Store or Google Play. ` +
-    'Cancel anytime in your store settings. Your tracking stays free.'
-  );
+  const period = billing === 'yearly' ? t('pro.periodYear') : t('pro.periodMonth');
+  return t('pro.billingNote', { price, period });
 }

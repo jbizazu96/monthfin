@@ -12,7 +12,7 @@ import {
   useReminderSettings,
 } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
-import { formatMonth } from '@/lib/money';
+import { monthInText } from '@/lib/money';
 import {
   alertLevels,
   alertText,
@@ -88,7 +88,7 @@ async function checkBudget(
   if (JSON.stringify(before) !== JSON.stringify(record)) {
     saveAlertRecord(uid, record).catch(reportWriteError('saveAlertRecord'));
   }
-  const monthName = formatMonth(month, 'MMMM');
+  const monthName = monthInText(month, 'MMMM');
   for (const alert of send) {
     const name = names[alert.categoryId];
     if (!name) continue;

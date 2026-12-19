@@ -1,20 +1,21 @@
-import { differenceInCalendarDays, endOfMonth, format } from 'date-fns';
+import { differenceInCalendarDays, endOfMonth } from 'date-fns';
 
 import type { TextColor } from '@/components/AppText';
 import type { ProgressTone } from '@/components/ProgressBar';
 
 import {
   addMonthsToKey,
+  type BalanceEntry,
   categoryStatus,
+  type CategoryStatus,
   debtBalance,
+  formatDate,
   isDebtAccount,
   moneyLeft,
   parseDateKey,
   parseMonthKey,
   simulatePayoff,
   spending,
-  type BalanceEntry,
-  type CategoryStatus,
 } from '@/lib/money';
 import type { Account, Budget, Category, Cents, DateKey, MonthKey, MonthSummary } from '@/types';
 
@@ -45,7 +46,7 @@ export function chartBars(
     const summary = summaries[month];
     return {
       month,
-      label: format(parseMonthKey(month), 'MMM'),
+      label: formatDate(parseMonthKey(month), 'MMM'),
       income: summary ? summary.incomeCents / 100 : 0,
       spent: summary ? spending(summary) / 100 : 0,
     };

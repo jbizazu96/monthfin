@@ -76,11 +76,11 @@ export function t(key: TextKey, params: TextParams = {}): string {
   if (typeof found === 'string') {
     text = found;
   } else {
-    // French says "0 jour" and "1 jour"; English "0 days" and "1 day". Intl knows both.
-    const rule = new Intl.PluralRules(language === 'fr' ? 'fr-FR' : 'en-US').select(
-      Number(params.count ?? 0),
-    );
-    text = rule === 'one' ? found.one : found.other;
+    // English: 1 day, 0 days. French: 0 jour, 1 jour, 2 jours. (Our own rule: Hermes, the
+    // phone's JavaScript engine, has no Intl.PluralRules.)
+    const count = Math.abs(Number(params.count ?? 0));
+    const one = language === 'fr' ? count < 2 : count === 1;
+    text = one ? found.one : found.other;
   }
   const filled = text.replace(/\{(\w+)\}/g, (place, name: string) =>
     name in params ? String(params[name]) : place,

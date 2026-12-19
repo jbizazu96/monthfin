@@ -1,5 +1,6 @@
 import { categoryStatus } from '@/lib/money';
 import type { Cents, MonthKey } from '@/types';
+import { t } from '@/lib/i18n';
 
 /** How far a category has gone: 'near' at 80% of its plan, 'over' past 100%. */
 export type AlertLevel = 'near' | 'over';
@@ -62,11 +63,11 @@ export function alertText(
 ): { title: string; body: string } {
   return level === 'over'
     ? {
-        title: `${name} is past its plan`,
-        body: `${name} went over ${monthName}’s plan. Tap to see where it went, or adjust the plan.`,
+        title: t('notify.over', { name }),
+        body: t('notify.overBody', { name, whose: t('notify.monthWhose', { month: monthName }) }),
       }
     : {
-        title: `Heads-up: ${name}`,
-        body: `${name} is at 80% of ${monthName}’s plan.`,
+        title: t('notify.near', { name }),
+        body: t('notify.nearBody', { name, whose: t('notify.monthWhose', { month: monthName }) }),
       };
 }

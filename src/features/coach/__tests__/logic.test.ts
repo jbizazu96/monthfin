@@ -12,7 +12,7 @@ import {
   mostOverCategory,
   pieSlices,
   pillText,
-  PROBLEM_TEXT,
+  problemText,
   questionsLeft,
   shortMoney,
   suggestions,
@@ -100,7 +100,7 @@ it('reads what went wrong from askCoach', () => {
   expect(coachProblem({ status: 'RESOURCE_EXHAUSTED', reason: 'daily-cap' })).toBe('daily-cap');
   expect(coachProblem({ status: 'NOT_FOUND' })).toBe('deleted');
   expect(coachProblem({ status: 'UNAVAILABLE' })).toBe('failed');
-  expect(PROBLEM_TEXT.offline).toBe('Coach needs a connection. Your entries still save offline.');
+  expect(problemText('offline')).toBe('Coach needs a connection. Your entries still save offline.');
 });
 
 it('names the month', () => {

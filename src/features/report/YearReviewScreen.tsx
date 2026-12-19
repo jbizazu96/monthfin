@@ -27,9 +27,11 @@ import { useHousehold } from '@/lib/session';
 import { colors, sizes, space } from '@/theme';
 
 import { yearReview } from './year';
+import { useT } from '@/lib/i18n';
 
 /** MonthFin Pro: a year in numbers, from the Home card in late December and January. */
 export function YearReviewScreen() {
+  const t = useT();
   const params = useLocalSearchParams<{ year?: string }>();
   const today = useToday();
   const year = /^\d{4}$/.test(params.year ?? '') ? Number(params.year) : Number(today.slice(0, 4));
@@ -47,7 +49,10 @@ export function YearReviewScreen() {
   if (!months || !categories || !budgets || !checkins || !wins || !access) return <LoadingScreen />;
 
   const header = (
-    <NavHeader title={`Your ${year}`} left={{ label: 'Back', onPress: () => goBack() }} />
+    <NavHeader
+      title={t('year.title', { year })}
+      left={{ label: t('common.back'), onPress: () => goBack() }}
+    />
   );
 
   if (!hasProFeature(access, SUBSCRIPTIONS_LIVE)) {
@@ -63,10 +68,10 @@ export function YearReviewScreen() {
                 strokeWidth={sizes.iconStroke}
               />
             }
-            title="Your year in review"
-            body="Your year in numbers comes with MonthFin Pro."
+            title={t('year.inReview')}
+            body={t('year.withPro')}
           />
-          <Button label="See MonthFin Pro" onPress={() => setUpgrade(true)} />
+          <Button label={t('pro.seePro')} onPress={() => setUpgrade(true)} />
         </Card>
         <ProSheet
           visible={upgrade}
@@ -100,8 +105,8 @@ export function YearReviewScreen() {
                 strokeWidth={sizes.iconStroke}
               />
             }
-            title={`Nothing logged in ${year}`}
-            body="Once you log a few months, your year in numbers shows up here."
+            title={t('year.nothing', { year })}
+            body={t('year.nothingBody')}
           />
         </Card>
       </Screen>
@@ -114,36 +119,32 @@ export function YearReviewScreen() {
 
       <Card tone="green" style={styles.hero}>
         <AppText variant="h1" color="white" accessibilityRole="header">
-          {year} in review
+          {t('year.heading', { year })}
         </AppText>
-        <AppText color="onGreenMuted">
-          {review.monthsLogged === 1
-            ? 'You logged 1 month. Every entry counts.'
-            : `You logged ${review.monthsLogged} months. That’s a real habit.`}
-        </AppText>
+        <AppText color="onGreenMuted">{t('year.logged', { count: review.monthsLogged })}</AppText>
         <View style={[styles.stats, large && styles.stack]}>
-          <Stat label="Money in" cents={review.incomeCents} />
-          <Stat label="Spent" cents={review.spentCents} />
+          <Stat label={t('report.moneyIn')} cents={review.incomeCents} />
+          <Stat label={t('report.spent')} cents={review.spentCents} />
         </View>
         <View style={[styles.stats, large && styles.stack]}>
-          <Stat label="Saved" cents={review.savedCents} />
-          <Stat label="Money left" cents={review.leftCents} />
+          <Stat label={t('report.savedLabel')} cents={review.savedCents} />
+          <Stat label={t('report.moneyLeft')} cents={review.leftCents} />
         </View>
       </Card>
 
       {review.bestMonth ? (
         <Card style={styles.card}>
           <AppText variant="h2" accessibilityRole="header">
-            Best month
+            {t('year.best')}
           </AppText>
-          <AppText>
-            {formatMonth(review.bestMonth.month)}:{' '}
-            <AppText
-              variant="bodyStrong"
-              color={review.bestMonth.leftCents >= 0 ? 'evergreen' : 'overInk'}
-            >
-              {formatMoney(review.bestMonth.leftCents, { whole: true })} left
-            </AppText>
+          <AppText
+            variant="bodyStrong"
+            color={review.bestMonth.leftCents >= 0 ? 'evergreen' : 'overInk'}
+          >
+            {t('year.bestLine', {
+              month: formatMonth(review.bestMonth.month),
+              amount: formatMoney(review.bestMonth.leftCents, { whole: true }),
+            })}
           </AppText>
         </Card>
       ) : null}
@@ -151,7 +152,7 @@ export function YearReviewScreen() {
       {review.topCategories.length > 0 ? (
         <Card style={styles.card}>
           <AppText variant="h2" accessibilityRole="header">
-            Where the money went
+            {t('year.where')}
           </AppText>
           {review.topCategories.map((c) => (
             <View key={c.name} style={styles.line}>
@@ -175,34 +176,20 @@ export function YearReviewScreen() {
       {review.debtPaidCents > 0 || review.monthsPlanned > 0 || review.checkins > 0 ? (
         <Card style={styles.card}>
           <AppText variant="h2" accessibilityRole="header">
-            Your habits
+            {t('year.habits')}
           </AppText>
           {review.debtPaidCents > 0 ? (
             <AppText>
-              You paid{' '}
-              <AppText variant="bodyStrong">
-                {formatMoney(review.debtPaidCents, { whole: true })}
-              </AppText>{' '}
-              toward debt.
+              {t('year.debtPaid', { amount: formatMoney(review.debtPaidCents, { whole: true }) })}
             </AppText>
           ) : null}
           {review.monthsPlanned > 0 ? (
             <AppText>
-              Every planned category stayed within plan in{' '}
-              <AppText variant="bodyStrong">
-                {review.monthsWithinPlan} of {review.monthsPlanned}
-              </AppText>{' '}
-              {review.monthsPlanned === 1 ? 'month' : 'months'}.
+              {t('year.within', { within: review.monthsWithinPlan, count: review.monthsPlanned })}
             </AppText>
           ) : null}
           {review.checkins > 0 ? (
-            <AppText>
-              You did{' '}
-              <AppText variant="bodyStrong">
-                {review.checkins} monthly {review.checkins === 1 ? 'check-in' : 'check-ins'}
-              </AppText>
-              .
-            </AppText>
+            <AppText>{t('year.checkins', { count: review.checkins })}</AppText>
           ) : null}
         </Card>
       ) : null}
@@ -210,7 +197,7 @@ export function YearReviewScreen() {
       {review.wins.length > 0 ? (
         <>
           <AppText variant="h2" accessibilityRole="header">
-            Wins this year
+            {t('year.wins')}
           </AppText>
           <Card style={styles.grid}>
             {review.wins.map((win) => (
@@ -221,7 +208,7 @@ export function YearReviewScreen() {
       ) : null}
 
       <AppText color="inkMuted" style={styles.closing}>
-        Here’s to {year + 1}. Keep logging, and next year’s review will be even fuller.
+        {t('year.closing', { next: year + 1 })}
       </AppText>
     </Screen>
   );

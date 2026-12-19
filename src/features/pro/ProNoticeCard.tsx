@@ -12,12 +12,14 @@ import { space } from '@/theme';
 import { proNotice } from './logic';
 import { ProSheet } from './ProSheet';
 import { useProAccess } from './useProAccess';
+import { useT } from '@/lib/i18n';
 
 /**
  * On Home, only when MonthFin Pro needs attention: a Couple plan that ended (the partner keeps
  * it a few days; the owner can renew), or a partner paying twice. Calm wording, amber card.
  */
 export function ProNoticeCard() {
+  useT();
   const session = useHousehold();
   const access = useProAccess();
   const own = useOwnSubscription(session?.user.uid ?? '');

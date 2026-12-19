@@ -35,6 +35,7 @@ import type { Account, Cents, DateKey, Entry, Goal, RecurringItem } from '@/type
 
 import { confirmDeleteGoal } from './confirmDeleteGoal';
 import { afterDepositLine, depositChoices, goalStatus, suggestedDeposit } from './logic';
+import { t, useT } from '@/lib/i18n';
 
 /**
  * Mockup 22: Add to a goal. Starts with what's planned for this month; quick amounts or
@@ -57,8 +58,8 @@ export function DepositScreen() {
   if (!goal) {
     return (
       <Screen>
-        <NavHeader left={{ label: 'Back', onPress: () => router.back() }} />
-        <AppText color="inkMuted">This goal isn’t here anymore.</AppText>
+        <NavHeader left={{ label: t('common.back'), onPress: () => router.back() }} />
+        <AppText color="inkMuted">{t('goals.gone')}</AppText>
       </Screen>
     );
   }
@@ -89,6 +90,7 @@ interface FormProps {
 }
 
 function DepositForm({ hid, uid, myName, goal, goals, accounts, entries, recurring }: FormProps) {
+  useT();
   const today = useToday();
   const [picked, setPicked] = useState<Cents | null>(null);
   const [other, setOther] = useState(false);
@@ -124,8 +126,8 @@ function DepositForm({ hid, uid, myName, goal, goals, accounts, entries, recurri
 
   // Picking another amount or date counts as a change: leaving asks YES / NO first.
   const allowLeaving = useUnsavedChanges(picked !== null || date !== null, write, {
-    title: 'Add this money?',
-    message: `You picked ${formatMoney(amount)} for ${goal.name}. Do you want to add it?`,
+    title: t('goals.addThisMoney'),
+    message: t('goals.addThisMoneyBody', { amount: formatMoney(amount), name: goal.name }),
   });
 
   function save() {
@@ -143,14 +145,20 @@ function DepositForm({ hid, uid, myName, goal, goals, accounts, entries, recurri
       footer={
         <View style={styles.footer}>
           <Button
-            label={amount > 0 ? `Add ${formatMoney(amount, { whole: amount % 100 === 0 })}` : 'Add'}
+            label={
+              amount > 0
+                ? t('goals.addAmount', {
+                    amount: formatMoney(amount, { whole: amount % 100 === 0 }),
+                  })
+                : t('common.add')
+            }
             disabled={amount <= 0}
             onPress={save}
           />
           <Button
             variant="text"
-            label="Delete goal"
-            accessibilityHint="Asks first. The goal and its savings account go away."
+            label={t('goals.deleteGoal')}
+            accessibilityHint={t('goals.deleteHint')}
             onPress={() =>
               confirmDeleteGoal(hid, goal, { goals, accounts, entries, recurring }, () => {
                 allowLeaving();
@@ -162,17 +170,15 @@ function DepositForm({ hid, uid, myName, goal, goals, accounts, entries, recurri
       }
     >
       <NavHeader
-        title={`Add to ${goal.name}`}
-        left={{ label: 'Cancel', onPress: () => router.back() }}
+        title={t('goals.addTo', { name: goal.name })}
+        left={{ label: t('common.cancel'), onPress: () => router.back() }}
       />
 
       <View style={styles.hero}>
         <Money cents={amount} whole={amount % 100 === 0} variant="display" />
         {amount === suggested && picked === null ? (
           <AppText color="inkMuted">
-            {status.thisMonthCents > 0
-              ? 'Still planned this month'
-              : 'Your planned amount this month'}
+            {status.thisMonthCents > 0 ? t('goals.stillPlanned') : t('goals.plannedThisMonth')}
           </AppText>
         ) : null}
       </View>
@@ -189,18 +195,25 @@ function DepositForm({ hid, uid, myName, goal, goals, accounts, entries, recurri
           </View>
         ))}
         <View style={styles.choice}>
-          <Chip shape="tile" label="Other" selected={isOther} onPress={() => setOther(true)} />
+          <Chip
+            shape="tile"
+            label={t('goals.other')}
+            selected={isOther}
+            onPress={() => setOther(true)}
+          />
         </View>
       </View>
 
       <Card style={styles.after}>
         <View style={styles.row}>
           <AppText color="inkMuted" style={styles.flex}>
-            After this
+            {t('goals.afterThis')}
           </AppText>
           <AppText variant="bodyStrong">
-            {formatMoney(after, { whole: true })} of{' '}
-            {formatMoney(goal.targetCents, { whole: true })}
+            {t('goals.amountOf', {
+              done: formatMoney(after, { whole: true }),
+              target: formatMoney(goal.targetCents, { whole: true }),
+            })}
           </AppText>
         </View>
         <ProgressBar
@@ -213,14 +226,16 @@ function DepositForm({ hid, uid, myName, goal, goals, accounts, entries, recurri
       </Card>
 
       <Card flush>
-        <ListRow title="Saved in" value={account?.name ?? `New “${goal.name}” savings`} />
-        <ListRow divider title="Added by" value={myName} />
+        <ListRow
+          title={t('goals.savedIn')}
+          value={account?.name ?? t('goals.newSavings', { name: goal.name })}
+        />
+        <ListRow divider title={t('goals.addedBy')} value={myName} />
       </Card>
-      <DateField label="Date" value={day} max={today} onChange={setDate} />
+      <DateField label={t('goals.date')} value={day} max={today} onChange={setDate} />
 
       <AppText variant="caption" color="inkMuted">
-        Moving money to savings isn’t spending. It comes out of “money left this month”, not your
-        budget.
+        {t('goals.notSpending')}
       </AppText>
 
       <AmountSheet

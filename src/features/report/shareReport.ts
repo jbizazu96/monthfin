@@ -1,3 +1,5 @@
+import { t } from '@/lib/i18n';
+
 import { monthReportHtml, reportFileName, type MonthReport } from './logic';
 
 /**
@@ -19,6 +21,6 @@ export async function shareMonthReport(report: MonthReport): Promise<void> {
   await shareAsync(named.uri, {
     mimeType: 'application/pdf',
     UTI: 'com.adobe.pdf',
-    dialogTitle: 'Share your monthly report',
+    dialogTitle: t('year.share'),
   });
 }

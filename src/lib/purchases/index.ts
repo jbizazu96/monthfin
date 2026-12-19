@@ -5,6 +5,7 @@ import { Linking, Platform } from 'react-native';
 
 import { showNotice } from '@/lib/dialog';
 import { SUBSCRIPTIONS_LIVE, type Billing, type ProPlanId, type StorePrice } from '@/lib/plans';
+import { t } from '@/lib/i18n';
 
 export type BuyResult = 'coming-soon' | 'bought' | 'cancelled' | 'failed';
 export type RestoreResult = 'coming-soon' | 'restored' | 'nothing' | 'failed';
@@ -40,11 +41,8 @@ export function openManageSubscriptions(): void {
   Linking.openURL(MANAGE_SUBSCRIPTIONS_URL).catch(() =>
     showNotice({
       tone: 'warning',
-      title: 'Couldn’t open the store',
-      message:
-        Platform.OS === 'ios'
-          ? 'Open Settings, tap your name, then Subscriptions.'
-          : 'Open Google Play, tap your profile picture, then Payments and subscriptions.',
+      title: t('notify.storeFailed'),
+      message: Platform.OS === 'ios' ? t('notify.storeIos') : t('notify.storeAndroid'),
     }),
   );
 }

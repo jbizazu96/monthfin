@@ -1,7 +1,8 @@
-import { addDays, format } from 'date-fns';
+import { addDays } from 'date-fns';
 
-import { parseDateKey, toDateKey } from '@/lib/money';
+import { formatDate, parseDateKey, toDateKey } from '@/lib/money';
 import type { DateKey, EntryType } from '@/types';
+import { t } from '@/lib/i18n';
 
 /** The four tabs of Quick add. */
 export type Kind = 'expense' | 'income' | 'debt' | 'savings';
@@ -51,7 +52,7 @@ export function visibleChoices(
 
 /** "Today", "Yesterday" or "Mon Dec 14". */
 export function dateChipLabel(date: DateKey, today: DateKey): string {
-  if (date === today) return 'Today';
-  if (date === toDateKey(addDays(parseDateKey(today), -1))) return 'Yesterday';
-  return format(parseDateKey(date), 'EEE MMM d');
+  if (date === today) return t('dates.today');
+  if (date === toDateKey(addDays(parseDateKey(today), -1))) return t('dates.yesterday');
+  return formatDate(parseDateKey(date), t('dates.dayShort'));
 }

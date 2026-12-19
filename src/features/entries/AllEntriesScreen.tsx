@@ -6,19 +6,21 @@ import { StyleSheet, View } from 'react-native';
 import { AppText, Card, IconButton, Loading, NavHeader, Screen, ViewMore } from '@/components';
 import { useAccounts, useCategories, useEntriesInMonth } from '@/lib/firebase';
 import { usePaged } from '@/lib/hooks/usePaged';
-import { addMonthsToKey, formatMonth, parseDateKey, toMonthKey } from '@/lib/money';
+import { addMonthsToKey, formatMonth, monthInText, parseDateKey, toMonthKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { goBack } from '@/lib/navigation';
 import { colors, sizes, space } from '@/theme';
 
 import { EntryRow, entryNames } from './EntryRow';
 import { groupByDay } from './logic';
+import { useT } from '@/lib/i18n';
 
 /**
  * All entries, month by month and grouped by day. Tap one to change or delete it (Edit entry):
  * the place to fix anything logged on an earlier day.
  */
 export function AllEntriesScreen() {
+  const t = useT();
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const currentMonth = toMonthKey(new Date());
@@ -36,11 +38,14 @@ export function AllEntriesScreen() {
 
   return (
     <Screen>
-      <NavHeader title="All entries" left={{ label: 'Back', onPress: () => goBack('/') }} />
+      <NavHeader
+        title={t('entries.all')}
+        left={{ label: t('common.back'), onPress: () => goBack('/') }}
+      />
       <View style={styles.monthRow}>
         <IconButton
           bordered
-          accessibilityLabel="Previous month"
+          accessibilityLabel={t('components.previousMonth')}
           onPress={() => setMonth(addMonthsToKey(month, -1))}
           icon={<ChevronLeft size={sizes.icon} color={colors.ink} strokeWidth={sizes.iconStroke} />}
         />
@@ -49,7 +54,7 @@ export function AllEntriesScreen() {
         </AppText>
         <IconButton
           bordered
-          accessibilityLabel={isCurrent ? 'This is the current month' : 'Next month'}
+          accessibilityLabel={t(isCurrent ? 'activity.currentMonth' : 'components.nextMonth')}
           onPress={() => !isCurrent && setMonth(addMonthsToKey(month, 1))}
           icon={
             <ChevronRight
@@ -64,7 +69,9 @@ export function AllEntriesScreen() {
       {entries === undefined ? <Loading /> : null}
       {entries && days.length === 0 ? (
         <Card>
-          <AppText color="inkMuted">Nothing logged in {formatMonth(month, 'MMMM')}.</AppText>
+          <AppText color="inkMuted">
+            {t('notify.nothingIn', { month: monthInText(month, 'MMMM') })}
+          </AppText>
         </Card>
       ) : null}
       {days.map((day) => (

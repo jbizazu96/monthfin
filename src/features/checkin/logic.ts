@@ -1,15 +1,16 @@
-import { addDays, format } from 'date-fns';
+import { addDays } from 'date-fns';
 
 import {
   addMonthsToKey,
+  type BalanceEntry,
+  type DatedBalanceEntry,
   expectedIncomeInMonth,
+  formatDate,
   parseDateKey,
   savingsBalance,
   spending,
   toDateKey,
   totalDebtHistory,
-  type BalanceEntry,
-  type DatedBalanceEntry,
 } from '@/lib/money';
 import type {
   Account,
@@ -25,6 +26,7 @@ import type {
 
 import { categoryRows, planForMonth, suggestedPlan } from '@/features/activity/logic';
 import { dueDatesInMonth } from '@/features/bills/logic';
+import { t } from '@/lib/i18n';
 
 // The monthly check-in (mockups 15-17): look back at a month, then plan the next one.
 
@@ -129,8 +131,11 @@ export function recapHighlights(input: {
   if (best) {
     highlights.push({
       kind: 'best',
-      title: `${best.category.name}: ${money(-best.status.diffCents)} under plan`,
-      body: 'Your best category this month',
+      title: t('checkin.underPlan', {
+        name: best.category.name,
+        amount: money(-best.status.diffCents),
+      }),
+      body: t('checkin.bestCategory'),
     });
   }
 
@@ -142,37 +147,43 @@ export function recapHighlights(input: {
       kind: 'over',
       title:
         over.status.plannedCents > 0
-          ? `${over.category.name}: ${money(over.status.diffCents)} over plan`
-          : `${over.category.name}: ${money(over.status.actualCents)} with no plan`,
-      body: 'You can plan for it in the next step',
+          ? t('checkin.overPlan', {
+              name: over.category.name,
+              amount: money(over.status.diffCents),
+            })
+          : t('checkin.noPlan', {
+              name: over.category.name,
+              amount: money(over.status.actualCents),
+            }),
+      body: t('checkin.planNext'),
     });
   }
 
   if (debt && debt.changeCents === null) {
     highlights.push({
       kind: 'debt',
-      title: `Debt left: ${money(debt.nowCents)}`,
-      body: 'Your starting point. Next month shows how far it goes down',
+      title: t('checkin.debtLeft', { amount: money(debt.nowCents) }),
+      body: t('checkin.startingPoint'),
     });
   } else if (debt && debt.changeCents !== null) {
     highlights.push({
       kind: 'debt',
       title:
         debt.changeCents <= 0
-          ? `Debt down to ${money(debt.nowCents)}`
-          : `Debt is ${money(debt.nowCents)}`,
+          ? t('checkin.debtDown', { amount: money(debt.nowCents) })
+          : t('checkin.debtIs', { amount: money(debt.nowCents) }),
       body:
         debt.changeCents < 0
-          ? `${money(-debt.changeCents)} less than a month before`
+          ? t('checkin.lessBefore', { amount: money(-debt.changeCents) })
           : debt.changeCents > 0
-            ? `${money(debt.changeCents)} more than a month before`
-            : 'The same as a month before',
+            ? t('checkin.moreBefore', { amount: money(debt.changeCents) })
+            : t('checkin.sameBefore'),
     });
   } else if (summary.savedCents > 0) {
     highlights.push({
       kind: 'saved',
-      title: `${money(summary.savedCents)} put into savings`,
-      body: 'Money set aside for your goals',
+      title: t('checkin.putIntoSavings', { amount: money(summary.savedCents) }),
+      body: t('checkin.setAside'),
     });
   }
   return highlights;
@@ -291,15 +302,24 @@ export function suggestionText(
   currentCents: Cents,
 ): string {
   if (suggestion.direction === 'lower') {
-    return `${suggestion.name} stayed under plan ${suggestion.months} months in a row. Lower it to ${money(suggestion.toCents)} and free up ${money(currentCents - suggestion.toCents)}?`;
+    return t('checkin.lowerText', {
+      name: suggestion.name,
+      count: suggestion.months,
+      to: money(suggestion.toCents),
+      free: money(currentCents - suggestion.toCents),
+    });
   }
-  const when = suggestion.months > 1 ? `${suggestion.months} months in a row` : `in ${monthName}`;
-  return `${suggestion.name} went over plan ${when}. Raise it to ${money(suggestion.toCents)}?`;
+  const to = money(suggestion.toCents);
+  return suggestion.months > 1
+    ? t('checkin.raiseRow', { name: suggestion.name, count: suggestion.months, to })
+    : t('checkin.raiseIn', { name: suggestion.name, month: monthName, to });
 }
 
 /** "Raise to $900" or "Lower to $450". */
 export function suggestionButton(suggestion: PlanSuggestion, money: Money): string {
-  return `${suggestion.direction === 'raise' ? 'Raise' : 'Lower'} to ${money(suggestion.toCents)}`;
+  return t(suggestion.direction === 'raise' ? 'checkin.raiseTo' : 'checkin.lowerTo', {
+    amount: money(suggestion.toCents),
+  });
 }
 
 /** How many rows "Plan next month" shows before "Show all N categories". */
@@ -406,14 +426,16 @@ export interface Badge {
 
 /** A small badge on the Done screen at the first check-in and at 3, 6 and 12 in a row. */
 export function checkinBadge(streak: number): Badge | null {
-  if (streak === 1) return { title: 'First check-in', body: 'Your first monthly check-in' };
+  if (streak === 1) {
+    return { title: t('checkin.firstCheckin'), body: t('checkin.firstCheckinBody') };
+  }
   if (streak === 3 || streak === 6 || streak === 12 || (streak > 12 && streak % 12 === 0)) {
-    return { title: 'Steady Planner', body: `${streak} monthly check-ins in a row` };
+    return { title: t('checkin.steady'), body: t('checkin.steadyBody', { count: streak }) };
   }
   return null;
 }
 
 /** "Dec 28": when the reminder for the next check-in comes. */
 export function nextCheckinLabel(plannedMonth: MonthKey): string {
-  return format(parseDateKey(`${plannedMonth}-${CHECKIN_REMINDER_DAY}`), 'MMM d');
+  return formatDate(parseDateKey(`${plannedMonth}-${CHECKIN_REMINDER_DAY}`), t('dates.monthDay'));
 }

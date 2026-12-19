@@ -19,6 +19,7 @@ import type { DateKey } from '@/types';
 import { shortDate } from '@/features/debts/logic';
 
 import { billSuggestions } from './suggest';
+import { useT } from '@/lib/i18n';
 
 /**
  * Home: "Looks like a monthly bill". When the same spending shows up two months in a row
@@ -26,6 +27,7 @@ import { billSuggestions } from './suggest';
  * adds it to Bills (with its reminder); "Not now" hides it for a while. One card at a time.
  */
 export function BillHintCard({ hid, uid, today }: { hid: string; uid: string; today: DateKey }) {
+  const t = useT();
   const month = monthOfDateKey(today);
   const thisMonth = useEntriesInMonth(hid, month);
   const lastMonth = useEntriesInMonth(hid, addMonthsToKey(month, -1));
@@ -68,27 +70,27 @@ export function BillHintCard({ hid, uid, today }: { hid: string; uid: string; to
       remind: reminders?.bills ?? true,
     }).catch(reportWriteError('createRecurring'));
     showToast(
-      'Added to Bills',
-      `${hint.name} repeats every month, next on ${shortDate(hint.nextDate)}.`,
+      t('cards.addedToBills'),
+      t('cards.repeatsNext', { name: hint.name, date: shortDate(hint.nextDate) }),
     );
   }
 
   return (
     <Card tone="mint" style={styles.card}>
       <AppText variant="h2" accessibilityRole="header">
-        Is {hint.name} a monthly bill?
+        {t('cards.billHintTitle', { name: hint.name })}
       </AppText>
       <AppText color="inkMuted">
-        You paid {amount} on {shortDate(first)} and {shortDate(second)}.{' '}
-        {reminders?.bills === false
-          ? `Make it a bill so it shows in Bills, next on ${shortDate(hint.nextDate)}.`
-          : `Make it a bill and we’ll remind you before ${shortDate(hint.nextDate)}.`}
+        {t('cards.billHintPaid', { amount, first: shortDate(first), second: shortDate(second) })}{' '}
+        {t(reminders?.bills === false ? 'cards.billHintNoRemind' : 'cards.billHintRemind', {
+          date: shortDate(hint.nextDate),
+        })}
       </AppText>
-      <Button label="Make it a bill" onPress={makeBill} />
+      <Button label={t('cards.makeBill')} onPress={makeBill} />
       <Button
         variant="text"
-        label="Not now"
-        accessibilityHint="Hides this for 3 months"
+        label={t('cards.notNow')}
+        accessibilityHint={t('cards.notNowHint')}
         onPress={() =>
           snoozeBillHint(uid, hint.key, today).catch(reportWriteError('snoozeBillHint'))
         }

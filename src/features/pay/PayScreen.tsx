@@ -16,13 +16,17 @@ import { goBack } from '@/lib/navigation';
 import { space } from '@/theme';
 
 import { readPayForm, startPayForm, toPayParams, type PayForm } from './logic';
+import { t, useT } from '@/lib/i18n';
 
-const BASES: { value: PayBasis; label: string }[] = [
-  { value: 'hourly', label: 'By the hour' },
-  { value: 'yearly', label: 'Yearly salary' },
-];
+function bases(): { value: PayBasis; label: string }[] {
+  return [
+    { value: 'hourly', label: t('pay.byTheHour') },
+    { value: 'yearly', label: t('pay.salary') },
+  ];
+}
 
-const digits = (text: string) => text.replace(/[^0-9.]/g, '');
+// French types 37,5 for 37.5: the comma stays as typed.
+const digits = (text: string) => text.replace(/[^0-9.,]/g, '');
 
 /**
  * Pay calculator, step 1 (design: MonthFin-pay-calculator-flow.pdf). Hourly rate or yearly
@@ -31,6 +35,7 @@ const digits = (text: string) => text.replace(/[^0-9.]/g, '');
  * A calculator only: nothing is saved, so leaving never asks.
  */
 export function PayScreen() {
+  useT();
   const [form, setForm] = useState<PayForm>(() => startPayForm());
   const { problem, problemField, input } = readPayForm(form);
   // What's missing, shown once "See my pay" is tapped (the button is never greyed out).
@@ -55,77 +60,77 @@ export function PayScreen() {
     <Screen
       footer={
         <>
-          <Button label="See my pay" onPress={seeMyPay} />
+          <Button label={t('pay.seeMyPay')} onPress={seeMyPay} />
           <AppText variant="caption" color="inkMuted" align="center">
-            This is a calculator only. Nothing is added to your budget.
+            {t('pay.onlyCalculator')}
           </AppText>
         </>
       }
     >
-      <NavHeader title="Pay calculator" left={{ label: 'Back', onPress: () => goBack('/') }} />
-      <AppText color="inkMuted">
-        Type your pay and hours. We’ll show what it works out to per hour, week and month, before
-        taxes.
-      </AppText>
+      <NavHeader
+        title={t('pay.title')}
+        left={{ label: t('common.back'), onPress: () => goBack('/') }}
+      />
+      <AppText color="inkMuted">{t('pay.intro')}</AppText>
 
       <View style={styles.field}>
         <AppText variant="label" color="inkMuted">
-          How are you paid?
+          {t('pay.howPaid')}
         </AppText>
         <SegmentedControl
-          options={BASES}
+          options={bases()}
           value={form.basis}
           // The amount means something else for the other way of being paid, so it empties.
           onChange={(basis) =>
             basis !== form.basis && setForm({ ...form, basis, amountCents: null })
           }
-          accessibilityLabel="How are you paid?"
+          accessibilityLabel={t('pay.howPaid')}
         />
       </View>
 
       <View style={styles.field}>
         <AppText variant="label" color="inkMuted">
-          {hourly ? 'Pay an hour' : 'Yearly salary'}
+          {hourly ? t('pay.payAnHour') : t('pay.salary')}
         </AppText>
         <MoneyInput
           size="field"
           cents={form.amountCents}
           placeholder={hourly ? 2300 : 6000000}
           onChange={(amountCents) => change({ amountCents })}
-          accessibilityLabel={hourly ? 'Pay an hour' : 'Yearly salary'}
+          accessibilityLabel={hourly ? t('pay.payAnHour') : t('pay.salary')}
           error={missing === 'amount'}
         />
       </View>
 
       <TextField
-        label="Hours a week"
-        placeholder="e.g. 40"
+        label={t('pay.hoursAWeek')}
+        placeholder={t('pay.hoursExample')}
         value={form.hours}
         onChangeText={(hours) => change({ hours: digits(hours) })}
         keyboardType="decimal-pad"
         inputMode="decimal"
         maxLength={5}
-        hint="Your usual hours, not counting overtime. A year counts as 52 weeks."
-        error={missing === 'hours' ? 'Type the hours you work a week.' : problemField === 'hours'}
+        hint={t('pay.hoursHint')}
+        error={missing === 'hours' ? t('pay.typeHours') : problemField === 'hours'}
       />
 
       {hourly ? (
         <TextField
-          label="Overtime hours a week (optional)"
+          label={t('pay.overtime')}
           placeholder="0"
           value={form.overtime}
           onChangeText={(overtime) => change({ overtime: digits(overtime) })}
           keyboardType="decimal-pad"
           inputMode="decimal"
           maxLength={4}
-          hint={`Paid at 1.5 times your rate. Up to ${PAY_LIMITS.overtime} hours.`}
+          hint={t('pay.overtimeHint', { max: PAY_LIMITS.overtime })}
           error={problemField === 'overtime'}
         />
       ) : null}
 
       {problem || missing === 'amount' ? (
         <AppText color="overInk" accessibilityLiveRegion="polite">
-          {problem ?? (hourly ? 'Type your pay an hour.' : 'Type your yearly salary.')}
+          {problem ?? (hourly ? t('pay.typeHourly') : t('pay.typeSalary'))}
         </AppText>
       ) : null}
     </Screen>

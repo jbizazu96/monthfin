@@ -21,6 +21,7 @@ import {
   inviteTimeLeft,
   planLine,
 } from './logic';
+import { t, useT } from '@/lib/i18n';
 
 /**
  * Mockup 28: Invite partner. Only the owner (who set up the household) gets a code, and only
@@ -29,6 +30,7 @@ import {
  * more than a day left). The owner can remove members here; nobody can remove the owner.
  */
 export function InviteScreen() {
+  useT();
   const session = useHousehold();
   const access = useProAccess();
   // With MonthFin Pro live, inviting needs the owner's own Couple plan.
@@ -53,9 +55,7 @@ export function InviteScreen() {
         setInvite(answer);
       })
       .catch((e: unknown) =>
-        setError(
-          e instanceof FunctionError ? e.message : 'We couldn’t make a code. Please try again.',
-        ),
+        setError(e instanceof FunctionError ? e.message : t('invite.couldntMake')),
       );
   }, []);
 
@@ -72,10 +72,10 @@ export function InviteScreen() {
   if (!session) return null;
   const { user, profile, household } = session;
   const isOwner = household.ownerId === user.uid;
-  const ownerName = household.members[household.ownerId]?.name ?? 'The owner';
+  const ownerName = household.members[household.ownerId]?.name ?? t('invite.theOwner');
   const members = household.memberIds.map((uid) => ({
     uid,
-    name: household.members[uid]?.name ?? 'Member',
+    name: household.members[uid]?.name ?? t('invite.member'),
     owner: uid === household.ownerId,
   }));
   const shownCode = state === 'code' ? invite : null;
@@ -87,9 +87,9 @@ export function InviteScreen() {
 
   function askToRemove(member: { uid: string; name: string }) {
     confirmDanger({
-      title: `Remove ${member.name}?`,
-      message: `${member.name} won’t see this budget anymore. Entries they logged stay here.`,
-      confirmLabel: 'Remove',
+      title: t('invite.removeTitle', { name: member.name }),
+      message: t('invite.removeBody', { name: member.name }),
+      confirmLabel: t('invite.remove'),
       onConfirm: () => {
         setRemovedName(null);
         removeMember(member.uid)
@@ -97,9 +97,8 @@ export function InviteScreen() {
           .catch((e: unknown) =>
             showNotice({
               tone: 'warning',
-              title: 'Couldn’t remove them',
-              message:
-                e instanceof FunctionError ? e.message : 'Something went wrong. Please try again.',
+              title: t('invite.couldntRemove'),
+              message: e instanceof FunctionError ? e.message : t('invite.wentWrong'),
             }),
           );
       },
@@ -111,38 +110,37 @@ export function InviteScreen() {
       footer={
         state === 'code' ? (
           <Button
-            label="Send invite"
+            label={t('invite.send')}
             icon={
               <Send size={sizes.iconSmall} color={colors.white} strokeWidth={sizes.iconStroke} />
             }
             onPress={send}
             disabled={!shownCode}
-            accessibilityHint="Opens the share sheet to send the code by text, email or another app"
+            accessibilityHint={t('invite.sendHint')}
           />
         ) : undefined
       }
     >
-      <NavHeader left={{ label: 'Profile', onPress: () => goBack() }} />
+      <NavHeader left={{ label: t('invite.profile'), onPress: () => goBack() }} />
       <View style={styles.intro}>
         <AppText variant="h1" accessibilityRole="header">
-          {state === 'code' ? 'Add your partner to the household' : 'Your household'}
+          {state === 'code' ? t('invite.addPartner') : t('invite.yourHousehold')}
         </AppText>
-        <AppText color="inkMuted">
-          You share one budget, and each of you logs from your own phone. Every entry shows who
-          added it.
-        </AppText>
+        <AppText color="inkMuted">{t('invite.intro')}</AppText>
       </View>
 
       <Card flush>
         <ListRow
-          title="Household type"
+          title={t('invite.type')}
           value={planLine(household.audience, household.memberIds.length)}
           // Only the owner changes the plan (Josue's rule).
           showChevron={isOwner}
           onPress={isOwner ? () => setPlanSheet(true) : undefined}
           accessibilityLabel={
             isOwner
-              ? `Household type: ${planLine(household.audience, household.memberIds.length)}. Change plan`
+              ? t('invite.typeLabel', {
+                  plan: planLine(household.audience, household.memberIds.length),
+                })
               : undefined
           }
         />
@@ -165,30 +163,28 @@ export function InviteScreen() {
       {state === 'not-owner' ? (
         <Card tone="mint" style={styles.codeCard}>
           <AppText variant="bodyStrong" align="center">
-            Only {ownerName} can invite people
+            {t('invite.onlyOwner', { name: ownerName })}
           </AppText>
           <AppText color="inkMuted" align="center">
-            {ownerName} set up this household, so the invite code is on their phone. Ask them if
-            you’d like to add someone.
+            {t('invite.onlyOwnerBody', { name: ownerName })}
           </AppText>
         </Card>
       ) : (
         <Card tone="mint" style={styles.codeCard}>
           <AppText variant="label" color="inkMuted">
-            Invite code
+            {t('invite.code')}
           </AppText>
           {state === 'needs-couple' ? (
             <>
               <BlurredCode />
               <AppText variant="bodyStrong" align="center">
-                Budget together with Couple
+                {t('invite.withCouple')}
               </AppText>
               <AppText color="inkMuted" align="center">
-                Inviting your partner comes with MonthFin Pro Couple. You both get Pro, each with
-                your own login, in one shared budget.
+                {t('invite.withCoupleBody')}
               </AppText>
               <View style={styles.retry}>
-                <Button label="See Couple" onPress={() => setCoupleSheet(true)} />
+                <Button label={t('invite.seeCouple')} onPress={() => setCoupleSheet(true)} />
               </View>
             </>
           ) : state === 'full' ? (
@@ -203,8 +199,8 @@ export function InviteScreen() {
               <View style={styles.retry}>
                 <Button
                   variant="secondary"
-                  label="Change plan"
-                  accessibilityHint="Pick a plan that holds more people"
+                  label={t('invite.changePlan')}
+                  accessibilityHint={t('invite.changePlanHint')}
                   onPress={() => setPlanSheet(true)}
                 />
               </View>
@@ -219,7 +215,9 @@ export function InviteScreen() {
                 adjustsFontSizeToFit
                 maxFontSizeMultiplier={1.3}
                 selectable
-                accessibilityLabel={`Invite code ${shownCode.code.split('').join(' ')}`}
+                accessibilityLabel={t('invite.codeLabel', {
+                  code: shownCode.code.split('').join(' '),
+                })}
               >
                 {shownCode.code}
               </AppText>
@@ -233,38 +231,38 @@ export function InviteScreen() {
                 {error}
               </AppText>
               <View style={styles.retry}>
-                <Button variant="secondary" label="Try again" onPress={retry} />
+                <Button variant="secondary" label={t('invite.tryAgain')} onPress={retry} />
               </View>
             </>
           ) : (
             <AppText color="inkMuted" align="center">
-              Making a code…
+              {t('invite.making')}
             </AppText>
           )}
         </Card>
       )}
 
       <AppText variant="h2" accessibilityRole="header">
-        In this household
+        {t('invite.inHousehold')}
       </AppText>
       <Card flush>
         {members.map((member, index) => (
           <ListRow
             key={member.uid}
             divider={index > 0}
-            title={member.uid === user.uid ? `${member.name} (you)` : member.name}
-            subtitle={member.owner ? 'Owner' : 'Member'}
+            title={member.uid === user.uid ? t('invite.you', { name: member.name }) : member.name}
+            subtitle={member.owner ? t('invite.owner') : t('invite.member')}
             right={
               isOwner && !member.owner ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Remove ${member.name}`}
+                  accessibilityLabel={t('invite.removeName', { name: member.name })}
                   hitSlop={8}
                   onPress={() => askToRemove(member)}
                   style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
                 >
                   <AppText variant="label" color="overInk">
-                    Remove
+                    {t('invite.remove')}
                   </AppText>
                 </Pressable>
               ) : undefined
@@ -285,7 +283,7 @@ export function InviteScreen() {
       </Card>
       {removedName ? (
         <AppText color="inkMuted" align="center" accessibilityLiveRegion="polite">
-          {removedName} was removed. MonthFin will let them know.
+          {t('invite.removed', { name: removedName })}
         </AppText>
       ) : null}
     </Screen>

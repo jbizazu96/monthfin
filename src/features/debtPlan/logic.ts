@@ -2,8 +2,8 @@ import {
   addMonthsToKey,
   debtBalance,
   formatMoney,
-  formatMonth,
   isDebtAccount,
+  monthInText,
   monthsBetween,
   orderDebts,
   originalDebt,
@@ -20,6 +20,7 @@ import type {
 } from '@/types';
 
 import { monthlyPayment } from '@/features/debts/logic';
+import { t } from '@/lib/i18n';
 
 // Debt payoff plan (design flow B): compare snowball and avalanche, follow the order, and
 // celebrate each debt paid off. Pure functions; the screens only display what these return.
@@ -27,23 +28,26 @@ import { monthlyPayment } from '@/features/debts/logic';
 /** "Extra each month, on top of what you pay now". */
 export const EXTRA_CHOICES: Cents[] = [0, 10000, 20000, 30000];
 
-export const STRATEGIES: { id: DebtStrategy; name: string; rule: string; why: string }[] = [
-  {
-    id: 'snowball',
-    name: 'Snowball',
-    rule: 'Smallest balance first',
-    why: 'Quick wins keep you going.',
-  },
-  {
-    id: 'avalanche',
-    name: 'Avalanche',
-    rule: 'Highest interest first',
-    why: 'Least interest, slower first win.',
-  },
-];
+/** The two plans, in the app's language. */
+export function strategies(): { id: DebtStrategy; name: string; rule: string; why: string }[] {
+  return [
+    {
+      id: 'snowball',
+      name: t('debtPlan.snowball'),
+      rule: t('debtPlan.snowballRule'),
+      why: t('debtPlan.snowballWhy'),
+    },
+    {
+      id: 'avalanche',
+      name: t('debtPlan.avalanche'),
+      rule: t('debtPlan.avalancheRule'),
+      why: t('debtPlan.avalancheWhy'),
+    },
+  ];
+}
 
 export function strategyInfo(id: DebtStrategy) {
-  return id === 'avalanche' ? STRATEGIES[1] : STRATEGIES[0];
+  return id === 'avalanche' ? strategies()[1] : strategies()[0];
 }
 
 /** A debt still being paid, with what the household pays on it each month. */
@@ -141,7 +145,7 @@ export function runStrategy(
 }
 
 const whole = (cents: Cents) => formatMoney(cents, { whole: true });
-const months = (n: number) => (n === 1 ? '1 month' : `${n} months`);
+const months = (n: number) => t('debtPlan.months', { count: n });
 
 /** The line under the extra chips: what the extra money buys, against paying no extra. */
 export function extraHeadline(
@@ -149,19 +153,22 @@ export function extraHeadline(
   withExtra: StrategyResult | null,
   withoutExtra: StrategyResult | null,
 ): string {
-  if (!withExtra) return 'These payments don’t get ahead of the interest yet. Try a bit more.';
-  if (extraCents === 0) return 'Just what you pay now. A little extra each month finishes sooner.';
-  const label = `+${whole(extraCents)} a month`;
+  if (!withExtra) return t('debtPlan.stuck');
+  if (extraCents === 0) return t('debtPlan.justNow');
+  const label = t('debtPlan.plusAMonth', { amount: whole(extraCents) });
   if (!withoutExtra) {
-    return `${label} makes it work: debt-free by ${formatMonth(withExtra.debtFreeMonth, 'MMM yyyy')}.`;
+    return t('debtPlan.makesItWork', {
+      label,
+      month: monthInText(withExtra.debtFreeMonth, 'MMM yyyy'),
+    });
   }
   const sooner = monthsBetween(withExtra.debtFreeMonth, withoutExtra.debtFreeMonth);
   const saved = withoutExtra.interestCents - withExtra.interestCents;
   const parts: string[] = [];
-  if (sooner > 0) parts.push(`${months(sooner)} sooner`);
-  if (saved > 0) parts.push(`${whole(saved)} less interest`);
-  if (parts.length === 0) return `${label}: about the same finish line.`;
-  return `${label}: ${parts.join(', ')}.`;
+  if (sooner > 0) parts.push(t('debtPlan.sooner', { months: months(sooner) }));
+  if (saved > 0) parts.push(t('debtPlan.lessInterest', { amount: whole(saved) }));
+  if (parts.length === 0) return t('debtPlan.sameFinish', { label });
+  return t('debtPlan.labelParts', { label, parts: parts.join(', ') });
 }
 
 /** The honest summary under the two plan cards. */
@@ -173,20 +180,27 @@ export function compareNote(
   const sameOrder =
     snowball.order.map((d) => d.account.id).join() ===
     avalanche.order.map((d) => d.account.id).join();
-  if (sameOrder) return 'With these debts both plans go in the same order, so they end the same.';
+  if (sameOrder) return t('debtPlan.sameOrder');
 
   const parts: string[] = [];
   const finish = monthsBetween(snowball.debtFreeMonth, avalanche.debtFreeMonth);
   const saves = snowball.interestCents - avalanche.interestCents;
-  if (finish === 0) parts.push('Same finish line.');
-  else if (finish > 0) parts.push(`Snowball finishes ${months(finish)} sooner.`);
-  else parts.push(`Avalanche finishes ${months(-finish)} sooner.`);
-  if (saves > 0) parts.push(`Avalanche saves ${whole(saves)}.`);
-  else if (saves < 0) parts.push(`Snowball saves ${whole(-saves)}.`);
+  const snowballName = t('debtPlan.snowball');
+  const avalancheName = t('debtPlan.avalanche');
+  if (finish === 0) parts.push(t('debtPlan.sameLine'));
+  else if (finish > 0)
+    parts.push(t('debtPlan.finishesSooner', { name: snowballName, months: months(finish) }));
+  else parts.push(t('debtPlan.finishesSooner', { name: avalancheName, months: months(-finish) }));
+  if (saves > 0) parts.push(t('debtPlan.saves', { name: avalancheName, amount: whole(saves) }));
+  else if (saves < 0)
+    parts.push(t('debtPlan.saves', { name: snowballName, amount: whole(-saves) }));
   const firstWin = monthsBetween(snowball.firstWinMonth, avalanche.firstWinMonth);
-  if (firstWin > 0) parts.push(`Snowball gets your first win ${months(firstWin)} sooner.`);
-  else if (firstWin < 0) parts.push(`Avalanche gets your first win ${months(-firstWin)} sooner.`);
-  if (parts.length === 1) parts.push('Pick the one that feels right.');
+  if (firstWin > 0) {
+    parts.push(t('debtPlan.firstWinSooner', { name: snowballName, months: months(firstWin) }));
+  } else if (firstWin < 0) {
+    parts.push(t('debtPlan.firstWinSooner', { name: avalancheName, months: months(-firstWin) }));
+  }
+  if (parts.length === 1) parts.push(t('debtPlan.pickOne'));
   return parts.join(' ');
 }
 
@@ -204,13 +218,19 @@ export function nextWinText(
   const [focus, second] = result.order;
   const first = firstWin(result);
   const when = monthsBetween(currentMonth, first.payoffMonth) <= 12 ? 'MMMM' : 'MMMM yyyy';
-  const win = `${first.account.name} paid off in ${formatMonth(first.payoffMonth, when)}`;
-  let then = 'That’s the last one.';
+  const win = t('debtPlan.paidOffIn', {
+    name: first.account.name,
+    month: monthInText(first.payoffMonth, when),
+  });
+  let then = t('debtPlan.lastOne');
   if (first !== focus) {
     // A debt finishes on its own payments first; that payment joins the focus debt.
-    then = `Then its ${whole(first.monthlyCents)} a month rolls into ${focus.account.name}.`;
+    then = t('debtPlan.rollsInto', { amount: whole(first.monthlyCents), name: focus.account.name });
   } else if (second) {
-    then = `Then its ${whole(focusPayment(result, extraCents))} a month rolls into ${second.account.name}.`;
+    then = t('debtPlan.rollsInto', {
+      amount: whole(focusPayment(result, extraCents)),
+      name: second.account.name,
+    });
   }
   return { win, then };
 }
@@ -253,13 +273,12 @@ export function debtSegments(accounts: Account[], entries: Entry[], ids?: string
 
 const isAccount = (a: Account | undefined): a is Account => a !== undefined;
 
-const WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
-const word = (n: number) => WORDS[n] ?? String(n);
+const word = (n: number) => t('debtPlan.numberWords').split(',')[n] ?? String(n);
 
 /** "One down, four to go." */
 export function downToGo(paid: number, left: number): string {
-  if (left === 0) return 'That was the last one. You’re debt-free!';
-  return `${word(paid)} down, ${word(left).toLowerCase()} to go.`;
+  if (left === 0) return t('debtPlan.allGone');
+  return t('debtPlan.downToGo', { paid: word(paid), left: word(left).toLowerCase() });
 }
 
 /** What the "A debt is gone" screen shows (B3). */
@@ -330,6 +349,9 @@ export function nextWin(
   return {
     name: win.account.name,
     monthsAway: monthsAway(currentMonth, win.payoffMonth),
-    detail: `${strategyInfo(plan.strategy).name} plan · debt-free ${formatMonth(result.debtFreeMonth, 'MMM yyyy')}`,
+    detail: t('debtPlan.planDetail', {
+      name: strategyInfo(plan.strategy).name,
+      month: monthInText(result.debtFreeMonth, 'MMM yyyy'),
+    }),
   };
 }

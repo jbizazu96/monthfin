@@ -36,20 +36,24 @@ import {
 import { useHousehold } from '@/lib/session';
 import { space } from '@/theme';
 import type { Cents, GoalType } from '@/types';
+import { t, useT } from '@/lib/i18n';
 
 /** "By when" goes up to 10 years out. */
 const MAX_MONTHS = 120;
 
-const TYPES: { value: GoalType; label: string }[] = [
-  { value: 'save', label: 'Save up' },
-  { value: 'pay_off', label: 'Pay off a debt' },
-];
+function goalTypes(): { value: GoalType; label: string }[] {
+  return [
+    { value: 'save', label: t('goals.saveUp') },
+    { value: 'pay_off', label: t('goals.payOffDebt') },
+  ];
+}
 
 /**
  * New goal (from Goals, or "Set your next goal"): save up for something, or pay off a debt.
  * A savings goal gets its own savings account and a planned monthly amount.
  */
 export function NewGoalScreen() {
+  useT();
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const goals = useGoals(hid) ?? [];
@@ -87,13 +91,13 @@ export function NewGoalScreen() {
 
   /** Save the goal (no navigation). False, with the reason shown, if something's missing. */
   function write(): boolean {
-    if (type === 'save' && !name.trim()) return fail('Give your goal a name.');
-    if (type === 'pay_off' && !debt) return fail('Pick a debt.');
-    if (amount <= 0) return fail('How much is the goal?');
+    if (type === 'save' && !name.trim()) return fail(t('goals.noName'));
+    if (type === 'pay_off' && !debt) return fail(t('goals.noDebt'));
+    if (amount <= 0) return fail(t('goals.noAmount'));
     createGoal(
       hid,
       {
-        name: type === 'save' ? name : `Pay off ${debt?.account.name ?? ''}`,
+        name: type === 'save' ? name : t('goals.payOffName', { name: debt?.account.name ?? '' }),
         type,
         targetCents: amount,
         targetDate: month,
@@ -130,28 +134,31 @@ export function NewGoalScreen() {
               {error}
             </AppText>
           ) : null}
-          <Button label="Save goal" onPress={save} />
+          <Button label={t('goals.saveGoal')} onPress={save} />
         </>
       }
     >
-      <NavHeader title="New goal" left={{ label: 'Cancel', onPress: () => router.back() }} />
+      <NavHeader
+        title={t('goals.newTitle')}
+        left={{ label: t('common.cancel'), onPress: () => router.back() }}
+      />
       <SegmentedControl
-        options={TYPES}
+        options={goalTypes()}
         value={type}
         onChange={(value) => {
           setType(value);
           setError(null);
         }}
-        accessibilityLabel="Goal type"
+        accessibilityLabel={t('goals.goalType')}
       />
 
       {type === 'save' ? (
         <>
           <TextField
-            label="Name"
-            placeholder="e.g. Emergency fund"
+            label={t('goals.name')}
+            placeholder={t('goals.namePlaceholder')}
             value={name}
-            error={error === 'Give your goal a name.'}
+            error={error === t('goals.noName')}
             maxLength={60}
             onChangeText={(text) => {
               setName(text);
@@ -177,37 +184,35 @@ export function NewGoalScreen() {
           ) : null}
           <View style={styles.field}>
             <AppText variant="label" color="inkMuted">
-              How much?
+              {t('goals.howMuch')}
             </AppText>
             <MoneyInput
               size="field"
               placeholder={example}
               cents={target}
-              error={error === 'How much is the goal?'}
+              error={error === t('goals.noAmount')}
               onChange={(cents) => {
                 setTarget(cents);
                 setError(null);
               }}
-              accessibilityLabel="Goal amount"
+              accessibilityLabel={t('goals.goalAmount')}
             />
           </View>
         </>
       ) : debts.length === 0 ? (
-        <AppText color="inkMuted">
-          No debts to pay off. Debts with a balance show here once they’re added.
-        </AppText>
+        <AppText color="inkMuted">{t('goals.noDebts')}</AppText>
       ) : (
         <View style={styles.field} accessibilityRole="radiogroup">
           <AppText variant="label" color="inkMuted">
-            Which debt?
+            {t('goals.whichDebt')}
           </AppText>
-          <MissingBox missing={error === 'Pick a debt.'} style={styles.field}>
+          <MissingBox missing={error === t('goals.noDebt')} style={styles.field}>
             {debts.map((d) => (
               <Chip
                 key={d.account.id}
                 shape="tile"
                 label={d.account.name}
-                subtitle={`${formatMoney(d.balance, { whole: true })} left`}
+                subtitle={t('goals.left', { amount: formatMoney(d.balance, { whole: true }) })}
                 selected={d.account.id === debtId}
                 onPress={() => {
                   setDebtId(d.account.id);
@@ -221,7 +226,7 @@ export function NewGoalScreen() {
 
       <View style={styles.field}>
         <MonthField
-          label="By when?"
+          label={t('goals.byWhen')}
           value={month}
           min={addMonthsToKey(currentMonth, 1)}
           max={addMonthsToKey(currentMonth, MAX_MONTHS)}
@@ -230,11 +235,11 @@ export function NewGoalScreen() {
       </View>
       {pace > 0 ? (
         <AppText variant="caption" color="evergreen">
-          That’s {formatMoney(pace, { whole: true })} a month.
+          {t('goals.aMonth', { amount: formatMoney(pace, { whole: true }) })}
         </AppText>
       ) : type === 'pay_off' && debt ? (
         <AppText variant="caption" color="inkMuted">
-          Your monthly payment goes toward this. We’ll show if it gets you there by then.
+          {t('goals.paymentGoesToward')}
         </AppText>
       ) : null}
     </Screen>

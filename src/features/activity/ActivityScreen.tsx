@@ -29,6 +29,7 @@ import {
   addMonthsToKey,
   formatMoney,
   formatMonth,
+  monthInText,
   monthOfDateKey,
   toMonthKey,
   totalDebtHistory,
@@ -51,12 +52,14 @@ import {
   planForMonth,
   type CategoryRow,
 } from './logic';
+import { useT } from '@/lib/i18n';
 
 /**
  * Mockup 13: Activity. Month by month: income vs spending, each category against its plan,
  * and when the debts will be paid off. Reads the month summary docs, not every entry.
  */
 export function ActivityScreen() {
+  const t = useT();
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const currentMonth = toMonthKey(new Date());
@@ -95,7 +98,7 @@ export function ActivityScreen() {
       <View style={styles.monthRow}>
         <IconButton
           bordered
-          accessibilityLabel="Previous month"
+          accessibilityLabel={t('components.previousMonth')}
           onPress={() => setMonth(addMonthsToKey(month, -1))}
           icon={<ChevronLeft size={sizes.icon} color={colors.ink} strokeWidth={sizes.iconStroke} />}
         />
@@ -110,7 +113,7 @@ export function ActivityScreen() {
         </AppText>
         <IconButton
           bordered
-          accessibilityLabel={isCurrent ? 'This is the current month' : 'Next month'}
+          accessibilityLabel={t(isCurrent ? 'activity.currentMonth' : 'components.nextMonth')}
           onPress={() => !isCurrent && setMonth(addMonthsToKey(month, 1))}
           icon={
             <ChevronRight
@@ -132,8 +135,8 @@ export function ActivityScreen() {
                 strokeWidth={sizes.iconStroke}
               />
             }
-            title="Nothing to show yet"
-            body="Once you log a few entries, you’ll see income vs spending and how each category is doing."
+            title={t('activity.emptyTitle')}
+            body={t('activity.emptyBody')}
           />
         </Card>
       ) : (
@@ -141,17 +144,17 @@ export function ActivityScreen() {
           <Card style={styles.chartCard}>
             <View style={styles.chartHeader}>
               <AppText variant="h2" style={large ? styles.fullWidth : styles.flex}>
-                Income vs spending
+                {t('activity.incomeVsSpending')}
               </AppText>
-              <Legend color={colors.evergreen} label="Income" />
-              <Legend color={colors.harvest} label="Spent" />
+              <Legend color={colors.evergreen} label={t('activity.income')} />
+              <Legend color={colors.harvest} label={t('activity.spent')} />
             </View>
             <IncomeSpendingChart bars={bars} />
             {average !== null ? (
               <AppText variant="caption" color="inkMuted">
-                Average left over:{' '}
+                {t('activity.averageLeft')}{' '}
                 <AppText variant="label" color={average >= 0 ? 'evergreen' : 'overInk'}>
-                  {formatMoney(average, { whole: true })} a month
+                  {t('common.aMonth', { amount: formatMoney(average, { whole: true }) })}
                 </AppText>
               </AppText>
             ) : null}
@@ -159,12 +162,12 @@ export function ActivityScreen() {
 
           <View style={styles.section}>
             <AppText variant="h2" accessibilityRole="header">
-              Budget by category
+              {t('activity.byCategory')}
             </AppText>
             {rows.length === 0 ? (
               <Card>
                 <AppText color="inkMuted">
-                  No spending or plans for {formatMonth(month, 'MMMM')}.
+                  {t('activity.noSpending', { month: monthInText(month, 'MMMM') })}
                 </AppText>
               </Card>
             ) : (
@@ -193,20 +196,20 @@ export function ActivityScreen() {
           {debts ? (
             <View style={styles.section}>
               <AppText variant="h2" accessibilityRole="header">
-                Debts
+                {t('activity.debts')}
               </AppText>
               <Card style={styles.chartCard}>
                 <View style={styles.chartHeader}>
                   <AppText variant="h2" style={styles.flex}>
-                    Total debt
+                    {t('activity.totalDebt')}
                   </AppText>
                   <Money cents={debts.leftCents} whole />
                 </View>
                 {debtHistory.length >= 2 ? (
-                  <BalanceChart balances={debtHistory} label="Total debt by month" />
+                  <BalanceChart balances={debtHistory} label={t('activity.totalByMonth')} />
                 ) : (
                   <AppText variant="caption" color="inkMuted">
-                    Your debt line starts next month, once there are two months to compare.
+                    {t('activity.debtLineSoon')}
                   </AppText>
                 )}
               </Card>
@@ -224,12 +227,15 @@ export function ActivityScreen() {
                 <View style={styles.flex}>
                   <AppText variant="bodyStrong">
                     {debts.debtFreeMonth
-                      ? `Debt-free by ${formatMonth(debts.debtFreeMonth)}`
-                      : 'Debt-free date: not yet'}
+                      ? t('activity.debtFreeBy', { month: monthInText(debts.debtFreeMonth) })
+                      : t('onboarding.ready.debtFreeNotYet')}
                   </AppText>
                   <AppText variant="caption" color="inkMuted">
-                    {formatMoney(debts.leftCents, { whole: true })} left · paid{' '}
-                    {formatMoney(paidThisMonth, { whole: true })} in {formatMonth(month, 'MMMM')}
+                    {t('activity.leftPaid', {
+                      left: formatMoney(debts.leftCents, { whole: true }),
+                      paid: formatMoney(paidThisMonth, { whole: true }),
+                      month: monthInText(month, 'MMMM'),
+                    })}
                   </AppText>
                 </View>
               </Card>
@@ -275,10 +281,11 @@ function CategoryLine({
   const planned = status.plannedCents > 0;
   const over = planned && status.actualCents > status.plannedCents;
   const tone = budgetColors(status);
+  const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityHint="Shows this category's entries"
+      accessibilityHint={t('activity.categoryHint')}
       onPress={() =>
         router.push({ pathname: '/category/[id]', params: { id: category.id, month } })
       }
@@ -293,10 +300,10 @@ function CategoryLine({
         </AppText>
         <AppText variant="caption" color={over ? 'overInk' : 'inkMuted'}>
           {!planned
-            ? 'no plan'
+            ? t('activity.noPlan')
             : over
-              ? `${formatMoney(status.diffCents, { whole: true })} over`
-              : `of ${formatMoney(status.plannedCents, { whole: true })}`}
+              ? t('activity.over', { amount: formatMoney(status.diffCents, { whole: true }) })
+              : t('home.ofAmount', { amount: formatMoney(status.plannedCents, { whole: true }) })}
         </AppText>
       </View>
       {planned ? <ProgressBar value={status.ratio ?? 0} tone={tone.bar} /> : null}

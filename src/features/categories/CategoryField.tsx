@@ -8,6 +8,7 @@ import { colors, radius, screenPadding, sizes, space } from '@/theme';
 import type { Category } from '@/types';
 
 import { NewCategoryPanel } from './NewCategorySheet';
+import { t, useT } from '@/lib/i18n';
 
 interface Props {
   label?: string;
@@ -28,7 +29,7 @@ interface Props {
  * and picks it. Used wherever a category must be picked: Quick add, Edit entry, Bills form.
  */
 export function CategoryField({
-  label = 'Category',
+  label,
   kind,
   categories,
   value,
@@ -36,6 +37,8 @@ export function CategoryField({
   error,
   hideLabel,
 }: Props) {
+  useT();
+  const shown = label ?? t('categories2.category');
   const [open, setOpen] = useState(false);
   // Android back: closes the list, or asks first while a new category's name is typed.
   const backRef = useRef<() => void>(() => setOpen(false));
@@ -45,13 +48,13 @@ export function CategoryField({
     <View style={styles.container}>
       {hideLabel ? null : (
         <AppText variant="label" color="inkMuted">
-          {label}
+          {shown}
         </AppText>
       )}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${chosen ? chosen.name : 'none picked'}`}
-        accessibilityHint="Opens the list of categories"
+        accessibilityLabel={`${shown}: ${chosen ? chosen.name : t('components.nonePicked')}`}
+        accessibilityHint={t('categories2.opensList')}
         onPress={() => setOpen(true)}
         style={({ pressed }) => [
           styles.box,
@@ -65,7 +68,7 @@ export function CategoryField({
           color={chosen ? 'ink' : 'inkMuted'}
           style={styles.flex}
         >
-          {chosen ? chosen.name : 'Pick a category'}
+          {chosen ? chosen.name : t('categories2.pick')}
         </AppText>
         <ChevronDown
           size={sizes.iconSmall}
@@ -83,7 +86,7 @@ export function CategoryField({
         {open ? (
           <CategorySheet
             backRef={backRef}
-            title={label}
+            title={shown}
             kind={kind}
             options={options}
             value={value}
@@ -142,7 +145,7 @@ function CategorySheet({
       <Pressable
         style={styles.flex}
         accessibilityRole="button"
-        accessibilityLabel="Close"
+        accessibilityLabel={t('components.close')}
         onPress={onClose}
       />
       <View
@@ -184,7 +187,7 @@ function CategorySheet({
           })}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Add a new category"
+            accessibilityLabel={t('categories2.addNew')}
             onPress={() => setAdding(true)}
             style={({ pressed }) => [styles.row, styles.add, pressed && styles.pressed]}
           >
@@ -196,11 +199,11 @@ function CategorySheet({
               />
             </View>
             <AppText variant="bodyStrong" color="evergreen" style={styles.flex}>
-              Add a new category
+              {t('categories2.addNew')}
             </AppText>
           </Pressable>
         </ScrollView>
-        <Button variant="text" label="Cancel" onPress={onClose} />
+        <Button variant="text" label={t('common.cancel')} onPress={onClose} />
       </View>
     </View>
   );

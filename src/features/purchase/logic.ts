@@ -1,5 +1,5 @@
 import { loanType, type LoanKind } from '@/features/loan/logic';
-import { type AffordLevel, formatMoney, formatMonth, loanPayment } from '@/lib/money';
+import { type AffordLevel, formatMoney, formatMonth, loanPayment, monthInText } from '@/lib/money';
 import type {
   Category,
   Cents,
@@ -9,6 +9,7 @@ import type {
   PurchasePay,
   PurchasePlan,
 } from '@/types';
+import { t } from '@/lib/i18n';
 
 // Big purchase planner (design/MonthFin-big-purchase-and-debt-payoff.pdf, flow A).
 // The money math is in src/lib/money/affordability.ts; this file holds the planner's choices
@@ -25,53 +26,60 @@ export interface PurchaseKindOption {
   runningLabel: string | null;
 }
 
-export const PURCHASE_KINDS: PurchaseKindOption[] = [
+const KIND_DATA: { kind: PurchaseKind; loanKind: LoanKind; running: boolean }[] = [
   {
     kind: 'car',
-    label: 'Car',
-    defaultName: 'Family car',
     loanKind: 'car',
-    runningLabel: 'Insurance and gas',
+    running: true,
   },
   {
     kind: 'home_repair',
-    label: 'Home repair',
-    defaultName: 'Home repair',
     loanKind: 'personal',
-    runningLabel: null,
+    running: false,
   },
   {
     kind: 'trip',
-    label: 'Trip',
-    defaultName: 'Family trip',
     loanKind: 'personal',
-    runningLabel: null,
+    running: false,
   },
   {
     kind: 'furniture',
-    label: 'Furniture',
-    defaultName: 'New furniture',
     loanKind: 'personal',
-    runningLabel: null,
+    running: false,
   },
   {
     kind: 'other',
-    label: 'Other',
-    defaultName: '',
     loanKind: 'other',
-    runningLabel: 'New monthly costs',
+    running: true,
   },
 ];
 
-export function purchaseKind(kind: PurchaseKind): PurchaseKindOption {
-  return PURCHASE_KINDS.find((k) => k.kind === kind) ?? PURCHASE_KINDS[PURCHASE_KINDS.length - 1];
+/** The kinds of purchase, with their words in the app's language. */
+export function purchaseKinds(): PurchaseKindOption[] {
+  return KIND_DATA.map(({ kind, loanKind, running }) => ({
+    kind,
+    loanKind,
+    label: t(`purchase.${kind}`),
+    // "Other" has no name to suggest.
+    defaultName: kind === 'other' ? '' : t(`purchase.${kind}Name`),
+    runningLabel: running
+      ? t(kind === 'car' ? 'purchase.carRunning' : 'purchase.otherRunning')
+      : null,
+  }));
 }
 
-export const PAY_OPTIONS: { value: PurchasePay; label: string }[] = [
-  { value: 'cash', label: 'Cash' },
-  { value: 'loan', label: 'Loan' },
-  { value: 'mix', label: 'Mix' },
-];
+export function purchaseKind(kind: PurchaseKind): PurchaseKindOption {
+  const kinds = purchaseKinds();
+  return kinds.find((k) => k.kind === kind) ?? kinds[kinds.length - 1];
+}
+
+export function payOptions(): { value: PurchasePay; label: string }[] {
+  return [
+    { value: 'cash', label: t('purchase.cash') },
+    { value: 'loan', label: t('purchase.loan') },
+    { value: 'mix', label: t('purchase.mix') },
+  ];
+}
 
 /** The suggested yearly rate (percent) and length for a kind's loan, from the Loan calculator. */
 export function loanDefaults(kind: PurchaseKind): { apr: number; termMonths: number } {
@@ -124,28 +132,36 @@ export function verdictText(input: {
 }): Verdict {
   const { level, share, monthlyCents, saveCents, pay, startMonth, betterMonth } = input;
   const money = (c: Cents) => formatMoney(c, { whole: true });
-  const what = pay === 'mix' ? `the ${money(saveCents)} down payment` : 'it';
+  const what =
+    pay === 'mix' ? t('purchase.downPart', { amount: money(saveCents) }) : t('purchase.it');
   const plan =
     saveCents > 0
-      ? `Set aside ${money(monthlyCents)} a month from ${formatMonth(startMonth, 'MMMM')} for ${what}.`
-      : 'Nothing to save first. The loan payment fits in a usual month.';
-  if (level === 'comfortable')
-    return { badge: 'Comfortable', title: 'Yes, comfortably', body: plan };
-  if (level === 'doable') return { badge: 'Doable', title: 'Yes, with a plan', body: plan };
+      ? t('purchase.setAside', {
+          amount: money(monthlyCents),
+          month: monthInText(startMonth, 'MMMM'),
+          what,
+        })
+      : t('purchase.nothingToSave');
+  if (level === 'comfortable') {
+    return { badge: t('purchase.comfortable'), title: t('purchase.comfortably'), body: plan };
+  }
+  if (level === 'doable') {
+    return { badge: t('purchase.doable'), title: t('purchase.withPlan'), body: plan };
+  }
   const later = betterMonth
-    ? ` ${formatMonth(betterMonth)} works better.`
-    : ' A lower price or a later month would help.';
+    ? t('purchase.worksBetter', { month: formatMonth(betterMonth) })
+    : t('purchase.wouldHelp');
   if (share > 1) {
     return {
-      badge: 'Tight',
-      title: 'Not yet',
-      body: `It takes more than you usually have left.${later}`,
+      badge: t('purchase.tight'),
+      title: t('purchase.notYet'),
+      body: t('purchase.moreThan', { later }),
     };
   }
   return {
-    badge: 'Tight',
-    title: 'Yes, if things stay steady',
-    body: `It takes most of what you usually have left.${later}`,
+    badge: t('purchase.tight'),
+    title: t('purchase.steady'),
+    body: t('purchase.most', { later }),
   };
 }
 
@@ -252,7 +268,10 @@ export function trimmedPlan(
 
 /** "Car · June 2027": the kind and month, shown under a purchase goal. */
 export function purchaseLabel(plan: PurchasePlan, targetMonth: MonthKey): string {
-  return `${purchaseKind(plan.kind).label} · ${formatMonth(targetMonth)}`;
+  return t('purchase.label', {
+    kind: purchaseKind(plan.kind).label,
+    month: formatMonth(targetMonth),
+  });
 }
 
 /** What step 1 passes to steps 2 and 3, as route params (text). */
@@ -282,8 +301,8 @@ export function draftToParams(draft: PurchaseDraft): PurchaseParams {
   };
 }
 
-const KINDS = PURCHASE_KINDS.map((k) => k.kind);
-const PAYS = PAY_OPTIONS.map((p) => p.value);
+const KINDS = KIND_DATA.map((k) => k.kind);
+const PAYS: PurchasePay[] = ['cash', 'loan', 'mix'];
 const whole = (text: string | undefined) => {
   const n = Number(text);
   return Number.isInteger(n) && n >= 0 ? n : 0;

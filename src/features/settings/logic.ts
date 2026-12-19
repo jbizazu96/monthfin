@@ -1,4 +1,5 @@
-import type { Cents, Entry, EntryType, ReminderSettings } from '@/types';
+import type { Cents, Entry, ReminderSettings } from '@/types';
+import { currentLanguage, t, type TextKey } from '@/lib/i18n';
 
 // Pure helpers for Profile and its settings screens (Milestone 12).
 
@@ -7,20 +8,26 @@ export const QUICK_COUNT = 4;
 
 /** "8:00 PM" for 20:00. */
 export function timeLabel(hour: number, minute: number): string {
+  // France uses the 24-hour clock: "20:00".
+  if (currentLanguage() === 'fr') return `${hour}:${String(minute).padStart(2, '0')}`;
   const h = hour % 12 === 0 ? 12 : hour % 12;
   return `${h}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
 }
 
 /** What Profile shows next to "Reminders". */
 export function remindersSummary(settings: ReminderSettings): string {
-  if (settings.daily) return `Daily, ${timeLabel(settings.dailyHour, settings.dailyMinute)}`;
+  if (settings.daily) {
+    return t('profile.remindersDaily', {
+      time: timeLabel(settings.dailyHour, settings.dailyMinute),
+    });
+  }
   const on =
     settings.bills ||
     settings.checkin ||
     settings.paydays ||
     settings.budgetAlerts ||
     settings.partner;
-  return on ? 'On' : 'Off';
+  return t(on ? 'profile.on' : 'profile.off');
 }
 
 /** Times offered for the daily check (evenings mostly, when the day's spending is done). */
@@ -45,8 +52,8 @@ export function move<T>(list: T[], index: number, step: -1 | 1): T[] {
 /** "Works for 48 hours", "Works for 1 more hour", or "Expired". */
 export function inviteTimeLeft(expiresAtMs: number, nowMs: number): string {
   const hours = Math.ceil((expiresAtMs - nowMs) / 3_600_000);
-  if (hours <= 0) return 'Expired';
-  return `Works for ${hours} more ${hours === 1 ? 'hour' : 'hours'}`;
+  if (hours <= 0) return t('invite.expired');
+  return t('invite.worksFor', { count: hours });
 }
 
 export const CODE_LENGTH = 6;
@@ -62,11 +69,11 @@ export function memberLimit(audience: string | undefined): number {
   return audience === 'solo' ? MEMBER_LIMITS.solo : MEMBER_LIMITS.couple;
 }
 
-const PLAN_NAMES: Record<string, string> = { solo: 'Just me', couple: 'Couple' };
+const PLAN_NAMES: Record<string, TextKey> = { solo: 'invite.justMe', couple: 'invite.couple' };
 
 const planName = (audience: string | undefined) =>
-  PLAN_NAMES[audience ?? 'couple'] ?? PLAN_NAMES.couple;
-const peopleWord = (n: number) => (n === 1 ? '1 person' : `${n} people`);
+  t(PLAN_NAMES[audience ?? 'couple'] ?? PLAN_NAMES.couple);
+const peopleWord = (n: number) => t('invite.people', { count: n });
 
 /**
  * Payment for a bigger plan (Josue's plan: through RevenueCat, like Coach Pro). Off until
@@ -92,7 +99,7 @@ export function planChoices(people: number): PlanChoice[] {
     const limit = MEMBER_LIMITS[id];
     return {
       id,
-      name: PLAN_NAMES[id],
+      name: planName(id),
       size: peopleWord(limit),
       tooSmall: people > limit,
     };
@@ -103,7 +110,11 @@ export function planChoices(people: number): PlanChoice[] {
 export function planProblem(id: PlanId, people: number): string | null {
   const limit = MEMBER_LIMITS[id];
   if (people <= limit) return null;
-  return `${PLAN_NAMES[id]} holds ${peopleWord(limit)}, and your household has ${people}. Remove someone first.`;
+  return t('invite.planProblem', {
+    plan: planName(id),
+    people: peopleWord(limit),
+    count: people,
+  });
 }
 
 /**
@@ -112,25 +123,32 @@ export function planProblem(id: PlanId, people: number): string | null {
  */
 export function planLine(audience: string | undefined, people: number): string {
   const limit = memberLimit(audience);
-  if (people > limit) return `${planName(audience)} · ${peopleWord(people)} (holds ${limit})`;
-  return `${planName(audience)} · ${people} of ${peopleWord(limit)}`;
+  if (people > limit) {
+    return t('invite.planOver', { plan: planName(audience), people: peopleWord(people), limit });
+  }
+  return t('invite.planLine', {
+    plan: planName(audience),
+    count: people,
+    people: peopleWord(limit),
+  });
 }
 
 /** The title over a full household's blurred code. */
 export function fullTitle(audience: string | undefined, people: number): string {
-  return audience === 'solo' && people <= 1
-    ? 'This budget is just for you'
-    : 'Your household is full';
+  return audience === 'solo' && people <= 1 ? t('invite.justForYou') : t('invite.full');
 }
 
 /** Why a full household has no code, by type. */
 export function fullMessage(audience: string | undefined, people: number): string {
   const limit = memberLimit(audience);
   if (people > limit)
-    return `A “${planName(audience)}” budget holds ${peopleWord(limit)}, and yours already has ${people}, so there’s no code to share.`;
-  if (audience === 'solo')
-    return 'This budget is set up for just you, so there’s no code to share.';
-  return 'A couple’s budget is for 2 people, and you’re both in, so there’s no code to share.';
+    return t('invite.fullOver', {
+      plan: planName(audience),
+      people: peopleWord(limit),
+      count: people,
+    });
+  if (audience === 'solo') return t('invite.fullSolo');
+  return t('invite.fullCouple');
 }
 
 /** What the Invite page shows: the code (owner, with room), or why there's none. */
@@ -153,7 +171,7 @@ export function inviteState(
 
 /** The text sent with "Send invite". */
 export function inviteMessage(fromName: string, code: string): string {
-  return `${fromName} invited you to share a budget on MonthFin. Get the app, create an account, choose "I have an invite code" and enter ${code}. The code works for 48 hours.`;
+  return t('invite.message', { name: fromName, code });
 }
 
 /**
@@ -166,16 +184,6 @@ export function cleanTypedCode(typed: string): string {
   if (code.length > CODE_LENGTH && code.startsWith('MF')) code = code.slice(2);
   return code.replace(/[^23456789ABCDEFGHJKMNPQRSTUVWXYZ]/g, '').slice(0, CODE_LENGTH);
 }
-
-const TYPE_LABELS: Record<EntryType, string> = {
-  expense: 'Expense',
-  income: 'Income',
-  debt_payment: 'Debt payment',
-  savings_deposit: 'Savings deposit',
-  savings_withdrawal: 'Savings withdrawal',
-  new_debt: 'New debt',
-  adjustment: 'Adjustment',
-};
 
 /** One CSV cell: quoted when it has a comma, quote or new line; quotes doubled. */
 export function csvCell(value: string): string {
@@ -199,16 +207,18 @@ export interface CsvNames {
 
 /** Every entry as a CSV file (oldest first), with names instead of ids. */
 export function entriesCsv(entries: Entry[], names: CsvNames): string {
-  const header = ['Date', 'Type', 'Amount', 'Category', 'Account', 'Logged by', 'Note'];
+  const header = (
+    ['date', 'type', 'amount', 'category', 'account', 'loggedBy', 'note'] as const
+  ).map((key) => t(`csv.${key}`));
   const rows = [...entries]
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((entry) => [
       entry.date,
-      TYPE_LABELS[entry.type],
+      t(`csv.${entry.type}`),
       csvAmount(entry.amountCents),
       entry.categoryId ? (names.categories[entry.categoryId]?.name ?? '') : '',
       entry.accountId ? (names.accounts[entry.accountId]?.name ?? '') : '',
-      names.members[entry.memberId]?.name ?? 'Former member',
+      names.members[entry.memberId]?.name ?? t('csv.formerMember'),
       entry.note ?? '',
     ]);
   return [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';

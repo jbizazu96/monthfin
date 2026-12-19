@@ -2,6 +2,7 @@ import { AmountSheet } from '@/components';
 import { markBillPaid, reportWriteError } from '@/lib/firebase';
 import { formatMoney } from '@/lib/money';
 import type { DateKey, RecurringItem } from '@/types';
+import { useT } from '@/lib/i18n';
 
 interface Props {
   hid: string;
@@ -18,14 +19,15 @@ interface Props {
  * Save is one tap when nothing changed; typing replaces it. Cancel logs nothing.
  */
 export function PaidSheet({ hid, uid, today, item, onClose }: Props) {
+  const t = useT();
   return (
     <AmountSheet
       visible={item !== null}
-      title={item ? `Paid ${item.name}` : 'Paid'}
+      title={item ? t('cards.paidTitle', { name: item.name }) : t('home.paid')}
       startCents={item?.template.amountCents}
       hint={
         item
-          ? `Usually ${formatMoney(item.template.amountCents)}. Type the amount if it was different.`
+          ? t('cards.paidUsually', { amount: formatMoney(item.template.amountCents) })
           : undefined
       }
       onCancel={onClose}

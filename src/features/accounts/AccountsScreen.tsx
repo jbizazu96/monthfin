@@ -26,12 +26,14 @@ import { colors, radius, sizes, space } from '@/theme';
 
 import { savingsRows, type SavingsRow } from './logic';
 import { useOrphanSavingsCleanup } from '@/features/goals/useOrphanSavingsCleanup';
+import { t, useT } from '@/lib/i18n';
 
 /**
  * Debts and savings (from Profile): every debt with what's left and its debt-free date, and
  * every savings account with its balance. Debts open Debt detail; savings open Goals.
  */
 export function AccountsScreen() {
+  useT();
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const accounts = useAccounts(hid);
@@ -53,11 +55,14 @@ export function AccountsScreen() {
 
   return (
     <Screen>
-      <NavHeader title="Debts and savings" left={{ label: 'Profile', onPress: () => goBack() }} />
+      <NavHeader
+        title={t('accounts.title')}
+        left={{ label: t('accounts.profile'), onPress: () => goBack() }}
+      />
 
       <View style={styles.heading}>
         <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
-          Debts
+          {t('accounts.debts')}
         </AppText>
         {debts.length > 0 ? <Money cents={debtLeft} whole /> : null}
       </View>
@@ -72,18 +77,18 @@ export function AccountsScreen() {
           />
         </Card>
       ) : (
-        <AppText color="inkMuted">No debts. Nice.</AppText>
+        <AppText color="inkMuted">{t('accounts.noDebts')}</AppText>
       )}
       <Button
         variant="secondary"
-        label="Add a debt"
-        accessibilityHint="Opens the form for a repeating debt payment, where you can add the debt"
+        label={t('accounts.addDebt')}
+        accessibilityHint={t('accounts.addDebtHint')}
         onPress={() => router.push({ pathname: '/bills/new', params: { kind: 'debt' } })}
       />
 
       <View style={styles.heading}>
         <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
-          Savings
+          {t('accounts.savings')}
         </AppText>
         {savings.length > 0 ? <Money cents={saved} whole /> : null}
       </View>
@@ -98,13 +103,11 @@ export function AccountsScreen() {
           />
         </Card>
       ) : (
-        <AppText color="inkMuted">
-          No savings yet. A savings goal gives you a place to put money aside.
-        </AppText>
+        <AppText color="inkMuted">{t('accounts.noSavings')}</AppText>
       )}
       <Button
         variant="secondary"
-        label="New savings goal"
+        label={t('accounts.newGoal')}
         onPress={() => router.push('/goals/new')}
       />
     </Screen>
@@ -117,8 +120,11 @@ function SavingsLine({ row, divider }: { row: SavingsRow; divider: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${account.name}, ${formatMoney(balanceCents, { whole: true })} saved`}
-      accessibilityHint="Shows your goals"
+      accessibilityLabel={t('accounts.savedLabel', {
+        name: account.name,
+        amount: formatMoney(balanceCents, { whole: true }),
+      })}
+      accessibilityHint={t('accounts.showsGoals')}
       onPress={() => router.push('/goals')}
       style={({ pressed }) => [styles.line, divider && styles.divider, pressed && styles.pressed]}
     >
@@ -130,7 +136,9 @@ function SavingsLine({ row, divider }: { row: SavingsRow; divider: boolean }) {
           {account.name}
         </AppText>
         <AppText variant="caption" color="inkMuted">
-          {goal ? `Goal: ${formatMoney(goal.targetCents, { whole: true })}` : 'Savings account'}
+          {goal
+            ? t('accounts.goal', { amount: formatMoney(goal.targetCents, { whole: true }) })
+            : t('accounts.savingsAccount')}
         </AppText>
         {large ? <Money cents={balanceCents} whole /> : null}
       </View>

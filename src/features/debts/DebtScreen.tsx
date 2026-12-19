@@ -17,8 +17,10 @@ import { useAccounts, useBalanceEntries, useGoals, useRecurring } from '@/lib/fi
 import { pageOf } from '@/lib/hooks/usePaged';
 import {
   debtBalanceHistory,
+  decimalMark,
   formatMoney,
   formatMonth,
+  monthInText,
   paidSince,
   parseDateKey,
   toMonthKey,
@@ -35,6 +37,7 @@ import {
   shortDate,
   whatIfs,
 } from './logic';
+import { t, useT } from '@/lib/i18n';
 
 /**
  * Mockup 18: Debt detail, opened from Activity. What's left, how it went down this year, when
@@ -42,6 +45,7 @@ import {
  * and "Log a payment", which opens Quick add on Debt with this debt picked.
  */
 export function DebtScreen() {
+  useT();
   const { id = '' } = useLocalSearchParams<{ id: string }>();
   const session = useHousehold();
   const hid = session?.household.id ?? '';
@@ -59,8 +63,8 @@ export function DebtScreen() {
   if (!account) {
     return (
       <Screen>
-        <NavHeader left={{ label: 'Back', onPress: () => router.back() }} />
-        <AppText color="inkMuted">This debt isn’t here anymore.</AppText>
+        <NavHeader left={{ label: t('common.back'), onPress: () => router.back() }} />
+        <AppText color="inkMuted">{t('debt.gone')}</AppText>
       </Screen>
     );
   }
@@ -79,14 +83,14 @@ export function DebtScreen() {
   // Its pay-off goal, if there is one (Home opens this page from that goal).
   const goal = (goals ?? []).find((g) => g.type === 'pay_off' && g.accountId === account.id);
   const sinceLabel = since.endsWith('-01-01')
-    ? 'January'
-    : formatMonth(toMonthKey(parseDateKey(since)), 'MMMM');
+    ? t('debt.sinceJanuary')
+    : monthInText(toMonthKey(parseDateKey(since)), 'MMMM');
 
   return (
     <Screen
       footer={
         <Button
-          label="Log a payment"
+          label={t('debt.logPayment')}
           onPress={() =>
             router.push({ pathname: '/add', params: { kind: 'debt', account: account.id } })
           }
@@ -94,9 +98,9 @@ export function DebtScreen() {
       }
     >
       <NavHeader
-        left={{ label: 'Back', onPress: () => router.back() }}
+        left={{ label: t('common.back'), onPress: () => router.back() }}
         right={{
-          label: 'Edit',
+          label: t('debt.edit'),
           onPress: () => router.push({ pathname: '/debts/[id]/edit', params: { id: account.id } }),
         }}
       />
@@ -104,16 +108,18 @@ export function DebtScreen() {
       <View style={styles.header}>
         <AppText color="inkMuted">
           {account.name}
-          {account.interestRate ? ` · ${account.interestRate}% interest` : ''}
+          {account.interestRate
+            ? t('debt.interest', { rate: String(account.interestRate).replace('.', decimalMark()) })
+            : ''}
         </AppText>
         <Money
           cents={balance}
           variant="display"
-          accessibilityLabel={`${formatMoney(balance)} left`}
+          accessibilityLabel={t('debt.left', { amount: formatMoney(balance) })}
         />
         {paid > 0 ? (
           <AppText variant="label" color="evergreen">
-            {formatMoney(paid, { whole: true })} paid off since {sinceLabel}
+            {t('debt.paidSince', { amount: formatMoney(paid, { whole: true }), month: sinceLabel })}
           </AppText>
         ) : null}
       </View>
@@ -121,17 +127,20 @@ export function DebtScreen() {
       <Card style={styles.chartCard}>
         <View style={styles.row}>
           <AppText variant="h2" style={styles.flex}>
-            Balance this year
+            {t('debt.balanceYear')}
           </AppText>
           <AppText variant="caption" color="inkMuted">
-            {formatMonth(months[0], 'MMM')} to {formatMonth(currentMonth, 'MMM')}
+            {t('debt.fromTo', {
+              from: formatMonth(months[0], 'MMM'),
+              to: monthInText(currentMonth, 'MMM'),
+            })}
           </AppText>
         </View>
         {history.length >= 2 ? (
-          <BalanceChart balances={history} label={`${account.name} balance this year`} />
+          <BalanceChart balances={history} label={t('debt.chartLabel', { name: account.name })} />
         ) : (
           <AppText variant="caption" color="inkMuted">
-            Your balance line starts next month, once there are two months to compare.
+            {t('debt.lineStartsNext')}
           </AppText>
         )}
       </Card>
@@ -139,16 +148,16 @@ export function DebtScreen() {
       <Card tone="green" style={styles.freeCard}>
         {balance <= 0 ? (
           <AppText variant="h2" color="white">
-            Paid off. Well done!
+            {t('debt.paidOffWell')}
           </AppText>
         ) : (
           <>
             <View style={styles.row}>
               <AppText color="onGreenMuted" style={styles.flex}>
-                Debt-free date
+                {t('debt.freeDate')}
               </AppText>
               <AppText variant="h1" color="white">
-                {chosen.month ? formatMonth(chosen.month, 'MMM yyyy') : 'Not yet'}
+                {chosen.month ? formatMonth(chosen.month, 'MMM yyyy') : t('debt.notYet')}
               </AppText>
             </View>
             <AppText color="white">{freeText(chosen, options[0].monthlyCents)}</AppText>
@@ -161,7 +170,9 @@ export function DebtScreen() {
                       key={option.extraCents}
                       accessibilityRole="radio"
                       accessibilityState={{ checked: selected }}
-                      accessibilityLabel={`${formatMoney(option.monthlyCents, { whole: true })} a month`}
+                      accessibilityLabel={t('debt.aMonth', {
+                        amount: formatMoney(option.monthlyCents, { whole: true }),
+                      })}
                       onPress={() => setExtra(option.extraCents)}
                       style={({ pressed }) => [
                         styles.chip,
@@ -170,7 +181,9 @@ export function DebtScreen() {
                       ]}
                     >
                       <AppText variant="label" color="white">
-                        {formatMoney(option.monthlyCents, { whole: true })} / mo
+                        {t('debt.perMonth', {
+                          amount: formatMoney(option.monthlyCents, { whole: true }),
+                        })}
                       </AppText>
                     </Pressable>
                   );
@@ -187,8 +200,11 @@ export function DebtScreen() {
             <Pressable
               key={entry.id}
               accessibilityRole="button"
-              accessibilityLabel={`${shortDate(entry.date)} payment, ${formatMoney(entry.amountCents)}`}
-              accessibilityHint="Change or delete this payment"
+              accessibilityLabel={t('debt.paymentLabel', {
+                date: shortDate(entry.date),
+                amount: formatMoney(entry.amountCents),
+              })}
+              accessibilityHint={t('debt.paymentHint')}
               onPress={() => router.push({ pathname: '/entry/[id]', params: { id: entry.id } })}
               style={({ pressed }) => [
                 styles.payment,
@@ -196,7 +212,9 @@ export function DebtScreen() {
                 pressed && styles.rowPressed,
               ]}
             >
-              <AppText style={styles.flex}>{shortDate(entry.date)} · Payment</AppText>
+              <AppText style={styles.flex}>
+                {t('debt.payment', { date: shortDate(entry.date) })}
+              </AppText>
               <Money cents={-entry.amountCents} signed />
             </Pressable>
           ))}
@@ -207,22 +225,25 @@ export function DebtScreen() {
         </Card>
       ) : (
         <AppText variant="caption" color="inkMuted" align="center">
-          No payments logged yet.
+          {t('debt.noPayments')}
         </AppText>
       )}
 
       {goal ? (
         <Card style={styles.goal}>
           <View style={styles.flex}>
-            <AppText variant="bodyStrong">Pay-off goal</AppText>
+            <AppText variant="bodyStrong">{t('debt.payOffGoal')}</AppText>
             <AppText variant="caption" color="inkMuted">
-              {goal.name} · by {formatMonth(goal.targetDate, 'MMM yyyy')}
+              {t('debt.goalBy', {
+                name: goal.name,
+                month: monthInText(goal.targetDate, 'MMM yyyy'),
+              })}
             </AppText>
           </View>
           <Button
             variant="text"
-            label="Delete goal"
-            accessibilityHint="Asks first. Only the goal goes; the debt and its payments stay."
+            label={t('debt.deleteGoal')}
+            accessibilityHint={t('debt.deleteGoalHint')}
             onPress={() =>
               confirmDeleteGoal(hid, goal, {
                 goals: goals ?? [],
@@ -243,15 +264,16 @@ function freeText(
   chosen: { extraCents: number; month: string | null; monthsSooner: number },
   monthlyCents: number,
 ): string {
-  if (monthlyCents <= 0) return 'Add a monthly payment to see when this will be paid off.';
-  const paying = `Paying ${formatMoney(monthlyCents, { whole: true })} a month.`;
-  if (!chosen.month)
-    return `${paying} That doesn’t cover the interest yet, so the balance won’t go down.`;
-  if (chosen.extraCents === 0) return `${paying} Tap an amount to see what paying more would do.`;
-  const more = formatMoney(chosen.extraCents, { whole: true });
-  const sooner =
-    chosen.monthsSooner === 1 ? '1 month sooner' : `${chosen.monthsSooner} months sooner`;
-  return `${paying} Add ${more} more each month and you’d finish in ${formatMonth(chosen.month, 'MMM yyyy')}, ${sooner}.`;
+  if (monthlyCents <= 0) return t('debt.addPayment');
+  const amount = formatMoney(monthlyCents, { whole: true });
+  if (!chosen.month) return t('debt.noInterestCover', { amount });
+  if (chosen.extraCents === 0) return t('debt.tapAmount', { amount });
+  return t('debt.payMore', {
+    amount,
+    more: formatMoney(chosen.extraCents, { whole: true }),
+    month: monthInText(chosen.month, 'MMM yyyy'),
+    count: chosen.monthsSooner,
+  });
 }
 
 const styles = StyleSheet.create({

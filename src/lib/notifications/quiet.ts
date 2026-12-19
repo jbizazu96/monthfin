@@ -1,4 +1,5 @@
 import type { ReminderSettings } from '@/types';
+import { currentLanguage, t } from '@/lib/i18n';
 
 export type QuietHours = Pick<ReminderSettings, 'quiet' | 'quietStartHour' | 'quietEndHour'>;
 
@@ -23,11 +24,16 @@ export function outOfQuietHours(date: Date, quiet: QuietHours): Date {
 
 /** "10 PM to 7 AM" */
 export function quietLabel(quiet: QuietHours): string {
-  return `${hourLabel(quiet.quietStartHour)} to ${hourLabel(quiet.quietEndHour)}`;
+  return t('remindersScreen.range', {
+    start: hourLabel(quiet.quietStartHour),
+    end: hourLabel(quiet.quietEndHour),
+  });
 }
 
 /** 22 -> "10 PM", 0 -> "12 AM", 12 -> "12 PM" */
 export function hourLabel(hour: number): string {
+  // France uses the 24-hour clock: "22 h".
+  if (currentLanguage() === 'fr') return t('remindersScreen.hour', { hour });
   const h = hour % 12 === 0 ? 12 : hour % 12;
   return `${h} ${hour < 12 ? 'AM' : 'PM'}`;
 }

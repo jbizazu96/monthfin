@@ -26,6 +26,7 @@ import type { ReminderSettings } from '@/types';
 import { CHECKIN_REMINDER_DAY, nextCheckinLabel } from '@/features/checkin/logic';
 
 import { DAILY_TIMES, timeLabel } from './logic';
+import { t, useT } from '@/lib/i18n';
 
 type Toggle =
   | 'daily'
@@ -48,6 +49,7 @@ const QUIET_ENDS = [6, 7, 8, 9];
  * nothing to "save" when leaving. Each household member sets their own.
  */
 export function RemindersSettingsScreen() {
+  useT();
   const session = useHousehold();
   const uid = session?.user.uid ?? '';
   const saved = useReminderSettings(uid);
@@ -84,34 +86,48 @@ export function RemindersSettingsScreen() {
 
   return (
     <Screen>
-      <NavHeader title="Reminders" left={{ label: 'Profile', onPress: () => goBack() }} />
+      <NavHeader
+        title={t('remindersScreen.title')}
+        left={{ label: t('remindersScreen.profile'), onPress: () => goBack() }}
+      />
       <Card flush>
         <CheckRow
-          title="Daily check"
+          title={t('remindersScreen.daily')}
           subtitle={
             dailyWaits
-              ? `${timeLabel(settings.dailyHour, settings.dailyMinute)} is in quiet hours, so it comes at ${hourLabel(settings.quietEndHour)}`
-              : `${timeLabel(settings.dailyHour, settings.dailyMinute)} · anything spent today?`
+              ? t('remindersScreen.dailyQuiet', {
+                  time: timeLabel(settings.dailyHour, settings.dailyMinute),
+                  end: hourLabel(settings.quietEndHour),
+                })
+              : t('remindersScreen.dailySub', {
+                  time: timeLabel(settings.dailyHour, settings.dailyMinute),
+                })
           }
           checked={settings.daily}
           onToggle={() => toggle('daily')}
         />
         {settings.daily ? (
-          <View style={styles.times} accessibilityRole="radiogroup" accessibilityLabel="Daily time">
-            {DAILY_TIMES.map((t) => (
+          <View
+            style={styles.times}
+            accessibilityRole="radiogroup"
+            accessibilityLabel={t('remindersScreen.dailyTime')}
+          >
+            {DAILY_TIMES.map((time) => (
               <Chip
-                key={`${t.hour}:${t.minute}`}
-                label={timeLabel(t.hour, t.minute)}
-                selected={t.hour === settings.dailyHour && t.minute === settings.dailyMinute}
-                onPress={() => save({ ...settings, dailyHour: t.hour, dailyMinute: t.minute })}
+                key={`${time.hour}:${time.minute}`}
+                label={timeLabel(time.hour, time.minute)}
+                selected={time.hour === settings.dailyHour && time.minute === settings.dailyMinute}
+                onPress={() =>
+                  save({ ...settings, dailyHour: time.hour, dailyMinute: time.minute })
+                }
               />
             ))}
           </View>
         ) : null}
         <CheckRow
           divider
-          title="Bill due soon"
-          subtitle={`${settings.billDaysBefore} days before each due date`}
+          title={t('remindersScreen.bills')}
+          subtitle={t('remindersScreen.billsSub', { count: settings.billDaysBefore })}
           checked={settings.bills}
           onToggle={() => toggle('bills')}
         />
@@ -119,12 +135,12 @@ export function RemindersSettingsScreen() {
           <View
             style={styles.times}
             accessibilityRole="radiogroup"
-            accessibilityLabel="Days before"
+            accessibilityLabel={t('remindersScreen.daysBefore')}
           >
             {BILL_DAYS_CHOICES.map((days) => (
               <Chip
                 key={days}
-                label={`${days} days`}
+                label={t('remindersScreen.days', { count: days })}
                 selected={settings.billDaysBefore === days}
                 onPress={() => save({ ...settings, billDaysBefore: days })}
               />
@@ -133,50 +149,55 @@ export function RemindersSettingsScreen() {
         ) : null}
         <CheckRow
           divider
-          title="Paydays"
-          subtitle="On payday: log how much came in"
+          title={t('remindersScreen.paydays')}
+          subtitle={t('remindersScreen.paydaysSub')}
           checked={settings.paydays}
           onToggle={() => toggle('paydays')}
         />
         <CheckRow
           divider
-          title="Payday email"
-          subtitle="Also an email on payday at 9 AM. No amounts."
+          title={t('remindersScreen.paydayEmail')}
+          subtitle={t('remindersScreen.paydayEmailSub')}
           checked={settings.paydayEmail}
           onToggle={() => toggle('paydayEmail')}
         />
         <CheckRow
           divider
-          title="Monthly check-in"
-          subtitle={`Next on ${nextCheckinLabel(reminderMonth)}, 7:00 PM`}
+          title={t('remindersScreen.checkin')}
+          subtitle={t('remindersScreen.checkinSub', {
+            date: nextCheckinLabel(reminderMonth),
+            time: timeLabel(19, 0),
+          })}
           checked={settings.checkin}
           onToggle={() => toggle('checkin')}
         />
         <CheckRow
           divider
-          title="Check-in email"
-          subtitle="Also an email on the 28th at 7 PM. No amounts."
+          title={t('remindersScreen.checkinEmail')}
+          subtitle={t('remindersScreen.checkinEmailSub')}
           checked={settings.checkinEmail}
           onToggle={() => toggle('checkinEmail')}
         />
         <CheckRow
           divider
-          title="Wins email"
-          subtitle="A kudos email when you earn a win, like reaching a goal. No amounts."
+          title={t('remindersScreen.winsEmail')}
+          subtitle={t('remindersScreen.winsEmailSub')}
           checked={settings.winsEmail}
           onToggle={() => toggle('winsEmail')}
         />
         <CheckRow
           divider
-          title="Over budget heads-up"
-          subtitle="At 80% and 100% of a category"
+          title={t('remindersScreen.budget')}
+          subtitle={t('remindersScreen.budgetSub')}
           checked={settings.budgetAlerts}
           onToggle={() => toggle('budgetAlerts')}
         />
         <CheckRow
           divider
-          title="Partner activity"
-          subtitle={`When someone else logs an expense of ${formatMoney(settings.partnerMinCents, { whole: true })} or more`}
+          title={t('remindersScreen.partner')}
+          subtitle={t('remindersScreen.partnerSub', {
+            amount: formatMoney(settings.partnerMinCents, { whole: true }),
+          })}
           checked={settings.partner}
           onToggle={() => toggle('partner')}
         />
@@ -184,7 +205,7 @@ export function RemindersSettingsScreen() {
           <View
             style={styles.times}
             accessibilityRole="radiogroup"
-            accessibilityLabel="Big expense amount"
+            accessibilityLabel={t('remindersScreen.bigExpense')}
           >
             {PARTNER_AMOUNTS.map((cents) => (
               <Chip
@@ -200,9 +221,11 @@ export function RemindersSettingsScreen() {
 
       <Card flush>
         <CheckRow
-          title="Quiet hours"
+          title={t('remindersScreen.quiet')}
           subtitle={
-            settings.quiet ? `${quietLabel(settings)} · reminders wait until it ends` : 'Off'
+            settings.quiet
+              ? t('remindersScreen.quietSub', { range: quietLabel(settings) })
+              : t('remindersScreen.off')
           }
           checked={settings.quiet}
           onToggle={() => toggle('quiet')}
@@ -210,9 +233,13 @@ export function RemindersSettingsScreen() {
         {settings.quiet ? (
           <>
             <AppText variant="label" color="inkMuted" style={styles.chipsLabel}>
-              Starts
+              {t('remindersScreen.starts')}
             </AppText>
-            <View style={styles.times} accessibilityRole="radiogroup" accessibilityLabel="Starts">
+            <View
+              style={styles.times}
+              accessibilityRole="radiogroup"
+              accessibilityLabel={t('remindersScreen.starts')}
+            >
               {QUIET_STARTS.map((hour) => (
                 <Chip
                   key={hour}
@@ -223,9 +250,13 @@ export function RemindersSettingsScreen() {
               ))}
             </View>
             <AppText variant="label" color="inkMuted" style={styles.chipsLabel}>
-              Ends
+              {t('remindersScreen.ends')}
             </AppText>
-            <View style={styles.times} accessibilityRole="radiogroup" accessibilityLabel="Ends">
+            <View
+              style={styles.times}
+              accessibilityRole="radiogroup"
+              accessibilityLabel={t('remindersScreen.ends')}
+            >
               {QUIET_ENDS.map((hour) => (
                 <Chip
                   key={hour}
@@ -240,14 +271,11 @@ export function RemindersSettingsScreen() {
       </Card>
       {blocked ? (
         <AppText color="amberInk" accessibilityLiveRegion="polite">
-          Notifications are off for MonthFin in your phone’s Settings. Turn them on there to get
-          reminders.
+          {t('remindersScreen.blocked')}
         </AppText>
       ) : null}
       <AppText variant="caption" color="inkMuted">
-        Each household member sets their own reminders. They never show amounts, so nothing private
-        appears on your lock screen. Heads-ups come while MonthFin is open or was used recently;
-        partner activity comes even when it’s closed.
+        {t('remindersScreen.note')}
       </AppText>
     </Screen>
   );

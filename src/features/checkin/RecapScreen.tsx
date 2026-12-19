@@ -20,6 +20,7 @@ import {
   formatMoney,
   formatMonth,
   isValidMonthKey,
+  monthInText,
   spending,
 } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
@@ -38,11 +39,13 @@ import {
   type Highlight,
 } from './logic';
 import { StepDots } from './StepDots';
+import { t, useT } from '@/lib/i18n';
 
 const money = (cents: number) => formatMoney(cents, { whole: true });
 
 /** Mockup 15: how the month went, before planning the next one. */
 export function RecapScreen() {
+  useT();
   const params = useLocalSearchParams<{ month?: string }>();
   const today = useToday();
   const month = params.month && isValidMonthKey(params.month) ? params.month : checkinMonth(today);
@@ -66,8 +69,8 @@ export function RecapScreen() {
   const summary = months?.[month] ?? emptySummary();
   const before = months?.[addMonthsToKey(month, -1)];
   const kept = keptCents(summary);
-  const name = formatMonth(month, 'MMMM');
-  const nextName = formatMonth(addMonthsToKey(month, 1), 'MMMM');
+  const name = monthInText(month, 'MMMM');
+  const nextName = monthInText(addMonthsToKey(month, 1), 'MMMM');
   const finished = month < today.slice(0, 7);
   const highlights = recapHighlights({
     categories: categories ?? [],
@@ -80,11 +83,14 @@ export function RecapScreen() {
   let compare = '';
   if (before && before.entryCount > 0) {
     const diff = kept - keptCents(before);
-    const beforeName = formatMonth(addMonthsToKey(month, -1), 'MMMM');
+    const beforeName = monthInText(addMonthsToKey(month, -1), 'MMMM');
     compare =
       diff === 0
-        ? `The same as ${beforeName}`
-        : `${money(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than ${beforeName}`;
+        ? t('checkin.sameAs', { month: beforeName })
+        : t(diff > 0 ? 'checkin.moreThan' : 'checkin.lessThan', {
+            amount: money(Math.abs(diff)),
+            month: beforeName,
+          });
   }
 
   return (
@@ -95,7 +101,7 @@ export function RecapScreen() {
           <StepDots step={1} onGreen />
           <Button
             variant="celebration"
-            label={`Plan ${nextName}`}
+            label={t('checkin.planMonth', { month: nextName })}
             onPress={() => router.push({ pathname: '/checkin/plan', params: { month } })}
           />
         </>
@@ -103,12 +109,12 @@ export function RecapScreen() {
     >
       <View style={styles.top}>
         <AppText variant="label" color="onGreenMuted" style={styles.flex}>
-          Monthly check-in · Step 1 of 3
+          {t('checkin.stepOne')}
         </AppText>
         <Button
           variant="textOnGreen"
-          label="Later"
-          accessibilityHint="Closes the check-in. You can start it again from Home."
+          label={t('checkin.later')}
+          accessibilityHint={t('checkin.laterHint')}
           onPress={() => {
             // Not awaited: hides the Home card for a couple of days, on every phone of yours.
             snoozeCheckin(uid, snoozeUntil(today)).catch(reportWriteError('snoozeCheckin'));
@@ -128,12 +134,14 @@ export function RecapScreen() {
                   strokeWidth={sizes.iconStroke}
                 />
               }
-              accessibilityLabel={`Look back at ${formatMonth(older, 'MMMM yyyy')}`}
+              accessibilityLabel={t('checkin.lookBack', { month: monthInText(older, 'MMMM yyyy') })}
               onPress={() => router.setParams({ month: older })}
             />
           ) : null}
           <AppText color="onGreenMuted" style={styles.flex}>
-            {name} is {finished ? 'done' : 'almost done'}
+            {t(finished ? 'checkin.isDone' : 'checkin.almostDone', {
+              month: formatMonth(month, 'MMMM'),
+            })}
           </AppText>
           {newer ? (
             <IconButton
@@ -144,39 +152,37 @@ export function RecapScreen() {
                   strokeWidth={sizes.iconStroke}
                 />
               }
-              accessibilityLabel={`Look back at ${formatMonth(newer, 'MMMM yyyy')}`}
+              accessibilityLabel={t('checkin.lookBack', { month: monthInText(newer, 'MMMM yyyy') })}
               onPress={() => router.setParams({ month: newer })}
             />
           ) : null}
         </View>
         {summary.entryCount === 0 ? (
           <AppText variant="h1" color="white" accessibilityRole="header">
-            Nothing was logged in {name}
+            {t('checkin.nothingLogged', { month: name })}
           </AppText>
         ) : (
           <AppText variant="h1" color="white" accessibilityRole="header">
-            {kept >= 0 ? 'You kept ' : 'Money left: '}
+            {kept >= 0 ? t('checkin.youKept') : t('checkin.moneyLeft')}
             <AppText variant="h1" color={kept >= 0 ? 'harvest' : 'overRed'}>
               {kept >= 0 ? money(kept) : `-${money(-kept)}`}
             </AppText>
-            {kept >= 0 ? ' this month' : ''}
+            {kept >= 0 ? t('checkin.thisMonth') : ''}
           </AppText>
         )}
         {compare ? <AppText color="onGreenMuted">{compare}</AppText> : null}
         {alreadyDone ? (
-          <AppText color="onGreenMuted">
-            Already checked in. You can still change the {nextName} plan.
-          </AppText>
+          <AppText color="onGreenMuted">{t('checkin.alreadyDone', { month: nextName })}</AppText>
         ) : null}
       </View>
 
       <View style={styles.tiles}>
-        <Tile label="Earned" cents={summary.incomeCents} />
-        <Tile label="Spent" cents={spending(summary)} />
+        <Tile label={t('checkin.earned')} cents={summary.incomeCents} />
+        <Tile label={t('checkin.spent')} cents={spending(summary)} />
         {summary.debtPaidCents > 0 || summary.savedCents <= 0 ? (
-          <Tile label="Debt paid" cents={summary.debtPaidCents} />
+          <Tile label={t('checkin.debtPaid')} cents={summary.debtPaidCents} />
         ) : (
-          <Tile label="Saved" cents={summary.savedCents} />
+          <Tile label={t('checkin.saved')} cents={summary.savedCents} />
         )}
       </View>
 

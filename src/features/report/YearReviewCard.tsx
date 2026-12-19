@@ -11,12 +11,14 @@ import { colors, radius, sizes, space } from '@/theme';
 import type { MonthKey, MonthSummary } from '@/types';
 
 import { reviewYearFor } from './year';
+import { useT } from '@/lib/i18n';
 
 /**
  * Home, from December 15 to January 31: "Your 2026 in review" (MonthFin Pro), once that year
  * has entries. Without Pro it opens the subscription sheet.
  */
 export function YearReviewCard({ months }: { months: Record<MonthKey, MonthSummary> }) {
+  const t = useT();
   const today = useToday();
   const access = useProAccess();
   const [upgrade, setUpgrade] = useState(false);
@@ -39,8 +41,8 @@ export function YearReviewCard({ months }: { months: Record<MonthKey, MonthSumma
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Your ${year} in review`}
-        accessibilityHint="Shows your year in numbers"
+        accessibilityLabel={t('cards.yearReview', { year })}
+        accessibilityHint={t('cards.yearReviewHint')}
         onPress={open}
         style={({ pressed }) => pressed && styles.pressed}
       >
@@ -53,9 +55,9 @@ export function YearReviewCard({ months }: { months: Record<MonthKey, MonthSumma
             />
           </View>
           <View style={styles.text}>
-            <AppText variant="bodyStrong">Your {year} in review</AppText>
+            <AppText variant="bodyStrong">{t('cards.yearReview', { year })}</AppText>
             <AppText variant="caption" color="inkMuted">
-              Money in, saved, your best month and your wins.
+              {t('cards.yearReviewBody')}
             </AppText>
           </View>
           <ChevronRight

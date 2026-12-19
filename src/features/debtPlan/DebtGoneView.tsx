@@ -3,7 +3,7 @@ import { Check, RefreshCw } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, LoadingScreen, Money, Screen } from '@/components';
-import { formatMoney, formatMonth } from '@/lib/money';
+import { formatMoney, monthInText } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Account, Cents } from '@/types';
@@ -11,12 +11,14 @@ import type { Account, Cents } from '@/types';
 import { DebtSegments } from './DebtSegments';
 import { debtGone, downToGo } from './logic';
 import { useDebtPlanData } from './useDebtPlanData';
+import { t, useT } from '@/lib/i18n';
 
 /**
  * Debt payoff plan, "A debt is gone" (B3): shown instead of "Payment saved" when a payment
  * brings a debt to $0. Debts left, the debt-free date, and where its monthly payment goes now.
  */
 export function DebtGoneView({ account, beforeCents }: { account: Account; beforeCents: Cents }) {
+  useT();
   const session = useHousehold();
   const data = useDebtPlanData(session?.household.id ?? '');
   if (!session) return null;
@@ -31,7 +33,8 @@ export function DebtGoneView({ account, beforeCents }: { account: Account; befor
     currentMonth: data.currentMonth,
   });
   const paid = gone.total - gone.left;
-  const badge = gone.left === 0 ? 'Debt-free' : paid === 1 ? 'First debt paid off' : null;
+  const badge =
+    gone.left === 0 ? t('debtPlan.debtFree') : paid === 1 ? t('debtPlan.firstPaidOff') : null;
   const whole = (c: Cents) => formatMoney(c, { whole: true });
   const freed = gone.freedCents;
 
@@ -46,12 +49,12 @@ export function DebtGoneView({ account, beforeCents }: { account: Account; befor
           {gone.left > 0 ? (
             <Button
               variant="celebration"
-              label={data.plan ? 'See what’s next' : 'Make a payoff plan'}
+              label={data.plan ? t('debtPlan.seeNext') : t('debtPlan.makePlan')}
               onPress={seeNext}
             />
           ) : null}
           <Button
-            label="Done"
+            label={t('debtPlan.done')}
             variant={gone.left > 0 ? 'text' : 'celebration'}
             onPress={() => router.back()}
           />
@@ -65,12 +68,12 @@ export function DebtGoneView({ account, beforeCents }: { account: Account; befor
         {badge ? (
           <View style={styles.badge}>
             <AppText variant="label" color="amberInk">
-              New badge · {badge}
+              {t('debtPlan.newBadge', { badge })}
             </AppText>
           </View>
         ) : null}
         <AppText variant="h1" accessibilityRole="header">
-          {account.name} is paid off. {downToGo(paid, gone.left)}
+          {t('debtPlan.isPaidOff', { name: account.name, line: downToGo(paid, gone.left) })}
         </AppText>
       </View>
 
@@ -78,7 +81,11 @@ export function DebtGoneView({ account, beforeCents }: { account: Account; befor
         <View
           style={styles.row}
           accessible
-          accessibilityLabel={`${account.name}: was ${whole(beforeCents)}, now $0`}
+          accessibilityLabel={t('debtPlan.wasNow', {
+            name: account.name,
+            amount: whole(beforeCents),
+            zero: whole(0),
+          })}
         >
           <AppText color="inkMuted" style={styles.flex}>
             {account.name}
@@ -88,17 +95,21 @@ export function DebtGoneView({ account, beforeCents }: { account: Account; befor
         </View>
         <View style={styles.row}>
           <AppText color="inkMuted" style={styles.flex}>
-            Debts left
+            {t('debtPlan.debtsLeftTitle')}
           </AppText>
           <AppText variant="bodyStrong">
-            {gone.left} of {gone.total}
+            {t('debtPlan.leftOf', { left: gone.left, total: gone.total })}
           </AppText>
         </View>
-        <DebtSegments segments={gone.segments} label={`${paid} of ${gone.total} debts paid off`} />
+        <DebtSegments
+          segments={gone.segments}
+          label={t('debtPlan.paidOfTotal', { paid, total: gone.total })}
+        />
         {gone.debtFreeMonth ? (
           <AppText variant="caption" color="inkMuted">
-            {data.plan ? 'With your plan you’re' : 'At this pace you’re'} debt-free in{' '}
-            {formatMonth(gone.debtFreeMonth, 'MMMM yyyy')}.
+            {t(data.plan ? 'debtPlan.withPlan' : 'debtPlan.atPace', {
+              month: monthInText(gone.debtFreeMonth, 'MMMM yyyy'),
+            })}
           </AppText>
         ) : null}
       </Card>
@@ -108,15 +119,17 @@ export function DebtGoneView({ account, beforeCents }: { account: Account; befor
           <RefreshCw size={18} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
           {gone.next ? (
             <AppText style={styles.flex}>
-              The <AppText variant="bodyStrong">{whole(freed)}</AppText> you paid {account.name} now
-              rolls into {gone.next.name}:{' '}
-              <AppText variant="bodyStrong">{whole(gone.next.monthlyCents)} a month</AppText>. Next
-              win in {formatMonth(gone.next.winMonth, 'MMM yyyy')}.
+              {t('debtPlan.rollsNext', {
+                freed: whole(freed),
+                name: account.name,
+                next: gone.next.name,
+                amount: whole(gone.next.monthlyCents),
+                month: monthInText(gone.next.winMonth, 'MMM yyyy'),
+              })}
             </AppText>
           ) : (
             <AppText style={styles.flex}>
-              The <AppText variant="bodyStrong">{whole(freed)}</AppText> a month you paid{' '}
-              {account.name} is free now. A payoff plan rolls it into your next debt.
+              {t('debtPlan.isFree', { freed: whole(freed), name: account.name })}
             </AppText>
           )}
         </Card>

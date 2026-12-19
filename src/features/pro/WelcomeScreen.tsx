@@ -6,12 +6,14 @@ import { AppText, Button, Screen } from '@/components';
 import { PRO_PLANS } from '@/lib/plans';
 import { useHousehold } from '@/lib/session';
 import { colors, sizes, space } from '@/theme';
+import { t, useT } from '@/lib/i18n';
 
 /**
  * After buying MonthFin Pro: a small celebration with what's now included. A Couple owner
  * without a partner yet is offered "Invite your partner" (the one-time code).
  */
 export function WelcomeScreen() {
+  useT();
   const { plan: planId } = useLocalSearchParams<{ plan?: string }>();
   const session = useHousehold();
   const plan = PRO_PLANS.find((p) => p.id === planId) ?? PRO_PLANS[0];
@@ -29,14 +31,22 @@ export function WelcomeScreen() {
           {invite ? (
             <Button
               variant="celebration"
-              label="Invite your partner"
+              label={t('pro.invitePartner')}
               onPress={() => router.replace('/settings/invite')}
             />
           ) : (
-            <Button variant="celebration" label="Done" onPress={() => router.dismissTo('/')} />
+            <Button
+              variant="celebration"
+              label={t('common.done')}
+              onPress={() => router.dismissTo('/')}
+            />
           )}
           {invite ? (
-            <Button variant="textOnGreen" label="Later" onPress={() => router.dismissTo('/')} />
+            <Button
+              variant="textOnGreen"
+              label={t('pro.later')}
+              onPress={() => router.dismissTo('/')}
+            />
           ) : null}
         </>
       }
@@ -46,22 +56,20 @@ export function WelcomeScreen() {
           <Sparkles size={sizes.icon * 3} color={colors.white} strokeWidth={2} />
         </View>
         <AppText variant="label" color="harvest" style={styles.eyebrow}>
-          WELCOME TO MONTHFIN PRO
+          {t('pro.welcomeEyebrow')}
         </AppText>
         <AppText variant="h1" color="white" align="center" accessibilityRole="header">
-          You’re on {plan.name}
+          {t('pro.youreOn', { plan: plan.name })}
         </AppText>
         <AppText color="onGreenMuted" align="center">
-          {invite
-            ? 'Share your code with your partner. Once they join, you both have MonthFin Pro.'
-            : 'Thank you for supporting MonthFin. Here’s what’s yours now:'}
+          {invite ? t('pro.shareCode') : t('pro.thanks')}
         </AppText>
         <View style={styles.features}>
           {plan.features.map((feature) => (
             <View key={feature} style={styles.feature}>
               <Check size={sizes.iconSmall} color={colors.harvest} strokeWidth={sizes.iconStroke} />
               <AppText color="white" style={styles.flex}>
-                {feature}
+                {t(feature)}
               </AppText>
             </View>
           ))}

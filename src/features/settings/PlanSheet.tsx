@@ -11,6 +11,7 @@ import { colors, radius, screenPadding, sizes, space } from '@/theme';
 import type { HouseholdAudience } from '@/types';
 
 import { PLAN_PAYMENTS, planChoices, planProblem, type PlanId } from './logic';
+import { t, useT } from '@/lib/i18n';
 
 /**
  * Change plan (owner only, from the Invite page): Just me or Couple. A plan smaller than
@@ -30,6 +31,7 @@ export function PlanSheet({
   current: HouseholdAudience;
   people: number;
 }) {
+  useT();
   const insets = useSafeAreaInsets();
   const [picked, setPicked] = useState<PlanId>(current);
   const problem = planProblem(picked, people);
@@ -45,7 +47,7 @@ export function PlanSheet({
     if (problem) return false;
     if (PLAN_PAYMENTS) {
       // RevenueCat goes here: buy the bigger plan, then save it.
-      showNotice({ title: 'Coming soon', message: 'Paid plans aren’t available yet.' });
+      showNotice({ title: t('invite.comingSoon'), message: t('invite.notYet') });
       return false;
     }
     // Not awaited: works offline, and the Invite page updates as soon as it's saved locally.
@@ -58,8 +60,8 @@ export function PlanSheet({
   function requestClose() {
     if (!changed) return close();
     askToSave(save, close, {
-      title: 'Change your plan?',
-      message: 'You picked a different plan. Do you want to switch to it?',
+      title: t('invite.changeTitle'),
+      message: t('invite.changeBody'),
     });
   }
 
@@ -79,29 +81,30 @@ export function PlanSheet({
           <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             <View style={styles.top}>
               <AppText variant="h1" accessibilityRole="header" style={styles.title}>
-                Change plan
+                {t('invite.changePlan')}
               </AppText>
               <IconButton
                 bordered
-                accessibilityLabel="Close"
+                accessibilityLabel={t('invite.close')}
                 onPress={requestClose}
                 icon={
                   <X size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
                 }
               />
             </View>
-            <AppText color="inkMuted">
-              Your plan sets how many people can share this budget. Your entries, bills and goals
-              stay the same.
-            </AppText>
+            <AppText color="inkMuted">{t('invite.planIntro')}</AppText>
             <View style={styles.options} accessibilityRole="radiogroup">
               {planChoices(people).map((choice) => (
                 <Chip
                   key={choice.id}
                   shape="tile"
-                  label={choice.id === current ? `${choice.name} (now)` : choice.name}
+                  label={
+                    choice.id === current ? t('invite.now', { plan: choice.name }) : choice.name
+                  }
                   subtitle={
-                    choice.tooSmall ? `${choice.size} · too small for ${people}` : choice.size
+                    choice.tooSmall
+                      ? t('invite.tooSmall', { size: choice.size, count: people })
+                      : choice.size
                   }
                   selected={picked === choice.id}
                   onPress={() => setPicked(choice.id)}
@@ -116,8 +119,10 @@ export function PlanSheet({
             <Button
               label={
                 changed
-                  ? `Switch to ${planChoices(people).find((c) => c.id === picked)?.name}`
-                  : 'Keep this plan'
+                  ? t('invite.switchTo', {
+                      plan: planChoices(people).find((c) => c.id === picked)?.name ?? '',
+                    })
+                  : t('invite.keep')
               }
               onPress={changed ? save : close}
               disabled={changed && problem !== null}

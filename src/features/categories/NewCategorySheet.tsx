@@ -10,6 +10,7 @@ import { colors, radius, screenPadding, space } from '@/theme';
 import type { Category } from '@/types';
 
 import { findCategory, nextOrder } from './logic';
+import { t, useT } from '@/lib/i18n';
 
 interface Props {
   visible: boolean;
@@ -63,12 +64,13 @@ function Sheet({
   const hid = session?.household.id ?? '';
   const categories = useCategories(hid) ?? [];
   const [name, setName] = useState('');
+  useT();
   const [error, setError] = useState<string | null>(null);
 
   function save(): boolean {
     const trimmed = name.trim();
     if (!trimmed) {
-      setError('Give the category a name.');
+      setError(t('categories2.nameMissing'));
       return false;
     }
     const existing = findCategory(categories, kind, trimmed);
@@ -87,7 +89,7 @@ function Sheet({
   }
 
   function leave() {
-    if (name.trim()) askToSave(save, onCancel, { title: 'Add this category?' });
+    if (name.trim()) askToSave(save, onCancel, { title: t('categories2.addThis') });
     else onCancel();
   }
 
@@ -105,11 +107,13 @@ function Sheet({
         accessibilityViewIsModal
       >
         <AppText variant="h2" accessibilityRole="header">
-          {kind === 'income' ? 'New income category' : 'New spending category'}
+          {t(kind === 'income' ? 'categories2.newIncome' : 'categories2.newSpending')}
         </AppText>
         <TextField
-          label="Name"
-          placeholder={kind === 'income' ? 'e.g. Side job' : 'e.g. Pets'}
+          label={t('categories2.name')}
+          placeholder={t(
+            kind === 'income' ? 'categories2.incomeExample' : 'categories2.spendingExample',
+          )}
           value={name}
           error={!!error}
           maxLength={40}
@@ -128,8 +132,13 @@ function Sheet({
           </AppText>
         ) : null}
         <View style={styles.buttons}>
-          <Button label="Cancel" variant="secondary" onPress={leave} style={styles.button} />
-          <Button label="Add category" onPress={() => save()} style={styles.button} />
+          <Button
+            label={t('common.cancel')}
+            variant="secondary"
+            onPress={leave}
+            style={styles.button}
+          />
+          <Button label={t('categories2.add')} onPress={() => save()} style={styles.button} />
         </View>
       </View>
     </KeyboardAvoidingView>

@@ -20,20 +20,18 @@ import { buyPlan, restorePurchases, useStorePrices } from '@/lib/purchases';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 
 import { buyLabel, proSheetText, sheetPlans, startingPlan, type ProSheetReason } from './logic';
+import { t, useT } from '@/lib/i18n';
 
 /** Until RevenueCat is in, buying and restoring say this (nothing is sold yet). */
 function comingSoon() {
-  showNotice({
-    title: 'Coming soon',
-    message: 'MonthFin Pro isn’t available yet. For now everything is open: enjoy it all for free.',
-  });
+  showNotice({ title: t('pro.comingSoon'), message: t('pro.comingSoonBody') });
 }
 
 function somethingWentWrong() {
   showNotice({
     tone: 'warning',
-    title: 'That didn’t go through',
-    message: 'Nothing was charged. Check your connection and try again.',
+    title: t('pro.failed'),
+    message: t('pro.failedBody'),
   });
 }
 
@@ -52,6 +50,7 @@ export function ProSheet({
   reason: ProSheetReason;
   onClose: () => void;
 }) {
+  useT();
   const insets = useSafeAreaInsets();
   const plans = sheetPlans(reason);
   const [picked, setPicked] = useState<ProPlanId | null>(null);
@@ -81,10 +80,7 @@ export function ProSheet({
     if (result === 'coming-soon') comingSoon();
     else if (result === 'failed') somethingWentWrong();
     else if (result === 'nothing')
-      showNotice({
-        title: 'Nothing to restore',
-        message: 'We didn’t find a MonthFin Pro plan on this App Store or Google Play account.',
-      });
+      showNotice({ title: t('pro.nothing'), message: t('pro.nothingBody') });
     else onClose();
   }
 
@@ -108,7 +104,7 @@ export function ProSheet({
               </View>
               <IconButton
                 bordered
-                accessibilityLabel="Close"
+                accessibilityLabel={t('components.close')}
                 onPress={onClose}
                 icon={
                   <X size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
@@ -121,12 +117,12 @@ export function ProSheet({
             <AppText color="inkMuted">{text.message}</AppText>
 
             <SegmentedControl
-              accessibilityLabel="Billing"
+              accessibilityLabel={t('pro.billing')}
               value={billing}
               onChange={setBilling}
               options={[
-                { value: 'yearly', label: `Yearly · Save up to ${bestYearlySaving(plans)}%` },
-                { value: 'monthly', label: 'Monthly' },
+                { value: 'yearly', label: t('pro.yearly', { percent: bestYearlySaving(plans) }) },
+                { value: 'monthly', label: t('pro.monthly') },
               ]}
             />
 
@@ -147,11 +143,16 @@ export function ProSheet({
             <View style={styles.links}>
               <Button
                 variant="text"
-                label="Restore purchase"
+                label={t('pro.restore')}
                 onPress={restore}
                 style={styles.link}
               />
-              <Button variant="text" label="Not now" onPress={onClose} style={styles.link} />
+              <Button
+                variant="text"
+                label={t('pro.notNow')}
+                onPress={onClose}
+                style={styles.link}
+              />
             </View>
             <AppText variant="caption" color="inkMuted" align="center">
               {billingNote(plan, billing, store(plan))}
@@ -159,13 +160,13 @@ export function ProSheet({
             <View style={styles.legal}>
               <Button
                 variant="text"
-                label="Terms of Use"
+                label={t('pro.terms')}
                 onPress={() => openPage(TERMS_URL)}
                 style={styles.link}
               />
               <Button
                 variant="text"
-                label="Privacy Policy"
+                label={t('pro.privacy')}
                 onPress={() => openPage(PRIVACY_URL)}
                 style={styles.link}
               />
@@ -196,11 +197,13 @@ function PlanCard({
   const price = planPrice(plan, billing, store);
   const label = [
     plan.name,
-    plan.people === 2 ? '2 people' : null,
-    plan.blurb,
-    `${price.price} ${billing === 'yearly' ? 'a year' : 'a month'}`,
+    plan.people === 2 ? t('pro.twoPeople') : null,
+    t(plan.blurb),
+    billing === 'yearly'
+      ? t('pro.aYear', { amount: price.price })
+      : t('pro.aMonth', { amount: price.price }),
     price.perMonth,
-    ...plan.features,
+    ...plan.features.map((feature) => t(feature)),
   ]
     .filter(Boolean)
     .join('. ');
@@ -219,11 +222,11 @@ function PlanCard({
             <AppText variant="h2">{plan.name}</AppText>
             {plan.people === 2 ? (
               <View style={styles.pill}>
-                <AppText variant="label">2 people</AppText>
+                <AppText variant="label">{t('pro.twoPeople')}</AppText>
               </View>
             ) : null}
           </View>
-          <AppText color="inkMuted">{plan.blurb}</AppText>
+          <AppText color="inkMuted">{t(plan.blurb)}</AppText>
         </View>
         <View style={large ? undefined : styles.priceBox}>
           <AppText>
@@ -241,7 +244,7 @@ function PlanCard({
         {plan.features.map((feature) => (
           <View key={feature} style={styles.feature}>
             <Check size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-            <AppText style={styles.flex}>{feature}</AppText>
+            <AppText style={styles.flex}>{t(feature)}</AppText>
           </View>
         ))}
       </View>

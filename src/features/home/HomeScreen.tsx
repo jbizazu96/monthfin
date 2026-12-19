@@ -46,11 +46,13 @@ import {
   formatMoney,
   formatMonth,
   isDebtAccount,
+  monthInText,
   monthOfDateKey,
   moneyLeft,
   spending,
   totalDebt,
 } from '@/lib/money';
+import { t as text, useT } from '@/lib/i18n';
 import { useHousehold } from '@/lib/session';
 import { liveStreak, loggedToday } from '@/lib/streak';
 import { colors, radius, sizes, space } from '@/theme';
@@ -77,9 +79,9 @@ import {
 } from './logic';
 
 export function greeting(hour: number): string {
-  if (hour < 12) return 'Good morning';
-  if (hour < 18) return 'Good afternoon';
-  return 'Good evening';
+  if (hour < 12) return text('home.morning');
+  if (hour < 18) return text('home.afternoon');
+  return text('home.evening');
 }
 
 /** How many bills Home lists before "the rest are in Bills". */
@@ -93,6 +95,7 @@ const MAX_TODAY = 10;
  * so it stays fast as entries grow. Everything updates live, offline included.
  */
 export function HomeScreen() {
+  const t = useT();
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const today = useToday();
@@ -147,7 +150,10 @@ export function HomeScreen() {
       <View style={styles.headerRow}>
         <View style={styles.flex}>
           <AppText variant="caption" color="inkMuted">
-            {greeting(new Date().getHours())}, {session.profile.name}
+            {t('home.hello', {
+              greeting: greeting(new Date().getHours()),
+              name: session.profile.name,
+            })}
           </AppText>
           <AppText variant="h2" accessibilityRole="header">
             {formatMonth(month, 'MMMM')}
@@ -156,14 +162,14 @@ export function HomeScreen() {
         {streakDays >= 2 ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${streakDays}-day streak`}
-            accessibilityHint="Opens your wins"
+            accessibilityLabel={t('home.streak', { count: streakDays })}
+            accessibilityHint={t('components.opensWins')}
             onPress={() => router.push('/wins')}
             style={styles.streakChip}
           >
             <Flame size={14} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
             <AppText variant="label" color="amberInk">
-              {streakDays}-day streak
+              {t('home.streak', { count: streakDays })}
             </AppText>
           </Pressable>
         ) : null}
@@ -171,22 +177,22 @@ export function HomeScreen() {
 
       <Card tone="green" style={styles.hero}>
         <AppText variant="caption" color="onGreenMuted">
-          Money left this month
+          {t('home.moneyLeft')}
         </AppText>
         <Money cents={left} variant="display" color={left >= 0 ? 'white' : 'overRed'} />
         <ProgressBar
           value={spentShare(totals.incomeCents, spent + totals.savedCents)}
           tone="harvest"
           onGreen
-          accessibilityLabel="How much of this month’s income is used"
+          accessibilityLabel={t('home.incomeUsed')}
         />
         <View style={large ? styles.statsStacked : styles.stats}>
-          <Stat label="Spent" cents={spent} />
-          <Stat label="Saved" cents={totals.savedCents} />
+          <Stat label={t('home.spent')} cents={spent} />
+          <Stat label={t('home.saved')} cents={totals.savedCents} />
           {hasDebts ? (
-            <Stat label="Debt left" cents={debtLeft} />
+            <Stat label={t('home.debtLeft')} cents={debtLeft} />
           ) : (
-            <Stat label="Debt paid" cents={totals.debtPaidCents} />
+            <Stat label={t('home.debtPaid')} cents={totals.debtPaidCents} />
           )}
         </View>
       </Card>
@@ -197,30 +203,30 @@ export function HomeScreen() {
 
       <View style={styles.section}>
         <AppText variant="h2" accessibilityRole="header">
-          Plan ahead
+          {t('home.planAhead')}
         </AppText>
         <View style={styles.tools}>
           <PlanTool
-            label="Big purchase"
-            hint="Check if you can afford something big, and make a plan to save for it"
+            label={t('home.bigPurchase')}
+            hint={t('home.bigPurchaseHint')}
             icon={ShoppingBag}
             onPress={() => router.push('/purchase/new')}
           />
           <PlanTool
-            label="Debt payoff plan"
-            hint="Compare snowball and avalanche, and see which debt to pay off first"
+            label={t('home.debtPlan')}
+            hint={t('home.debtPlanHint')}
             icon={TrendingDown}
             onPress={() => router.push('/debt-plan/compare')}
           />
           <PlanTool
-            label="Loan calculator"
-            hint="Work out the monthly payment for a car, home or other loan"
+            label={t('home.loan')}
+            hint={t('home.loanHint')}
             icon={Calculator}
             onPress={() => router.push('/loan-calculator')}
           />
           <PlanTool
-            label="Pay calculator"
-            hint="See what your pay works out to per hour, week, paycheck, month and year"
+            label={t('home.pay')}
+            hint={t('home.payHint')}
             icon={Banknote}
             onPress={() => router.push('/pay')}
           />
@@ -243,15 +249,15 @@ export function HomeScreen() {
 
       {bills.length > 0 ? (
         <View style={styles.section}>
-          <SectionHeader title="Bills coming up" onSeeAll={() => router.push('/bills')} />
+          <SectionHeader title={t('home.billsComing')} onSeeAll={() => router.push('/bills')} />
           {bills.map((bill) => (
             <BillRow key={bill.id} bill={bill} today={today} onPaid={() => setPaying(bill)} />
           ))}
           {dueBills.length > MAX_BILLS ? (
             <Button
               variant="text"
-              label={`View more (${dueBills.length - MAX_BILLS} more bills)`}
-              accessibilityHint="Opens Bills"
+              label={t('home.moreBills', { count: dueBills.length - MAX_BILLS })}
+              accessibilityHint={t('home.opensBills')}
               onPress={() => router.push('/bills')}
             />
           ) : null}
@@ -260,7 +266,7 @@ export function HomeScreen() {
 
       {(goals ?? []).length > 0 ? (
         <View style={styles.section}>
-          <SectionHeader title="Goals" onSeeAll={() => router.push('/goals')} />
+          <SectionHeader title={t('home.goals')} onSeeAll={() => router.push('/goals')} />
           {(goals ?? []).map((goal) => (
             <GoalCard
               key={goal.id}
@@ -277,31 +283,29 @@ export function HomeScreen() {
             icon={
               <Plus size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
             }
-            title="Your month starts here"
-            body="Tap + to log your first expense. It takes 5 seconds."
-            actionLabel="Log an expense"
+            title={t('home.emptyTitle')}
+            body={t('home.emptyBody')}
+            actionLabel={t('home.logExpense')}
             onAction={() => router.push('/add')}
           />
         </Card>
       ) : (
         <View style={styles.section}>
           <SectionHeader
-            title="Today"
-            seeAllLabel="See all entries"
+            title={t('dates.today')}
+            seeAllLabel={t('home.seeAllEntries')}
             onSeeAll={() => router.push('/entries')}
           />
           {(todays ?? []).length === 0 ? (
             <Card style={styles.emptyToday}>
               <AppText color="inkMuted">
-                {doneToday
-                  ? 'Nothing spent today. Your streak is safe.'
-                  : 'Nothing logged today yet. Tap + to add.'}
+                {doneToday ? t('home.streakSafe') : t('home.nothingYet')}
               </AppText>
               {doneToday ? null : (
                 <Button
                   variant="secondary"
-                  label="Nothing spent today"
-                  accessibilityHint="Keeps your streak going on a day with nothing to log"
+                  label={t('home.nothingSpent')}
+                  accessibilityHint={t('home.nothingSpentHint')}
                   onPress={() => logNothingSpent(uid).catch(reportWriteError('logNothingSpent'))}
                 />
               )}
@@ -315,8 +319,8 @@ export function HomeScreen() {
                 <View style={styles.viewMore}>
                   <Button
                     variant="text"
-                    label={`View more (${(todays ?? []).length - MAX_TODAY} more today)`}
-                    accessibilityHint="Opens all entries"
+                    label={t('home.moreToday', { count: (todays ?? []).length - MAX_TODAY })}
+                    accessibilityHint={t('home.opensEntries')}
                     onPress={() => router.push('/entries')}
                   />
                 </View>
@@ -339,25 +343,25 @@ function CheckinCard({
   today: string;
   onLater: () => void;
 }) {
+  const t = useT();
   const name = formatMonth(month, 'MMMM');
   const finished = month < today.slice(0, 7);
   return (
     <Card tone="mint" style={styles.checkin}>
       <AppText variant="h2" accessibilityRole="header">
-        {name} is {finished ? 'done' : 'almost done'}
+        {t(finished ? 'home.checkinDone' : 'home.checkinAlmost', { month: name })}
       </AppText>
       <AppText color="inkMuted">
-        See how it went and plan {formatMonth(addMonthsToKey(month, 1), 'MMMM')}. It takes 2
-        minutes.
+        {t('home.checkinBody', { next: monthInText(addMonthsToKey(month, 1), 'MMMM') })}
       </AppText>
       <Button
-        label="Start check-in"
+        label={t('home.startCheckin')}
         onPress={() => router.push({ pathname: '/checkin/recap', params: { month } })}
       />
       <Button
         variant="text"
-        label="Later"
-        accessibilityHint="Hides this for 2 days"
+        label={t('home.later')}
+        accessibilityHint={t('home.laterHint')}
         onPress={onLater}
       />
     </Card>
@@ -400,12 +404,13 @@ function PlanTool({
 
 /** "Next win: Percy paid off", with a months countdown. Opens the payoff order. */
 function NextWinCard({ win }: { win: NextWin }) {
-  const away = win.monthsAway === 1 ? '1 month' : `${win.monthsAway} months`;
+  const t = useT();
+  const away = t('home.months', { count: win.monthsAway });
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Next win: ${win.name} paid off in ${away}. ${win.detail}`}
-      accessibilityHint="Opens your payoff plan"
+      accessibilityLabel={t('home.nextWinLabel', { name: win.name, away, detail: win.detail })}
+      accessibilityHint={t('home.opensPlan')}
       onPress={() => router.push('/debt-plan')}
       style={({ pressed }) => pressed && styles.goalPressed}
     >
@@ -415,11 +420,11 @@ function NextWinCard({ win }: { win: NextWin }) {
             {win.monthsAway}
           </AppText>
           <AppText variant="small" color="evergreen" maxFontSizeMultiplier={1.3}>
-            mo
+            {t('home.mo')}
           </AppText>
         </View>
         <View style={styles.flex}>
-          <AppText variant="bodyStrong">Next win: {win.name} paid off</AppText>
+          <AppText variant="bodyStrong">{t('home.nextWin', { name: win.name })}</AppText>
           <AppText variant="caption" color="inkMuted">
             {win.detail}
           </AppText>
@@ -439,6 +444,7 @@ function SectionHeader({
   seeAllLabel?: string;
   onSeeAll: () => void;
 }) {
+  const t = useT();
   return (
     <View style={styles.sectionHeader}>
       <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
@@ -446,12 +452,12 @@ function SectionHeader({
       </AppText>
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel={seeAllLabel ?? `See all ${title.toLowerCase()}`}
+        accessibilityLabel={seeAllLabel ?? t('home.seeAllOf', { title: title.toLowerCase() })}
         onPress={onSeeAll}
         hitSlop={10}
       >
         <AppText variant="label" color="evergreen">
-          See all
+          {t('home.seeAll')}
         </AppText>
       </Pressable>
     </View>
@@ -460,8 +466,12 @@ function SectionHeader({
 
 function GoalCard({ goal, progress }: { goal: Goal; progress: GoalProgress }) {
   const large = useLargeText();
-  const verb = goal.type === 'pay_off' ? 'paid' : 'saved';
-  const label = `${goal.name}: ${formatMoney(progress.doneCents, { whole: true })} ${verb} of ${formatMoney(progress.targetCents, { whole: true })}`;
+  const t = useT();
+  const label = t(goal.type === 'pay_off' ? 'home.goalPaid' : 'home.goalSaved', {
+    name: goal.name,
+    done: formatMoney(progress.doneCents, { whole: true }),
+    target: formatMoney(progress.targetCents, { whole: true }),
+  });
   function open() {
     // A savings goal opens "Add to a goal"; a pay-off goal opens its debt.
     if (goal.type === 'save') {
@@ -474,7 +484,7 @@ function GoalCard({ goal, progress }: { goal: Goal; progress: GoalProgress }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint={goal.type === 'save' ? 'Put money toward this goal' : 'Shows this debt'}
+      accessibilityHint={t(goal.type === 'save' ? 'home.goalHintSave' : 'home.goalHintDebt')}
       onPress={open}
       style={({ pressed }) => pressed && styles.goalPressed}
     >
@@ -487,13 +497,15 @@ function GoalCard({ goal, progress }: { goal: Goal; progress: GoalProgress }) {
             {formatMoney(progress.doneCents, { whole: true })}
             <AppText variant="caption" color="inkMuted">
               {' '}
-              of {formatMoney(progress.targetCents, { whole: true })}
+              {t('home.ofAmount', { amount: formatMoney(progress.targetCents, { whole: true }) })}
             </AppText>
           </AppText>
         </View>
         <ProgressBar value={progress.share} tone="evergreen" />
         <AppText variant="caption" color="inkMuted">
-          {progress.share >= 1 ? 'Goal reached!' : `By ${formatMonth(goal.targetDate, 'MMM yyyy')}`}
+          {progress.share >= 1
+            ? t('home.goalReached')
+            : t('home.byMonth', { month: monthInText(goal.targetDate, 'MMM yyyy') })}
         </AppText>
       </Card>
     </Pressable>
@@ -525,7 +537,8 @@ function BillRow({
   const badge = dateBadge(bill.nextDate);
   const large = useLargeText();
   const late = bill.nextDate < today;
-  const kind = bill.template.type === 'debt_payment' ? 'Debt payment' : null;
+  const t = useT();
+  const kind = bill.template.type === 'debt_payment' ? t('entryTypes.debt_payment') : null;
   return (
     <Card style={styles.billRow}>
       <View style={[styles.badge, late && styles.badgeLate]} importantForAccessibility="no">
@@ -556,13 +569,13 @@ function BillRow({
       {large ? null : <Money cents={bill.template.amountCents} variant="bodyStrong" />}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Mark ${bill.name} paid`}
+        accessibilityLabel={t('home.markPaid', { name: bill.name })}
         onPress={onPaid}
         hitSlop={6}
         style={({ pressed }) => [styles.paid, pressed && styles.paidPressed]}
       >
         <AppText variant="label" color="evergreen">
-          Paid
+          {t('home.paid')}
         </AppText>
       </Pressable>
     </Card>

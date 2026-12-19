@@ -25,6 +25,7 @@ import type { Goal } from '@/types';
 
 import { confirmDeleteGoal } from './confirmDeleteGoal';
 import { goalStatus, totalSaved, type GoalStatus } from './logic';
+import { t, useT } from '@/lib/i18n';
 
 /**
  * Mockup 21: Goals. Each goal with how far along it is and whether it's on track. Tap a savings
@@ -32,6 +33,7 @@ import { goalStatus, totalSaved, type GoalStatus } from './logic';
  * deletes one (after asking).
  */
 export function GoalsScreen() {
+  useT();
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const goals = useGoals(hid);
@@ -52,9 +54,9 @@ export function GoalsScreen() {
   return (
     <Screen>
       <NavHeader
-        title="Goals"
-        left={{ label: 'Back', onPress: () => router.back() }}
-        right={{ label: 'New', onPress: () => router.push('/goals/new') }}
+        title={t('goals.title')}
+        left={{ label: t('common.back'), onPress: () => router.back() }}
+        right={{ label: t('goals.new'), onPress: () => router.push('/goals/new') }}
       />
       {goals === undefined ? <Loading /> : null}
       {goals && rows.length === 0 ? (
@@ -63,9 +65,9 @@ export function GoalsScreen() {
             icon={
               <Target size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
             }
-            title="No goals yet"
-            body="Saving for something, or paying off a debt? Add a goal and we’ll keep track."
-            actionLabel="Add a goal"
+            title={t('goals.emptyTitle')}
+            body={t('goals.emptyBody')}
+            actionLabel={t('goals.addGoal')}
             onAction={() => router.push('/goals/new')}
           />
         </Card>
@@ -93,7 +95,7 @@ export function GoalsScreen() {
         <Card tone="mint" style={styles.total}>
           <ArrowUp size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
           <AppText style={styles.flex}>
-            Total saved across goals:{' '}
+            {t('goals.totalSaved')}{' '}
             <AppText variant="bodyStrong">{formatMoney(saved, { whole: true })}</AppText>
           </AppText>
         </Card>
@@ -125,8 +127,13 @@ function GoalCard({
     <View style={styles.card}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${goal.name}. ${formatMoney(status.doneCents, { whole: true })} of ${formatMoney(status.targetCents, { whole: true })}. ${status.line}`}
-        accessibilityHint={payOff ? 'Shows this debt' : 'Put money toward this goal'}
+        accessibilityLabel={t('goals.cardLabel', {
+          name: goal.name,
+          done: formatMoney(status.doneCents, { whole: true }),
+          target: formatMoney(status.targetCents, { whole: true }),
+          line: status.line,
+        })}
+        accessibilityHint={payOff ? t('goals.showsDebt') : t('goals.putMoney')}
         onPress={open}
         style={({ pressed }) => [styles.content, pressed && styles.pressed]}
       >
@@ -146,8 +153,9 @@ function GoalCard({
             style={large ? undefined : styles.flex}
           />
           <AppText color="inkMuted">
-            of {formatMoney(status.targetCents, { whole: true })}
-            {payOff ? ' paid' : ''}
+            {t(payOff ? 'goals.ofPaid' : 'goals.of', {
+              amount: formatMoney(status.targetCents, { whole: true }),
+            })}
           </AppText>
         </View>
         <ProgressBar value={status.share} tone={behind ? 'harvest' : 'evergreen'} />
@@ -157,7 +165,7 @@ function GoalCard({
       </Pressable>
       <View style={styles.delete}>
         <IconButton
-          accessibilityLabel={`Delete ${goal.name}`}
+          accessibilityLabel={t('goals.deleteName', { name: goal.name })}
           onPress={onDelete}
           icon={
             <Trash2 size={sizes.iconSmall} color={colors.inkMuted} strokeWidth={sizes.iconStroke} />

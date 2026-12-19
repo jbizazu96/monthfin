@@ -28,6 +28,7 @@ import { colors, radius, sizes, space } from '@/theme';
 import type { CoachThread } from '@/types';
 
 import { chatDaysLeft, deletesIn, threadSubtitle } from './logic';
+import { t, useT } from '@/lib/i18n';
 
 /** Open Coach on a chat ('new' starts one). `at` makes each tap a new link. */
 function openChat(thread: string) {
@@ -36,6 +37,7 @@ function openChat(thread: string) {
 
 /** Past chats: this person's Coach chats (never the partner's). Swipe left to delete one. */
 export function PastChatsScreen() {
+  useT();
   const session = useHousehold();
   const uid = session?.user.uid ?? '';
   // Newest first, 10 at a time. One more than shown is read, to know if there are older ones.
@@ -52,8 +54,8 @@ export function PastChatsScreen() {
 
   function confirmDelete(thread: CoachThread, close?: () => void) {
     confirmDanger({
-      title: 'Delete this chat?',
-      message: 'It goes away from Past chats. This can’t be undone.',
+      title: t('coach.deleteTitle'),
+      message: t('coach.deleteBody'),
       onConfirm: () => deleteCoachThread(uid, thread.id),
       onCancel: close,
     });
@@ -61,10 +63,9 @@ export function PastChatsScreen() {
 
   function confirmStop() {
     confirmDanger({
-      title: 'Stop using Coach?',
-      message:
-        'Coach stops getting your numbers, and all your chats are deleted. You can start again any time from the Coach tab.',
-      confirmLabel: 'Stop and delete',
+      title: t('coach.stopTitle'),
+      message: t('coach.stopBody'),
+      confirmLabel: t('coach.stopConfirm'),
       onConfirm: () => {
         stopUsingCoach(uid);
         router.navigate('/');
@@ -75,9 +76,12 @@ export function PastChatsScreen() {
   return (
     <Screen
       edges={['top', 'bottom']}
-      footer={<Button label="New chat" onPress={() => openChat('new')} />}
+      footer={<Button label={t('coach.newChat')} onPress={() => openChat('new')} />}
     >
-      <NavHeader title="Past chats" left={{ label: 'Back', onPress: () => goBack('/coach') }} />
+      <NavHeader
+        title={t('coach.pastChats')}
+        left={{ label: t('common.back'), onPress: () => goBack('/coach') }}
+      />
       {threads === undefined ? (
         <Loading />
       ) : threads.length === 0 ? (
@@ -89,8 +93,8 @@ export function PastChatsScreen() {
               strokeWidth={sizes.iconStroke}
             />
           }
-          title="No chats yet"
-          body="Questions you ask Coach are saved here."
+          title={t('coach.noChats')}
+          body={t('coach.noChatsBody')}
         />
       ) : (
         <View style={styles.list}>
@@ -111,12 +115,12 @@ export function PastChatsScreen() {
       )}
       <View style={styles.settings}>
         <AppText variant="h2" accessibilityRole="header">
-          What Coach sees
+          {t('coach.sees')}
         </AppText>
         <Card flush>
           <CheckRow
-            title="Let Coach see notes"
-            subtitle="For categories over their plan, Coach also gets the biggest entries this month: amount and note, including notes your partner typed. No names or dates. Off by default."
+            title={t('coach.notes')}
+            subtitle={t('coach.notesPast')}
             checked={session.profile.coachNotes}
             onToggle={() => setCoachNotes(uid, !session.profile.coachNotes)}
             checkboxSide="right"
@@ -124,10 +128,9 @@ export function PastChatsScreen() {
         </Card>
       </View>
       <AppText variant="caption" color="inkMuted">
-        Chats are saved to your account only. Your partner can’t see them. A chat you don’t ask in
-        for {COACH_CHAT_DAYS} days is deleted, or delete one now by swiping left.
+        {t('coach.privateNote', { days: COACH_CHAT_DAYS })}
       </AppText>
-      <Button variant="text" label="Stop using Coach" onPress={confirmStop} />
+      <Button variant="text" label={t('coach.stop')} onPress={confirmStop} />
     </Screen>
   );
 }
@@ -159,8 +162,8 @@ function ChatRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${thread.title}, ${subtitle}`}
-        accessibilityHint="Opens this chat"
-        accessibilityActions={[{ name: 'delete', label: 'Delete' }]}
+        accessibilityHint={t('coach.opensChat')}
+        accessibilityActions={[{ name: 'delete', label: t('coach.delete') }]}
         onAccessibilityAction={(event) => {
           if (event.nativeEvent.actionName === 'delete') onDelete(close);
         }}

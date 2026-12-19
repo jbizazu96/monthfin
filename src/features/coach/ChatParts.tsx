@@ -10,6 +10,7 @@ import { useLargeText } from '@/lib/hooks/useLargeText';
 import type { Cents, CoachChart } from '@/types';
 
 import { canSend, chartColumns, donutPath, pieSlices, typedText, typingStep } from './logic';
+import { t } from '@/lib/i18n';
 
 /** The small green tile with sparkles (Meet Coach, Coach Pro sheet). */
 export function CoachMark() {
@@ -71,8 +72,8 @@ export function Bubble({
       <Pressable
         style={[styles.bubble, mine ? styles.mine : styles.coach]}
         accessible
-        accessibilityLabel={`${mine ? 'You' : 'Coach'}: ${text}`}
-        accessibilityHint={typing ? 'Shows the whole answer' : undefined}
+        accessibilityLabel={t(mine ? 'coach.you' : 'coach.coachSays', { text })}
+        accessibilityHint={typing ? t('coach.showWhole') : undefined}
         disabled={!typing}
         onPress={typing?.onDone}
       >
@@ -167,9 +168,9 @@ function BarCard({ chart }: { chart: CoachChart }) {
         </AppText>
         {withPlans ? (
           <>
-            <Legend color={colors.evergreen} label="Plan" />
-            <Legend color={colors.harvest} label="Spent" />
-            {anyOver ? <Legend color={colors.overBar} label="Over" /> : null}
+            <Legend color={colors.evergreen} label={t('coach.plan')} />
+            <Legend color={colors.harvest} label={t('coach.spent')} />
+            {anyOver ? <Legend color={colors.overBar} label={t('coach.over')} /> : null}
           </>
         ) : null}
       </View>
@@ -273,7 +274,7 @@ export function TypingDots() {
     <View
       style={[styles.bubble, styles.coach, styles.dots]}
       accessible
-      accessibilityLabel="Coach is writing"
+      accessibilityLabel={t('coach.writing')}
       accessibilityLiveRegion="polite"
     >
       {dots.map((opacity, i) => (
@@ -298,12 +299,12 @@ export function SnapshotCard({
   return (
     <View style={styles.snapshot}>
       <AppText variant="caption" color="onGreenMuted">
-        {monthName} so far
+        {t('coach.soFar', { month: monthName })}
       </AppText>
       <View style={styles.stats}>
-        <Stat label="Money left" cents={leftCents} below={leftCents < 0} />
-        <Stat label="Spent" cents={spentCents} />
-        {debtCents !== null ? <Stat label="Debt left" cents={debtCents} /> : null}
+        <Stat label={t('coach.moneyLeft')} cents={leftCents} below={leftCents < 0} />
+        <Stat label={t('coach.spent')} cents={spentCents} />
+        {debtCents !== null ? <Stat label={t('coach.debtLeft')} cents={debtCents} /> : null}
       </View>
     </View>
   );
@@ -326,9 +327,9 @@ export function DailyCapCard() {
     <View style={styles.cap} accessibilityLiveRegion="polite">
       <Moon size={sizes.iconSmall} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
       <View style={styles.capText}>
-        <AppText variant="bodyStrong">That’s 30 questions for today</AppText>
+        <AppText variant="bodyStrong">{t('coach.capTitle')}</AppText>
         <AppText variant="caption" color="inkMuted">
-          Coach is back at midnight. Your chats are saved, and the rest of MonthFin works as usual.
+          {t('coach.capBody')}
         </AppText>
       </View>
     </View>
@@ -341,7 +342,7 @@ export function ProblemCard({ text, onRetry }: { text: string; onRetry?: () => v
     <View style={styles.problem} accessibilityLiveRegion="polite">
       <AppText color="amberInk">{text}</AppText>
       {onRetry ? (
-        <Button variant="text" label="Try again" onPress={onRetry} style={styles.retry} />
+        <Button variant="text" label={t('coach.tryAgain')} onPress={onRetry} style={styles.retry} />
       ) : null}
     </View>
   );
@@ -367,17 +368,17 @@ export function InputBar({
         <TextInput
           value={value}
           onChangeText={onChange}
-          placeholder="Ask about your money"
+          placeholder={t('coach.ask')}
           placeholderTextColor={colors.placeholder}
           maxLength={COACH_QUESTION_MAX_CHARS}
           multiline
-          accessibilityLabel="Ask about your money"
+          accessibilityLabel={t('coach.ask')}
           style={styles.input}
           maxFontSizeMultiplier={2}
         />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Send"
+          accessibilityLabel={t('coach.send')}
           accessibilityState={{ disabled: !ready }}
           disabled={!ready}
           onPress={onSend}
@@ -392,8 +393,8 @@ export function InputBar({
       </View>
       <AppText variant="small" color="inkMuted" align="center">
         {nearLimit
-          ? `${value.length} of ${COACH_QUESTION_MAX_CHARS} characters`
-          : 'Coach gives general guidance, not financial advice.'}
+          ? t('coach.characters', { count: value.length, max: COACH_QUESTION_MAX_CHARS })
+          : t('coach.guidance')}
       </AppText>
     </View>
   );

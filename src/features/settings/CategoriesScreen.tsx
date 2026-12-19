@@ -24,7 +24,7 @@ import {
 } from '@/lib/firebase';
 import { askToSave, useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { useToday } from '@/lib/hooks/useToday';
-import { formatMoney, formatMonth } from '@/lib/money';
+import { formatMoney, monthInText } from '@/lib/money';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
@@ -35,9 +35,11 @@ import { NewCategorySheet } from '@/features/categories/NewCategorySheet';
 import { cleanPlan } from '@/features/checkin/logic';
 
 import { move, QUICK_COUNT } from './logic';
+import { t, useT } from '@/lib/i18n';
 
 /** Mockup 30: Categories and budgets. Loads, then the form. */
 export function CategoriesScreen() {
+  useT();
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const categories = useAllCategories(hid);
@@ -122,7 +124,7 @@ function CategoriesForm({
     saveCategories(hid, changes, month, plan).catch(reportWriteError('saveCategories'));
     return true;
   }
-  const allowLeaving = useUnsavedChanges(changed, save, { title: 'Save your categories?' });
+  const allowLeaving = useUnsavedChanges(changed, save, { title: t('categoriesScreen.saveTitle') });
 
   function done() {
     if (changed) save();
@@ -161,19 +163,18 @@ function CategoriesForm({
   const total = spending.reduce((sum, r) => sum + (form.plan[r.id] ?? 0), 0);
 
   return (
-    <Screen footer={<Button label="Save" onPress={done} />}>
+    <Screen footer={<Button label={t('common.save')} onPress={done} />}>
       <NavHeader
-        title="Categories and budgets"
-        left={{ label: 'Profile', onPress: () => goBack() }}
-        right={{ label: 'Add', onPress: () => setAdding('expense') }}
+        title={t('categoriesScreen.title')}
+        left={{ label: t('categoriesScreen.profile'), onPress: () => goBack() }}
+        right={{ label: t('common.add'), onPress: () => setAdding('expense') }}
       />
       <AppText color="inkMuted">
-        {formatMonth(month, 'MMMM')} plan for each category. Use the arrows to change the order; the
-        list you pick from when you log follows it. Tap a name to rename or archive it.
+        {t('categoriesScreen.intro', { month: monthInText(month, 'MMMM') })}
       </AppText>
 
       <AppText variant="h2" accessibilityRole="header">
-        Spending
+        {t('categoriesScreen.spending')}
       </AppText>
       <Card flush>
         {spending.map((row, index) => (
@@ -188,7 +189,7 @@ function CategoriesForm({
               <MoneyInput
                 cents={form.plan[row.id] ?? null}
                 onChange={(cents) => setForm({ ...form, plan: { ...form.plan, [row.id]: cents } })}
-                accessibilityLabel={`${row.name} plan per month`}
+                accessibilityLabel={t('categoriesScreen.planPerMonth', { name: row.name })}
               />
             }
           />
@@ -196,13 +197,15 @@ function CategoriesForm({
       </Card>
       <View style={styles.total}>
         <AppText color="inkMuted" style={styles.flex}>
-          Total planned
+          {t('categoriesScreen.totalPlanned')}
         </AppText>
-        <AppText variant="bodyStrong">{formatMoney(total, { whole: true })} a month</AppText>
+        <AppText variant="bodyStrong">
+          {t('categoriesScreen.aMonth', { amount: formatMoney(total, { whole: true }) })}
+        </AppText>
       </View>
 
       <AppText variant="h2" accessibilityRole="header">
-        Income
+        {t('categoriesScreen.income')}
       </AppText>
       {income.length > 0 ? (
         <Card flush>
@@ -220,7 +223,7 @@ function CategoriesForm({
       ) : null}
       <Button
         variant="text"
-        label="+ Add income category"
+        label={t('categoriesScreen.addIncome')}
         onPress={() => setAdding('income')}
         style={styles.left}
       />
@@ -229,7 +232,12 @@ function CategoriesForm({
         <>
           <Button
             variant="text"
-            label={`${showArchived ? 'Hide' : 'Show'} archived categories (${form.archived.length})`}
+            label={t(
+              showArchived ? 'categoriesScreen.hideArchived' : 'categoriesScreen.showArchived',
+              {
+                count: form.archived.length,
+              },
+            )}
             onPress={() => setShowArchived(!showArchived)}
             style={styles.left}
           />
@@ -240,13 +248,15 @@ function CategoriesForm({
                   <View style={styles.flex}>
                     <AppText variant="bodyStrong">{row.name}</AppText>
                     <AppText variant="caption" color="inkMuted">
-                      {row.kind === 'income' ? 'Income' : 'Spending'} · hidden when you log
+                      {row.kind === 'income'
+                        ? t('categoriesScreen.incomeHidden')
+                        : t('categoriesScreen.spendingHidden')}
                     </AppText>
                   </View>
                   <Button
                     variant="secondary"
-                    label="Restore"
-                    accessibilityHint={`Shows ${row.name} again when you log`}
+                    label={t('categoriesScreen.restore')}
+                    accessibilityHint={t('categoriesScreen.restoreHint', { name: row.name })}
                     onPress={() => restore(row)}
                     style={styles.small}
                   />
@@ -258,7 +268,7 @@ function CategoriesForm({
       ) : null}
 
       <AppText variant="caption" color="inkMuted">
-        Archived categories keep their past entries; they just stop showing when you log.
+        {t('categoriesScreen.archivedNote')}
       </AppText>
 
       <NewCategorySheet
@@ -312,7 +322,7 @@ function CategoryRow({
         {index > 0 ? (
           <IconButton
             icon={<ChevronUp {...icon} />}
-            accessibilityLabel={`Move ${row.name} up`}
+            accessibilityLabel={t('categoriesScreen.moveUp', { name: row.name })}
             onPress={() => onMove(-1)}
           />
         ) : (
@@ -321,7 +331,7 @@ function CategoryRow({
         {index < count - 1 ? (
           <IconButton
             icon={<ChevronDown {...icon} />}
-            accessibilityLabel={`Move ${row.name} down`}
+            accessibilityLabel={t('categoriesScreen.moveDown', { name: row.name })}
             onPress={() => onMove(1)}
           />
         ) : (
@@ -331,7 +341,7 @@ function CategoryRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${row.name}${subtitle ? `, ${subtitle}` : ''}`}
-        accessibilityHint="Rename or archive"
+        accessibilityHint={t('categoriesScreen.renameHint')}
         onPress={onEdit}
         style={styles.name}
       >
@@ -407,7 +417,7 @@ function RenameBody({
   function save(): boolean {
     const trimmed = name.trim();
     if (!trimmed) {
-      setError('Give the category a name.');
+      setError(t('categoriesScreen.noName'));
       return false;
     }
     onRename(row, trimmed.slice(0, 40));
@@ -415,7 +425,8 @@ function RenameBody({
   }
 
   function leave() {
-    if (name.trim() !== row.name) askToSave(save, onCancel, { title: 'Keep the new name?' });
+    if (name.trim() !== row.name)
+      askToSave(save, onCancel, { title: t('categoriesScreen.keepName') });
     else onCancel();
   }
 
@@ -436,7 +447,7 @@ function RenameBody({
           {row.name}
         </AppText>
         <TextField
-          label="Name"
+          label={t('categoriesScreen.name')}
           value={name}
           error={!!error}
           maxLength={40}
@@ -452,13 +463,18 @@ function RenameBody({
           </AppText>
         ) : null}
         <View style={styles.buttons}>
-          <Button label="Cancel" variant="secondary" onPress={leave} style={styles.flex} />
-          <Button label="Done" onPress={() => save()} style={styles.flex} />
+          <Button
+            label={t('common.cancel')}
+            variant="secondary"
+            onPress={leave}
+            style={styles.flex}
+          />
+          <Button label={t('categoriesScreen.done')} onPress={() => save()} style={styles.flex} />
         </View>
         <Button
           variant="text"
-          label="Archive this category"
-          accessibilityHint="Hides it when you log. Past entries keep it."
+          label={t('categoriesScreen.archive')}
+          accessibilityHint={t('categoriesScreen.archiveHint')}
           onPress={() => onArchive(row)}
         />
       </View>

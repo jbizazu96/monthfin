@@ -8,12 +8,14 @@ import { goBack } from '@/lib/navigation';
 import { colors, radius, space } from '@/theme';
 
 import { fromPayParams, payHeadline, payRows, toPayParams } from './logic';
+import { t, useT } from '@/lib/i18n';
 
 /**
  * Pay calculator, step 2: the number they didn't type in the green card (an hour for a salary,
  * a year for hourly pay), then the breakdown from an hour to a year. Always "before taxes".
  */
 export function PayResultScreen() {
+  useT();
   const params = useLocalSearchParams<Record<string, string>>();
   const input = fromPayParams(params);
   const large = useLargeText();
@@ -21,8 +23,11 @@ export function PayResultScreen() {
   if (!input) {
     return (
       <Screen>
-        <NavHeader title="Your pay" left={{ label: 'Back', onPress: () => goBack('/pay') }} />
-        <AppText color="inkMuted">Type your pay first.</AppText>
+        <NavHeader
+          title={t('pay.yourPay')}
+          left={{ label: t('common.back'), onPress: () => goBack('/pay') }}
+        />
+        <AppText color="inkMuted">{t('pay.typeFirst')}</AppText>
       </Screen>
     );
   }
@@ -32,7 +37,10 @@ export function PayResultScreen() {
 
   return (
     <Screen>
-      <NavHeader title="Your pay" left={{ label: 'Back', onPress: () => goBack('/pay') }} />
+      <NavHeader
+        title={t('pay.yourPay')}
+        left={{ label: t('common.back'), onPress: () => goBack('/pay') }}
+      />
 
       <Card tone="green" style={styles.hero}>
         <AppText variant="caption" color="onGreenMuted">
@@ -52,11 +60,11 @@ export function PayResultScreen() {
       <Card flush>
         <View style={[styles.row, styles.header]}>
           <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
-            Pay breakdown
+            {t('pay.breakdown')}
           </AppText>
           <View style={[styles.tag, styles.tagGrey]}>
             <AppText variant="small" color="inkMuted">
-              Before taxes
+              {t('pay.beforeTaxes')}
             </AppText>
           </View>
         </View>
@@ -65,14 +73,17 @@ export function PayResultScreen() {
             key={row.label}
             style={[styles.row, styles.divider, large && styles.rowStacked]}
             accessible
-            accessibilityLabel={`${row.label}${row.entered ? ', you entered this' : ''}: ${formatMoney(row.cents)}`}
+            accessibilityLabel={t(row.entered ? 'pay.rowLabelEntered' : 'pay.rowLabel', {
+              label: row.label,
+              amount: formatMoney(row.cents),
+            })}
           >
             <View style={[styles.label, !large && styles.flex]}>
               <AppText>{row.label}</AppText>
               {row.entered ? (
                 <View style={[styles.tag, styles.tagMint]}>
                   <AppText variant="small" color="evergreen">
-                    You entered
+                    {t('pay.youEntered')}
                   </AppText>
                 </View>
               ) : null}
@@ -84,23 +95,20 @@ export function PayResultScreen() {
 
       <Card tone="mint" style={styles.after}>
         <AppText variant="h2" accessibilityRole="header">
-          What about after taxes?
+          {t('pay.afterTaxes')}
         </AppText>
-        <AppText>
-          Take-home depends on filing status, deductions like health insurance or a 401(k), and
-          state taxes. Your paycheck has the real number.
-        </AppText>
+        <AppText>{t('pay.afterTaxesBody')}</AppText>
         <Button
           variant="secondary"
-          label="Compare with my paycheck"
+          label={t('pay.compareWith')}
           onPress={() => router.push({ pathname: '/pay/compare', params: toPayParams(input) })}
         />
       </Card>
       {/* Right under "Compare with my paycheck", so both are seen together. */}
       <Button
         variant="text"
-        label="Cancel"
-        accessibilityHint="Goes back to Home"
+        label={t('pay.cancel')}
+        accessibilityHint={t('pay.goesHome')}
         onPress={() => router.dismissTo('/')}
       />
     </Screen>

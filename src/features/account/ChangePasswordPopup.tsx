@@ -9,6 +9,7 @@ import { colors, radius, screenPadding, sizes, space } from '@/theme';
 
 import { PasswordField } from '@/features/auth/PasswordField';
 import { firstError, newPasswordSchema } from '@/features/auth/validation';
+import { t, useT } from '@/lib/i18n';
 
 type Errors = { current?: string; next?: string; confirm?: string; form?: string };
 
@@ -25,6 +26,7 @@ export function ChangePasswordPopup({
 }
 
 function PasswordForm({ onClose }: { onClose: () => void }) {
+  useT();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -34,11 +36,11 @@ function PasswordForm({ onClose }: { onClose: () => void }) {
 
   async function save(): Promise<boolean> {
     const found: Errors = {};
-    if (!current) found.current = 'Enter your current password.';
+    if (!current) found.current = t('account.enterCurrent');
     const parsed = newPasswordSchema.safeParse(next);
     if (!parsed.success) found.next = firstError(parsed.error);
-    else if (next === current) found.next = 'Pick a password different from the current one.';
-    if (!found.next && confirm !== next) found.confirm = 'The passwords don’t match.';
+    else if (next === current) found.next = t('account.different');
+    if (!found.next && confirm !== next) found.confirm = t('auth.errors.noMatch');
     setErrors(found);
     if (Object.keys(found).length > 0) return false;
     setBusy(true);
@@ -48,8 +50,8 @@ function PasswordForm({ onClose }: { onClose: () => void }) {
       onClose();
       showNotice({
         tone: 'info',
-        title: 'Password changed',
-        message: 'Use your new password next time you log in. We also sent you an email about it.',
+        title: t('account.changed'),
+        message: t('account.changedBody'),
       });
       return true;
     } catch (error) {
@@ -66,8 +68,8 @@ function PasswordForm({ onClose }: { onClose: () => void }) {
       return;
     }
     askYesNo({
-      title: 'Change your password?',
-      message: 'You typed a new password. Do you want to save it?',
+      title: t('account.changeAsk'),
+      message: t('account.changeAskBody'),
       onYes: () => void save(),
       onNo: onClose,
     });
@@ -94,10 +96,10 @@ function PasswordForm({ onClose }: { onClose: () => void }) {
                 />
               </View>
               <AppText variant="h2" align="center" accessibilityRole="header">
-                Change password
+                {t('account.changePassword')}
               </AppText>
               <PasswordField
-                label="Current password"
+                label={t('account.current')}
                 isNew={false}
                 value={current}
                 onChangeText={setCurrent}
@@ -105,16 +107,16 @@ function PasswordForm({ onClose }: { onClose: () => void }) {
                 returnKeyType="next"
               />
               <PasswordField
-                label="New password"
+                label={t('account.newPassword')}
                 isNew
                 value={next}
                 onChangeText={setNext}
                 error={errors.next}
-                hint="At least 8 characters, with a letter and a number."
+                hint={t('auth.passwordHint')}
                 returnKeyType="next"
               />
               <PasswordField
-                label="Type it again"
+                label={t('account.again')}
                 isNew
                 value={confirm}
                 onChangeText={setConfirm}
@@ -127,8 +129,8 @@ function PasswordForm({ onClose }: { onClose: () => void }) {
                 </AppText>
               ) : null}
               <View style={styles.buttons}>
-                <Button label="Save new password" onPress={() => void save()} loading={busy} />
-                <Button label="Cancel" variant="secondary" onPress={cancel} />
+                <Button label={t('account.saveNew')} onPress={() => void save()} loading={busy} />
+                <Button label={t('common.cancel')} variant="secondary" onPress={cancel} />
               </View>
             </ScrollView>
           </View>

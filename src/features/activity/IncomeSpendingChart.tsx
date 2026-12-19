@@ -6,6 +6,7 @@ import { formatMoney } from '@/lib/money';
 import { colors } from '@/theme';
 
 import type { ChartBar } from './logic';
+import { useT } from '@/lib/i18n';
 
 // Inter for the month labels, drawn by Skia (the chart library's graphics engine).
 const INTER = require('@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf');
@@ -15,12 +16,16 @@ const HEIGHT = 160;
 /** Mockup 13: income (green) and spending (yellow) bars for each month, oldest on the left. */
 export function IncomeSpendingChart({ bars }: { bars: ChartBar[] }) {
   const font = useFont(INTER, 11);
+  const t = useT();
   const top = Math.max(1, ...bars.map((b) => Math.max(b.income, b.spent)));
   // The chart is a picture; screen readers get the numbers instead.
   const summary = bars
-    .map(
-      (b) =>
-        `${b.label}: income ${formatMoney(b.income * 100, { whole: true })}, spent ${formatMoney(b.spent * 100, { whole: true })}`,
+    .map((b) =>
+      t('activity.chartMonth', {
+        month: b.label,
+        income: formatMoney(b.income * 100, { whole: true }),
+        spent: formatMoney(b.spent * 100, { whole: true }),
+      }),
     )
     .join('. ');
   return (
@@ -28,7 +33,7 @@ export function IncomeSpendingChart({ bars }: { bars: ChartBar[] }) {
       style={styles.chart}
       accessible
       accessibilityRole="image"
-      accessibilityLabel={`Income vs spending. ${summary}`}
+      accessibilityLabel={t('activity.chartLabel', { summary })}
     >
       <CartesianChart
         data={bars}

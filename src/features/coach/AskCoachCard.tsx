@@ -5,14 +5,16 @@ import { AppText, Card } from '@/components';
 import { colors, radius, sizes, space } from '@/theme';
 
 import { openCoach } from './openCoach';
+import { useT } from '@/lib/i18n';
 
 /** Home, under the money card: "Ask Coach". Opens Coach on a new chat (nothing is sent). */
 export function AskCoachCard() {
+  const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Ask Coach"
-      accessibilityHint="Opens Coach, where you can ask about your money"
+      accessibilityLabel={t('cards.askCoach')}
+      accessibilityHint={t('cards.askCoachHint')}
       onPress={() => openCoach()}
       style={({ pressed }) => pressed && styles.pressed}
     >
@@ -21,9 +23,9 @@ export function AskCoachCard() {
           <Sparkles size={sizes.iconSmall} color={colors.harvest} strokeWidth={sizes.iconStroke} />
         </View>
         <View style={styles.text}>
-          <AppText variant="bodyStrong">Ask Coach</AppText>
+          <AppText variant="bodyStrong">{t('cards.askCoach')}</AppText>
           <AppText variant="caption" color="inkMuted">
-            “How am I doing this month?”
+            {t('cards.askCoachExample')}
           </AppText>
         </View>
         <ChevronRight

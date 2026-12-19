@@ -18,7 +18,7 @@ import {
 import { reportWriteError, saveDebtPlan } from '@/lib/firebase';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
-import { formatMoney, formatMonth } from '@/lib/money';
+import { formatMoney, formatMonth, monthInText } from '@/lib/money';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
@@ -29,16 +29,19 @@ import {
   EXTRA_CHOICES,
   extraHeadline,
   runStrategy,
-  STRATEGIES,
+  strategies,
+  strategyInfo,
   type StrategyResult,
 } from './logic';
 import { useDebtPlanData } from './useDebtPlanData';
+import { t, useT } from '@/lib/i18n';
 
 /**
  * Debt payoff plan, "Pick your payoff plan" (B1): snowball and avalanche side by side, with
  * the extra paid each month on top of what they pay now. "Use …" saves the plan.
  */
 export function CompareScreen() {
+  useT();
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const data = useDebtPlanData(hid);
@@ -75,8 +78,8 @@ export function CompareScreen() {
     return true;
   }
   useUnsavedChanges(dirty, save, {
-    title: 'Save this payoff plan?',
-    message: 'YES keeps the plan you picked. NO leaves things as they were.',
+    title: t('debtPlan.saveTitle'),
+    message: t('debtPlan.saveBody'),
   });
 
   if (!session) return null;
@@ -85,12 +88,12 @@ export function CompareScreen() {
   if (data.debts.length === 0) {
     return (
       <Screen>
-        <NavHeader left={{ label: 'Back', onPress: () => goBack('/') }} />
+        <NavHeader left={{ label: t('common.back'), onPress: () => goBack('/') }} />
         <EmptyState
           icon={<TrendingDown size={28} color={colors.evergreen} strokeWidth={sizes.iconStroke} />}
-          title="No debts to plan"
-          body="Add the debts you’re paying and we’ll show the fastest way to be debt-free."
-          actionLabel="Add a debt"
+          title={t('debtPlan.noDebts')}
+          body={t('debtPlan.noDebtsBody')}
+          actionLabel={t('debtPlan.addDebt')}
           onAction={() => router.push({ pathname: '/bills/new', params: { kind: 'debt' } })}
         />
       </Screen>
@@ -117,7 +120,7 @@ export function CompareScreen() {
     savedExtra === undefined || EXTRA_CHOICES.includes(savedExtra)
       ? EXTRA_CHOICES
       : [...EXTRA_CHOICES, savedExtra].sort((a, b) => a - b);
-  const name = STRATEGIES.find((s) => s.id === strategy)?.name ?? '';
+  const name = strategyInfo(strategy).name;
 
   // Only a preview: the plan is saved on the next page, with "Save this plan".
   function use() {
@@ -130,27 +133,36 @@ export function CompareScreen() {
   const savedResult = data.plan ? run(data.plan.strategy, data.plan.extraCents) : null;
 
   return (
-    <Screen footer={<Button label={`Use ${name}`} disabled={!chosen} onPress={use} />}>
+    <Screen
+      footer={<Button label={t('debtPlan.use', { name })} disabled={!chosen} onPress={use} />}
+    >
       <NavHeader
-        title={`${count === 1 ? '1 debt' : `${count} debts`} · ${formatMoney(totalCents, { whole: true })}`}
-        left={{ label: 'Back', onPress: () => goBack('/') }}
+        title={t('debtPlan.title', {
+          debts: t('debtPlan.debts', { count }),
+          amount: formatMoney(totalCents, { whole: true }),
+        })}
+        left={{ label: t('common.back'), onPress: () => goBack('/') }}
       />
       <AppText variant="h1" accessibilityRole="header">
-        Pick your payoff plan
+        {t('debtPlan.pick')}
       </AppText>
 
       <View style={styles.section}>
         <OptionField
-          label={`Extra each month, on top of what you pay now (${formatMoney(data.payingCents, { whole: true })})`}
-          placeholder="Pick an amount"
+          label={t('debtPlan.extraLabel', {
+            amount: formatMoney(data.payingCents, { whole: true }),
+          })}
+          placeholder={t('debtPlan.pickAmount')}
           value={other ? OTHER : extraCents === null ? null : String(extraCents)}
           options={[
             ...choices.map((cents) => ({
               value: String(cents),
               label:
-                cents === 0 ? '$0 (no extra)' : `${formatMoney(cents, { whole: true })} a month`,
+                cents === 0
+                  ? t('debtPlan.noExtra')
+                  : t('debtPlan.aMonth', { amount: formatMoney(cents, { whole: true }) }),
             })),
-            { value: OTHER, label: 'Another amount' },
+            { value: OTHER, label: t('debtPlan.another') },
           ]}
           error={missingExtra && !other}
           onChange={(value) => {
@@ -166,12 +178,12 @@ export function CompareScreen() {
         />
         {other ? (
           <View style={styles.other}>
-            <AppText variant="label">Your extra amount a month</AppText>
+            <AppText variant="label">{t('debtPlan.yourExtra')}</AppText>
             <MoneyInput
               size="field"
               cents={extraCents}
               placeholder={15000}
-              accessibilityLabel="Your extra amount a month"
+              accessibilityLabel={t('debtPlan.yourExtra')}
               error={missingExtra}
               onChange={(cents) => {
                 setPicked((p) => ({ ...p, extraCents: cents }));
@@ -182,9 +194,7 @@ export function CompareScreen() {
         ) : null}
         {missingExtra ? (
           <AppText color="overInk" accessibilityLiveRegion="polite">
-            {other
-              ? 'Type the extra amount you can pay each month.'
-              : 'Pick an extra amount first ($0 is fine).'}
+            {other ? t('debtPlan.typeExtra') : t('debtPlan.pickExtra')}
           </AppText>
         ) : null}
         {headline ? (
@@ -193,14 +203,13 @@ export function CompareScreen() {
           </AppText>
         ) : (
           <AppText variant="caption" color="inkMuted">
-            Showing what you pay now. Pick an extra amount to see how much sooner you’d be
-            debt-free.
+            {t('debtPlan.showingNow')}
           </AppText>
         )}
       </View>
 
       <View style={large ? styles.cardsStacked : styles.cards} accessibilityRole="radiogroup">
-        {STRATEGIES.map((s) => (
+        {strategies().map((s) => (
           <PlanCard
             key={s.id}
             name={s.name}
@@ -225,26 +234,37 @@ export function CompareScreen() {
       {data.plan ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Your payoff plan: ${STRATEGIES.find((x) => x.id === data.plan?.strategy)?.name}${savedResult ? `, debt-free ${formatMonth(savedResult.debtFreeMonth, 'MMMM yyyy')}` : ''}`}
-          accessibilityHint="Opens your saved plan"
+          accessibilityLabel={
+            savedResult
+              ? t('debtPlan.yourPlanLabelFree', {
+                  name: strategyInfo(data.plan.strategy).name,
+                  month: monthInText(savedResult.debtFreeMonth, 'MMMM yyyy'),
+                })
+              : t('debtPlan.yourPlanLabel', { name: strategyInfo(data.plan.strategy).name })
+          }
+          accessibilityHint={t('debtPlan.opensSaved')}
           onPress={() => router.push('/debt-plan')}
           style={({ pressed }) => pressed && styles.pressed}
         >
           <Card style={styles.saved}>
             <View style={styles.flex}>
               <AppText variant="label" color="inkMuted">
-                Your payoff plan
+                {t('debtPlan.yourPlan')}
               </AppText>
               <AppText variant="bodyStrong">
-                {STRATEGIES.find((x) => x.id === data.plan?.strategy)?.name}
+                {strategyInfo(data.plan.strategy).name}
                 {data.plan.extraCents > 0
-                  ? ` · +${formatMoney(data.plan.extraCents, { whole: true })} a month`
+                  ? t('debtPlan.plusMonth', {
+                      amount: formatMoney(data.plan.extraCents, { whole: true }),
+                    })
                   : ''}
               </AppText>
               {savedResult ? (
                 <AppText variant="caption" color="inkMuted">
-                  Debt-free {formatMonth(savedResult.debtFreeMonth, 'MMM yyyy')} · next win:{' '}
-                  {savedResult.order[0].account.name}
+                  {t('debtPlan.freeNextWin', {
+                    month: monthInText(savedResult.debtFreeMonth, 'MMM yyyy'),
+                    name: savedResult.order[0].account.name,
+                  })}
                 </AppText>
               ) : null}
             </View>
@@ -277,8 +297,14 @@ function PlanCard({
 }) {
   const month = (m: string) => formatMonth(m, 'MMM yyyy');
   const label = result
-    ? `${name}, ${rule}. Debt-free ${month(result.debtFreeMonth)}. Interest paid ${formatMoney(result.interestCents, { whole: true })}. First debt gone ${month(result.firstWinMonth)}.`
-    : `${name}, ${rule}. Not with these payments.`;
+    ? t('debtPlan.cardLabel', {
+        name,
+        rule,
+        free: month(result.debtFreeMonth),
+        interest: formatMoney(result.interestCents, { whole: true }),
+        first: month(result.firstWinMonth),
+      })
+    : t('debtPlan.cardLabelStuck', { name, rule });
   return (
     <Pressable
       accessibilityRole="radio"
@@ -300,21 +326,21 @@ function PlanCard({
       </AppText>
       {result ? (
         <>
-          <Stat label="Debt-free" value={month(result.debtFreeMonth)} />
+          <Stat label={t('debtPlan.debtFree')} value={month(result.debtFreeMonth)} />
           <View style={styles.stat}>
             <AppText variant="caption" color="inkMuted">
-              Interest paid
+              {t('debtPlan.interestPaid')}
             </AppText>
             <Money cents={result.interestCents} whole />
           </View>
-          <Stat label="First debt gone" value={month(result.firstWinMonth)} />
+          <Stat label={t('debtPlan.firstGone')} value={month(result.firstWinMonth)} />
           <AppText variant="caption" color="inkMuted">
             {why}
           </AppText>
         </>
       ) : (
         <AppText variant="caption" color="amberInk">
-          Not with these payments. Try a bit more extra.
+          {t('debtPlan.notWithThese')}
         </AppText>
       )}
     </Pressable>

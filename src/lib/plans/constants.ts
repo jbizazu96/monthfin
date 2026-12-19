@@ -1,3 +1,5 @@
+import type { TextKey } from '@/lib/i18n';
+
 // MonthFin Pro (Josue's choices, Dec 2026): the free app is for one person; Single and Couple
 // are paid. Prices here are the fallback until RevenueCat gives the store's own (local) prices.
 // The Cloud Functions keep their own copy of the rules (a separate package).
@@ -28,11 +30,11 @@ export interface ProPlan {
   name: string;
   people: number;
   /** Under the name on the plan card. */
-  blurb: string;
+  blurb: TextKey;
   monthlyCents: number;
   yearlyCents: number;
   /** The plan card's checked lines. */
-  features: readonly string[];
+  features: readonly TextKey[];
 }
 
 /** No free trial (Josue's rule): the 3 free Coach questions a month are the trial. */
@@ -41,34 +43,21 @@ export const PRO_PLANS: readonly ProPlan[] = [
     id: 'single',
     name: 'Single',
     people: 1,
-    blurb: 'For one person',
+    blurb: 'pro.singleBlurb',
     monthlyCents: 499,
     yearlyCents: 3999,
-    features: [
-      '30 Coach questions a day',
-      'Charts in Coach’s answers',
-      'Coach looks back 12 months',
-      'PDF monthly report',
-    ],
+    features: ['pro.fCoachDay', 'pro.fCharts', 'pro.fLookBack', 'pro.fReport'],
   },
   {
     id: 'couple',
     name: 'Couple',
     people: 2,
-    blurb: 'Everything in Single, for both',
+    blurb: 'pro.coupleBlurb',
     monthlyCents: 799,
     yearlyCents: 5999,
-    features: [
-      '30 Coach questions a day each',
-      'Shared budget, debts and goals',
-      'See who spent what, together or apart',
-    ],
+    features: ['pro.fCoachDayEach', 'pro.fShared', 'pro.fWho'],
   },
 ];
 
 /** What MonthFin Free includes, for the Your plan page. */
-export const FREE_FEATURES: readonly string[] = [
-  'Your whole budget: entries, bills, goals and planners',
-  '3 Coach questions a month',
-  'Export your entries (CSV)',
-];
+export const FREE_FEATURES: readonly TextKey[] = ['pro.fWhole', 'pro.fFreeCoach', 'pro.fExport'];

@@ -1,8 +1,9 @@
-import { addDays, format } from 'date-fns';
+import { addDays } from 'date-fns';
 
 import {
   addMonthsToKey,
   debtBalance,
+  formatDate,
   isDebtAccount,
   monthOfDateKey,
   monthsBetween,
@@ -15,6 +16,7 @@ import {
   toDateKey,
 } from '@/lib/money';
 import type { Account, Cents, DateKey, Entry, MonthKey, RecurringItem } from '@/types';
+import { t } from '@/lib/i18n';
 
 /** The what-if choices on the debt-free card: what they pay now, then $100 and $200 more. */
 export const WHAT_IF_EXTRAS: Cents[] = [0, 10000, 20000];
@@ -172,5 +174,5 @@ export function paymentCoversBill(item: RecurringItem, date: DateKey): boolean {
 
 /** "Jan 27". */
 export function shortDate(date: DateKey): string {
-  return format(parseDateKey(date), 'MMM d');
+  return formatDate(parseDateKey(date), t('dates.monthDay'));
 }

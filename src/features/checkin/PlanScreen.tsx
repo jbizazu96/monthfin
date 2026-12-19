@@ -24,6 +24,7 @@ import {
   formatMoney,
   formatMonth,
   isValidMonthKey,
+  monthInText,
 } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, sizes, space } from '@/theme';
@@ -44,6 +45,7 @@ import {
   suggestionText,
 } from './logic';
 import { StepDots } from './StepDots';
+import { t, useT } from '@/lib/i18n';
 
 const money = (cents: number) => formatMoney(cents, { whole: true });
 
@@ -104,8 +106,9 @@ function PlanForm({
   goalCents: Cents;
 }) {
   const plannedMonth = addMonthsToKey(month, 1);
-  const name = formatMonth(month, 'MMMM');
-  const nextName = formatMonth(plannedMonth, 'MMMM');
+  useT();
+  const name = monthInText(month, 'MMMM');
+  const nextName = monthInText(plannedMonth, 'MMMM');
   const summary = months[month] ?? emptySummary();
   const lastPlan = planForMonth(budgets, month);
   const ownPlan = budgets.find((b) => b.id === plannedMonth)?.plannedCents;
@@ -159,8 +162,8 @@ function PlanForm({
     return false;
   }
   useUnsavedChanges(dirty, finish, {
-    title: `Save the ${nextName} plan?`,
-    message: 'You changed some amounts. Do you want to save them?',
+    title: t('checkin.saveThePlan', { month: nextName }),
+    message: t('checkin.changedAmounts'),
   });
 
   function addCategory(id: string) {
@@ -174,10 +177,10 @@ function PlanForm({
   }
 
   const intro = ownPlan
-    ? `Here's the ${nextName} plan so far. Change any amount, or keep it as is.`
+    ? t('checkin.planSoFar', { month: nextName })
     : Object.keys(lastPlan).length > 0
-      ? `We copied ${name}'s plan. Change any amount, or keep it as is.`
-      : 'Set an amount for each thing you spend on. A rough guess is fine.';
+      ? t('checkin.copied', { month: formatMonth(month, 'MMMM') })
+      : t('checkin.setAmounts');
   const added = addedIds
     .map((id) => categories.find((c) => c.id === id))
     .filter((c): c is Category => c !== undefined);
@@ -188,14 +191,17 @@ function PlanForm({
       footer={
         <>
           <StepDots step={2} />
-          <Button label={`Save ${nextName} plan`} onPress={finish} />
+          <Button label={t('checkin.savePlan', { month: nextName })} onPress={finish} />
         </>
       }
     >
-      <NavHeader title="Step 2 of 3" left={{ label: 'Back', onPress: () => router.back() }} />
+      <NavHeader
+        title={t('checkin.stepTwo')}
+        left={{ label: t('common.back'), onPress: () => router.back() }}
+      />
       <View style={styles.intro}>
         <AppText variant="h1" accessibilityRole="header">
-          Plan {nextName}
+          {t('checkin.planMonth', { month: nextName })}
         </AppText>
         <AppText color="inkMuted">{intro}</AppText>
       </View>
@@ -214,7 +220,7 @@ function PlanForm({
             <Button
               variant="dark"
               label={suggestionButton(suggestion, money)}
-              accessibilityHint={`Sets ${suggestion.name} to this amount for ${nextName}`}
+              accessibilityHint={t('checkin.setsTo', { name: suggestion.name, month: nextName })}
               onPress={() =>
                 setPlan((current) => ({
                   ...current,
@@ -229,7 +235,7 @@ function PlanForm({
 
       {visible.length === 0 ? (
         <Card>
-          <AppText color="inkMuted">No spending categories yet. Add one below.</AppText>
+          <AppText color="inkMuted">{t('checkin.noCategories')}</AppText>
         </Card>
       ) : (
         <Card flush>
@@ -244,14 +250,20 @@ function PlanForm({
                     {category.name}
                   </AppText>
                   <AppText variant="caption" color={over ? 'overInk' : 'inkMuted'}>
-                    {name}: {formatMoney(actual)}
-                    {over ? ` (plan ${money(before)})` : ''}
+                    {t('checkin.actual', {
+                      month: formatMonth(month, 'MMMM'),
+                      amount: formatMoney(actual),
+                    })}
+                    {over ? t('checkin.planWas', { amount: money(before) }) : ''}
                   </AppText>
                 </View>
                 <MoneyInput
                   cents={plan[category.id] ?? null}
                   onChange={(cents) => setPlan((current) => ({ ...current, [category.id]: cents }))}
-                  accessibilityLabel={`${category.name} plan for ${nextName}`}
+                  accessibilityLabel={t('checkin.planFor', {
+                    name: category.name,
+                    month: nextName,
+                  })}
                 />
               </View>
             );
@@ -260,14 +272,20 @@ function PlanForm({
             <View style={styles.divider}>
               <Button
                 variant="text"
-                label={showAll ? 'Show fewer' : `Show all ${rows.length} categories`}
+                label={
+                  showAll ? t('checkin.showFewer') : t('checkin.showAll', { count: rows.length })
+                }
                 onPress={() => setShowAll(!showAll)}
               />
             </View>
           ) : null}
         </Card>
       )}
-      <Button variant="secondary" label="+ Add category" onPress={() => setAddingCategory(true)} />
+      <Button
+        variant="secondary"
+        label={t('checkin.addCategory')}
+        onPress={() => setAddingCategory(true)}
+      />
       <NewCategorySheet
         visible={addingCategory}
         kind="expense"
@@ -278,24 +296,29 @@ function PlanForm({
       <View style={styles.totals}>
         <View style={styles.flex}>
           <AppText variant="caption" color="inkMuted">
-            Planned spending
+            {t('checkin.plannedSpending')}
           </AppText>
           <AppText variant="money">{money(totals.plannedCents)}</AppText>
           {totals.debtCents > 0 || totals.goalCents > 0 ? (
             <AppText variant="caption" color="inkMuted">
-              incl.{' '}
-              {[
-                totals.debtCents > 0 ? `${money(totals.debtCents)} debt payments` : '',
-                totals.goalCents > 0 ? `${money(totals.goalCents)} for goals` : '',
-              ]
-                .filter(Boolean)
-                .join(', ')}
+              {t('checkin.incl', {
+                items: [
+                  totals.debtCents > 0
+                    ? t('checkin.debtPayments', { amount: money(totals.debtCents) })
+                    : '',
+                  totals.goalCents > 0
+                    ? t('checkin.forGoals', { amount: money(totals.goalCents) })
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join(', '),
+              })}
             </AppText>
           ) : null}
         </View>
         <View style={styles.right}>
           <AppText variant="caption" color="inkMuted">
-            {totals.leftCents >= 0 ? 'Left to save' : 'More than income'}
+            {totals.leftCents >= 0 ? t('checkin.leftToSave') : t('checkin.moreThanIncome')}
           </AppText>
           <AppText variant="money" color={totals.leftCents >= 0 ? 'evergreen' : 'overInk'}>
             {money(Math.abs(totals.leftCents))}

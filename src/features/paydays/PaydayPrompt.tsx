@@ -1,4 +1,3 @@
-import { format } from 'date-fns';
 import { Wallet } from 'lucide-react-native';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
@@ -8,12 +7,13 @@ import { AppText, Button, DayPicker, DialogHost, MoneyInput } from '@/components
 import { recordPayday, reportWriteError, skipPayday, useRecurring } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
 import { askToSave } from '@/lib/hooks/useUnsavedChanges';
-import { parseDateKey } from '@/lib/money';
+import { formatDate, parseDateKey } from '@/lib/money';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 import type { Cents, DateKey, RecurringItem } from '@/types';
 
 import { duePaychecks, paidOnDays } from './logic';
 import { useReminderSync } from './useReminderSync';
+import { t, useT } from '@/lib/i18n';
 
 interface Props {
   householdId: string;
@@ -47,7 +47,7 @@ export function PaydayPrompt({ householdId, uid }: Props) {
       uid={uid}
       item={item}
       today={today}
-      position={due.length > 1 ? `1 of ${due.length}` : null}
+      position={due.length > 1 ? t('paychecks.position', { n: 1, count: due.length }) : null}
       onDone={() => item && hide(item)}
     />
   );
@@ -125,6 +125,7 @@ interface FormProps {
 }
 
 function PaydayForm({ item, today, position, onSave, onNotYet, onSkip, leaveRef }: FormProps) {
+  useT();
   const insets = useSafeAreaInsets();
   const [amount, setAmount] = useState<Cents | null>(item.template.amountCents || null);
   // Entered early ("Enter" opens 2 days before payday): today until the money is there.
@@ -132,11 +133,11 @@ function PaydayForm({ item, today, position, onSave, onNotYet, onSkip, leaveRef 
   const [date, setDate] = useState<DateKey>(start);
   const [error, setError] = useState<string | null>(null);
   const early = item.nextDate > today;
-  const expected = format(parseDateKey(item.nextDate), 'EEEE, MMM d');
+  const expected = formatDate(parseDateKey(item.nextDate), t('dates.weekdayDayLong'));
 
   function save(): boolean {
     if (!amount || amount <= 0) {
-      setError('Enter how much came in.');
+      setError(t('paychecks.noAmount'));
       return false;
     }
     onSave(amount, date);
@@ -146,7 +147,7 @@ function PaydayForm({ item, today, position, onSave, onNotYet, onSkip, leaveRef 
   /** "Not paid yet" or back: if the amount or date was changed, ask YES / NO to save it. */
   function notYet() {
     const changed = amount !== (item.template.amountCents || null) || date !== start;
-    if (changed) askToSave(save, onNotYet, { title: 'Save this paycheck?' });
+    if (changed) askToSave(save, onNotYet, { title: t('paychecks.saveThis') });
     else onNotYet();
   }
 
@@ -172,17 +173,20 @@ function PaydayForm({ item, today, position, onSave, onNotYet, onSkip, leaveRef 
         </View>
         <View style={styles.intro}>
           <AppText variant="h1" accessibilityRole="header">
-            {early ? 'Enter your paycheck' : 'Payday!'}
+            {early ? t('paychecks.enterTitle') : t('paychecks.payday')}
           </AppText>
           <AppText color="inkMuted">
-            {item.name} {early ? 'is' : 'was'} expected{' '}
-            {item.nextDate === today ? 'today' : `on ${expected}`}. Pay can change, so enter what
-            really came in.
+            {item.nextDate === today
+              ? t(early ? 'paychecks.expectedToday' : 'paychecks.wasToday', { name: item.name })
+              : t(early ? 'paychecks.expectedOn' : 'paychecks.wasOn', {
+                  name: item.name,
+                  date: expected,
+                })}
           </AppText>
         </View>
         <View style={styles.field}>
           <AppText variant="label" color="inkMuted">
-            Amount received
+            {t('paychecks.amountReceived')}
           </AppText>
           <MoneyInput
             size="field"
@@ -193,11 +197,11 @@ function PaydayForm({ item, today, position, onSave, onNotYet, onSkip, leaveRef 
               setAmount(cents);
               setError(null);
             }}
-            accessibilityLabel={`Amount received for ${item.name}`}
+            accessibilityLabel={t('paychecks.amountFor', { name: item.name })}
           />
         </View>
         <DayPicker
-          label="Paid on"
+          label={t('paychecks.paidOn')}
           value={date}
           onChange={setDate}
           today={today}
@@ -209,14 +213,19 @@ function PaydayForm({ item, today, position, onSave, onNotYet, onSkip, leaveRef 
             {error}
           </AppText>
         ) : null}
-        <Button label="Save paycheck" onPress={save} />
+        <Button label={t('paychecks.savePaycheck')} onPress={save} />
         <View style={styles.row}>
-          <Button variant="text" label="Not paid yet" onPress={notYet} style={styles.half} />
           <Button
             variant="text"
-            label="No paycheck this time"
+            label={t('paychecks.notYet')}
+            onPress={notYet}
+            style={styles.half}
+          />
+          <Button
+            variant="text"
+            label={t('paychecks.skip')}
             onPress={onSkip}
-            accessibilityHint="Skips this payday without recording anything"
+            accessibilityHint={t('paychecks.skipHint')}
             style={styles.half}
           />
         </View>

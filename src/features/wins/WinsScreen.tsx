@@ -13,9 +13,11 @@ import { shortDate } from '@/features/debts/logic';
 import { useWins } from './useWins';
 import { WinTile } from './WinTile';
 import type { Win } from './logic';
+import { useT } from '@/lib/i18n';
 
 /** Wins: the logging streak and every badge, earned ones first, then what's still to win. */
 export function WinsScreen() {
+  const t = useT();
   const session = useHousehold();
   const today = useToday();
   const wins = useWins(session?.household.id ?? '', session?.user.uid ?? '');
@@ -26,7 +28,10 @@ export function WinsScreen() {
 
   return (
     <Screen>
-      <NavHeader title="Wins" left={{ label: 'Profile', onPress: () => goBack() }} />
+      <NavHeader
+        title={t('wins.title')}
+        left={{ label: t('components.tabProfile'), onPress: () => goBack() }}
+      />
 
       <Card tone="green" style={styles.streak}>
         <View style={styles.flame}>
@@ -34,41 +39,38 @@ export function WinsScreen() {
         </View>
         <View style={styles.flex}>
           <AppText variant="h1" color="white">
-            {liveDays === 1 ? '1 day' : `${liveDays} days`}
+            {t('wins.days', { count: liveDays })}
           </AppText>
           <AppText color="onGreenMuted">
             {liveDays === 0
-              ? 'Log something today to start a streak.'
+              ? t('wins.start')
               : doneToday
-                ? 'Logged today. See you tomorrow.'
-                : 'Log something today to keep it going.'}
+                ? t('wins.loggedToday')
+                : t('wins.keepGoing')}
           </AppText>
           <AppText variant="caption" color="onGreenMuted">
-            Best: {streak.best} {streak.best === 1 ? 'day' : 'days'}
-            {streak.freeDayOn ? ` · last free day ${shortDate(streak.freeDayOn)}` : ''}
+            {t('wins.best', { count: streak.best })}
+            {streak.freeDayOn ? t('wins.freeDay', { date: shortDate(streak.freeDayOn) }) : ''}
           </AppText>
         </View>
       </Card>
       <AppText variant="caption" color="inkMuted">
-        A streak counts each day you log something, or tap “Nothing spent today” on Home. One missed
-        day a week is forgiven.
+        {t('wins.howItWorks')}
       </AppText>
 
       <AppText variant="h2" accessibilityRole="header">
-        Earned
+        {t('wins.earned')}
       </AppText>
       {wins.earned.length > 0 ? (
         <Grid wins={wins.earned} />
       ) : (
-        <AppText color="inkMuted">
-          Your wins show up here. Log 7 days in a row for your first.
-        </AppText>
+        <AppText color="inkMuted">{t('wins.noneYet')}</AppText>
       )}
 
       {wins.locked.length > 0 ? (
         <>
           <AppText variant="h2" accessibilityRole="header">
-            Still to win
+            {t('wins.stillToWin')}
           </AppText>
           <Card flush>
             {wins.locked.map((win, index) => (

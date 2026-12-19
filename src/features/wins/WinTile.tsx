@@ -6,6 +6,7 @@ import { useLargeText } from '@/lib/hooks/useLargeText';
 import { colors, radius, sizes, space } from '@/theme';
 
 import type { Win, WinIcon } from './logic';
+import { t } from '@/lib/i18n';
 
 const ICONS: Record<WinIcon, typeof Flame> = {
   flame: Flame,
@@ -33,7 +34,7 @@ export function WinTile({ win, locked }: { win: Win; locked?: boolean }) {
     <View
       style={[styles.tile, large && styles.tileLarge]}
       accessible
-      accessibilityLabel={`${win.title}${locked ? ', not won yet' : ''}. ${win.body}`}
+      accessibilityLabel={`${win.title}${locked ? t('wins.notWonYet') : ''}. ${win.body}`}
     >
       <View
         style={[styles.icon, { backgroundColor: locked ? colors.track : BACKGROUNDS[win.icon] }]}

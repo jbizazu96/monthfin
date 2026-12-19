@@ -7,6 +7,7 @@ import { showToast } from '@/lib/toast';
 
 import { newWins } from './logic';
 import { useWins } from './useWins';
+import { t } from '@/lib/i18n';
 
 /**
  * Renders nothing. Keeps this person's streak where entry saves can read it, and when a new
@@ -31,7 +32,7 @@ export function WinsWatcher({ hid, uid }: { hid: string; uid: string }): null {
     saveEarnedWins(uid, earned).catch(reportWriteError('saveEarnedWins'));
     // Check-in badges are already celebrated on the check-in's Done screen.
     for (const win of fresh.filter((w) => !w.id.startsWith('checkin-'))) {
-      showToast(`New win: ${win.title}`, win.body);
+      showToast(t('wins.newWin', { title: win.title }), win.body);
     }
     // A happy moment (goal reached, debt paid off...): a good time to ask for a store rating.
     // Not on the first run, which only saves what was already true.

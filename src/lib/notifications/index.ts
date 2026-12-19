@@ -7,6 +7,7 @@ import { paydaysBetween, parseDateKey, toDateKey } from '@/lib/money';
 import type { DateKey, Frequency, ReminderSettings } from '@/types';
 
 import { outOfQuietHours, type QuietHours } from './quiet';
+import { t } from '@/lib/i18n';
 
 export {
   alertLevels,
@@ -194,23 +195,23 @@ export function dailyReminderTimes(
 export const reminderContent = {
   daily: () => ({
     title: 'MonthFin',
-    body: 'Anything spent today? It takes 5 seconds to log.',
+    body: t('notify.daily'),
     data: { url: '/add' },
   }),
   checkin: () => ({
-    title: 'Monthly check-in',
-    body: 'Your month is almost done. Take a look and plan the next one.',
+    title: t('notify.checkin'),
+    body: t('notify.checkinBody'),
     data: { url: CHECKIN_URL },
   }),
   bill: (name: string, daysBefore: number) => ({
-    title: 'Bill due soon',
-    body: `${name} is due in ${daysBefore} days.`,
+    title: t('notify.bill'),
+    body: t('notify.billBody', { name, count: daysBefore }),
     data: { url: '/bills' },
   }),
   // No link: the payday popup shows on any tab once the app opens.
   payday: () => ({
-    title: 'Payday',
-    body: 'Did your paycheck come in? Tap to log the real amount.',
+    title: t('notify.payday'),
+    body: t('notify.paydayBody'),
   }),
 };
 

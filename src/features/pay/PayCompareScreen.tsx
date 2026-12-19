@@ -11,13 +11,21 @@ import { useHousehold } from '@/lib/session';
 import { space } from '@/theme';
 import type { Cents } from '@/types';
 
-import { FREQUENCIES, fromPayParams, paycheckFrequency, toPayParams } from './logic';
+import {
+  FREQUENCIES,
+  frequencyLabel,
+  fromPayParams,
+  paycheckFrequency,
+  toPayParams,
+} from './logic';
+import { t, useT } from '@/lib/i18n';
 
 /**
  * Pay calculator, step 3 (optional): instead of estimating taxes, the take-home from one real
  * paycheck: just what they received.
  */
 export function PayCompareScreen() {
+  useT();
   const params = useLocalSearchParams<Record<string, string>>();
   const input = fromPayParams(params);
   const large = useLargeText();
@@ -34,10 +42,10 @@ export function PayCompareScreen() {
     return (
       <Screen>
         <NavHeader
-          title="Compare paycheck"
-          left={{ label: 'Back', onPress: () => goBack('/pay') }}
+          title={t('pay.compareTitle')}
+          left={{ label: t('common.back'), onPress: () => goBack('/pay') }}
         />
-        <AppText color="inkMuted">Type your pay first.</AppText>
+        <AppText color="inkMuted">{t('pay.typeFirst')}</AppText>
       </Screen>
     );
   }
@@ -47,7 +55,7 @@ export function PayCompareScreen() {
       footer={
         <>
           <Button
-            label="Compare"
+            label={t('pay.compare')}
             onPress={() => {
               if (!takeHome) {
                 setMissing(true);
@@ -61,31 +69,31 @@ export function PayCompareScreen() {
           />
           <Button
             variant="text"
-            label="Cancel"
-            accessibilityHint="Goes back to Home"
+            label={t('pay.cancel')}
+            accessibilityHint={t('pay.goesHome')}
             onPress={() => router.dismissTo('/')}
           />
         </>
       }
     >
-      <NavHeader title="Compare paycheck" left={{ label: 'Back', onPress: () => goBack('/pay') }} />
-      <AppText color="inkMuted">
-        Use a recent paycheck to see how much of your pay you actually keep. No tax math, just your
-        real numbers.
-      </AppText>
+      <NavHeader
+        title={t('pay.compareTitle')}
+        left={{ label: t('common.back'), onPress: () => goBack('/pay') }}
+      />
+      <AppText color="inkMuted">{t('pay.compareIntro')}</AppText>
 
       <View style={styles.field}>
         <AppText variant="label" color="inkMuted">
-          How often are you paid?
+          {t('pay.howOften')}
         </AppText>
         <View style={styles.grid} accessibilityRole="radiogroup">
           {FREQUENCIES.map((option) => (
-            <View key={option.value} style={large ? styles.full : styles.cell}>
+            <View key={option} style={large ? styles.full : styles.cell}>
               <Chip
                 shape="tile"
-                label={option.label}
-                selected={option.value === frequency}
-                onPress={() => setPicked(option.value)}
+                label={frequencyLabel(option)}
+                selected={option === frequency}
+                onPress={() => setPicked(option)}
               />
             </View>
           ))}
@@ -94,7 +102,7 @@ export function PayCompareScreen() {
 
       <View style={styles.field}>
         <AppText variant="label" color="inkMuted">
-          What you received on one paycheck
+          {t('pay.received')}
         </AppText>
         <MoneyInput
           size="field"
@@ -105,15 +113,15 @@ export function PayCompareScreen() {
             setMissing(false);
           }}
           error={missing}
-          accessibilityLabel="What you received on one paycheck"
+          accessibilityLabel={t('pay.received')}
         />
         {missing ? (
           <AppText color="overInk" accessibilityLiveRegion="polite">
-            Type what you received on one paycheck.
+            {t('pay.typeReceived')}
           </AppText>
         ) : null}
         <AppText variant="caption" color="inkMuted">
-          Net pay: the amount that reached your bank account after taxes and deductions.
+          {t('pay.netPay')}
         </AppText>
       </View>
     </Screen>

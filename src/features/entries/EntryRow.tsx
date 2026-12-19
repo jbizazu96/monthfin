@@ -1,13 +1,13 @@
-import { format } from 'date-fns';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, CategoryIcon, Money } from '@/components';
 import { entryLabels, signedAmount } from '@/features/home/logic';
 import { useLargeText } from '@/lib/hooks/useLargeText';
-import { parseDateKey } from '@/lib/money';
+import { formatDate, parseDateKey } from '@/lib/money';
 import { colors, space } from '@/theme';
 import type { Account, Category, Entry } from '@/types';
+import { useT } from '@/lib/i18n';
 
 /** Names for showing entries: categories, accounts and household members by id. */
 export interface EntryNames {
@@ -47,7 +47,10 @@ export function EntryRow({ entry, names, divider, showDate, readOnly }: Props) {
   const account = entry.accountId ? names.accounts[entry.accountId] : undefined;
   const amount = signedAmount(entry);
   const large = useLargeText();
-  const line = showDate ? `${format(parseDateKey(entry.date), 'MMM d')} · ${subtitle}` : subtitle;
+  const t = useT();
+  const line = showDate
+    ? `${formatDate(parseDateKey(entry.date), t('dates.monthDay'))} · ${subtitle}`
+    : subtitle;
   const content = (
     <>
       <CategoryIcon
@@ -77,7 +80,7 @@ export function EntryRow({ entry, names, divider, showDate, readOnly }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityHint="Opens the entry to change or delete it"
+      accessibilityHint={t('cards.opensEntry')}
       onPress={() => router.push({ pathname: '/entry/[id]', params: { id: entry.id } })}
       style={({ pressed }) => [styles.row, divider && styles.divider, pressed && styles.pressed]}
     >

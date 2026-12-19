@@ -1,13 +1,15 @@
 import {
+  decimalMark,
+  type ExtraPaymentResult,
   formatMoney,
   loanSummary,
+  type LoanSummary,
   MAX_PAYOFF_MONTHS,
   monthlyRate,
   payExtra,
-  type ExtraPaymentResult,
-  type LoanSummary,
 } from '@/lib/money';
 import type { Cents } from '@/types';
+import { t } from '@/lib/i18n';
 
 // The loan calculator: what a loan would cost per month, and how the payment is figured.
 // Nothing is saved; it is for "what if" questions before borrowing.
@@ -30,74 +32,73 @@ export interface LoanType {
   terms: number[];
   /** A short tip for this kind of loan. */
   tip: string;
+  /** "Your car loan", the result's title. */
+  yourLoan: string;
 }
 
-export const LOAN_TYPES: LoanType[] = [
+const LOAN_DATA: Omit<LoanType, 'label' | 'amountLabel' | 'tip' | 'yourLoan'>[] = [
   {
     kind: 'car',
-    label: 'Car',
-    amountLabel: 'Car price',
     amountExample: 3000000,
     downPayment: true,
     taxAndInsurance: false,
     rateExample: '7',
     terms: [60, 36, 48, 72],
-    tip: 'A bigger down payment or a shorter loan means less interest. Long loans can leave you owing more than the car is worth.',
   },
   {
     kind: 'home',
-    label: 'Home',
-    amountLabel: 'Home price',
     amountExample: 35000000,
     downPayment: true,
     taxAndInsurance: true,
     rateExample: '6.5',
     terms: [360, 180],
-    tip: 'With less than 20% down, lenders often add mortgage insurance (PMI) until you reach 20%.',
   },
   {
     kind: 'personal',
-    label: 'Personal',
-    amountLabel: 'Loan amount',
     amountExample: 1000000,
     downPayment: false,
     taxAndInsurance: false,
     rateExample: '12',
     terms: [36, 12, 24, 48, 60],
-    tip: 'Rates depend a lot on credit. Check for an origination fee: it is often taken out of the money you get.',
   },
   {
     kind: 'student',
-    label: 'Student',
-    amountLabel: 'Loan amount',
     amountExample: 3000000,
     downPayment: false,
     taxAndInsurance: false,
     rateExample: '6',
     terms: [120, 60, 240],
-    tip: 'Federal student loans have a 10-year standard plan and income-driven plans that lower the payment.',
   },
   {
     kind: 'other',
-    label: 'Other',
-    amountLabel: 'Loan amount',
     amountExample: 500000,
     downPayment: false,
     taxAndInsurance: false,
     rateExample: '10',
     terms: [12, 24, 36, 60],
-    tip: 'Compare loans by the APR and the total paid, not just the monthly payment.',
   },
 ];
 
+/** The kinds of loan, with their words in the app's language. */
+export function loanTypes(): LoanType[] {
+  return LOAN_DATA.map((data) => ({
+    ...data,
+    label: t(`loan.${data.kind}`),
+    amountLabel: t(`loan.${data.kind}Amount`),
+    yourLoan: t(`loan.${data.kind}Your`),
+    tip: t(`loan.${data.kind}Tip`),
+  }));
+}
+
 export function loanType(kind: LoanKind): LoanType {
-  return LOAN_TYPES.find((t) => t.kind === kind) ?? LOAN_TYPES[LOAN_TYPES.length - 1];
+  const types = loanTypes();
+  return types.find((type) => type.kind === kind) ?? types[types.length - 1];
 }
 
 /** "60 months", or "30 years" for whole years from 2 years up. */
 export function termLabel(months: number): string {
-  if (months >= 24 && months % 12 === 0) return `${months / 12} years`;
-  return `${months} ${months === 1 ? 'month' : 'months'}`;
+  if (months >= 24 && months % 12 === 0) return t('loan.years', { count: months / 12 });
+  return t('loan.months', { count: months });
 }
 
 export interface LoanForm {
@@ -132,27 +133,31 @@ export function readLoanForm(
 ): { input: LoanInput } | { error: string; field: LoanField } {
   const type = loanType(form.kind);
   if (!form.amountCents) {
-    return { error: `Add the ${type.amountLabel.toLowerCase()}.`, field: 'amount' };
+    return {
+      error: t('loan.addAmount', { what: type.amountLabel.toLowerCase() }),
+      field: 'amount',
+    };
   }
   const downCents = type.downPayment ? (form.downCents ?? 0) : 0;
   if (downCents >= form.amountCents) {
     return {
-      error: 'The down payment covers the whole price, so there is nothing to borrow.',
+      error: t('loan.downCovers'),
       field: 'down',
     };
   }
-  const rateText = form.rate.trim().replace(/%$/, '');
+  // French writes 6,5 for 6.5.
+  const rateText = form.rate.trim().replace(/\s*%$/, '').replace(',', '.');
   const apr = Number(rateText);
   if (rateText === '' || !/^\d*\.?\d*$/.test(rateText) || !Number.isFinite(apr) || apr > 100) {
     return {
-      error: 'Add the interest rate as a percent, like 6.5. Use 0 for no interest.',
+      error: t('loan.addRate'),
       field: 'rate',
     };
   }
   const months = Number(form.months.trim());
   if (!Number.isInteger(months) || months < 1 || months > MAX_PAYOFF_MONTHS) {
     return {
-      error: `Add how many monthly payments, from 1 to ${MAX_PAYOFF_MONTHS}.`,
+      error: t('loan.addMonths', { max: MAX_PAYOFF_MONTHS }),
       field: 'months',
     };
   }
@@ -191,7 +196,7 @@ export function calculateLoan(input: LoanInput): LoanResult {
 
 /** A percent with up to 4 decimals and no trailing zeros: 0.541666 -> "0.5417%". */
 export function percentText(value: number): string {
-  return `${Number(value.toFixed(4))}%`;
+  return t('loan.percent', { value: String(Number(value.toFixed(4))).replace('.', decimalMark()) });
 }
 
 const money = (cents: Cents) => formatMoney(cents);
@@ -207,36 +212,43 @@ export function mathLines(result: LoanResult): MathLine[] {
   const lines: MathLine[] = [];
   if (input.downCents > 0) {
     lines.push({
-      label: 'Amount borrowed',
-      value: `${money(input.priceCents)} − ${money(input.downCents)} down = ${money(input.principalCents)}`,
+      label: t('loan.borrowedLine'),
+      value: t('loan.borrowedValue', {
+        price: money(input.priceCents),
+        down: money(input.downCents),
+        amount: money(input.principalCents),
+      }),
     });
   }
   const r = monthlyRate(input.apr);
   if (r > 0) {
     lines.push({
-      label: 'Monthly rate (r)',
-      value: `${input.apr}% ÷ 12 = ${percentText(r * 100)}`,
+      label: t('loan.rateLine'),
+      value: `${percentText(input.apr)} ÷ 12 = ${percentText(r * 100)}`,
     });
     lines.push({
-      label: 'Monthly payment',
+      label: t('loan.paymentLine'),
       value: `${money(input.principalCents)} × r ÷ (1 − (1 + r)^−${input.months}) = ${money(plan.paymentCents)}`,
     });
   } else {
     lines.push({
-      label: 'Monthly payment',
+      label: t('loan.paymentLine'),
       value: `${money(input.principalCents)} ÷ ${input.months} = ${money(plan.paymentCents)}`,
     });
   }
   lines.push({
-    label: 'First payment',
-    value: `${money(plan.firstInterestCents)} interest, ${money(plan.firstPrincipalCents)} paid down`,
+    label: t('loan.firstLine'),
+    value: t('loan.firstValue', {
+      interest: money(plan.firstInterestCents),
+      principal: money(plan.firstPrincipalCents),
+    }),
   });
   lines.push({
-    label: 'Total paid',
-    value: `${input.months} payments = ${money(plan.totalPaidCents)}`,
+    label: t('loan.totalLine'),
+    value: t('loan.totalValue', { months: input.months, amount: money(plan.totalPaidCents) }),
   });
   lines.push({
-    label: 'Total interest',
+    label: t('loan.interestLine'),
     value: `${money(plan.totalPaidCents)} − ${money(input.principalCents)} = ${money(plan.totalInterestCents)}`,
   });
   return lines;
@@ -247,5 +259,10 @@ export function extraLine(result: LoanResult): string | null {
   const { extra, input } = result;
   if (!extra) return null;
   const whole = (cents: Cents) => formatMoney(cents, { whole: true });
-  return `Paying ${whole(input.extraCents)} more each month: paid off ${termLabel(extra.monthsSaved)} sooner (${termLabel(extra.months)} in all) and ${whole(extra.interestSavedCents)} less interest.`;
+  return t('loan.extraLine', {
+    extra: whole(input.extraCents),
+    sooner: termLabel(extra.monthsSaved),
+    all: termLabel(extra.months),
+    saved: whole(extra.interestSavedCents),
+  });
 }

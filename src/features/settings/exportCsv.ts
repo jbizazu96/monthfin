@@ -1,6 +1,7 @@
 import type { Entry } from '@/types';
 
 import { csvFileName, entriesCsv, type CsvNames } from './logic';
+import { t } from '@/lib/i18n';
 
 /**
  * Writes every entry to a .csv file in the app's cache folder and opens the share sheet,
@@ -23,6 +24,6 @@ export async function shareEntriesCsv(
   await shareAsync(file.uri, {
     mimeType: 'text/csv',
     UTI: 'public.comma-separated-values-text',
-    dialogTitle: 'Export your MonthFin entries',
+    dialogTitle: t('csv.title'),
   });
 }

@@ -6,16 +6,24 @@ import { StyleSheet, View } from 'react-native';
 import { AppText, Button, Card, Screen } from '@/components';
 import { useCheckins, useReminderSettings } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
-import { addMonthsToKey, formatMoney, formatMonth, isValidMonthKey } from '@/lib/money';
+import {
+  addMonthsToKey,
+  formatMoney,
+  formatMonth,
+  isValidMonthKey,
+  monthInText,
+} from '@/lib/money';
 import { DEFAULT_REMINDERS } from '@/lib/notifications';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 
 import { checkinBadge, checkinMonth, checkinStreak, nextCheckinLabel } from './logic';
 import { StepDots } from './StepDots';
+import { t, useT } from '@/lib/i18n';
 
 /** Mockup 17: the plan is saved. A small celebration, the streak, and when the next one is. */
 export function DoneScreen() {
+  useT();
   const params = useLocalSearchParams<{ month?: string; keep?: string }>();
   const today = useToday();
   const month = params.month && isValidMonthKey(params.month) ? params.month : checkinMonth(today);
@@ -26,15 +34,17 @@ export function DoneScreen() {
 
   if (!session) return null;
   const plannedMonth = addMonthsToKey(month, 1);
-  const nextName = formatMonth(plannedMonth, 'MMMM');
+  const nextName = monthInText(plannedMonth, 'MMMM');
   // The check-in just saved counts even if the list hasn't caught up yet.
   const streak = checkinStreak([...(checkins ?? []), month], month);
   const badge = checkinBadge(streak);
   const remindOn = (reminders ?? DEFAULT_REMINDERS).checkin;
 
   const body = [
-    streak > 1 ? `You've checked in ${streak} months in a row.` : 'Your first check-in is done.',
-    keep > 0 ? `Your goal for ${nextName} is to keep ${formatMoney(keep, { whole: true })}.` : '',
+    streak > 1 ? t('checkin.inARow', { count: streak }) : t('checkin.firstDone'),
+    keep > 0
+      ? t('checkin.keepGoal', { month: nextName, amount: formatMoney(keep, { whole: true }) })
+      : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -44,7 +54,7 @@ export function DoneScreen() {
       footer={
         <>
           <StepDots step={3} />
-          <Button label="Back to Home" onPress={() => router.dismissTo('/')} />
+          <Button label={t('checkin.backHome')} onPress={() => router.dismissTo('/')} />
         </>
       }
     >
@@ -58,7 +68,7 @@ export function DoneScreen() {
           </View>
         </View>
         <AppText variant="h1" align="center" accessibilityRole="header">
-          {nextName} is planned
+          {t('checkin.isPlanned', { month: formatMonth(plannedMonth, 'MMMM') })}
         </AppText>
         <AppText color="inkMuted" align="center">
           {body}
@@ -71,7 +81,7 @@ export function DoneScreen() {
             <Star size={sizes.iconSmall} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
           }
           iconTone="amber"
-          title={`New badge: ${badge.title}`}
+          title={t('checkin.newBadge', { title: badge.title })}
           body={badge.body}
         />
       ) : null}
@@ -80,8 +90,8 @@ export function DoneScreen() {
           <Bell size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
         }
         iconTone="mint"
-        title={`Next check-in: ${nextCheckinLabel(plannedMonth)}`}
-        body={remindOn ? "We'll remind you." : 'Reminders are off. You can start it from Home.'}
+        title={t('checkin.nextCheckin', { date: nextCheckinLabel(plannedMonth) })}
+        body={remindOn ? t('checkin.willRemind') : t('checkin.remindersOff')}
       />
     </Screen>
   );

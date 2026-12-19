@@ -11,18 +11,16 @@ import { colors, sizes, space } from '@/theme';
 
 import { CodeBoxes } from './CodeBoxes';
 import { CODE_LENGTH } from './logic';
+import { t, useT, type TextKey } from '@/lib/i18n';
 
-const SHARED = [
-  'Monthly budget and spending',
-  'Debts, savings and goals',
-  'Bills, each with its own reminders',
-];
+const SHARED: TextKey[] = ['join.shared1', 'join.shared2', 'join.shared3'];
 
 /**
  * Mockup 29: join a partner's household with their invite code (partner's phone). Shown
  * instead of creating a household. Once joined, the app moves to Home by itself.
  */
 export function JoinHouseholdScreen() {
+  useT();
   const { profile } = useSession();
   const [code, setCode] = useState('');
   const [name, setName] = useState(profile?.name ?? '');
@@ -37,16 +35,16 @@ export function JoinHouseholdScreen() {
       join();
       return false;
     },
-    { title: 'Join this household?', message: 'You typed a code. Do you want to join now?' },
+    { title: t('join.askTitle'), message: t('join.askBody') },
   );
 
   async function join() {
     if (code.length !== CODE_LENGTH) {
-      setError('Enter all 6 letters and numbers of the code from the invite.');
+      setError(t('join.codeMissing'));
       return;
     }
     if (!name.trim()) {
-      setError('Add your first name, so entries show who added them.');
+      setError(t('join.nameMissing'));
       return;
     }
     setBusy(true);
@@ -56,26 +54,24 @@ export function JoinHouseholdScreen() {
       // The session sees the new household and opens Home; nothing else to do here.
     } catch (e) {
       setBusy(false);
-      setError(e instanceof FunctionError ? e.message : 'Something went wrong. Please try again.');
+      setError(e instanceof FunctionError ? e.message : t('invite.wentWrong'));
     }
   }
 
   return (
-    <Screen footer={<Button label="Join household" onPress={join} loading={busy} />}>
-      <NavHeader left={{ label: 'Back', onPress: () => goBack('/household') }} />
+    <Screen footer={<Button label={t('join.button')} onPress={join} loading={busy} />}>
+      <NavHeader left={{ label: t('common.back'), onPress: () => goBack('/household') }} />
       <Logo size={56} />
       <View style={styles.intro}>
         <AppText variant="h1" accessibilityRole="header">
-          Join a household
+          {t('join.title')}
         </AppText>
-        <AppText color="inkMuted">
-          Enter the code from the invite. You’ll see the same budget, bills and goals.
-        </AppText>
+        <AppText color="inkMuted">{t('join.intro')}</AppText>
       </View>
 
       <View style={styles.codeField}>
         <AppText variant="label" color="inkMuted">
-          Invite code
+          {t('join.code')}
         </AppText>
         <CodeBoxes
           autoFocus
@@ -87,25 +83,25 @@ export function JoinHouseholdScreen() {
           error={error !== null && code.length !== CODE_LENGTH}
         />
         <AppText variant="caption" color="inkMuted">
-          6 letters and numbers, like 7KQ2PX.
+          {t('join.codeExample')}
         </AppText>
       </View>
 
       <Card style={styles.share}>
-        <AppText variant="bodyStrong">What you’ll share</AppText>
+        <AppText variant="bodyStrong">{t('join.share')}</AppText>
         {SHARED.map((line) => (
           <View key={line} style={styles.shareLine}>
             <Check size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-            <AppText style={styles.flex}>{line}</AppText>
+            <AppText style={styles.flex}>{t(line)}</AppText>
           </View>
         ))}
       </Card>
 
       <TextField
-        label="Your name"
-        placeholder="First name"
+        label={t('join.name')}
+        placeholder={t('join.firstName')}
         value={name}
-        error={error === 'Add your first name, so entries show who added them.'}
+        error={error === t('join.nameMissing')}
         onChangeText={(text) => {
           setName(text);
           setError(null);

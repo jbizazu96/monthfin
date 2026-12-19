@@ -1,16 +1,18 @@
 import {
   addMonthsToKey,
+  type BalanceEntry,
   debtBalance,
   formatMonth,
   isDebtAccount,
   moneyLeft,
-  type BalanceEntry,
+  monthInText,
 } from '@/lib/money';
 import { STREAK_MILESTONES } from '@/lib/streak';
 import type { Account, Budget, Goal, MonthKey, MonthSummary } from '@/types';
 
 import { planForMonth } from '@/features/activity/logic';
 import { goalProgress } from '@/features/home/logic';
+import { t } from '@/lib/i18n';
 
 export type WinIcon = 'flame' | 'calendar' | 'card' | 'trophy' | 'piggy' | 'star';
 
@@ -63,8 +65,8 @@ export function earnedWins(input: WinsInput): Win[] {
     if (input.bestStreak >= days) {
       wins.push({
         id: `streak-${days}`,
-        title: `${days}-day streak`,
-        body: `Logged ${days} days in a row`,
+        title: t('wins.streak', { count: days }),
+        body: t('wins.streakBody', { count: days }),
         icon: 'flame',
       });
     }
@@ -73,8 +75,8 @@ export function earnedWins(input: WinsInput): Win[] {
   if (input.checkins.length > 0) {
     wins.push({
       id: 'checkin-1',
-      title: 'First check-in',
-      body: 'Your first monthly check-in',
+      title: t('wins.firstCheckin'),
+      body: t('wins.firstCheckinBody'),
       icon: 'calendar',
     });
   }
@@ -83,8 +85,8 @@ export function earnedWins(input: WinsInput): Win[] {
     if (run >= months) {
       wins.push({
         id: `checkin-${months}`,
-        title: 'Steady planner',
-        body: `${months} monthly check-ins in a row`,
+        title: t('wins.steady'),
+        body: t('wins.steadyBody', { count: months }),
         icon: 'calendar',
       });
     }
@@ -97,8 +99,8 @@ export function earnedWins(input: WinsInput): Win[] {
   if (paidOff.length > 0) {
     wins.push({
       id: 'debt-first',
-      title: 'First debt paid off',
-      body: `${paidOff[0].name} is paid off`,
+      title: t('wins.firstDebt'),
+      body: t('wins.firstDebtBody', { name: paidOff[0].name }),
       icon: 'trophy',
     });
   }
@@ -106,13 +108,18 @@ export function earnedWins(input: WinsInput): Win[] {
   if (cards.length > 0 && cards.every((card) => debtBalance(card, input.entries) <= 0)) {
     wins.push({
       id: 'cards-paid',
-      title: 'Cards paid off',
-      body: 'Every credit card is at $0',
+      title: t('wins.cards'),
+      body: t('wins.cardsBody'),
       icon: 'card',
     });
   }
   if (debts.length > 0 && debts.every((debt) => debtBalance(debt, input.entries) <= 0)) {
-    wins.push({ id: 'debt-free', title: 'Debt-free', body: 'No debt left', icon: 'trophy' });
+    wins.push({
+      id: 'debt-free',
+      title: t('wins.debtFree'),
+      body: t('wins.debtFreeBody'),
+      icon: 'trophy',
+    });
   }
 
   for (const goal of input.goals) {
@@ -120,8 +127,8 @@ export function earnedWins(input: WinsInput): Win[] {
     if (share >= 1) {
       wins.push({
         id: `goal-${goal.id}-100`,
-        title: `${goal.name} reached`,
-        body: 'Goal reached',
+        title: t('wins.goalReached', { name: goal.name }),
+        body: t('wins.goalReachedBody'),
         icon: 'star',
       });
       continue;
@@ -131,8 +138,8 @@ export function earnedWins(input: WinsInput): Win[] {
       const percent = Math.round(step * 100);
       wins.push({
         id: `goal-${goal.id}-${percent}`,
-        title: `${goal.name} ${percent}%`,
-        body: `${percent}% of the way there`,
+        title: t('wins.goalPercent', { name: goal.name, percent }),
+        body: t('wins.goalPercentBody', { percent }),
         icon: 'piggy',
       });
     }
@@ -148,8 +155,8 @@ export function earnedWins(input: WinsInput): Win[] {
     if (moneyLeft(input.months[best]) > 0) {
       wins.push({
         id: `best-month-${best}`,
-        title: 'Best month',
-        body: `${formatMonth(best)}: your most money left`,
+        title: t('wins.bestMonth'),
+        body: t('wins.bestMonthBody', { month: formatMonth(best) }),
         icon: 'star',
       });
     }
@@ -161,8 +168,8 @@ export function earnedWins(input: WinsInput): Win[] {
     if (plan.every(([id, planned]) => (spent[id] ?? 0) <= planned)) {
       wins.push({
         id: `under-plan-${month}`,
-        title: 'Under plan',
-        body: `Every category within plan in ${formatMonth(month)}`,
+        title: t('wins.underPlan'),
+        body: t('wins.underPlanBody', { month: monthInText(month) }),
         icon: 'trophy',
       });
     }
@@ -178,8 +185,8 @@ export function lockedWins(input: WinsInput, earnedIds: Set<string>): Win[] {
     if (!earnedIds.has(`streak-${days}`)) {
       locked.push({
         id: `streak-${days}`,
-        title: `${days}-day streak`,
-        body: `Log something (or "Nothing spent today") ${days} days in a row`,
+        title: t('wins.streak', { count: days }),
+        body: t('wins.streakTodo', { count: days }),
         icon: 'flame',
       });
     }
@@ -187,16 +194,16 @@ export function lockedWins(input: WinsInput, earnedIds: Set<string>): Win[] {
   if (!earnedIds.has('checkin-1')) {
     locked.push({
       id: 'checkin-1',
-      title: 'First check-in',
-      body: 'Do the check-in at the end of the month',
+      title: t('wins.firstCheckin'),
+      body: t('wins.firstCheckinTodo'),
       icon: 'calendar',
     });
   }
   if (!earnedIds.has('checkin-3')) {
     locked.push({
       id: 'checkin-3',
-      title: 'Steady planner',
-      body: 'Check in 3 months in a row',
+      title: t('wins.steady'),
+      body: t('wins.steadyTodo'),
       icon: 'calendar',
     });
   }
@@ -204,48 +211,48 @@ export function lockedWins(input: WinsInput, earnedIds: Set<string>): Win[] {
   if (debts.length > 0 && !earnedIds.has('debt-first')) {
     locked.push({
       id: 'debt-first',
-      title: 'First debt paid off',
-      body: 'Pay one debt down to $0',
+      title: t('wins.firstDebt'),
+      body: t('wins.firstDebtTodo'),
       icon: 'trophy',
     });
   }
   if (debts.some((d) => d.type === 'credit_card') && !earnedIds.has('cards-paid')) {
     locked.push({
       id: 'cards-paid',
-      title: 'Cards paid off',
-      body: 'Get every credit card to $0',
+      title: t('wins.cards'),
+      body: t('wins.cardsTodo'),
       icon: 'card',
     });
   }
   if (debts.length > 0 && !earnedIds.has('debt-free')) {
     locked.push({
       id: 'debt-free',
-      title: 'Debt-free',
-      body: 'Pay off every debt',
+      title: t('wins.debtFree'),
+      body: t('wins.debtFreeTodo'),
       icon: 'trophy',
     });
   }
   if (input.goals.length > 0 && !has('goal-')) {
     locked.push({
       id: 'goal-step',
-      title: 'Goal 25%',
-      body: 'Get a quarter of the way to a goal',
+      title: t('wins.goal25'),
+      body: t('wins.goal25Todo'),
       icon: 'piggy',
     });
   }
   if (!has('under-plan-')) {
     locked.push({
       id: 'under-plan',
-      title: 'Under plan',
-      body: 'Finish a month with every category within plan',
+      title: t('wins.underPlan'),
+      body: t('wins.underPlanTodo'),
       icon: 'trophy',
     });
   }
   if (!has('best-month-')) {
     locked.push({
       id: 'best-month',
-      title: 'Best month',
-      body: 'Your month with the most money left (after 2 full months)',
+      title: t('wins.bestMonth'),
+      body: t('wins.bestMonthTodo'),
       icon: 'star',
     });
   }

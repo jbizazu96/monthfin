@@ -6,6 +6,7 @@ import { loggedToday } from '@/lib/streak';
 import type { DateKey, RecurringItem } from '@/types';
 
 import { reminderInputs } from './logic';
+import { useLanguage } from '@/lib/i18n';
 
 /**
  * Keep scheduled reminders (paydays, bills, daily, check-in) up to date while the app is open:
@@ -19,9 +20,10 @@ export function useReminderSync(
   const settings = useReminderSettings(uid);
   // Once they log today, today's daily reminder is dropped.
   const logged = loggedToday(useStreak(uid), today);
+  const language = useLanguage();
   useEffect(() => {
     if (!items || !settings) return;
     const { bills, paydays } = reminderInputs(items);
     syncReminders(settings, bills, paydays, reportWriteError('syncReminders'), logged);
-  }, [items, settings, today, logged]);
+  }, [items, settings, today, logged, language]);
 }

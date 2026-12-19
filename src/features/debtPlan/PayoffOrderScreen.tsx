@@ -5,7 +5,7 @@ import { AppText, Button, Card, LoadingScreen, Money, NavHeader, Screen } from '
 import { confirmDanger } from '@/lib/dialog';
 import { deleteDebtPlan, reportWriteError, saveDebtPlan } from '@/lib/firebase';
 import { useLargeText } from '@/lib/hooks/useLargeText';
-import { formatMoney, formatMonth } from '@/lib/money';
+import { decimalMark, formatMoney, formatMonth } from '@/lib/money';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
 import { showToast } from '@/lib/toast';
@@ -22,6 +22,7 @@ import {
   type OrderedDebt,
 } from './logic';
 import { useDebtPlanData } from './useDebtPlanData';
+import { t, useT } from '@/lib/i18n';
 
 /**
  * Debt payoff plan, "Your payoff order" (B2). Two ways in:
@@ -32,6 +33,7 @@ import { useDebtPlanData } from './useDebtPlanData';
  * The debt to focus on now is highlighted; the hero names the next win and where its money goes.
  */
 export function PayoffOrderScreen() {
+  useT();
   const params = useLocalSearchParams<{ strategy?: string; extra?: string }>();
   const session = useHousehold();
   const hid = session?.household.id ?? '';
@@ -57,20 +59,23 @@ export function PayoffOrderScreen() {
   const info = strategyInfo(shown.strategy);
   const label = (p: { strategy: DebtStrategy; extraCents: number }) =>
     p.extraCents > 0
-      ? `${strategyInfo(p.strategy).name} · +${formatMoney(p.extraCents, { whole: true })}`
-      : `${strategyInfo(p.strategy).name} plan`;
+      ? t('debtPlan.labelExtra', {
+          name: strategyInfo(p.strategy).name,
+          amount: formatMoney(p.extraCents, { whole: true }),
+        })
+      : t('debtPlan.labelPlan', { name: strategyInfo(p.strategy).name });
   // Short, so it fits between Back and Change: "Snowball · +$200".
   const title = label(shown);
   const header = previewing ? (
     <NavHeader
       title={title}
-      left={{ label: 'Back', onPress: () => goBack('/debt-plan/compare') }}
+      left={{ label: t('common.back'), onPress: () => goBack('/debt-plan/compare') }}
     />
   ) : (
     <NavHeader
       title={title}
-      left={{ label: 'Back', onPress: () => goBack('/') }}
-      right={{ label: 'Change', onPress: () => router.dismissTo('/debt-plan/compare') }}
+      left={{ label: t('common.back'), onPress: () => goBack('/') }}
+      right={{ label: t('debtPlan.change'), onPress: () => router.dismissTo('/debt-plan/compare') }}
     />
   );
 
@@ -81,18 +86,17 @@ export function PayoffOrderScreen() {
       extraCents: shown.extraCents,
       startedOn: data.plan?.startedOn ?? data.today,
     }).catch(reportWriteError('saveDebtPlan'));
-    showToast('Payoff plan saved', 'Home now counts down to your next win.');
+    showToast(t('debtPlan.saved'), t('debtPlan.savedBody'));
     router.dismissTo('/');
   }
 
   function confirmDelete() {
     confirmDanger({
-      title: 'Delete your payoff plan?',
-      message:
-        'The plan goes away. Your debts and payments stay. You can make a new plan any time.',
+      title: t('debtPlan.deleteTitle'),
+      message: t('debtPlan.deleteBody'),
       onConfirm: () => {
         deleteDebtPlan(hid).catch(reportWriteError('deleteDebtPlan'));
-        showToast('Payoff plan deleted');
+        showToast(t('debtPlan.deleted'));
         goBack('/');
       },
     });
@@ -103,11 +107,16 @@ export function PayoffOrderScreen() {
       <Screen>
         {header}
         <Card tone="amber" style={styles.stuck}>
-          <AppText variant="bodyStrong">Your payments don’t get ahead of the interest yet.</AppText>
-          <AppText>Add a little extra each month and the plan starts moving.</AppText>
+          <AppText variant="bodyStrong">{t('debtPlan.stuckTitle')}</AppText>
+          <AppText>{t('debtPlan.stuckBody')}</AppText>
         </Card>
-        <Button label="Change the plan" onPress={() => router.dismissTo('/debt-plan/compare')} />
-        {saved ? <Button variant="text" label="Delete plan" onPress={confirmDelete} /> : null}
+        <Button
+          label={t('debtPlan.changePlan')}
+          onPress={() => router.dismissTo('/debt-plan/compare')}
+        />
+        {saved ? (
+          <Button variant="text" label={t('debtPlan.deletePlan')} onPress={confirmDelete} />
+        ) : null}
       </Screen>
     );
   }
@@ -127,8 +136,8 @@ export function PayoffOrderScreen() {
         saved ? (
           <View style={styles.footer}>
             <Button
-              label="Log a payment"
-              accessibilityHint={`Opens Quick add on Debt with ${focus.account.name} picked`}
+              label={t('debtPlan.logPayment')}
+              accessibilityHint={t('debtPlan.logHint', { name: focus.account.name })}
               onPress={() =>
                 router.push({
                   pathname: '/add',
@@ -138,15 +147,15 @@ export function PayoffOrderScreen() {
             />
             <Button
               variant="text"
-              label="Delete plan"
-              accessibilityHint="Asks first. Your debts and payments stay."
+              label={t('debtPlan.deletePlan')}
+              accessibilityHint={t('debtPlan.deleteHint')}
               onPress={confirmDelete}
             />
           </View>
         ) : (
           <Button
-            label="Save this plan"
-            accessibilityHint="Saves this payoff plan. Home then shows your next win."
+            label={t('debtPlan.savePlan')}
+            accessibilityHint={t('debtPlan.saveHint')}
             onPress={save}
           />
         )
@@ -157,14 +166,14 @@ export function PayoffOrderScreen() {
       <Card tone="green" style={styles.hero}>
         <View style={large ? styles.heroTopStacked : styles.heroTop}>
           <AppText variant="caption" color="onGreenMuted" style={large ? undefined : styles.flex}>
-            Debt-free date
+            {t('debtPlan.freeDate')}
           </AppText>
           <AppText variant="h1" color="white" accessibilityRole="header">
             {formatMonth(result.debtFreeMonth, 'MMM yyyy')}
           </AppText>
         </View>
         <AppText color="white">
-          Next win:{' '}
+          {t('debtPlan.nextWin')}{' '}
           <AppText variant="bodyStrong" color="harvest">
             {next.win}
           </AppText>
@@ -173,15 +182,21 @@ export function PayoffOrderScreen() {
         <DebtSegments
           segments={segments}
           onGreen
-          label={`${count === 1 ? '1 debt' : `${count} debts`} left, ${info.rule.toLowerCase()}`}
+          label={t('debtPlan.debtsLeft', {
+            debts: t('debtPlan.debts', { count }),
+            rule: info.rule.toLowerCase(),
+          })}
         />
         <AppText variant="caption" color="onGreenMuted">
-          {count === 1 ? '1 debt' : `${count} debts`}, {info.rule.toLowerCase()}
+          {t('debtPlan.debtsRule', {
+            debts: t('debtPlan.debts', { count }),
+            rule: info.rule.toLowerCase(),
+          })}
         </AppText>
       </Card>
 
       <AppText variant="h2" accessibilityRole="header">
-        Order and payoff month
+        {t('debtPlan.order')}
       </AppText>
       <Card flush>
         {result.order.map((debt, i) => (
@@ -196,11 +211,11 @@ export function PayoffOrderScreen() {
         ))}
       </Card>
       <AppText variant="caption" color="inkMuted">
-        When a debt is paid off, its payment rolls into the next one, so the plan speeds up.
+        {t('debtPlan.rollNote')}
       </AppText>
       {!saved && plan ? (
         <AppText variant="caption" color="amberInk">
-          Saving replaces your current plan ({label(plan)}).
+          {t('debtPlan.replaces', { plan: label(plan) })}
         </AppText>
       ) : null}
     </Screen>
@@ -222,17 +237,25 @@ function OrderRow({
   large: boolean;
 }) {
   const { account } = debt;
-  const rate = account.interestRate ? `${account.interestRate}% · ` : '';
+  const rate = account.interestRate
+    ? t('debtPlan.rate', { rate: String(account.interestRate).replace('.', decimalMark()) })
+    : '';
   const detail =
     focusCents !== null
-      ? `Focus now · ${formatMoney(focusCents, { whole: true })} a month`
-      : `${rate}${formatMoney(debt.monthlyCents, { whole: true })} a month`;
+      ? t('debtPlan.focusNow', { amount: formatMoney(focusCents, { whole: true }) })
+      : rate + t('debtPlan.aMonth', { amount: formatMoney(debt.monthlyCents, { whole: true }) });
   const month = formatMonth(debt.payoffMonth, 'MMM yyyy');
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${place}. ${account.name}, ${detail}, ${formatMoney(debt.balanceCents)} left, paid off ${month}`}
-      accessibilityHint="Opens this debt"
+      accessibilityLabel={t('debtPlan.rowLabel', {
+        place,
+        name: account.name,
+        detail,
+        amount: formatMoney(debt.balanceCents),
+        month,
+      })}
+      accessibilityHint={t('debtPlan.opensDebt')}
       onPress={() => router.push({ pathname: '/debts/[id]', params: { id: account.id } })}
       style={({ pressed }) => [styles.row, divider && styles.divider, pressed && styles.pressed]}
     >

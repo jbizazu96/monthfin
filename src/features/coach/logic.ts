@@ -10,8 +10,9 @@ import {
   COACH_QUESTION_MAX_CHARS,
   type CoachLimits,
 } from '@/lib/coach';
-import { addMonthsToKey, formatMoney, formatMonth, monthOfDateKey } from '@/lib/money';
+import { addMonthsToKey, formatDate, formatMoney, monthInText, monthOfDateKey } from '@/lib/money';
 import type { Category, CoachChart, CoachState, DateKey, MonthKey } from '@/types';
+import { currentLanguage, t } from '@/lib/i18n';
 
 /** Why a question can't be sent now. */
 export type CoachLimit = 'paywall' | 'daily-cap';
@@ -54,14 +55,14 @@ export function pillText(
   const { freeLeft, todayLeft } = questionsLeft(state, today);
   if (!limits.paywall) {
     if (!limits.dailyCap || todayLeft > COACH_FEW_LEFT) return null;
-    if (todayLeft === 0) return 'Back at midnight';
-    return `${todayLeft} ${todayLeft === 1 ? 'question' : 'questions'} left today`;
+    if (todayLeft === 0) return t('coach.backMidnight');
+    return t('coach.leftToday', { count: todayLeft });
   }
   if (state?.plan === 'pro') {
-    return todayLeft === 0 ? 'Coach Pro · back at midnight' : `Coach Pro · ${todayLeft} left today`;
+    return todayLeft === 0 ? t('coach.proMidnight') : t('coach.proLeft', { count: todayLeft });
   }
-  if (freeLeft === 0) return 'No free questions left this month';
-  return `${freeLeft} free ${freeLeft === 1 ? 'question' : 'questions'} left this month`;
+  if (freeLeft === 0) return t('coach.noFree');
+  return t('coach.freeLeft', { count: freeLeft });
 }
 
 /** A question can be sent when it has words and fits the 500 characters. */
@@ -83,23 +84,27 @@ export function coachProblem(error: { status?: string; reason?: string } | null)
   return 'failed';
 }
 
+const PROBLEM_KEYS = {
+  offline: 'coach.offline',
+  failed: 'coach.failed',
+  deleted: 'coach.deleted',
+  paywall: 'coach.paywall',
+  'daily-cap': 'coach.dailyCap',
+} as const;
+
 /** The words shown in the chat for a problem (the paywall and the cap have their own cards). */
-export const PROBLEM_TEXT: Record<CoachProblem, string> = {
-  offline: 'Coach needs a connection. Your entries still save offline.',
-  failed: "Coach couldn't answer just now. Try again.",
-  deleted: 'That chat was deleted. Start a new one.',
-  paywall: "You've used this month's free questions.",
-  'daily-cap': "That's all the questions for today. Coach is back at midnight.",
-};
+export function problemText(problem: CoachProblem): string {
+  return t(PROBLEM_KEYS[problem]);
+}
 
 /** "Answers from your December numbers" under the title. */
 export function coachSubtitle(today: DateKey): string {
-  return `Answers from your ${formatMonth(monthOfDateKey(today), 'MMMM')} numbers`;
+  return t('coach.subtitle', { month: monthInText(monthOfDateKey(today), 'MMMM') });
 }
 
 /** Under an answer: "Based on your December totals". */
 export function answerNote(month: MonthKey): string {
-  return `Based on your ${formatMonth(month, 'MMMM')} totals`;
+  return t('coach.answerNote', { month: monthInText(month, 'MMMM') });
 }
 
 /** A chat in Past chats: "Today · 2 messages", "Dec 9 · 6 messages", "Nov 14, 2025 · 4 messages". */
@@ -108,13 +113,13 @@ export function threadSubtitle(
   messageCount: number,
   today: DateKey,
 ): string {
-  const count = `${messageCount} ${messageCount === 1 ? 'message' : 'messages'}`;
+  const count = t('coach.messages', { count: messageCount });
   if (!updatedAt) return count;
   const day = format(updatedAt, 'yyyy-MM-dd');
   let when: string;
-  if (day === today) when = 'Today';
-  else if (day.slice(0, 4) === today.slice(0, 4)) when = format(updatedAt, 'MMM d');
-  else when = format(updatedAt, 'MMM d, yyyy');
+  if (day === today) when = t('dates.today');
+  else if (day.slice(0, 4) === today.slice(0, 4)) when = formatDate(updatedAt, t('dates.monthDay'));
+  else when = formatDate(updatedAt, t('dates.monthDayYear'));
   return `${when} · ${count}`;
 }
 
@@ -130,7 +135,7 @@ export function chatDaysLeft(lastUsed: Date | null, today: DateKey): number {
 
 /** "Deletes in 12 days", or "Deletes tomorrow" on its last day, for a Past chats row. */
 export function deletesIn(daysLeft: number): string {
-  return daysLeft <= 1 ? 'Deletes tomorrow' : `Deletes in ${daysLeft} days`;
+  return daysLeft <= 1 ? t('coach.deletesTomorrow') : t('coach.deletesIn', { count: daysLeft });
 }
 
 /** The spending category furthest over its plan this month; null when none is over. */
@@ -152,10 +157,10 @@ export function mostOverCategory(
 /** "Try asking" on an empty chat: always four, fitted to what the household has. */
 export function suggestions(overCategory: string | null, hasDebts: boolean): string[] {
   return [
-    'How am I doing this month?',
-    overCategory ? `Why am I over on ${overCategory}?` : 'Where is most of my money going?',
-    hasDebts ? 'When will I be debt-free?' : 'How much could I save each month?',
-    'Can I afford a $1,200 purchase?',
+    t('coach.qHow'),
+    overCategory ? t('coach.qOver', { category: overCategory }) : t('coach.qWhere'),
+    hasDebts ? t('coach.qDebtFree') : t('coach.qSave'),
+    t('coach.qAfford'),
   ];
 }
 
@@ -181,21 +186,25 @@ export function activityQuestions({
 }): string[] {
   const oldest = addMonthsToKey(currentMonth, -SUMMARY_PAST_MONTHS);
   if (!hasEntries || month > currentMonth || month < oldest) return [];
-  const name = formatMonth(month, 'MMMM');
+  const name = monthInText(month, 'MMMM');
   const previous = addMonthsToKey(month, -1);
-  const previousName = formatMonth(previous, 'MMMM');
+  const previousName = monthInText(previous, 'MMMM');
   const current = month === currentMonth;
   const questions = [
     current
       ? overCategory
-        ? `Why am I over on ${overCategory}?`
-        : 'How am I doing this month?'
+        ? t('coachQuestions.overNow', { category: overCategory })
+        : t('coachQuestions.howNow')
       : overCategory
-        ? `Why was I over on ${overCategory} in ${name}?`
-        : `How did ${name} go?`,
+        ? t('coachQuestions.overPast', { category: overCategory, month: name })
+        : t('coachQuestions.howPast', { month: name }),
   ];
   if (previousHasEntries && previous >= oldest) {
-    questions.push(current ? `Compare to ${previousName}` : `Compare ${name} to ${previousName}`);
+    questions.push(
+      current
+        ? t('coachQuestions.compareNow', { previous: previousName })
+        : t('coachQuestions.comparePast', { month: name, previous: previousName }),
+    );
   }
   return questions;
 }
@@ -222,9 +231,15 @@ const whole = (cents: number) => formatMoney(cents, { whole: true });
 export function shortMoney(cents: number): string {
   const sign = cents < 0 ? '-' : '';
   const dollars = Math.round(Math.abs(cents) / 100);
-  if (dollars < 1000) return `${sign}$${dollars}`;
-  if (dollars < 10000) return `${sign}$${(dollars / 1000).toFixed(1).replace(/\.0$/, '')}k`;
-  return `${sign}$${Math.round(dollars / 1000)}k`;
+  const fr = currentLanguage() === 'fr';
+  // French puts the sign after the number: "382 $", "1,2 k$".
+  const put = (n: string, k: string) => (fr ? `${sign}${n}\u00a0${k}$` : `${sign}$${n}${k}`);
+  if (dollars < 1000) return put(String(dollars), '');
+  if (dollars < 10000) {
+    const short = (dollars / 1000).toFixed(1).replace(/\.0$/, '');
+    return put(fr ? short.replace('.', ',') : short, 'k');
+  }
+  return put(String(Math.round(dollars / 1000)), 'k');
 }
 
 /**
@@ -243,8 +258,9 @@ export function chartColumns(chart: CoachChart): ChartColumn[] {
     const over = plan !== null && bar.amountCents > plan;
     let tone: ChartColumn['tone'] = withPlans ? 'harvest' : 'evergreen';
     if (bar.amountCents < 0 || over) tone = 'over';
-    const planText = plan === null ? '' : ` of ${whole(plan)} plan`;
-    const overText = over && plan !== null ? `, ${whole(bar.amountCents - plan)} over` : '';
+    const planText = plan === null ? '' : t('coach.ofPlan', { amount: whole(plan) });
+    const overText =
+      over && plan !== null ? t('coach.overBy', { amount: whole(bar.amountCents - plan) }) : '';
     const detail = `${whole(bar.amountCents)}${planText}${overText}`;
     return {
       label: bar.label,

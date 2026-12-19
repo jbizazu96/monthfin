@@ -27,6 +27,7 @@ import { goBack } from '@/lib/navigation';
 import { space } from '@/theme';
 
 import { budgetColors, categoryAverage, daysLeftInMonth, planForMonth } from './logic';
+import { useT } from '@/lib/i18n';
 
 /**
  * Mockup 26: Category detail, opened from Activity: spent vs plan for one month, a gentle note
@@ -34,6 +35,7 @@ import { budgetColors, categoryAverage, daysLeftInMonth, planForMonth } from './
  * (plans change in the monthly check-in), but tapping an entry opens Edit entry (mockup 27).
  */
 export function CategoryScreen() {
+  const t = useT();
   const params = useLocalSearchParams<{ id: string; month?: string }>();
   const session = useHousehold();
   const hid = session?.household.id ?? '';
@@ -58,21 +60,31 @@ export function CategoryScreen() {
   const average = categoryAverage(categoryId, month, months ?? {});
   const names = entryNames(categories ?? [], accounts ?? [], session.household.members);
   const list = entries ?? [];
-  const name = category?.name ?? 'Category';
+  const name = category?.name ?? t('activity.category');
 
   const over = status.state === 'over' && status.plannedCents > 0;
   const tone = budgetColors(status);
   const statusLine = over
-    ? `${formatMoney(status.diffCents, { whole: true })} over${daysLeft ? `, with ${daysLeft} days to go` : ''}`
+    ? daysLeft
+      ? t('activity.overDays', {
+          amount: formatMoney(status.diffCents, { whole: true }),
+          count: daysLeft,
+        })
+      : t('activity.over', { amount: formatMoney(status.diffCents, { whole: true }) })
     : status.plannedCents > 0
-      ? `${formatMoney(status.remainingCents, { whole: true })} left${daysLeft ? ` for ${daysLeft} more days` : ''}`
-      : 'No plan for this category yet.';
+      ? daysLeft
+        ? t('activity.leftDays', {
+            amount: formatMoney(status.remainingCents, { whole: true }),
+            count: daysLeft,
+          })
+        : t('activity.left', { amount: formatMoney(status.remainingCents, { whole: true }) })
+      : t('activity.noPlanYet');
 
   return (
     <Screen>
       <NavHeader
         title={`${name} · ${formatMonth(month, 'MMMM')}`}
-        left={{ label: 'Activity', onPress: () => goBack('/activity') }}
+        left={{ label: t('components.tabActivity'), onPress: () => goBack('/activity') }}
       />
 
       <Card style={styles.summary}>
@@ -80,7 +92,9 @@ export function CategoryScreen() {
           <Money cents={spent} whole variant="h1" color={tone.text} />
           {status.plannedCents > 0 ? (
             <AppText color="inkMuted">
-              of {formatMoney(status.plannedCents, { whole: true })} planned
+              {t('activity.ofPlanned', {
+                amount: formatMoney(status.plannedCents, { whole: true }),
+              })}
             </AppText>
           ) : null}
         </View>
@@ -88,7 +102,11 @@ export function CategoryScreen() {
           <ProgressBar
             value={status.ratio ?? 0}
             tone={tone.bar}
-            accessibilityLabel={`${name}: ${formatMoney(spent)} of ${formatMoney(status.plannedCents)}`}
+            accessibilityLabel={t('activity.barLabel', {
+              name,
+              spent: formatMoney(spent),
+              planned: formatMoney(status.plannedCents),
+            })}
           />
         ) : null}
         <AppText variant="label" color={over ? 'overInk' : 'evergreen'}>
@@ -96,22 +114,22 @@ export function CategoryScreen() {
         </AppText>
         {average !== null ? (
           <AppText variant="caption" color="inkMuted">
-            Average for {name}: {formatMoney(average, { whole: true })} a month.
+            {t('activity.averageFor', { name, amount: formatMoney(average, { whole: true }) })}
           </AppText>
         ) : null}
       </Card>
 
       <View style={styles.header}>
         <AppText variant="h2" accessibilityRole="header">
-          Entries
+          {t('activity.entries')}
         </AppText>
         <AppText variant="caption" color="inkMuted">
-          {list.length} this month
+          {t('activity.thisMonth', { count: list.length })}
         </AppText>
       </View>
       {list.length === 0 ? (
         <Card>
-          <AppText color="inkMuted">Nothing logged in {name} this month.</AppText>
+          <AppText color="inkMuted">{t('activity.nothingIn', { name })}</AppText>
         </Card>
       ) : (
         <Card flush>

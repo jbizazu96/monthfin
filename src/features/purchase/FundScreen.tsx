@@ -11,6 +11,7 @@ import {
   checkAffordability,
   formatMoney,
   formatMonth,
+  monthInText,
   monthsBetween,
   monthsToSave,
   readyMonth,
@@ -31,6 +32,7 @@ import {
   type PurchaseParams,
 } from './logic';
 import { usePurchaseMoney } from './usePurchaseMoney';
+import { t, useT } from '@/lib/i18n';
 
 /** Further out than this, the ready month is not worth naming. */
 const FAR_MONTHS = 60;
@@ -41,6 +43,7 @@ const FAR_MONTHS = 60;
  * milestones along the way, and "Start the fund", which makes it a savings goal on Home.
  */
 export function FundScreen() {
+  useT();
   const params = useLocalSearchParams<PurchaseParams>();
   const session = useHousehold();
   const hid = session?.household.id ?? '';
@@ -106,17 +109,14 @@ export function FundScreen() {
 
   const dirty = Object.values(off).some(Boolean);
   const allowLeaving = useUnsavedChanges(dirty, write, {
-    title: 'Start this fund?',
-    message: 'YES starts it with your choices. NO lets it go.',
+    title: t('purchase.startTitle'),
+    message: t('purchase.startBody'),
   });
 
   function start() {
     if (!write()) return;
     allowLeaving();
-    showToast(
-      `${draft?.name ?? 'Your'} fund started`,
-      'It’s on Home. Every deposit moves it closer.',
-    );
+    showToast(t('purchase.started', { name: draft?.name ?? '' }), t('purchase.startedBody'));
     router.dismissTo('/');
   }
 
@@ -124,8 +124,8 @@ export function FundScreen() {
   if (!draft || !numbers) {
     return (
       <Screen>
-        <NavHeader left={{ label: 'Back', onPress: () => goBack('/') }} />
-        <AppText>This plan is missing something. Start again from Home.</AppText>
+        <NavHeader left={{ label: t('common.back'), onPress: () => goBack('/') }} />
+        <AppText>{t('purchase.missing')}</AppText>
       </Screen>
     );
   }
@@ -143,29 +143,32 @@ export function FundScreen() {
         <>
           {monthly <= 0 ? (
             <AppText color="amberInk" align="center" accessibilityLiveRegion="polite">
-              There’s nothing left over to set aside yet. Turn a trim on, or plan a later month.
+              {t('purchase.nothingYet')}
             </AppText>
           ) : null}
-          <Button label="Start the fund" onPress={start} disabled={monthly <= 0} />
+          <Button label={t('purchase.start')} onPress={start} disabled={monthly <= 0} />
         </>
       }
     >
-      <NavHeader title="Step 2 of 2" left={{ label: 'Back', onPress: () => goBack('/') }} />
+      <NavHeader
+        title={t('purchase.stepTwo')}
+        left={{ label: t('common.back'), onPress: () => goBack('/') }}
+      />
       <View style={styles.intro}>
         <AppText variant="h1" accessibilityRole="header">
-          Where {whole(monthly)} comes from
+          {t('purchase.whereFrom', { amount: whole(monthly) })}
         </AppText>
-        <AppText color="inkMuted">Pick what feels doable. You can change it any month.</AppText>
+        <AppText color="inkMuted">{t('purchase.doablePick')}</AppText>
       </View>
 
       <Card flush>
         <View style={styles.row}>
           <View style={styles.flex}>
-            <AppText variant="bodyStrong">From money left over</AppText>
+            <AppText variant="bodyStrong">{t('purchase.fromLeft')}</AppText>
             <AppText variant="caption" color="inkMuted">
               {need.availableCents > 0
-                ? `You usually keep ${whole(need.availableCents)}`
-                : 'Not much is usually left over yet'}
+                ? t('purchase.youKeep', { amount: whole(need.availableCents) })
+                : t('purchase.notMuch')}
             </AppText>
           </View>
           <AppText variant="bodyStrong">{whole(sources.fromLeftCents)}</AppText>
@@ -174,15 +177,18 @@ export function FundScreen() {
           <CheckRow
             key={trim.categoryId}
             divider
-            title={`${trim.name}: ${whole(trim.cents)}`}
-            subtitle={`Plan ${whole(trim.trimmedCents)} instead of ${whole(trim.planCents)}`}
+            title={t('purchase.trimTitle', { name: trim.name, amount: whole(trim.cents) })}
+            subtitle={t('purchase.trimSub', {
+              to: whole(trim.trimmedCents),
+              from: whole(trim.planCents),
+            })}
             checked={on[trim.categoryId]}
             onToggle={() => setOff({ ...off, [trim.categoryId]: on[trim.categoryId] })}
           />
         ))}
         <View style={[styles.row, styles.total]}>
           <AppText variant="bodyStrong" style={styles.flex}>
-            Each month
+            {t('purchase.eachMonth')}
           </AppText>
           <AppText variant="h2" color="evergreen">
             {whole(monthly)}
@@ -192,21 +198,22 @@ export function FundScreen() {
       {late && ready ? (
         <AppText variant="caption" color="amberInk" accessibilityLiveRegion="polite">
           {monthsBetween(money.currentMonth, ready) > FAR_MONTHS
-            ? `At ${whole(monthly)} a month it would take more than ${FAR_MONTHS / 12} years. A later month, a lower price or a bigger trim would help.`
-            : `That gets you there in ${formatMonth(ready)} instead${need.level === 'tight' ? '.' : '. Still a yes.'}`}
+            ? t('purchase.tooFar', { amount: whole(monthly), years: FAR_MONTHS / 12 })
+            : t(need.level === 'tight' ? 'purchase.instead' : 'purchase.insteadYes', {
+                month: monthInText(ready, 'MMMM yyyy'),
+              })}
         </AppText>
       ) : null}
       {sources.trims.length > 0 ? (
         <AppText variant="caption" color="inkMuted">
-          Trims lower next month’s plan for those categories. The monthly check-in carries it
-          forward, and you can change it any time.
+          {t('purchase.trimNote')}
         </AppText>
       ) : null}
 
       {milestones.length > 0 ? (
         <View style={styles.section}>
           <AppText variant="h2" accessibilityRole="header">
-            Moments along the way
+            {t('purchase.moments')}
           </AppText>
           <View style={styles.moments}>
             {milestones.map((m) => {
@@ -216,10 +223,15 @@ export function FundScreen() {
                   key={m.share}
                   style={[styles.moment, done && styles.momentReady]}
                   accessible
-                  accessibilityLabel={`${done ? 'Ready' : `${m.share * 100}%`} in ${formatMonth(m.month)}`}
+                  accessibilityLabel={t('purchase.momentLabel', {
+                    what: done
+                      ? t('purchase.ready')
+                      : t('purchase.percent', { percent: m.share * 100 }),
+                    month: monthInText(m.month, 'MMMM yyyy'),
+                  })}
                 >
                   <AppText variant="bodyStrong" color={done ? 'amberInk' : 'evergreen'}>
-                    {done ? 'Ready' : `${m.share * 100}%`}
+                    {done ? t('purchase.ready') : t('purchase.percent', { percent: m.share * 100 })}
                   </AppText>
                   <AppText variant="caption" color={done ? 'amberInk' : 'inkMuted'}>
                     {formatMonth(m.month, sameYear ? 'MMM' : 'MMM yyyy')}
@@ -229,7 +241,7 @@ export function FundScreen() {
             })}
           </View>
           <AppText variant="caption" color="inkMuted">
-            Each one gets a small celebration.
+            {t('purchase.celebration')}
           </AppText>
         </View>
       ) : null}

@@ -102,7 +102,7 @@ describe('Plan next month', () => {
     await openPlan();
     expect(screen.getByText('Plan December')).toBeTruthy();
     expect(
-      screen.getByText("We copied November's plan. Change any amount, or keep it as is."),
+      screen.getByText('We copied November’s plan. Change any amount, or keep it as is.'),
     ).toBeTruthy();
     expect(screen.getByLabelText('Misc plan for December').props.value).toBe('$800');
     expect(

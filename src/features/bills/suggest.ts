@@ -3,6 +3,7 @@ import { addDays, addMonths, differenceInCalendarDays } from 'date-fns';
 import { nextMonthlyDate } from '@/features/onboarding/plan';
 import { addMonthsToKey, parseDateKey, toDateKey } from '@/lib/money';
 import type { Cents, DateKey, Entry, MonthKey, RecurringItem } from '@/types';
+import { t } from '@/lib/i18n';
 
 /**
  * "Looks like a monthly bill" (Josue's rule): when the same spending shows up two months in a
@@ -129,7 +130,7 @@ export function billSuggestions(
       key,
       name: latest.note?.trim()
         ? billName(latest.note)
-        : (categoryNames[latest.categoryId ?? ''] ?? 'Bill'),
+        : (categoryNames[latest.categoryId ?? ''] ?? t('add.bill')),
       categoryId: latest.categoryId ?? '',
       amountCents: latest.amountCents,
       dueDay,

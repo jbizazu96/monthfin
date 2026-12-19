@@ -12,7 +12,7 @@ import {
   TextField,
 } from '@/components';
 import { signInMethod, updateMyLanguage, updateMyName, type SignInMethod } from '@/lib/firebase';
-import { useLanguage, useT } from '@/lib/i18n';
+import { type TextKey, useLanguage, useT } from '@/lib/i18n';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
@@ -20,11 +20,11 @@ import { space } from '@/theme';
 
 import { ChangePasswordPopup } from './ChangePasswordPopup';
 
-const METHOD_LABEL: Record<SignInMethod, string> = {
-  password: 'Email and password',
-  apple: 'Sign in with Apple',
-  google: 'Google',
-  other: 'Email',
+const METHOD_LABEL: Record<SignInMethod, TextKey> = {
+  password: 'account.methodPassword',
+  apple: 'account.methodApple',
+  google: 'account.methodGoogle',
+  other: 'account.methodEmail',
 };
 
 type LanguageChoice = 'phone' | 'en' | 'fr';
@@ -49,11 +49,11 @@ export function AccountScreen() {
     if (!session) return false;
     const firstName = first.trim();
     if (!firstName) {
-      setError('Add your first name.');
+      setError(t('account.addFirst'));
       return false;
     }
     if (firstName.length > 60 || last.trim().length > 60) {
-      setError('That name is too long.');
+      setError(t('account.tooLong'));
       return false;
     }
     setError(null);
@@ -61,7 +61,7 @@ export function AccountScreen() {
     return true;
   }
 
-  const allowLeaving = useUnsavedChanges(changed, save, { title: 'Save your name?' });
+  const allowLeaving = useUnsavedChanges(changed, save, { title: t('account.saveName') });
 
   function done() {
     if (changed && !save()) return;
@@ -74,11 +74,14 @@ export function AccountScreen() {
   const email = session.user.email ?? session.profile.email;
 
   return (
-    <Screen footer={<Button label="Save" onPress={done} />}>
-      <NavHeader title="Your account" left={{ label: 'Profile', onPress: () => goBack() }} />
+    <Screen footer={<Button label={t('common.save')} onPress={done} />}>
+      <NavHeader
+        title={t('account.title')}
+        left={{ label: t('components.tabProfile'), onPress: () => goBack() }}
+      />
       <View style={styles.fields}>
         <TextField
-          label="First name"
+          label={t('account.firstName')}
           value={first}
           onChangeText={setFirst}
           autoCapitalize="words"
@@ -88,7 +91,7 @@ export function AccountScreen() {
           error={error}
         />
         <TextField
-          label="Last name"
+          label={t('account.lastName')}
           value={last}
           onChangeText={setLast}
           autoCapitalize="words"
@@ -97,17 +100,17 @@ export function AccountScreen() {
           maxLength={60}
         />
         <AppText variant="caption" color="inkMuted">
-          Your household sees your first name on the entries you log.
+          {t('account.nameNote')}
         </AppText>
       </View>
 
       <Card flush>
-        <ListRow title="Email" value={email} />
-        <ListRow divider title="Log in with" value={METHOD_LABEL[method]} />
+        <ListRow title={t('account.email')} value={email} />
+        <ListRow divider title={t('account.logInWith')} value={t(METHOD_LABEL[method])} />
         {method === 'password' ? (
           <ListRow
             divider
-            title="Change password"
+            title={t('account.changePassword')}
             showChevron
             onPress={() => setPasswordOpen(true)}
           />
@@ -115,8 +118,7 @@ export function AccountScreen() {
       </Card>
       {method === 'apple' || method === 'google' ? (
         <AppText variant="caption" color="inkMuted">
-          You log in with {method === 'apple' ? 'Apple' : 'Google'}, so there’s no MonthFin password
-          to change.
+          {t(method === 'apple' ? 'account.noPasswordApple' : 'account.noPasswordGoogle')}
         </AppText>
       ) : null}
 

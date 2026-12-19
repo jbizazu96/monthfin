@@ -4,6 +4,7 @@ import { formatMoney } from '@/lib/money';
 import type { Account, Entry, Goal, RecurringItem } from '@/types';
 
 import { goalRemoval } from './logic';
+import { t } from '@/lib/i18n';
 
 /** What the delete needs to know to remove a goal everywhere. */
 export interface GoalDeleteData {
@@ -28,12 +29,12 @@ export function confirmDeleteGoal(
   const removal = goalRemoval(goal, data.goals, data.accounts, data.entries, data.recurring);
   const message =
     goal.type === 'pay_off'
-      ? 'The goal goes away. The debt and its payments stay.'
+      ? t('goals.deletePayOff')
       : removal.savedCents > 0
-        ? `The goal and its savings (${formatMoney(removal.savedCents)}) go away from Debts and savings. Past months still count those deposits.`
-        : 'The goal and its savings account go away.';
+        ? t('goals.deleteSaved', { amount: formatMoney(removal.savedCents) })
+        : t('goals.deleteSave');
   confirmDanger({
-    title: `Delete “${goal.name}”?`,
+    title: t('goals.deleteTitle', { name: goal.name }),
     message,
     onConfirm: () => {
       deleteGoal(hid, goal.id, removal).catch(reportWriteError('deleteGoal'));

@@ -1,6 +1,6 @@
 import { addDays, addMonths, addYears, getDaysInMonth, setDate, startOfMonth } from 'date-fns';
 
-import { currentLanguage } from '@/lib/i18n';
+import { currentLanguage, t } from '@/lib/i18n';
 import { formatMoney, nextPayday, parseDateKey, toDateKey } from '@/lib/money';
 import { paymentCoversBill } from '@/features/debts/logic';
 import type { Cents, DateKey, Entry, EntryType, Frequency, MonthKey, RecurringItem } from '@/types';
@@ -29,12 +29,10 @@ export function billForPayment(
 /** A Paid button shows for bills due within this many days (and late ones). */
 export const PAY_SOON_DAYS = 7;
 
-export const FREQUENCY_LABELS: Record<Frequency, string> = {
-  weekly: 'Weekly',
-  biweekly: 'Every 2 weeks',
-  monthly: 'Monthly',
-  yearly: 'Yearly',
-};
+/** "Monthly", "Every 2 weeks", … in the app's language. */
+export function frequencyLabel(frequency: Frequency): string {
+  return t(`bills.${frequency}`);
+}
 
 /** The due date before `date` for a repeating item (the opposite of nextPayday). */
 export function previousDue(date: DateKey, frequency: Frequency, dueDay?: number): DateKey {
@@ -184,8 +182,11 @@ export function billTotals(lines: BillLine[]): { paidCents: Cents; leftCents: Ce
 
 /** "Monthly · $984.04" or "Debt · monthly · $350.00". */
 export function billSubtitle(item: RecurringItem, amountCents: Cents): string {
-  const often = FREQUENCY_LABELS[item.frequency];
-  const prefix = item.template.type === 'debt_payment' ? `Debt · ${often.toLowerCase()}` : often;
+  const often = frequencyLabel(item.frequency);
+  const prefix =
+    item.template.type === 'debt_payment'
+      ? t('bills.debtOften', { often: often.toLowerCase() })
+      : often;
   return `${prefix} · ${formatMoney(amountCents)}`;
 }
 
@@ -198,8 +199,10 @@ export function nextPaycheckLine(
     .filter((item) => item.template?.type === 'income')
     .sort((a, b) => a.nextDate.localeCompare(b.nextDate))[0];
   if (!next) return null;
-  const about = next.estimate ? 'about ' : '';
-  return `Paychecks repeat too: next one ${format(next.nextDate)}, ${about}${formatMoney(next.template.amountCents, { whole: true })}.`;
+  return t(next.estimate ? 'bills.nextPaycheckAbout' : 'bills.nextPaycheck', {
+    date: format(next.nextDate),
+    amount: formatMoney(next.template.amountCents, { whole: true }),
+  });
 }
 
 /** "20th", "1st", "22nd", "13th". */
@@ -218,12 +221,12 @@ export function repeatHint(frequency: Frequency, firstDue: DateKey): string {
   const date = parseDateKey(firstDue);
   switch (frequency) {
     case 'monthly':
-      return `Then the ${ordinal(date.getDate())} of each month.`;
+      return t('bills.thenMonthly', { day: ordinal(date.getDate()) });
     case 'weekly':
-      return 'Then every week on the same day.';
+      return t('bills.thenWeekly');
     case 'biweekly':
-      return 'Then every 2 weeks on the same day.';
+      return t('bills.thenBiweekly');
     case 'yearly':
-      return 'Then once a year on the same date.';
+      return t('bills.thenYearly');
   }
 }

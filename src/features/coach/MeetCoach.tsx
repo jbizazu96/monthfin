@@ -6,6 +6,7 @@ import { COACH_FREE_QUESTIONS, COACH_LIMITS } from '@/lib/coach';
 import { colors, space } from '@/theme';
 
 import { CoachMark } from './ChatParts';
+import { t, useT } from '@/lib/i18n';
 
 /**
  * First open only: what Coach sees and never sees, who answers, and that it isn't advice. It
@@ -19,6 +20,7 @@ export function MeetCoach({
   onAgree: (notes: boolean) => void;
   onNotNow: () => void;
 }) {
+  useT();
   const [notes, setNotes] = useState(false);
   return (
     <Screen
@@ -28,52 +30,43 @@ export function MeetCoach({
           <Button
             label={
               COACH_LIMITS.paywall
-                ? `Try ${COACH_FREE_QUESTIONS} free questions a month`
-                : 'Start with Coach'
+                ? t('coach.tryFree', { count: COACH_FREE_QUESTIONS })
+                : t('coach.start')
             }
             onPress={() => onAgree(notes)}
           />
-          <Button variant="text" label="Not now" onPress={onNotNow} />
+          <Button variant="text" label={t('coach.notNow')} onPress={onNotNow} />
         </>
       }
     >
       <CoachMark />
       <View style={styles.intro}>
         <AppText variant="h1" accessibilityRole="header">
-          Meet Coach
+          {t('coach.meet')}
         </AppText>
-        <AppText color="inkMuted">
-          Ask anything about your money. Coach answers in plain words, using your own MonthFin
-          numbers.
-        </AppText>
+        <AppText color="inkMuted">{t('coach.meetBody')}</AppText>
       </View>
 
       <Card style={styles.card}>
         <View style={styles.block}>
           <AppText variant="label" color="evergreen">
-            What Coach sees
+            {t('coach.sees')}
           </AppText>
-          <AppText>
-            Your household’s totals for this month, plan vs actual per category, debt and savings
-            balances, your goals, and the last 3 months. That includes what your partner logs.
-          </AppText>
+          <AppText>{t('coach.seesBody')}</AppText>
         </View>
         <View style={styles.divider} />
         <View style={styles.block}>
           <AppText variant="label" color="amberInk">
-            What it doesn’t see
+            {t('coach.notSees')}
           </AppText>
-          <AppText>
-            People’s names, emails, or bank details. Single entries and notes only if you choose
-            below. MonthFin has no bank connection.
-          </AppText>
+          <AppText>{t('coach.notSeesBody')}</AppText>
         </View>
       </Card>
 
       <Card flush>
         <CheckRow
-          title="Let Coach see notes"
-          subtitle="Helps Coach explain where the money went. For categories over their plan, Coach also gets the biggest entries this month: amount and note, including notes your partner typed. No names or dates. You can change this later in Past chats."
+          title={t('coach.notes')}
+          subtitle={t('coach.notesMeet')}
           checked={notes}
           onToggle={() => setNotes(!notes)}
           checkboxSide="right"
@@ -81,14 +74,11 @@ export function MeetCoach({
       </Card>
 
       <Card tone="mint">
-        <AppText>
-          To answer, your question and these totals are sent to Claude, an AI model made by
-          Anthropic. MonthFin never sells your data.
-        </AppText>
+        <AppText>{t('coach.claude')}</AppText>
       </Card>
 
       <AppText variant="caption" color="inkMuted">
-        Coach gives general guidance, not financial, tax or legal advice.
+        {t('coach.advice')}
       </AppText>
     </Screen>
   );
