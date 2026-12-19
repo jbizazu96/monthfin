@@ -32,6 +32,9 @@ export type HouseholdAudience = 'solo' | 'couple';
 
 export type MemberRole = 'owner' | 'member';
 
+/** The app's languages (English and French, as in France). */
+export type Language = 'en' | 'fr';
+
 export interface UserProfile {
   /** First name, shown in greetings and next to entries ("Josue"). */
   name: string;
@@ -46,6 +49,8 @@ export interface UserProfile {
   coachConsentAt: Date | null;
   /** "Let Coach see notes": Coach also gets the biggest entries of over-plan categories. */
   coachNotes: boolean;
+  /** The language picked in Your account; null = follow the phone's language. */
+  language: Language | null;
   /** Left when the owner removed this person, or their Couple plan ended; null otherwise. */
   removedFrom: RemovedFrom | null;
 }

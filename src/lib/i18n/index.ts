@@ -1,0 +1,101 @@
+import { useCallback, useSyncExternalStore } from 'react';
+
+import { setDateLanguage, setMoneyLanguage } from '@/lib/money';
+import type { Language } from '@/types';
+
+import { en } from './en';
+import { fr } from './fr';
+import type { Plural, TextKey, TextParams, Texts } from './types';
+
+export type { Plural, TextKey, TextParams, Texts } from './types';
+
+/**
+ * MonthFin's languages: English and French. The app follows the phone's language unless the
+ * person picked one in Your account (users/{uid}.language).
+ *
+ * In a component: `const t = useT();` then `t('common.save')`. It re-renders when the
+ * language changes. Outside components (logic.ts, notifications): call `t` directly.
+ */
+
+const TEXTS: Record<Language, Texts> = { en, fr };
+
+let phone: Language = 'en';
+let picked: Language | null = null;
+const listeners = new Set<() => void>();
+
+/** The language the app shows now. */
+export function currentLanguage(): Language {
+  return picked ?? phone;
+}
+
+/** The phone's language, as MonthFin supports it: French for any French, otherwise English. */
+export function languageOf(code: string | null | undefined): Language {
+  return code?.toLowerCase().startsWith('fr') ? 'fr' : 'en';
+}
+
+function changed(update: () => void) {
+  const before = currentLanguage();
+  update();
+  const now = currentLanguage();
+  if (now === before) return;
+  setMoneyLanguage(now);
+  setDateLanguage(now);
+  listeners.forEach((listener) => listener());
+}
+
+/** Called with the phone's language code ("fr", "en"...) at start and when it changes. */
+export function setPhoneLanguage(code: string | null | undefined): void {
+  changed(() => {
+    phone = languageOf(code);
+  });
+}
+
+/** The person's choice from Your account; null follows the phone. */
+export function setPickedLanguage(language: Language | null): void {
+  changed(() => {
+    picked = language;
+  });
+}
+
+export function subscribeLanguage(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function lookup(texts: Texts, key: TextKey): string | Plural {
+  let node: unknown = texts;
+  for (const part of key.split('.')) node = (node as Record<string, unknown>)[part];
+  return node as string | Plural;
+}
+
+/** The text for a key in the current language, with `{name}` places filled in. */
+export function t(key: TextKey, params: TextParams = {}): string {
+  const language = currentLanguage();
+  const found = lookup(TEXTS[language], key);
+  let text: string;
+  if (typeof found === 'string') {
+    text = found;
+  } else {
+    // French says "0 jour" and "1 jour"; English "0 days" and "1 day". Intl knows both.
+    const rule = new Intl.PluralRules(language === 'fr' ? 'fr-FR' : 'en-US').select(
+      Number(params.count ?? 0),
+    );
+    text = rule === 'one' ? found.one : found.other;
+  }
+  return text.replace(/\{(\w+)\}/g, (place, name: string) =>
+    name in params ? String(params[name]) : place,
+  );
+}
+
+/** The current language; re-renders the component when it changes. */
+export function useLanguage(): Language {
+  return useSyncExternalStore(subscribeLanguage, currentLanguage, currentLanguage);
+}
+
+/** `t` for components: re-renders them when the language changes. */
+export function useT(): typeof t {
+  const language = useLanguage();
+  // A new function per language, so memoized children re-render too.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useCallback((key: TextKey, params?: TextParams) => t(key, params), [language]);
+}

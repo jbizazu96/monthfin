@@ -1,4 +1,12 @@
-import { serverTimestamp, setDoc, writeBatch } from '@react-native-firebase/firestore';
+import {
+  deleteField,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  writeBatch,
+} from '@react-native-firebase/firestore';
+
+import type { Language } from '@/types';
 
 import { db } from './app';
 import { refs } from './paths';
@@ -35,4 +43,14 @@ export function updateMyName(uid: string, hid: string, firstName: string, lastNa
   batch.update(refs.user(uid).withConverter(null), { name: firstName, lastName });
   batch.update(refs.household(hid).withConverter(null), { [`members.${uid}.name`]: firstName });
   batch.commit().catch(reportWriteError('updateMyName'));
+}
+
+/**
+ * Your account → Language: English or French, or null to follow the phone again (the field is
+ * removed). Not awaited: it saves offline, and the app switches language right away.
+ */
+export function updateMyLanguage(uid: string, language: Language | null): void {
+  updateDoc(refs.user(uid).withConverter(null), {
+    language: language ?? deleteField(),
+  }).catch(reportWriteError('updateMyLanguage'));
 }

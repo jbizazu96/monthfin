@@ -1,12 +1,29 @@
 import type { Cents } from '@/types';
 
-const fullFormatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
-const wholeFormatter = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-});
+const formatters = {
+  en: {
+    full: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }),
+    whole: new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }),
+  },
+  // French writes the number its own way, then the dollar sign after a space: "1 234,50 $".
+  // (fr-FR's own currency style says "$US"; MonthFin is in US dollars only, so "$" is enough.)
+  fr: {
+    full: new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    whole: new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }),
+  },
+};
+
+let moneyLanguage: 'en' | 'fr' = 'en';
+
+/** Set by src/lib/i18n when the app's language changes. */
+export function setMoneyLanguage(language: 'en' | 'fr'): void {
+  moneyLanguage = language;
+}
 
 export interface FormatOptions {
   /** Drop cents: $1,413 instead of $1,412.80. Rounds to the nearest dollar. */
@@ -15,14 +32,19 @@ export interface FormatOptions {
   signed?: boolean;
 }
 
-/** Format integer cents as US dollars. Rounding happens only here, at display time. */
+/**
+ * Format integer cents as US dollars in the app's language: "$1,412.80" or "1 412,80 $".
+ * Rounding happens only here, at display time.
+ */
 export function formatMoney(cents: Cents, options: FormatOptions = {}): string {
-  const dollars = cents / 100;
-  const text = options.whole ? wholeFormatter.format(dollars) : fullFormatter.format(dollars);
-  // Intl can print "-$0" for tiny negatives that round to zero.
-  const cleaned = text === '-$0' ? '$0' : text === '-$0.00' ? '$0.00' : text;
-  if (options.signed && cents > 0) return `+${cleaned}`;
-  return cleaned;
+  const shown = options.whole ? Math.round(cents / 100) * 100 : Math.round(cents);
+  // Tiny negatives that round to zero would print "-$0".
+  const dollars = shown === 0 ? 0 : cents / 100;
+  const set = formatters[moneyLanguage];
+  const number = (options.whole ? set.whole : set.full).format(dollars);
+  const text = moneyLanguage === 'fr' ? `${number}\u00a0$` : number;
+  if (options.signed && cents > 0) return `+${text}`;
+  return text;
 }
 
 const MAX_INTEGER_DIGITS = 9; // up to $999,999,999

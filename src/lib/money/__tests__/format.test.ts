@@ -5,6 +5,7 @@ import {
   formatMoney,
   parseAmountInput,
   pressAmountKey,
+  setMoneyLanguage,
 } from '../format';
 
 describe('formatMoney', () => {
@@ -121,5 +122,21 @@ describe('groupAmountText', () => {
   it('ignores commas already there', () => {
     expect(groupAmountText('1,0000')).toBe('10,000');
     expect(groupAmountText(groupAmountText('25000'))).toBe('25,000');
+  });
+});
+
+describe('formatMoney in French', () => {
+  afterEach(() => setMoneyLanguage('en'));
+
+  it('writes the number the French way, with the dollar sign after', () => {
+    setMoneyLanguage('fr');
+    const plain = (text: string) => text.replace(/[  ]/g, ' ');
+    expect(plain(formatMoney(123450))).toBe('1 234,50 $');
+    expect(plain(formatMoney(123450, { whole: true }))).toBe('1 235 $');
+    expect(plain(formatMoney(-500))).toBe('-5,00 $');
+    expect(plain(formatMoney(2500, { signed: true }))).toBe('+25,00 $');
+    expect(plain(formatMoney(-40, { whole: true }))).toBe('0 $');
+    // No break before the "$", so it never ends up alone on the next line.
+    expect(formatMoney(100)).toContain(' $');
   });
 });

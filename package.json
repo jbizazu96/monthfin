@@ -24,6 +24,7 @@
     "expo-glass-effect": "~58.0.6",
     "expo-image": "~58.0.19",
     "expo-linking": "~58.0.17",
+    "expo-localization": "~58.0.5",
     "expo-notifications": "~58.1.12",
     "expo-print": "~58.0.9",
     "expo-router": "~58.1.1",
@@ -87,6 +88,12 @@
     ],
     "coverageThreshold": {
       "./src/lib/money/": {
+        "branches": 100,
+        "functions": 100,
+        "lines": 100,
+        "statements": 100
+      },
+      "./src/lib/i18n/": {
         "branches": 100,
         "functions": 100,
         "lines": 100,

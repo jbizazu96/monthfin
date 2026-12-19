@@ -1,5 +1,6 @@
 import {
   addMonthsToKey,
+  formatDate,
   formatMonth,
   isValidDateKey,
   isValidMonthKey,
@@ -7,6 +8,7 @@ import {
   monthsBetween,
   parseDateKey,
   parseMonthKey,
+  setDateLanguage,
   toDateKey,
   toMonthKey,
 } from '../dates';
@@ -46,5 +48,18 @@ describe('date keys', () => {
     expect(isValidDateKey('2026-2-3')).toBe(false);
     expect(isValidMonthKey('2026-12')).toBe(true);
     expect(isValidMonthKey('2026-13')).toBe(false);
+  });
+});
+
+describe('dates in French', () => {
+  afterEach(() => setDateLanguage('en'));
+
+  it('uses French month names, capitalized for months', () => {
+    setDateLanguage('fr');
+    expect(formatMonth('2026-12')).toBe('Décembre 2026');
+    expect(formatMonth('2027-02', 'MMM yyyy')).toBe('Févr. 2027');
+    expect(formatDate(new Date(2026, 11, 19), 'EEEE d MMMM')).toBe('samedi 19 décembre');
+    setDateLanguage('en');
+    expect(formatDate(new Date(2026, 11, 19), 'EEEE, MMM d')).toBe('Saturday, Dec 19');
   });
 });

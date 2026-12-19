@@ -69,7 +69,11 @@
       "@react-native-google-signin/google-signin",
       "expo-apple-authentication",
       "expo-sharing",
-      "@react-native-firebase/messaging"
+      "@react-native-firebase/messaging",
+      [
+        "expo-localization",
+        { "supportedLocales": ["en", "fr"], "allowDynamicLocaleChangesAndroid": true }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

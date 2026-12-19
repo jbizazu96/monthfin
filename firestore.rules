@@ -41,7 +41,7 @@ service cloud.firestore {
     // ---------- users ----------
     match /users/{userId} {
       function validUser() {
-        return data().keys().hasOnly(['name', 'lastName', 'email', 'householdId', 'onboardedAt', 'createdAt', 'coachConsentAt', 'coachNotes', 'removedFrom'])
+        return data().keys().hasOnly(['name', 'lastName', 'email', 'householdId', 'onboardedAt', 'createdAt', 'coachConsentAt', 'coachNotes', 'removedFrom', 'language'])
           // "You're no longer in ..." note: written only by the removeMember function. The person
           // can keep it as it is or delete it (after reading it), never write or change one.
           && (!('removedFrom' in data())
@@ -52,6 +52,8 @@ service cloud.firestore {
           && optional('coachConsentAt', data().coachConsentAt is timestamp)
           // "Let Coach see notes" (off unless the person turns it on).
           && optional('coachNotes', data().coachNotes is bool)
+          // The app's language when the person picked one; missing = follow the phone.
+          && optional('language', data().language in ['en', 'fr'])
           && optional('lastName', isText(data().lastName, 0, 60))
           && data().email is string && data().email.size() <= 254
           // A profile can only point at a household this person belongs to.

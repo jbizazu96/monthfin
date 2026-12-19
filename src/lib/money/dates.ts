@@ -1,4 +1,12 @@
-import { addMonths, differenceInCalendarMonths, format, isValid, parseISO } from 'date-fns';
+import {
+  addMonths,
+  differenceInCalendarMonths,
+  format,
+  isValid,
+  parseISO,
+  type Locale,
+} from 'date-fns';
+import { fr } from 'date-fns/locale';
 
 import type { DateKey, MonthKey } from '@/types';
 
@@ -34,9 +42,28 @@ export function monthsBetween(from: MonthKey, to: MonthKey): number {
   return differenceInCalendarMonths(parseMonthKey(to), parseMonthKey(from));
 }
 
-/** "December 2026" by default, or any date-fns pattern such as 'MMM yyyy'. */
+let dateLocale: Locale | undefined;
+
+/** Set by src/lib/i18n when the app's language changes (French month and day names). */
+export function setDateLanguage(language: 'en' | 'fr'): void {
+  dateLocale = language === 'fr' ? fr : undefined;
+}
+
+/**
+ * A date shown to people, in the app's language: formatDate(date, 'MMM d') is "Dec 19" or
+ * "déc. 19" (French usually puts the day first: use 'd MMM' there). Not for stored keys.
+ */
+export function formatDate(date: Date, pattern: string): string {
+  return format(date, pattern, { locale: dateLocale });
+}
+
+/**
+ * "December 2026" by default, or any date-fns pattern such as 'MMM yyyy'. French month names
+ * start with a capital here ("Décembre 2026"), since a month usually starts a title or line.
+ */
 export function formatMonth(monthKey: MonthKey, pattern = 'MMMM yyyy'): string {
-  return format(parseMonthKey(monthKey), pattern);
+  const text = formatDate(parseMonthKey(monthKey), pattern);
+  return dateLocale ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
 export function isValidDateKey(value: string): boolean {

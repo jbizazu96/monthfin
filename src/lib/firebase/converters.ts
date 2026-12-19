@@ -81,6 +81,7 @@ export const userConverter = makeConverter<UserProfile>((d) => ({
   createdAt: toDate(d.createdAt),
   coachConsentAt: toDate(d.coachConsentAt),
   coachNotes: asBool(d.coachNotes),
+  language: d.language === 'en' || d.language === 'fr' ? d.language : null,
   removedFrom:
     d.removedFrom && typeof d.removedFrom === 'object'
       ? {
