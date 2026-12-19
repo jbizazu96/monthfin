@@ -59,6 +59,7 @@ import type { Goal, RecurringItem } from '@/types';
 import { BillHintCard } from '@/features/bills/BillHintCard';
 import { PaidSheet } from '@/features/bills/PaidSheet';
 import { AskCoachCard } from '@/features/coach/AskCoachCard';
+import { ProNoticeCard } from '@/features/pro/ProNoticeCard';
 import { nextWin, type NextWin } from '@/features/debtPlan/logic';
 import { checkinMonth, shouldOfferCheckin, snoozeUntil } from '@/features/checkin/logic';
 import { EntryRow, entryNames } from '@/features/entries/EntryRow';
@@ -189,6 +190,7 @@ export function HomeScreen() {
         </View>
       </Card>
 
+      <ProNoticeCard />
       <AskCoachCard />
 
       <View style={styles.section}>

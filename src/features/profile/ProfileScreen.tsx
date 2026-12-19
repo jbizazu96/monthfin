@@ -17,7 +17,8 @@ import {
   useRecurring,
   useReminderSettings,
 } from '@/lib/firebase';
-import { confirmDanger, showNotice } from '@/lib/dialog';
+import { confirmDanger, showDialog, showNotice } from '@/lib/dialog';
+import { openManageSubscriptions } from '@/lib/purchases';
 import { useToday } from '@/lib/hooks/useToday';
 import { appVersionLabel, contactSupport, openPage, PRIVACY_URL, TERMS_URL } from '@/lib/links';
 import { rateMonthFin } from '@/lib/review';
@@ -30,7 +31,7 @@ import { shareEntriesCsv } from '@/features/settings/exportCsv';
 import { soonestPayday } from '@/features/paydays/logic';
 import { remindersSummary } from '@/features/settings/logic';
 import { ProSheet, useProAccess } from '@/features/pro';
-import type { ProSheetReason } from '@/features/pro/logic';
+import { deleteWarning, type ProSheetReason } from '@/features/pro/logic';
 import { useWins } from '@/features/wins/useWins';
 import { WinTile } from '@/features/wins/WinTile';
 
@@ -128,6 +129,22 @@ export function ProfileScreen() {
   }
 
   function confirmDelete() {
+    // Deleting the account doesn't stop the store from charging (Apple expects us to say so).
+    if (deleteWarning(access)) {
+      showDialog({
+        tone: 'warning',
+        title: 'Cancel your subscription first',
+        message:
+          'Deleting your account doesn’t stop MonthFin Pro billing. Cancel it in the App Store or Google Play, then delete your account.',
+        confirm: { label: 'Manage subscription', onPress: openManageSubscriptions },
+        cancel: { label: 'Delete anyway', onPress: askDelete },
+      });
+      return;
+    }
+    askDelete();
+  }
+
+  function askDelete() {
     confirmDanger({
       title: 'Delete your account?',
       message: alone

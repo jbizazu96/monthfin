@@ -1,6 +1,14 @@
 import type { ProAccess } from '@/lib/plans';
 
-import { buyLabel, planView, proSheetText, sheetPlans, startingPlan } from '../logic';
+import {
+  buyLabel,
+  deleteWarning,
+  planView,
+  proNotice,
+  proSheetText,
+  sheetPlans,
+  startingPlan,
+} from '../logic';
 
 describe('MonthFin Pro sheet', () => {
   it('explains why it opened', () => {
@@ -96,5 +104,88 @@ describe('Your plan page', () => {
       status:
         'Your Couple plan has ended. Your partner keeps your shared budget until Dec 26. Renew to keep budgeting together.',
     });
+  });
+});
+
+describe('MonthFin Pro notices', () => {
+  const free: ProAccess = {
+    plan: 'free',
+    pro: false,
+    status: 'free',
+    via: null,
+    graceEndsOn: null,
+    renews: false,
+    endsOn: null,
+  };
+  const base = {
+    uid: 'sam',
+    access: free,
+    own: null,
+    couple: null,
+    today: '2026-12-19',
+    ownerName: 'Alex',
+    partnerName: 'Sam',
+  };
+
+  it('says nothing when all is well', () => {
+    expect(proNotice(base)).toBeNull();
+  });
+
+  it('tells the partner calmly that the Couple plan ended', () => {
+    const access = {
+      ...free,
+      plan: 'couple' as const,
+      pro: true,
+      status: 'grace' as const,
+      via: 'partner' as const,
+      graceEndsOn: '2026-12-26',
+    };
+    expect(proNotice({ ...base, access })).toEqual({
+      title: 'Alex’s Couple plan has ended',
+      message:
+        'You keep MonthFin Pro and your shared budget until Dec 26. If Alex renews, nothing changes.',
+      action: { label: 'See your plan', kind: 'plan' },
+    });
+  });
+
+  it('asks the owner to renew', () => {
+    const access = { ...free, status: 'lapsed' as const, graceEndsOn: '2026-12-26' };
+    expect(proNotice({ ...base, uid: 'alex', access, partnerName: '' })).toMatchObject({
+      title: 'Your Couple plan has ended',
+      message:
+        'Your partner keeps your shared budget until Dec 26. Renew Couple to keep budgeting together.',
+      action: { kind: 'renew' },
+    });
+  });
+
+  it('tells a partner who also pays for Single to cancel theirs', () => {
+    const own = {
+      plan: 'single' as const,
+      billing: 'yearly' as const,
+      expiresOn: '2027-03-01',
+      willRenew: true,
+    };
+    const couple = { ownerId: 'alex', expiresOn: '2027-01-10' };
+    expect(proNotice({ ...base, own, couple, ownerName: '' })).toMatchObject({
+      title: 'You’re on Your partner’s Couple plan',
+      action: { kind: 'manage' },
+    });
+    expect(proNotice({ ...base, own: { ...own, willRenew: false }, couple })).toBeNull();
+    expect(proNotice({ ...base, own, couple: { ...couple, ownerId: 'sam' } })).toBeNull();
+    expect(proNotice({ ...base, own, couple: { ...couple, expiresOn: '2026-12-01' } })).toBeNull();
+  });
+
+  it('warns before deleting an account that still renews', () => {
+    const own = {
+      ...free,
+      plan: 'single' as const,
+      pro: true,
+      status: 'active' as const,
+      via: 'own' as const,
+    };
+    expect(deleteWarning({ ...own, renews: true })).toBe(true);
+    expect(deleteWarning(own)).toBe(false);
+    expect(deleteWarning(free)).toBe(false);
+    expect(deleteWarning(undefined)).toBe(false);
   });
 });

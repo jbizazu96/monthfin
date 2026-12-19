@@ -87,6 +87,7 @@ export const userConverter = makeConverter<UserProfile>((d) => ({
           householdName: asString(d.removedFrom.householdName),
           ownerName: asString(d.removedFrom.ownerName),
           at: toDate(d.removedFrom.at),
+          reason: d.removedFrom.reason === 'plan-ended' ? 'plan-ended' : 'removed',
         }
       : null,
 }));

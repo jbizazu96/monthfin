@@ -46,7 +46,7 @@ export interface UserProfile {
   coachConsentAt: Date | null;
   /** "Let Coach see notes": Coach also gets the biggest entries of over-plan categories. */
   coachNotes: boolean;
-  /** Left by the removeMember function when the owner removed this person; null otherwise. */
+  /** Left when the owner removed this person, or their Couple plan ended; null otherwise. */
   removedFrom: RemovedFrom | null;
 }
 
@@ -55,6 +55,8 @@ export interface RemovedFrom {
   householdName: string;
   ownerName: string;
   at: Date | null;
+  /** removed: the owner removed them. plan-ended: the owner's Couple plan ended (7 days ago). */
+  reason: 'removed' | 'plan-ended';
 }
 
 export interface Household {

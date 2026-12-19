@@ -7,6 +7,7 @@ import {
   FREE_FEATURES,
   PRO_PLANS,
   upgradeOffer,
+  type OwnSubscription,
   type ProAccess,
   type ProPlan,
   type ProPlanId,
@@ -136,4 +137,60 @@ export function planView(
         ? `To switch to Single, remove ${partner} first in Household members.`
         : null,
   };
+}
+
+/** A calm card on Home about MonthFin Pro, when something needs the person's attention. */
+export interface ProNotice {
+  title: string;
+  message: string;
+  /** plan: the Your plan page. renew: the Couple sheet. manage: the store's subscriptions. */
+  action: { label: string; kind: 'plan' | 'renew' | 'manage' };
+}
+
+/**
+ * - The owner's Couple plan ended: the partner keeps Pro a few days (grace), the owner can renew.
+ * - Someone paying for Single joined a partner's Couple plan: cancel theirs so they don't pay
+ *   twice (we can't cancel it for them).
+ */
+export function proNotice(input: {
+  uid: string;
+  access: ProAccess;
+  own: OwnSubscription | null;
+  couple: { ownerId: string; expiresOn: string } | null;
+  today: string;
+  ownerName: string;
+  partnerName: string;
+}): ProNotice | null {
+  const { uid, access, own, couple, today } = input;
+  const owner = input.ownerName || 'Your partner';
+  const partner = input.partnerName || 'Your partner';
+  if (access.status === 'grace' && access.graceEndsOn) {
+    return {
+      title: `${owner}’s Couple plan has ended`,
+      message: `You keep MonthFin Pro and your shared budget until ${shortDate(access.graceEndsOn)}. If ${owner} renews, nothing changes.`,
+      action: { label: 'See your plan', kind: 'plan' },
+    };
+  }
+  if (access.status === 'lapsed' && access.graceEndsOn) {
+    return {
+      title: 'Your Couple plan has ended',
+      message: `${partner} keeps your shared budget until ${shortDate(access.graceEndsOn)}. Renew Couple to keep budgeting together.`,
+      action: { label: 'Renew Couple', kind: 'renew' },
+    };
+  }
+  const onPartnersPlan = !!couple && couple.ownerId !== uid && today <= couple.expiresOn;
+  if (onPartnersPlan && own && own.willRenew && today <= own.expiresOn) {
+    return {
+      title: `You’re on ${owner}’s Couple plan`,
+      message:
+        'Your own MonthFin Pro plan still renews. Cancel it in the App Store or Google Play so you don’t pay twice.',
+      action: { label: 'Manage subscription', kind: 'manage' },
+    };
+  }
+  return null;
+}
+
+/** Before deleting an account: a subscription that still renews keeps billing until cancelled. */
+export function deleteWarning(access: ProAccess | undefined): boolean {
+  return !!access && access.via === 'own' && access.pro && access.renews;
 }

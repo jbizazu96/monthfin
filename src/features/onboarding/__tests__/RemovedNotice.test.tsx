@@ -14,13 +14,18 @@ jest.mock('@/lib/firebase', () => ({
   signOutUser: jest.fn(),
 }));
 
-const removed = { householdName: 'Josue’s household', ownerName: 'Josue', at: null };
+const removed = {
+  householdName: 'Josue’s household',
+  ownerName: 'Josue',
+  at: null,
+  reason: 'removed' as const,
+};
 
-async function open() {
+async function open(reason: 'removed' | 'plan-ended' = 'removed') {
   await renderRouter(
     {
       _layout: () => <Stack />,
-      index: () => <RemovedNotice uid="kerene" removed={removed} />,
+      index: () => <RemovedNotice uid="kerene" removed={{ ...removed, reason }} />,
       join: () => <Text>Join screen</Text>,
     },
     { initialUrl: '/' },
@@ -48,5 +53,13 @@ describe('Removed from a household', () => {
     await fireEvent.press(screen.getByText('I have a new invite code'));
     expect(clearRemovedNote).toHaveBeenCalledWith('kerene');
     expect(await screen.findByText('Join screen')).toBeTruthy();
+  });
+
+  it('explains calmly when the owner’s Couple plan ended', async () => {
+    await open('plan-ended');
+    expect(screen.getByText('Josue’s Couple plan has ended')).toBeTruthy();
+    expect(screen.getByText(/continue on MonthFin Free with a budget of your own/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Continue with MonthFin Free'));
+    expect(clearRemovedNote).toHaveBeenCalledWith('kerene');
   });
 });
