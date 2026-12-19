@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, ListRow, NavHeader, Screen } from '@/components';
+import { ProSheet, useProAccess } from '@/features/pro';
+import { SUBSCRIPTIONS_LIVE } from '@/lib/plans';
 import { createInvite, FunctionError, removeMember, type Invite } from '@/lib/firebase';
 import { confirmDanger, showNotice } from '@/lib/dialog';
 import { goBack } from '@/lib/navigation';
@@ -28,7 +30,13 @@ import {
  */
 export function InviteScreen() {
   const session = useHousehold();
-  const state = session ? inviteState(session.household, session.user.uid) : 'not-owner';
+  const access = useProAccess();
+  // With MonthFin Pro live, inviting needs the owner's own Couple plan.
+  const couplePaid = SUBSCRIPTIONS_LIVE ? access?.plan === 'couple' && access.via === 'own' : null;
+  const state = session
+    ? inviteState(session.household, session.user.uid, couplePaid)
+    : 'not-owner';
+  const [coupleSheet, setCoupleSheet] = useState(false);
   const [invite, setInvite] = useState<Invite | null>(null);
   // When the code arrived, for "Works for N more hours" (render must not read the clock).
   const [receivedAt, setReceivedAt] = useState(0);
@@ -148,6 +156,11 @@ export function InviteScreen() {
           people={household.memberIds.length}
         />
       ) : null}
+      <ProSheet
+        visible={coupleSheet}
+        reason={{ kind: 'couple' }}
+        onClose={() => setCoupleSheet(false)}
+      />
 
       {state === 'not-owner' ? (
         <Card tone="mint" style={styles.codeCard}>
@@ -164,7 +177,21 @@ export function InviteScreen() {
           <AppText variant="label" color="inkMuted">
             Invite code
           </AppText>
-          {state === 'full' ? (
+          {state === 'needs-couple' ? (
+            <>
+              <BlurredCode />
+              <AppText variant="bodyStrong" align="center">
+                Budget together with Couple
+              </AppText>
+              <AppText color="inkMuted" align="center">
+                Inviting your partner comes with MonthFin Pro Couple. You both get Pro, each with
+                your own login, in one shared budget.
+              </AppText>
+              <View style={styles.retry}>
+                <Button label="See Couple" onPress={() => setCoupleSheet(true)} />
+              </View>
+            </>
+          ) : state === 'full' ? (
             <>
               <BlurredCode />
               <AppText variant="bodyStrong" align="center">

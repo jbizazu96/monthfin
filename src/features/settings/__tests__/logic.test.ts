@@ -115,6 +115,14 @@ describe('invites', () => {
     expect(fullTitle('solo', 2)).toBe('Your household is full');
   });
 
+  it('needs Couple to invite once MonthFin Pro is live', () => {
+    const solo = { ownerId: 'j', memberIds: ['j'], audience: 'solo' };
+    expect(inviteState(solo, 'j', false)).toBe('needs-couple');
+    expect(inviteState(solo, 'j', true)).toBe('code');
+    expect(inviteState({ ...solo, memberIds: ['j', 'k'] }, 'j', true)).toBe('full');
+    expect(inviteState(solo, 'k', true)).toBe('not-owner');
+  });
+
   it('lists the plans and which are too small', () => {
     expect(planChoices(2)).toEqual([
       { id: 'solo', name: 'Just me', size: '1 person', tooSmall: true },

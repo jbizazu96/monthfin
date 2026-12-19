@@ -65,3 +65,10 @@ export const PRO_PLANS: readonly ProPlan[] = [
     ],
   },
 ];
+
+/** What MonthFin Free includes, for the Your plan page. */
+export const FREE_FEATURES: readonly string[] = [
+  'Your whole budget: entries, bills, goals and planners',
+  '3 Coach questions a month',
+  'Export your entries (CSV)',
+];

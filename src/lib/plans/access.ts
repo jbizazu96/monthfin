@@ -41,6 +41,8 @@ export interface ProAccess {
   graceEndsOn: DateKey | null;
   /** active and own: the store renews it (false after cancelling). */
   renews: boolean;
+  /** active and own: the last day paid for (renews then, or ends then if cancelled). */
+  endsOn: DateKey | null;
 }
 
 const FREE: ProAccess = {
@@ -50,6 +52,7 @@ const FREE: ProAccess = {
   via: null,
   graceEndsOn: null,
   renews: false,
+  endsOn: null,
 };
 
 function plusDays(day: DateKey, days: number): DateKey {
@@ -72,6 +75,7 @@ export function proAccess(input: {
       via: 'own',
       graceEndsOn: null,
       renews: own.willRenew,
+      endsOn: own.expiresOn,
     };
   }
   if (!couple) return FREE;

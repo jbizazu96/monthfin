@@ -1,7 +1,16 @@
-import { formatMonth } from '@/lib/money';
+import { formatMonth, parseDateKey } from '@/lib/money';
+import { format } from 'date-fns';
 import { COACH_DAILY_LIMIT, COACH_FREE_QUESTIONS } from '@/lib/coach';
 import type { MonthKey } from '@/types';
-import { PRO_PLANS, type ProPlan, type ProPlanId } from '@/lib/plans';
+import {
+  canSwitchToSingle,
+  FREE_FEATURES,
+  PRO_PLANS,
+  upgradeOffer,
+  type ProAccess,
+  type ProPlan,
+  type ProPlanId,
+} from '@/lib/plans';
 
 /**
  * Why the MonthFin Pro sheet opened:
@@ -47,4 +56,84 @@ export function startingPlan(reason: ProSheetReason): ProPlanId {
 /** The buy button. */
 export function buyLabel(plan: ProPlan): string {
   return `Continue with ${plan.name}`;
+}
+
+/** What the Your plan page shows for this person. */
+export interface PlanView {
+  /** "MonthFin Pro Single", "MonthFin Free". */
+  name: string;
+  /** The line under the name. */
+  status: string;
+  /** warning: a Couple plan that ended (amber). */
+  tone: 'pro' | 'free' | 'warning';
+  features: readonly string[];
+  /** Which sheet "Upgrade" opens, or no button. */
+  upgrade: 'pro' | 'couple' | null;
+  /** "Manage subscription" (their own store subscription). */
+  manage: boolean;
+  /** "Restore purchase" (not for a partner on someone else's plan). */
+  restore: boolean;
+  /** Couple owner with a partner in: why Single needs them removed first. */
+  switchNote: string | null;
+}
+
+const longDate = (day: string) => format(parseDateKey(day), 'MMM d, yyyy');
+const shortDate = (day: string) => format(parseDateKey(day), 'MMM d');
+
+export function planView(
+  access: ProAccess,
+  people: { ownerName: string; partnerName: string; memberCount: number },
+): PlanView {
+  const plan = PRO_PLANS.find((p) => p.id === access.plan);
+  const owner = people.ownerName || 'Your partner';
+  const partner = people.partnerName || 'Your partner';
+  const free: PlanView = {
+    name: 'MonthFin Free',
+    status: 'Your budgeting is free. Coach answers 3 questions a month.',
+    tone: 'free',
+    features: FREE_FEATURES,
+    upgrade: 'pro',
+    manage: false,
+    restore: true,
+    switchNote: null,
+  };
+  if (access.status === 'lapsed' && access.graceEndsOn) {
+    return {
+      ...free,
+      status: `Your Couple plan has ended. ${partner} keeps your shared budget until ${shortDate(access.graceEndsOn)}. Renew to keep budgeting together.`,
+      tone: 'warning',
+      upgrade: 'couple',
+    };
+  }
+  if (!plan || !access.pro) return free;
+  const name = `MonthFin Pro ${plan.name}`;
+  if (access.via === 'partner') {
+    return {
+      name,
+      status:
+        access.status === 'grace' && access.graceEndsOn
+          ? `${owner}’s Couple plan has ended. You keep MonthFin Pro and your shared budget until ${shortDate(access.graceEndsOn)}.`
+          : `Included with ${owner}’s Couple plan.`,
+      tone: access.status === 'grace' ? 'warning' : 'pro',
+      features: plan.features,
+      upgrade: null,
+      manage: false,
+      restore: false,
+      switchNote: null,
+    };
+  }
+  const ends = access.endsOn ? longDate(access.endsOn) : '';
+  return {
+    name,
+    status: access.renews ? `Renews ${ends}.` : `Cancelled. MonthFin Pro stays on until ${ends}.`,
+    tone: 'pro',
+    features: plan.features,
+    upgrade: upgradeOffer(access),
+    manage: true,
+    restore: true,
+    switchNote:
+      plan.id === 'couple' && !canSwitchToSingle(people.memberCount)
+        ? `To switch to Single, remove ${partner} first in Household members.`
+        : null,
+  };
 }

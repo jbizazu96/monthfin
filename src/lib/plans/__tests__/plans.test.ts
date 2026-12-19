@@ -91,6 +91,7 @@ describe('proAccess', () => {
       via: null,
       graceEndsOn: null,
       renews: false,
+      endsOn: null,
     });
   });
 
@@ -102,6 +103,7 @@ describe('proAccess', () => {
       via: 'own',
       graceEndsOn: null,
       renews: true,
+      endsOn: today,
     });
     expect(
       proAccess({ uid: 'a', own: own('single', '2027-01-01', false), couple: null, today }).renews,
@@ -167,6 +169,7 @@ describe('what each person can do', () => {
     via: null,
     graceEndsOn: null,
     renews: false,
+    endsOn: null,
     ...over,
   });
   const ownCouple = access({ plan: 'couple', pro: true, status: 'active', via: 'own' });

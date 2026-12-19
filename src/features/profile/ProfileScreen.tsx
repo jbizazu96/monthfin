@@ -29,6 +29,8 @@ import { colors, fonts, radius, space } from '@/theme';
 import { shareEntriesCsv } from '@/features/settings/exportCsv';
 import { soonestPayday } from '@/features/paydays/logic';
 import { remindersSummary } from '@/features/settings/logic';
+import { ProSheet, useProAccess } from '@/features/pro';
+import type { ProSheetReason } from '@/features/pro/logic';
 import { useWins } from '@/features/wins/useWins';
 import { WinTile } from '@/features/wins/WinTile';
 
@@ -48,6 +50,20 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** "Free", "Pro Single", "Pro Couple". */
+function planLabel(plan: 'free' | 'single' | 'couple'): string {
+  return plan === 'free' ? 'Free' : `Pro ${plan === 'single' ? 'Single' : 'Couple'}`;
+}
+
+/** The harvest "Upgrade" tag on a Profile row. */
+function UpgradePill() {
+  return (
+    <View style={styles.pill}>
+      <AppText variant="label">Upgrade</AppText>
+    </View>
+  );
+}
+
 /** Mockup 14: Profile, the way into settings. Wins (badges) come with Milestone 13. */
 export function ProfileScreen() {
   const session = useHousehold();
@@ -62,6 +78,8 @@ export function ProfileScreen() {
   const today = useToday();
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const access = useProAccess();
+  const [proSheet, setProSheet] = useState<ProSheetReason | null>(null);
   const wins = useWins(hid, uid);
 
   if (!session) return null;
@@ -192,6 +210,16 @@ export function ProfileScreen() {
           accessibilityLabel={`Household members: ${memberNames.join(', ')}. Invite your partner`}
           onPress={() => router.push('/settings/invite')}
         />
+        {access?.plan === 'single' && access.via === 'own' ? (
+          <ListRow
+            divider
+            title="Upgrade to Couple"
+            subtitle="Share your budget with your partner"
+            right={<UpgradePill />}
+            accessibilityLabel="Upgrade to Couple: share your budget with your partner"
+            onPress={() => setProSheet({ kind: 'couple' })}
+          />
+        ) : null}
       </Group>
 
       <Group title="Budget">
@@ -247,6 +275,21 @@ export function ProfileScreen() {
 
       <Group title="Account">
         <ListRow
+          title="Your plan"
+          value={access?.status === 'free' ? undefined : access ? planLabel(access.plan) : ''}
+          right={access?.status === 'free' ? <UpgradePill /> : undefined}
+          showChevron={access?.status !== 'free'}
+          accessibilityLabel={
+            access?.status === 'free'
+              ? 'Your plan: Free. Upgrade to MonthFin Pro'
+              : `Your plan: ${access ? planLabel(access.plan) : ''}`
+          }
+          onPress={() =>
+            access?.status === 'free' ? setProSheet({ kind: 'upgrade' }) : router.push('/plan')
+          }
+        />
+        <ListRow
+          divider
           title="Your account"
           value={profile.name}
           showChevron
@@ -288,6 +331,12 @@ export function ProfileScreen() {
         </Group>
       ) : null}
 
+      <ProSheet
+        visible={proSheet !== null}
+        reason={proSheet ?? { kind: 'upgrade' }}
+        onClose={() => setProSheet(null)}
+      />
+
       <AppText variant="caption" color="inkMuted">
         Signed in as {profile.email}
       </AppText>
@@ -311,6 +360,12 @@ export function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  pill: {
+    backgroundColor: colors.harvest,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+  },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   avatar: {
     width: 52,

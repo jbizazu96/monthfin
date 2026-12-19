@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Check, Sparkles, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -69,7 +70,10 @@ export function ProSheet({
     setBusy(false);
     if (result === 'coming-soon') comingSoon();
     else if (result === 'failed') somethingWentWrong();
-    else if (result === 'bought') onClose();
+    else if (result === 'bought') {
+      onClose();
+      router.push({ pathname: '/pro/welcome', params: { plan: plan.id } });
+    }
   }
 
   async function restore() {

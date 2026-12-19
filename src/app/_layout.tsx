@@ -88,6 +88,11 @@ function RootNavigator({ ready }: { ready: boolean }) {
         <Stack.Screen name="bills/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="bills/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="loan-calculator" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="plan" />
+        <Stack.Screen
+          name="pro/welcome"
+          options={{ presentation: 'modal', gestureEnabled: false }}
+        />
         <Stack.Screen name="pay/index" />
         <Stack.Screen name="pay/result" />
         <Stack.Screen name="pay/compare" />

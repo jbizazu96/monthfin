@@ -134,13 +134,19 @@ export function fullMessage(audience: string | undefined, people: number): strin
 }
 
 /** What the Invite page shows: the code (owner, with room), or why there's none. */
-export type InviteState = 'code' | 'not-owner' | 'full';
+export type InviteState = 'code' | 'not-owner' | 'full' | 'needs-couple';
 
 export function inviteState(
   household: { ownerId: string; memberIds: string[]; audience?: string },
   uid: string,
+  /** Whether the owner pays for MonthFin Pro Couple; null while subscriptions aren't live. */
+  couplePaid: boolean | null = null,
 ): InviteState {
   if (household.ownerId !== uid) return 'not-owner';
+  if (couplePaid !== null) {
+    if (household.memberIds.length >= MEMBER_LIMITS.couple) return 'full';
+    return couplePaid ? 'code' : 'needs-couple';
+  }
   if (household.memberIds.length >= memberLimit(household.audience)) return 'full';
   return 'code';
 }
