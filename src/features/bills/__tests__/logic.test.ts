@@ -1,3 +1,4 @@
+import { setPickedLanguage } from '@/lib/i18n';
 import type { Entry, RecurringItem } from '@/types';
 
 import {
@@ -225,6 +226,12 @@ describe('labels', () => {
       'Paychecks repeat too: next one 12-19, $2,596.',
     );
     expect(nextPaycheckLine([item({})], fmt)).toBeNull();
+  });
+
+  it('writes the day of the month the French way', () => {
+    setPickedLanguage('fr');
+    expect([1, 2, 21].map(ordinal)).toEqual(['1er', '2', '21']);
+    setPickedLanguage(null);
   });
 
   it('writes ordinals and repeat hints', () => {

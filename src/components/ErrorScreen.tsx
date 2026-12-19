@@ -1,6 +1,7 @@
 import { TriangleAlert } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
+import { useT } from '@/lib/i18n';
 import { colors, sizes, space } from '@/theme';
 
 import { AppText } from './AppText';
@@ -17,19 +18,19 @@ export interface ErrorScreenProps {
  * forward. The error itself goes to the developer log only; nothing is sent anywhere.
  */
 export function ErrorScreen({ onRetry }: ErrorScreenProps) {
+  const t = useT();
   return (
     <Screen scroll={false} popups={false} contentStyle={styles.center}>
       <View style={styles.icon}>
         <TriangleAlert size={sizes.icon} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
       </View>
       <AppText variant="h1" align="center" accessibilityRole="header">
-        Something went wrong
+        {t('components.errorTitle')}
       </AppText>
       <AppText color="inkMuted" align="center">
-        This page didn’t load. Your money data is safe. Try again, and if it keeps happening, close
-        MonthFin and open it again.
+        {t('components.errorBody')}
       </AppText>
-      <Button label="Try again" onPress={onRetry} style={styles.button} />
+      <Button label={t('components.tryAgain')} onPress={onRetry} style={styles.button} />
     </Screen>
   );
 }

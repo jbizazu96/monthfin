@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { PAGE_SIZE } from '@/lib/hooks/usePaged';
+import { useT } from '@/lib/i18n';
 import { space } from '@/theme';
 
 import { Button } from './Button';
@@ -18,14 +19,19 @@ export function ViewMore({
   onPress: () => void;
   showCount?: boolean;
 }) {
+  const t = useT();
   if (hidden <= 0) return null;
   const next = Math.min(hidden, PAGE_SIZE);
   return (
     <View style={styles.wrap}>
       <Button
         variant="text"
-        label={showCount ? `View more (${hidden} more)` : 'View more'}
-        accessibilityHint={showCount ? `Shows ${next} more` : 'Shows older ones'}
+        label={
+          showCount ? t('components.viewMoreCount', { count: hidden }) : t('components.viewMore')
+        }
+        accessibilityHint={
+          showCount ? t('components.showsMore', { count: next }) : t('components.showsOlder')
+        }
         onPress={onPress}
       />
     </View>

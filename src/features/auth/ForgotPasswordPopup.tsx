@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } fr
 
 import { AppText, Button, TextField } from '@/components';
 import { sendPasswordReset } from '@/lib/firebase';
+import { useT } from '@/lib/i18n';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 
 import { emailSchema } from './validation';
@@ -38,6 +39,7 @@ export function ForgotPasswordPopup({
 }
 
 function ResetForm({ initialEmail, onClose }: { initialEmail: string; onClose: () => void }) {
+  const t = useT();
   const [email, setEmail] = useState(initialEmail.trim());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,7 +48,7 @@ function ResetForm({ initialEmail, onClose }: { initialEmail: string; onClose: (
   async function send() {
     const parsed = emailSchema.safeParse(email);
     if (!parsed.success) {
-      setError('Enter the email you use for MonthFin.');
+      setError(t('auth.forgotEmailError'));
       return;
     }
     setError(null);
@@ -75,26 +77,25 @@ function ResetForm({ initialEmail, onClose }: { initialEmail: string; onClose: (
           {sentTo ? (
             <>
               <AppText variant="h2" align="center" accessibilityRole="header">
-                Check your email
+                {t('auth.checkEmail')}
               </AppText>
               <AppText color="inkMuted" align="center" accessibilityLiveRegion="polite">
-                If {sentTo} has a MonthFin account, a link to pick a new password is on its way. It
-                can take a minute; check your spam folder too.
+                {t('auth.resetSent', { email: sentTo })}
               </AppText>
               <View style={styles.buttons}>
-                <Button label="OK" onPress={onClose} />
+                <Button label={t('common.ok')} onPress={onClose} />
               </View>
             </>
           ) : (
             <>
               <AppText variant="h2" align="center" accessibilityRole="header">
-                Forgot your password?
+                {t('auth.forgotTitle')}
               </AppText>
               <AppText color="inkMuted" align="center">
-                Enter your email and we’ll send you a link to pick a new one.
+                {t('auth.forgotBody')}
               </AppText>
               <TextField
-                label="Email"
+                label={t('auth.email')}
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
@@ -102,15 +103,15 @@ function ResetForm({ initialEmail, onClose }: { initialEmail: string; onClose: (
                 autoCorrect={false}
                 autoComplete="email"
                 textContentType="emailAddress"
-                placeholder="you@example.com"
+                placeholder={t('auth.emailExample')}
                 returnKeyType="send"
                 onSubmitEditing={send}
                 autoFocus={!initialEmail.trim()}
                 error={error}
               />
               <View style={styles.buttons}>
-                <Button label="Send" onPress={send} loading={busy} />
-                <Button label="Cancel" variant="secondary" onPress={onClose} />
+                <Button label={t('auth.send')} onPress={send} loading={busy} />
+                <Button label={t('common.cancel')} variant="secondary" onPress={onClose} />
               </View>
             </>
           )}

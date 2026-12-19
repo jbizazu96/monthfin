@@ -1,7 +1,8 @@
-import { addDays, format } from 'date-fns';
+import { addDays } from 'date-fns';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { parseDateKey, toDateKey } from '@/lib/money';
+import { formatDate, parseDateKey, toDateKey } from '@/lib/money';
+import { t, useT } from '@/lib/i18n';
 import { space } from '@/theme';
 import type { DateKey } from '@/types';
 
@@ -20,13 +21,15 @@ interface Props {
 }
 
 function dayLabel(date: Date, key: DateKey, today: DateKey): string {
-  if (key === today) return 'Today';
-  if (key === toDateKey(addDays(parseDateKey(today), -1))) return 'Yesterday';
-  return format(date, 'EEE MMM d');
+  if (key === today) return t('dates.today');
+  if (key === toDateKey(addDays(parseDateKey(today), -1))) return t('dates.yesterday');
+  return formatDate(date, t('dates.dayShort'));
 }
 
 /** A row of days to pick from. Simple and needs no date-picker library. */
 export function DayPicker({ label, value, onChange, today, days, direction = 'ahead' }: Props) {
+  // Re-render in a new language (the day names come from `t`).
+  useT();
   const start = parseDateKey(today);
   const step = direction === 'ahead' ? 1 : -1;
   const options = Array.from({ length: days }, (_, index) => addDays(start, index * step));
@@ -46,7 +49,7 @@ export function DayPicker({ label, value, onChange, today, days, direction = 'ah
             <Chip
               key={key}
               label={dayLabel(date, key, today)}
-              accessibilityLabel={format(date, 'EEEE, MMMM d')}
+              accessibilityLabel={formatDate(date, t('dates.dayLong'))}
               selected={key === value}
               onPress={() => onChange(key)}
             />

@@ -4,6 +4,7 @@ import { Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 
+import { useT } from '@/lib/i18n';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 
 import { AppText } from './AppText';
@@ -15,7 +16,12 @@ const ICONS = {
   coach: MessageCircle,
   profile: User,
 } as const;
-const LABELS = { index: 'Home', activity: 'Activity', coach: 'Coach', profile: 'Profile' } as const;
+const LABELS = {
+  index: 'components.tabHome',
+  activity: 'components.tabActivity',
+  coach: 'components.tabCoach',
+  profile: 'components.tabProfile',
+} as const;
 type TabName = keyof typeof ICONS;
 
 const isTabName = (name: string): name is TabName => name in ICONS;
@@ -46,6 +52,7 @@ function useKeyboardOpen(): boolean {
  * hide content behind it.
  */
 export function TabBar({ state, emitter, navigateToTab, onAdd }: Props) {
+  const t = useT();
   const insets = useSafeAreaInsets();
   const keyboardOpen = useKeyboardOpen();
   const onCoach = state.routes[state.index]?.name === 'coach';
@@ -62,7 +69,7 @@ export function TabBar({ state, emitter, navigateToTab, onAdd }: Props) {
           if (!isTabName(route.name)) return null;
           const focused = state.index === index;
           const Icon = ICONS[route.name];
-          const label = LABELS[route.name];
+          const label = t(LABELS[route.name]);
           const color = focused ? colors.evergreen : colors.inkMuted;
           return (
             <Pressable

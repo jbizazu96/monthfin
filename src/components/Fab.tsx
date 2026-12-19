@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react-native';
 import { Pressable, StyleSheet } from 'react-native';
 
+import { useT } from '@/lib/i18n';
 import { colors, sizes } from '@/theme';
 
 export interface FabProps {
@@ -9,11 +10,12 @@ export interface FabProps {
 
 /** The floating + button: 60x60, radius 20, evergreen, bottom-right above the tab bar. */
 export function Fab({ onPress }: FabProps) {
+  const t = useT();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Add an entry"
-      accessibilityHint="Log an expense, income, debt payment or savings"
+      accessibilityLabel={t('components.addEntry')}
+      accessibilityHint={t('components.addEntryHint')}
       onPress={onPress}
       style={({ pressed }) => [styles.fab, pressed && styles.pressed]}
     >

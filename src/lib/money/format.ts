@@ -88,6 +88,41 @@ export function groupAmountText(text: string): string {
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + rest;
 }
 
+/**
+ * What a person typed in an amount box, back to plain "1234.5" text (digits and one dot).
+ * English: commas are thousands. French: spaces are thousands and the comma (or a dot) is the
+ * decimal mark, so "12,50" is twelve fifty, never 1,250.
+ */
+export function plainAmountText(typed: string): string {
+  if (moneyLanguage === 'en') return typed.replace(/[^0-9.]/g, '');
+  const unified = typed.replace(/[^0-9.,]/g, '').replace(/,/g, '.');
+  const dot = unified.indexOf('.');
+  if (dot === -1) return unified;
+  return (
+    unified.slice(0, dot + 1) +
+    unified
+      .slice(dot + 1)
+      .split('.')
+      .join('')
+  );
+}
+
+/**
+ * Plain amount text ("1234.5") as an amount box shows it while typing:
+ * "$1,234.5" in English, "1 234,5 $" in French. Empty stays empty.
+ */
+export function amountBoxText(plain: string): string {
+  if (plain === '') return '';
+  const grouped = groupAmountText(plain);
+  if (moneyLanguage === 'en') return `$${grouped}`;
+  return `${grouped.split(',').join('\u202f').replace('.', ',')}\u00a0$`;
+}
+
+/** The decimal mark people see on the amount pad and in typed amounts: "." or ",". */
+export function decimalMark(): string {
+  return moneyLanguage === 'fr' ? ',' : '.';
+}
+
 export type AmountKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '.' | 'back';
 
 /**

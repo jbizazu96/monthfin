@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 
 import { DEFAULT_REMINDERS } from '@/lib/notifications';
 
-import { DEFAULT_CATEGORIES, newKey, type OnboardingDraft } from './draft';
+import { defaultCategories, newKey, type OnboardingDraft } from './draft';
 
 interface OnboardingContextValue {
   draft: OnboardingDraft;
@@ -17,7 +17,7 @@ function initialDraft(): OnboardingDraft {
     people: null,
     incomes: [],
     debts: [],
-    categories: DEFAULT_CATEGORIES.map((category) => ({ ...category, key: newKey('cat') })),
+    categories: defaultCategories().map((category) => ({ ...category, key: newKey('cat') })),
     goals: [],
     reminders: { ...DEFAULT_REMINDERS, enabled: false },
   };

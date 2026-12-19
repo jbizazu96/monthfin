@@ -21,7 +21,7 @@ import {
 import { CategoryField } from '@/features/categories/CategoryField';
 import { DebtFields } from '@/features/debts/DebtFields';
 import {
-  DEBT_SUGGESTIONS,
+  debtSuggestions,
   debtFormFrom,
   DEBT_FORM_ERRORS,
   readDebtForm,
@@ -40,6 +40,7 @@ import {
 } from '@/lib/firebase';
 import { confirmDanger } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
+import { t } from '@/lib/i18n';
 import { askToSave, useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { isDebtAccount, parseDateKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
@@ -140,7 +141,7 @@ function BillForm({
   function writeNewDebt(): boolean {
     const result = readDebtForm(debtForm);
     if ('error' in result) return fail(result.error);
-    if (result.debt.minPaymentCents <= 0) return fail(DEBT_FORM_ERRORS.payment);
+    if (result.debt.minPaymentCents <= 0) return fail(t(DEBT_FORM_ERRORS.payment));
     const { nextDue, ...debt } = result.debt;
     // Not awaited: saved on the phone at once and sent when online.
     createDebt(hid, { ...debt, nextDate: nextDue }, { uid, today, remind }).catch(
@@ -265,7 +266,7 @@ function BillForm({
       {newDebt ? (
         <>
           <View style={styles.chips}>
-            {DEBT_SUGGESTIONS.map((suggestion) => (
+            {debtSuggestions().map((suggestion) => (
               <Chip
                 key={suggestion.name}
                 label={suggestion.name}
@@ -312,7 +313,7 @@ function BillForm({
             </AppText>
             <MoneyInput
               size="field"
-              placeholder="$148.00"
+              placeholder={14800}
               cents={amount}
               error={error === 'Type the amount.'}
               onChange={(cents) => {

@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { askToSave } from '@/lib/hooks/useUnsavedChanges';
 import { amountTextToCents, centsToInput, formatMoney } from '@/lib/money';
+import { t, useT } from '@/lib/i18n';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 import type { Cents } from '@/types';
 
@@ -36,7 +37,7 @@ export interface AmountSheetProps {
  */
 export function AmountSheet({
   visible,
-  title = 'Amount',
+  title,
   onSave,
   onCancel,
   startCents,
@@ -56,7 +57,7 @@ export function AmountSheet({
       {visible ? (
         <>
           <Sheet
-            title={title}
+            title={title ?? t('components.amount')}
             onSave={onSave}
             onCancel={onCancel}
             startCents={startCents}
@@ -76,6 +77,7 @@ interface SheetProps extends Omit<AmountSheetProps, 'visible'> {
 }
 
 function Sheet({ title, onSave, onCancel, startCents, hint, leaveRef }: SheetProps) {
+  useT();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState(startCents ? centsToInput(startCents) : '');
   // True until the first key: a typed digit then replaces the amount it started on.
@@ -95,7 +97,7 @@ function Sheet({ title, onSave, onCancel, startCents, hint, leaveRef }: SheetPro
   /** Cancel or back: with an amount typed, ask YES / NO to save it first. */
   function leave() {
     if (cents > 0 && cents !== startCents)
-      askToSave(save, onCancel, { title: 'Save this amount?' });
+      askToSave(save, onCancel, { title: t('components.saveAmount') });
     else onCancel();
   }
 
@@ -125,7 +127,7 @@ function Sheet({ title, onSave, onCancel, startCents, hint, leaveRef }: SheetPro
         </View>
         {error ? (
           <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
-            Type an amount.
+            {t('components.typeAmount')}
           </AppText>
         ) : hint ? (
           <AppText variant="caption" color="inkMuted" align="center">
@@ -143,7 +145,7 @@ function Sheet({ title, onSave, onCancel, startCents, hint, leaveRef }: SheetPro
         />
         <View style={styles.buttons}>
           <Button label="Cancel" variant="secondary" onPress={leave} style={styles.button} />
-          <Button label="Save" onPress={save} style={styles.button} />
+          <Button label={t('common.save')} onPress={save} style={styles.button} />
         </View>
       </View>
     </View>

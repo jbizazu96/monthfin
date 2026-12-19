@@ -25,6 +25,7 @@ import {
   StepHeader,
   TextField,
 } from '@/components';
+import { useT, type TextKey } from '@/lib/i18n';
 import { addMonthsToKey, formatMonth, formatMoney, toMonthKey } from '@/lib/money';
 import { colors, radius, sizes, space } from '@/theme';
 import { askToSave, useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
@@ -52,7 +53,7 @@ interface GoalForm {
   targetMonth: string;
   debtKey?: string;
   /** Example amount shown in the empty box. */
-  example: string;
+  example: number | null;
 }
 
 const MAX_MONTHS = 120;
@@ -62,6 +63,7 @@ const MAX_MONTHS = 120;
  * to open a small form with an empty amount (only an example shows), then "Add goal".
  */
 export function GoalScreen() {
+  const t = useT();
   const { draft, update } = useOnboarding();
   const currentMonth = toMonthKey(new Date());
   const [goals, setGoals] = useState<GoalDraft[]>(draft.goals);
@@ -69,7 +71,7 @@ export function GoalScreen() {
   const [formKey, setFormKey] = useState(0);
   // How the open form started, so just opening it (or tapping an idea) isn't a change.
   const [formStart, setFormStart] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<TextKey | null>(null);
   const typedForm = form && JSON.stringify(form) !== formStart ? form : null;
 
   const debtsByKey = Object.fromEntries(draft.debts.map((debt) => [debt.key, debt]));
@@ -101,7 +103,7 @@ export function GoalScreen() {
       name: '',
       targetCents: null,
       targetMonth: addMonthsToKey(currentMonth, 12),
-      example: '$3,000',
+      example: 300000,
     });
   }
 
@@ -109,11 +111,11 @@ export function GoalScreen() {
   function withForm(): GoalDraft[] | null {
     if (!form) return goals;
     if (!form.name.trim()) {
-      setError('Give your goal a name.');
+      setError('onboarding.goals.nameMissing');
       return null;
     }
     if (!form.targetCents) {
-      setError('Add how much you want to reach.');
+      setError('onboarding.goals.amountMissing');
       return null;
     }
     const goal: GoalDraft = {
@@ -163,9 +165,9 @@ export function GoalScreen() {
     <Screen
       footer={
         <>
-          <Button label="Continue" onPress={next} disabled={form !== null} />
+          <Button label={t('common.continue')} onPress={next} disabled={form !== null} />
           {goals.length === 0 && form === null ? (
-            <Button variant="text" label="Skip for now" onPress={next} />
+            <Button variant="text" label={t('common.skip')} onPress={next} />
           ) : null}
         </>
       }
@@ -173,9 +175,9 @@ export function GoalScreen() {
       <StepHeader step={4} onBack={() => router.back()} />
       <View style={styles.intro}>
         <AppText variant="h1" accessibilityRole="header">
-          Set your goals
+          {t('onboarding.goals.title')}
         </AppText>
-        <AppText color="inkMuted">Add as many as you like. You can change them later.</AppText>
+        <AppText color="inkMuted">{t('onboarding.goals.intro')}</AppText>
       </View>
 
       {goals.map((goal) => {
@@ -184,19 +186,23 @@ export function GoalScreen() {
           <Card key={goal.key} style={styles.goalRow}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Change ${goal.name}`}
-              onPress={() => open({ ...goal, example: '$5,000' })}
+              accessibilityLabel={t('onboarding.goals.change', { name: goal.name })}
+              onPress={() => open({ ...goal, example: 500000 })}
               style={styles.flex}
             >
               <AppText variant="bodyStrong">{goal.name}</AppText>
               <AppText variant="caption" color="inkMuted">
-                {formatMoney(goal.targetCents ?? 0, { whole: true })} by{' '}
-                {formatMonth(goal.targetMonth, 'MMM yyyy')}
-                {monthly > 0 ? ` · ${formatMoney(monthly, { whole: true })} a month` : ''}
+                {t('onboarding.goals.rowDetail', {
+                  amount: formatMoney(goal.targetCents ?? 0, { whole: true }),
+                  month: formatMonth(goal.targetMonth, 'MMM yyyy'),
+                })}
+                {monthly > 0
+                  ? ` · ${t('common.aMonth', { amount: formatMoney(monthly, { whole: true }) })}`
+                  : ''}
               </AppText>
             </Pressable>
             <IconButton
-              accessibilityLabel={`Remove ${goal.name}`}
+              accessibilityLabel={t('common.remove', { name: goal.name })}
               onPress={() => {
                 setGoals((list) => list.filter((g) => g.key !== goal.key));
                 if (form?.key === goal.key) setForm(null);
@@ -215,10 +221,10 @@ export function GoalScreen() {
             <AppText variant="bodyStrong">{form.name}</AppText>
           ) : (
             <TextField
-              label="Goal name"
-              placeholder="e.g. New laptop"
+              label={t('onboarding.goals.goalName')}
+              placeholder={t('onboarding.goals.goalExample')}
               value={form.name}
-              error={error === 'Give your goal a name.'}
+              error={error === 'onboarding.goals.nameMissing'}
               maxLength={40}
               autoCapitalize="sentences"
               onChangeText={(name) => {
@@ -230,7 +236,9 @@ export function GoalScreen() {
           <View style={styles.fieldRow}>
             <View style={styles.flex}>
               <AppText variant="label" color="inkMuted">
-                {form.kind === 'pay_off' ? 'Balance' : 'How much?'}
+                {t(
+                  form.kind === 'pay_off' ? 'onboarding.goals.balance' : 'onboarding.goals.howMuch',
+                )}
               </AppText>
               {form.kind === 'pay_off' ? (
                 <View style={styles.valueBox}>
@@ -239,20 +247,20 @@ export function GoalScreen() {
               ) : (
                 <MoneyInput
                   size="field"
-                  placeholder={form.example}
+                  placeholder={form.example ?? undefined}
                   cents={form.targetCents}
                   onChange={(targetCents) => {
                     setForm({ ...form, targetCents });
                     setError(null);
                   }}
-                  error={error === 'Add how much you want to reach.'}
-                  accessibilityLabel="Goal amount"
+                  error={error === 'onboarding.goals.amountMissing'}
+                  accessibilityLabel={t('onboarding.goals.goalAmount')}
                 />
               )}
             </View>
             <View style={styles.flex}>
               <MonthField
-                label="By when?"
+                label={t('onboarding.goals.byWhen')}
                 value={form.targetMonth}
                 min={addMonthsToKey(currentMonth, 1)}
                 max={addMonthsToKey(currentMonth, MAX_MONTHS)}
@@ -262,31 +270,31 @@ export function GoalScreen() {
           </View>
           {pace > 0 ? (
             <AppText variant="caption" color="evergreen">
-              That’s {formatMoney(pace, { whole: true })} a month. We’ll add it to your plan.
+              {t('onboarding.goals.pace', { amount: formatMoney(pace, { whole: true }) })}
             </AppText>
           ) : form.kind === 'pay_off' ? (
             <AppText variant="caption" color="inkMuted">
-              Your monthly payment already goes toward this.
+              {t('onboarding.goals.payOffNote')}
             </AppText>
           ) : null}
           {error ? (
             <AppText variant="caption" color="overInk" accessibilityLiveRegion="polite">
-              {error}
+              {t(error)}
             </AppText>
           ) : null}
           <View style={styles.fieldRow}>
             <Button
               variant="secondary"
-              label="Cancel"
+              label={t('common.cancel')}
               onPress={() =>
                 typedForm
-                  ? askToSave(saveForm, closeForm, { title: 'Save this goal?' })
+                  ? askToSave(saveForm, closeForm, { title: t('onboarding.goals.saveThis') })
                   : closeForm()
               }
               style={styles.flex}
             />
             <Button
-              label={form.key ? 'Save goal' : 'Add goal'}
+              label={t(form.key ? 'onboarding.goals.saveGoal' : 'onboarding.goals.addGoal')}
               onPress={saveForm}
               style={styles.flex}
             />
@@ -297,7 +305,7 @@ export function GoalScreen() {
           {suggestions.length > 0 ? (
             <View style={styles.suggestions}>
               <AppText variant="caption" color="inkMuted">
-                Ideas. Tap one to add it.
+                {t('onboarding.goals.ideas')}
               </AppText>
               <View style={styles.grid}>
                 {suggestions.map((suggestion) => {
@@ -308,7 +316,7 @@ export function GoalScreen() {
                       <Chip
                         shape="tile"
                         label={suggestion.name}
-                        accessibilityLabel={`Add ${suggestion.name}`}
+                        accessibilityLabel={t('common.addName', { name: suggestion.name })}
                         onPress={() => openSuggestion(suggestion)}
                         icon={
                           <Icon
@@ -326,12 +334,12 @@ export function GoalScreen() {
           ) : null}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Add another goal"
+            accessibilityLabel={t('onboarding.goals.addAnother')}
             onPress={openNew}
             style={({ pressed }) => [styles.dashed, pressed && styles.pressed]}
           >
             <AppText variant="label" color="evergreen">
-              + Add another goal
+              {t('onboarding.goals.addAnotherButton')}
             </AppText>
           </Pressable>
         </>

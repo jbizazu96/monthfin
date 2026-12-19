@@ -15,6 +15,7 @@ import {
 } from '@/lib/firebase';
 import { confirmDanger } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
+import { t } from '@/lib/i18n';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { debtBalance } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
@@ -149,7 +150,7 @@ function EditDebtForm({ hid, uid, account, entries, recurring, goals }: FormProp
       <DebtFields
         form={form}
         // Too little left to pay is about the "Left to pay" box, so that's the one outlined.
-        error={error === LESS_THAN_PAID ? DEBT_FORM_ERRORS.balance : error}
+        error={error === LESS_THAN_PAID ? t(DEBT_FORM_ERRORS.balance) : error}
         onChange={(next) => {
           setForm(next);
           setError(null);

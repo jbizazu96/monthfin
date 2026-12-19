@@ -1,3 +1,4 @@
+import { t, type TextKey } from '@/lib/i18n';
 import { parseDateKey } from '@/lib/money';
 import type { AccountType, Cents, DateKey } from '@/types';
 
@@ -5,8 +6,9 @@ export type DebtKind = Exclude<AccountType, 'savings'>;
 
 /** Example amounts shown in the empty boxes, so people see what to type. */
 export interface DebtExamples {
-  balance: string;
-  payment: string;
+  /** Example amounts in cents, shown in the empty boxes. */
+  balance: Cents;
+  payment: Cents;
   rate: string;
 }
 
@@ -16,43 +18,50 @@ export interface DebtSuggestion {
   examples: DebtExamples;
 }
 
-/** Common debts, offered as one-tap starters (no amounts are filled in). */
-export const DEBT_SUGGESTIONS: DebtSuggestion[] = [
+const SUGGESTIONS: (Omit<DebtSuggestion, 'name'> & { name: TextKey })[] = [
   {
-    name: 'Car loan',
+    name: 'debts.carLoan',
     type: 'debt',
-    examples: { balance: '$12,000', payment: '$350', rate: '6.5' },
+    examples: { balance: 1200000, payment: 35000, rate: '6.5' },
   },
   {
-    name: 'Student loan',
+    name: 'debts.studentLoan',
     type: 'debt',
-    examples: { balance: '$20,000', payment: '$250', rate: '5.5' },
+    examples: { balance: 2000000, payment: 25000, rate: '5.5' },
   },
   {
-    name: 'Credit card',
+    name: 'debts.creditCard',
     type: 'credit_card',
-    examples: { balance: '$3,000', payment: '$100', rate: '24' },
+    examples: { balance: 300000, payment: 10000, rate: '24' },
   },
   {
-    name: 'Personal loan',
+    name: 'debts.personalLoan',
     type: 'debt',
-    examples: { balance: '$5,000', payment: '$200', rate: '11' },
+    examples: { balance: 500000, payment: 20000, rate: '11' },
   },
   {
-    name: 'Medical bill',
+    name: 'debts.medicalBill',
     type: 'debt',
-    examples: { balance: '$1,500', payment: '$100', rate: '0' },
+    examples: { balance: 150000, payment: 10000, rate: '0' },
   },
   {
-    name: 'Mortgage',
+    name: 'debts.mortgage',
     type: 'debt',
-    examples: { balance: '$250,000', payment: '$1,600', rate: '6.8' },
+    examples: { balance: 25000000, payment: 160000, rate: '6.8' },
   },
 ];
 
+/**
+ * Common debts, offered as one-tap starters (no amounts are filled in), named in the person's
+ * language (the name is saved with the debt).
+ */
+export function debtSuggestions(): DebtSuggestion[] {
+  return SUGGESTIONS.map((suggestion) => ({ ...suggestion, name: t(suggestion.name) }));
+}
+
 export const DEFAULT_DEBT_EXAMPLES: DebtExamples = {
-  balance: '$5,000',
-  payment: '$150',
+  balance: 500000,
+  payment: 15000,
   rate: '4.9',
 };
 
@@ -102,25 +111,30 @@ export interface DebtInput {
   nextDue: DateKey;
 }
 
-/** What readDebtForm (and the forms around it) says is missing; DebtFields outlines that box. */
+/**
+ * What readDebtForm (and the forms around it) says is missing, as text keys: show them with
+ * t(), and DebtFields outlines the box the message is about.
+ */
 export const DEBT_FORM_ERRORS = {
-  name: 'Give this debt a name, like “Car loan”.',
-  balance: 'Add how much is left to pay.',
-  payment: 'Add the monthly payment.',
-  rate: 'Interest should be a percent between 0 and 100, like 4.9.',
-  nextDue: 'Pick the next due date on the calendar.',
-} as const;
+  name: 'debts.errors.name',
+  balance: 'debts.errors.balance',
+  payment: 'debts.errors.payment',
+  rate: 'debts.errors.rate',
+  nextDue: 'debts.errors.nextDue',
+} as const satisfies Record<string, TextKey>;
 
 /** Turn the form into a debt, or explain what to fix. */
 export function readDebtForm(form: DebtFormState): { debt: DebtInput } | { error: string } {
   const name = form.name.trim();
-  if (!name) return { error: DEBT_FORM_ERRORS.name };
-  if (!form.balanceCents) return { error: DEBT_FORM_ERRORS.balance };
-  const rate = form.rate.trim() === '' ? undefined : Number(form.rate.replace('%', ''));
+  if (!name) return { error: t(DEBT_FORM_ERRORS.name) };
+  if (!form.balanceCents) return { error: t(DEBT_FORM_ERRORS.balance) };
+  // "4,9" (French) and "4.9" both work.
+  const rate =
+    form.rate.trim() === '' ? undefined : Number(form.rate.replace('%', '').replace(',', '.'));
   if (rate !== undefined && (!Number.isFinite(rate) || rate < 0 || rate > 100)) {
-    return { error: DEBT_FORM_ERRORS.rate };
+    return { error: t(DEBT_FORM_ERRORS.rate) };
   }
-  if (!form.nextDue) return { error: DEBT_FORM_ERRORS.nextDue };
+  if (!form.nextDue) return { error: t(DEBT_FORM_ERRORS.nextDue) };
   return {
     debt: {
       name,

@@ -1,6 +1,7 @@
 import { getApp } from '@react-native-firebase/app';
 import { getIdToken } from '@react-native-firebase/auth';
 
+import { t } from '@/lib/i18n';
 import type { CoachChart } from '@/types';
 
 import { auth } from './app';
@@ -26,15 +27,13 @@ export class FunctionError extends Error {
   }
 }
 
-const OFFLINE = 'You need to be online for this. Check your connection and try again.';
-
 async function callFunction<T>(
   name: string,
   data: Record<string, unknown> = {},
   { signedOut = false }: { signedOut?: boolean } = {},
 ): Promise<T> {
   const user = auth.currentUser;
-  if (!user && !signedOut) throw new FunctionError('Please sign in first.');
+  if (!user && !signedOut) throw new FunctionError(t('auth.errors.signInFirst'));
   const projectId = getApp().options.projectId;
   let response: Response;
   try {
@@ -49,7 +48,7 @@ async function callFunction<T>(
       body: JSON.stringify({ data }),
     });
   } catch {
-    throw new FunctionError(OFFLINE, 'OFFLINE');
+    throw new FunctionError(t('common.needOnline'), 'OFFLINE');
   }
   const body: unknown = await response.json().catch(() => null);
   return readAnswer<T>(body);
@@ -69,15 +68,13 @@ export function readAnswer<T>(body: unknown): T {
           ? String((details as { reason: unknown }).reason)
           : undefined;
       throw new FunctionError(
-        typeof message === 'string' && message !== 'INTERNAL'
-          ? message
-          : 'Something went wrong. Please try again.',
+        typeof message === 'string' && message !== 'INTERNAL' ? message : t('auth.errors.generic'),
         typeof error?.status === 'string' ? error.status : 'UNKNOWN',
         reason,
       );
     }
   }
-  throw new FunctionError('Something went wrong. Please try again.');
+  throw new FunctionError(t('auth.errors.generic'));
 }
 
 export interface Invite {

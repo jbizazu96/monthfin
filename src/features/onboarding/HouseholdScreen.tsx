@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Chip, NavHeader, Screen, TextField } from '@/components';
 import { createHousehold, reportWriteError, signOutUser, updateHousehold } from '@/lib/firebase';
+import { possessive, useT, type TextKey } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 
 import { useOnboarding } from './OnboardingContext';
@@ -11,18 +12,22 @@ import { RemovedNotice } from './RemovedNotice';
 import { space } from '@/theme';
 import type { HouseholdAudience } from '@/types';
 
-const AUDIENCES: { value: HouseholdAudience; title: string; subtitle: string }[] = [
-  { value: 'solo', title: 'Just me', subtitle: 'I manage my own money' },
+const AUDIENCES: { value: HouseholdAudience; title: TextKey; subtitle: TextKey }[] = [
+  {
+    value: 'solo',
+    title: 'onboarding.household.solo',
+    subtitle: 'onboarding.household.soloSub',
+  },
   {
     value: 'couple',
-    title: 'Me and my partner',
-    subtitle: 'Two people, one shared budget, kids included',
+    title: 'onboarding.household.couple',
+    subtitle: 'onboarding.household.coupleSub',
   },
 ];
 
 const MAX_NAME = 40;
-const NAME_MISSING = 'Add your first name so we know what to call you.';
-const BUDGET_NAME_MISSING = 'Give your budget a name.';
+const NAME_MISSING: TextKey = 'onboarding.household.nameMissing';
+const BUDGET_NAME_MISSING: TextKey = 'onboarding.household.budgetNameMissing';
 
 /** Couples say who else is in the household next; one person goes to income. */
 function nextStep(audience: HouseholdAudience): Href {
@@ -34,6 +39,7 @@ function nextStep(audience: HouseholdAudience): Href {
  * to it later in onboarding changes the pick instead.
  */
 export function HouseholdScreen() {
+  const t = useT();
   const { user, profile, household, status } = useSession();
   const { update } = useOnboarding();
   // The name comes from Create account (or Apple / Google). Only ask when we don't have it.
@@ -43,7 +49,7 @@ export function HouseholdScreen() {
   const name = knownName || typedName;
   const [householdName, setHouseholdName] = useState(household?.name ?? '');
   const [householdEdited, setHouseholdEdited] = useState(household !== null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<TextKey | null>(null);
   // Where to go once the new household has loaded (the next screens need it).
   const [pendingNext, setPendingNext] = useState<Href | null>(null);
   const busy = pendingNext !== null && status !== 'onboarding';
@@ -55,7 +61,12 @@ export function HouseholdScreen() {
   }, [pendingNext, status]);
 
   const suggestedHousehold = name.trim()
-    ? `${name.trim()}’s ${audience === 'solo' ? 'budget' : 'household'}`
+    ? t(
+        audience === 'solo'
+          ? 'onboarding.household.suggestedBudget'
+          : 'onboarding.household.suggestedHousehold',
+        { whose: possessive(name.trim()) },
+      )
     : '';
   const shownHousehold = householdEdited ? householdName : suggestedHousehold;
 
@@ -96,7 +107,7 @@ export function HouseholdScreen() {
       reportWriteError('createHousehold')(e);
       creating.current = false;
       setPendingNext(null);
-      setError('We couldn’t save that. Check your connection and try again.');
+      setError('onboarding.household.couldNotSave');
     });
   }
 
@@ -106,21 +117,21 @@ export function HouseholdScreen() {
   }
 
   return (
-    <Screen footer={<Button label="Continue" onPress={submit} loading={busy} />}>
-      <NavHeader left={{ label: 'Log out', onPress: () => signOutUser() }} />
+    <Screen footer={<Button label={t('common.continue')} onPress={submit} loading={busy} />}>
+      <NavHeader left={{ label: t('common.logOut'), onPress: () => signOutUser() }} />
       <View style={styles.intro}>
         <AppText variant="h1" accessibilityRole="header">
-          Who is this budget for?
+          {t('onboarding.household.title')}
         </AppText>
-        <AppText color="inkMuted">You can change this later.</AppText>
+        <AppText color="inkMuted">{t('onboarding.household.canChange')}</AppText>
       </View>
       <View style={styles.options} accessibilityRole="radiogroup">
         {AUDIENCES.map((option) => (
           <Chip
             key={option.value}
             shape="tile"
-            label={option.title}
-            subtitle={option.subtitle}
+            label={t(option.title)}
+            subtitle={t(option.subtitle)}
             selected={audience === option.value}
             onPress={() => setAudience(option.value)}
           />
@@ -128,7 +139,7 @@ export function HouseholdScreen() {
       </View>
       {knownName ? null : (
         <TextField
-          label="Your first name"
+          label={t('onboarding.household.yourFirstName')}
           value={typedName}
           error={error === NAME_MISSING}
           onChangeText={(text) => {
@@ -139,11 +150,11 @@ export function HouseholdScreen() {
           textContentType="givenName"
           autoCapitalize="words"
           maxLength={MAX_NAME}
-          placeholder="Alex"
+          placeholder={t('auth.firstNameExample')}
         />
       )}
       <TextField
-        label="Budget name"
+        label={t('onboarding.household.budgetName')}
         value={shownHousehold}
         error={error === BUDGET_NAME_MISSING}
         onChangeText={(text) => {
@@ -153,18 +164,18 @@ export function HouseholdScreen() {
         }}
         autoCapitalize="words"
         maxLength={MAX_NAME}
-        placeholder="Alex’s budget"
+        placeholder={t('onboarding.household.budgetNameExample')}
       />
       {error ? (
         <AppText color="overInk" accessibilityLiveRegion="polite">
-          {error}
+          {t(error)}
         </AppText>
       ) : null}
       {household ? null : (
         <Button
           variant="text"
-          label="I have an invite code"
-          accessibilityHint="Join your partner’s household instead of starting a new one"
+          label={t('onboarding.household.inviteCode')}
+          accessibilityHint={t('onboarding.household.inviteCodeHint')}
           onPress={() => router.push('/join')}
         />
       )}

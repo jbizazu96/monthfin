@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, CheckRow, NavHeader, Screen } from '@/components';
+import { useT } from '@/lib/i18n';
 import { requestNotificationPermission } from '@/lib/notifications';
 import { colors, radius, sizes, space } from '@/theme';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
@@ -13,6 +14,7 @@ import { useStepChanged } from './useStepChanged';
 
 /** Mockup 8: A little nudge helps. Asks for notification permission. */
 export function RemindersScreen() {
+  const t = useT();
   const { draft, update } = useOnboarding();
   const [settings, setSettings] = useState(draft.reminders);
   const [busy, setBusy] = useState(false);
@@ -46,54 +48,57 @@ export function RemindersScreen() {
     <Screen
       footer={
         <>
-          <Button label="Turn on reminders" onPress={turnOn} loading={busy} disabled={!anyOn} />
-          <Button variant="text" label="Not now" onPress={notNow} />
+          <Button
+            label={t('onboarding.reminders.turnOn')}
+            onPress={turnOn}
+            loading={busy}
+            disabled={!anyOn}
+          />
+          <Button variant="text" label={t('onboarding.reminders.notNow')} onPress={notNow} />
         </>
       }
     >
-      <NavHeader left={{ label: 'Back', onPress: () => router.back() }} />
+      <NavHeader left={{ label: t('common.back'), onPress: () => router.back() }} />
       <View style={styles.bell}>
         <Bell size={sizes.icon} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
       </View>
       <View style={styles.intro}>
         <AppText variant="h1" accessibilityRole="header">
-          A little nudge helps
+          {t('onboarding.reminders.title')}
         </AppText>
-        <AppText color="inkMuted">
-          People who log a few times a week stay on budget. Choose what we remind you about.
-        </AppText>
+        <AppText color="inkMuted">{t('onboarding.reminders.intro')}</AppText>
       </View>
       <Card flush>
         <CheckRow
-          title="Daily check"
-          subtitle="Every day at 8:00 PM: anything spent today?"
+          title={t('onboarding.reminders.daily')}
+          subtitle={t('onboarding.reminders.dailySub')}
           checked={settings.daily}
           onToggle={() => toggle('daily')}
         />
         <CheckRow
           divider
-          title="Paydays"
-          subtitle="On payday: log how much came in"
+          title={t('onboarding.reminders.paydays')}
+          subtitle={t('onboarding.reminders.paydaysSub')}
           checked={settings.paydays}
           onToggle={() => toggle('paydays')}
         />
         <CheckRow
           divider
-          title="Bills"
-          subtitle="2 days before each due date"
+          title={t('onboarding.reminders.bills')}
+          subtitle={t('onboarding.reminders.billsSub')}
           checked={settings.bills}
           onToggle={() => toggle('bills')}
         />
         <CheckRow
           divider
-          title="Monthly check-in"
-          subtitle="Near the end of each month"
+          title={t('onboarding.reminders.checkin')}
+          subtitle={t('onboarding.reminders.checkinSub')}
           checked={settings.checkin}
           onToggle={() => toggle('checkin')}
         />
       </Card>
       <AppText variant="caption" color="inkMuted">
-        Reminders never show amounts, so nothing private appears on your lock screen.
+        {t('onboarding.reminders.private')}
       </AppText>
     </Screen>
   );

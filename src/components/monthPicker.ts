@@ -1,3 +1,4 @@
+import { formatMonth } from '@/lib/money';
 import type { MonthKey } from '@/types';
 
 /** One month button in the month picker. */
@@ -10,32 +11,17 @@ export interface MonthOption {
   disabled: boolean;
 }
 
-const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const LONG = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
 export const yearOf = (key: MonthKey): number => Number(key.slice(0, 4));
 
 /** The 12 months of `year`; those outside min..max (inclusive) can't be picked. */
 export function monthOptions(year: number, min?: MonthKey, max?: MonthKey): MonthOption[] {
-  return SHORT.map((short, index) => {
+  return Array.from({ length: 12 }, (_, index) => {
     const key = `${year}-${String(index + 1).padStart(2, '0')}`;
     return {
       key,
-      short,
-      long: `${LONG[index]} ${year}`,
+      // "Jan" or "Janv." in the app's language.
+      short: formatMonth(key, 'MMM'),
+      long: formatMonth(key),
       disabled: (min !== undefined && key < min) || (max !== undefined && key > max),
     };
   });
@@ -43,5 +29,5 @@ export function monthOptions(year: number, min?: MonthKey, max?: MonthKey): Mont
 
 /** "January 2027" for a month key. */
 export function monthLabel(key: MonthKey): string {
-  return `${LONG[Number(key.slice(5, 7)) - 1]} ${yearOf(key)}`;
+  return formatMonth(key);
 }

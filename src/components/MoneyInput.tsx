@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
 
-import { centsToInput, groupAmountText, parseAmountInput } from '@/lib/money';
+import { useLanguage, useT } from '@/lib/i18n';
+import { amountBoxText, centsToInput, parseAmountInput, plainAmountText } from '@/lib/money';
 import { colors, fonts, radius, space, tabularNums, sizes } from '@/theme';
 import type { Cents } from '@/types';
 
@@ -10,7 +11,8 @@ export interface MoneyInputProps {
   cents: Cents | null;
   onChange: (cents: Cents | null) => void;
   accessibilityLabel: string;
-  placeholder?: string;
+  /** An example amount in cents, shown as "e.g. $2,000" while the box is empty. */
+  placeholder?: Cents;
   /** 'pill' is the small right-aligned box in lists (budget amounts). */
   size?: 'pill' | 'field';
   /** True while the form says this amount is missing: an amber border. */
@@ -25,10 +27,13 @@ export function MoneyInput({
   cents,
   onChange,
   accessibilityLabel,
-  placeholder = '$0',
+  placeholder,
   size = 'pill',
   error,
 }: MoneyInputProps) {
+  // Re-render (and re-format) when the language changes: "$1,234.50" or "1 234,50 $".
+  useLanguage();
+  const t = useT();
   // Anything that isn't a real amount (null, or a missing value from saved data) shows empty.
   const amount = typeof cents === 'number' && Number.isFinite(cents) ? cents : null;
   const [text, setText] = useState(amountText(amount));
@@ -37,7 +42,7 @@ export function MoneyInput({
   const [shownAmount, setShownAmount] = useState(amount);
   if (amount !== shownAmount) {
     setShownAmount(amount);
-    if (amount !== parseAmountInput(text.replace(/[^0-9.]/g, ''))) {
+    if (amount !== parseAmountInput(plainAmountText(text))) {
       setText(amountText(amount));
     }
   }
@@ -46,18 +51,23 @@ export function MoneyInput({
       accessibilityLabel={accessibilityLabel}
       value={text}
       onChangeText={(next) => {
-        const digits = next.replace(/[^0-9.]/g, '');
-        setText(digits === '' ? '' : `$${groupAmountText(digits)}`);
-        onChange(parseAmountInput(digits));
+        const plain = plainAmountText(next);
+        setText(amountBoxText(plain));
+        onChange(parseAmountInput(plain));
       }}
       keyboardType="decimal-pad"
       inputMode="decimal"
       // Examples read "e.g. $2,000" so they can't be mistaken for an amount already entered.
-      placeholder={placeholder === '$0' ? placeholder : `e.g. ${placeholder}`}
+      // The example comes in cents, so it shows in the app's language.
+      placeholder={
+        placeholder === undefined
+          ? amountBoxText('0')
+          : t('components.example', { amount: amountBoxText(centsToInput(placeholder)) })
+      }
       placeholderTextColor={colors.placeholder}
       selectionColor={colors.evergreen}
-      // "$999,999,999.99": 9 digits, 2 commas, cents.
-      maxLength={16}
+      // "$999,999,999.99" or "999 999 999,99 $": 9 digits, 2 separators, cents, the sign.
+      maxLength={17}
       maxFontSizeMultiplier={1.6}
       style={[styles.base, size === 'pill' ? styles.pill : styles.field, error && styles.error]}
     />
@@ -65,7 +75,7 @@ export function MoneyInput({
 }
 
 function amountText(amount: Cents | null): string {
-  return amount === null ? '' : `$${groupAmountText(centsToInput(amount))}`;
+  return amount === null ? '' : amountBoxText(centsToInput(amount));
 }
 
 const styles = StyleSheet.create({

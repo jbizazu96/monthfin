@@ -10,6 +10,7 @@ import {
   signInWithGoogle,
   type SocialResult,
 } from '@/lib/firebase';
+import { useT } from '@/lib/i18n';
 import { colors, radius, sizes, space } from '@/theme';
 
 import { AppleMark } from './AppleMark';
@@ -26,6 +27,7 @@ interface Props {
  * Apple shows on iPhone only. On success the auth gate moves on by itself.
  */
 export function SocialSignIn({ onError }: Props) {
+  const t = useT();
   const [appleAvailable, setAppleAvailable] = useState(false);
   const [busy, setBusy] = useState<Provider | null>(null);
 
@@ -54,13 +56,13 @@ export function SocialSignIn({ onError }: Props) {
       <View style={styles.orRow}>
         <View style={styles.line} />
         <AppText variant="caption" color="inkMuted">
-          or continue with
+          {t('auth.orContinue')}
         </AppText>
         <View style={styles.line} />
       </View>
       <View style={styles.buttons}>
         <LogoButton
-          label="Continue with Google"
+          label={t('auth.google')}
           busy={busy === 'google'}
           disabled={busy !== null}
           onPress={() => run('google', signInWithGoogle)}
@@ -69,7 +71,7 @@ export function SocialSignIn({ onError }: Props) {
         </LogoButton>
         {appleAvailable ? (
           <LogoButton
-            label="Sign in with Apple"
+            label={t('auth.apple')}
             busy={busy === 'apple'}
             disabled={busy !== null}
             onPress={() => run('apple', signInWithApple)}

@@ -19,7 +19,8 @@ export interface LoanType {
   label: string;
   /** What the first amount field asks for. */
   amountLabel: string;
-  amountExample: string;
+  /** Example loan amount in cents, shown in the empty box. */
+  amountExample: Cents;
   /** Car and home loans usually start from a price minus a down payment. */
   downPayment: boolean;
   /** Home loans: property tax and insurance usually go into the monthly payment too. */
@@ -36,7 +37,7 @@ export const LOAN_TYPES: LoanType[] = [
     kind: 'car',
     label: 'Car',
     amountLabel: 'Car price',
-    amountExample: '$30,000',
+    amountExample: 3000000,
     downPayment: true,
     taxAndInsurance: false,
     rateExample: '7',
@@ -47,7 +48,7 @@ export const LOAN_TYPES: LoanType[] = [
     kind: 'home',
     label: 'Home',
     amountLabel: 'Home price',
-    amountExample: '$350,000',
+    amountExample: 35000000,
     downPayment: true,
     taxAndInsurance: true,
     rateExample: '6.5',
@@ -58,7 +59,7 @@ export const LOAN_TYPES: LoanType[] = [
     kind: 'personal',
     label: 'Personal',
     amountLabel: 'Loan amount',
-    amountExample: '$10,000',
+    amountExample: 1000000,
     downPayment: false,
     taxAndInsurance: false,
     rateExample: '12',
@@ -69,7 +70,7 @@ export const LOAN_TYPES: LoanType[] = [
     kind: 'student',
     label: 'Student',
     amountLabel: 'Loan amount',
-    amountExample: '$30,000',
+    amountExample: 3000000,
     downPayment: false,
     taxAndInsurance: false,
     rateExample: '6',
@@ -80,7 +81,7 @@ export const LOAN_TYPES: LoanType[] = [
     kind: 'other',
     label: 'Other',
     amountLabel: 'Loan amount',
-    amountExample: '$5,000',
+    amountExample: 500000,
     downPayment: false,
     taxAndInsurance: false,
     rateExample: '10',

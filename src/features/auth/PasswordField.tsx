@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { IconButton, TextField } from '@/components';
+import { useT } from '@/lib/i18n';
 import { colors, sizes } from '@/theme';
 
 interface Props {
@@ -21,7 +22,7 @@ interface Props {
 
 /** Password input with a show/hide button. Uses the OS password manager hints. */
 export function PasswordField({
-  label = 'Password',
+  label,
   value,
   onChangeText,
   error,
@@ -31,12 +32,14 @@ export function PasswordField({
   returnKeyType = 'go',
   placeholder,
 }: Props) {
+  const t = useT();
+  const shown = label ?? t('auth.password');
   const [visible, setVisible] = useState(false);
   const Icon = visible ? EyeOff : Eye;
   return (
     <View>
       <TextField
-        label={label}
+        label={shown}
         placeholder={placeholder}
         value={value}
         onChangeText={onChangeText}
@@ -52,7 +55,9 @@ export function PasswordField({
       />
       <View style={styles.toggle}>
         <IconButton
-          accessibilityLabel={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+          accessibilityLabel={t(visible ? 'auth.hidePassword' : 'auth.showPassword', {
+            label: shown.toLowerCase(),
+          })}
           onPress={() => setVisible((v) => !v)}
           icon={
             <Icon size={sizes.iconSmall} color={colors.inkMuted} strokeWidth={sizes.iconStroke} />

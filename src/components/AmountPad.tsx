@@ -1,7 +1,8 @@
 import { Delete } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { pressAmountKey, type AmountKey } from '@/lib/money';
+import { useT } from '@/lib/i18n';
+import { decimalMark, pressAmountKey, type AmountKey } from '@/lib/money';
 import { colors, radius, sizes, space } from '@/theme';
 
 import { AppText } from './AppText';
@@ -21,6 +22,7 @@ const ROWS: AmountKey[][] = [
 
 /** Number pad for entering money. The parent shows the amount; this only edits the text. */
 export function AmountPad({ value, onChange }: AmountPadProps) {
+  const t = useT();
   return (
     <View style={styles.pad}>
       {ROWS.map((row) => (
@@ -29,7 +31,13 @@ export function AmountPad({ value, onChange }: AmountPadProps) {
             <Pressable
               key={key}
               accessibilityRole="button"
-              accessibilityLabel={key === 'back' ? 'Delete' : key === '.' ? 'Decimal point' : key}
+              accessibilityLabel={
+                key === 'back'
+                  ? t('components.deleteKey')
+                  : key === '.'
+                    ? t('components.decimalKey')
+                    : key
+              }
               onPress={() => onChange(pressAmountKey(value, key))}
               style={({ pressed }) => [styles.key, pressed && styles.pressed]}
             >
@@ -37,7 +45,7 @@ export function AmountPad({ value, onChange }: AmountPadProps) {
                 <Delete size={sizes.icon} color={colors.ink} strokeWidth={sizes.iconStroke} />
               ) : (
                 <AppText variant="h1" style={styles.keyText}>
-                  {key}
+                  {key === '.' ? decimalMark() : key}
                 </AppText>
               )}
             </Pressable>

@@ -1,3 +1,4 @@
+import { t, type TextKey } from '@/lib/i18n';
 import type { Cents, DateKey, HouseholdAudience, MonthKey, ReminderSettings } from '@/types';
 
 // What the person fills in during onboarding. Kept in memory until "Go to Home",
@@ -46,8 +47,8 @@ export interface CategoryDraft {
   plannedCents: Cents | null;
   /** Shown as a quick button in Quick add. */
   quick: boolean;
-  /** Example amount shown in the empty money box, e.g. "$500". */
-  example?: string;
+  /** Example amount in cents, shown in the empty money box ("e.g. $500"). */
+  example?: Cents;
   /**
    * Rent: one fixed payment a month, so the budget step asks when it's due (optional) and it
    * becomes a monthly bill too, with the planned amount. Nobody types it twice.
@@ -95,17 +96,16 @@ export function newKey(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${counter}`;
 }
 
-/** The spending most households have; people add anything else themselves on the budget step. */
 const category = (
-  name: string,
-  label: string,
+  name: TextKey,
+  label: TextKey,
   icon: string,
-  example: string,
+  example: Cents,
   quick: boolean,
   bill = false,
 ): Omit<CategoryDraft, 'key'> => ({
-  name,
-  label,
+  name: t(name),
+  label: t(label),
   icon,
   example,
   quick,
@@ -114,16 +114,44 @@ const category = (
   ...(bill ? { bill: true, dueNext: null } : {}),
 });
 
-export const DEFAULT_CATEGORIES: Omit<CategoryDraft, 'key'>[] = [
-  category('Rent', 'Rent or mortgage', 'house', '$1,200', false, true),
-  category('Food', 'Food and groceries', 'shopping-cart', '$500', true),
-  category('Bills', 'Utilities and phone', 'plug', '$250', false),
-  category('Car', 'Car and gas', 'car', '$250', true),
-  category('Eating out', 'Eating out', 'utensils', '$150', true),
-  category('Misc', 'Miscellaneous', 'shapes', '$150', true),
-];
+/**
+ * The spending most households have; people add anything else themselves on the budget step.
+ * Named in the person's language: the names are saved with the categories.
+ */
+export function defaultCategories(): Omit<CategoryDraft, 'key'>[] {
+  return [
+    category(
+      'categories.defaults.rent',
+      'categories.defaults.rentLabel',
+      'house',
+      120000,
+      false,
+      true,
+    ),
+    category(
+      'categories.defaults.food',
+      'categories.defaults.foodLabel',
+      'shopping-cart',
+      50000,
+      true,
+    ),
+    category('categories.defaults.bills', 'categories.defaults.billsLabel', 'plug', 25000, false),
+    category('categories.defaults.car', 'categories.defaults.carLabel', 'car', 25000, true),
+    category(
+      'categories.defaults.eatingOut',
+      'categories.defaults.eatingOutLabel',
+      'utensils',
+      15000,
+      true,
+    ),
+    category('categories.defaults.misc', 'categories.defaults.miscLabel', 'shapes', 15000, true),
+  ];
+}
 
-export const INCOME_CATEGORIES = [
-  { name: 'Paycheck', icon: 'briefcase' },
-  { name: 'Other income', icon: 'plus' },
-] as const;
+/** The two income categories every household starts with, in the person's language. */
+export function incomeCategories(): { name: string; icon: string }[] {
+  return [
+    { name: t('categories.defaults.paycheck'), icon: 'briefcase' },
+    { name: t('categories.defaults.otherIncome'), icon: 'plus' },
+  ];
+}

@@ -90,7 +90,7 @@ export function PayScreen() {
         <MoneyInput
           size="field"
           cents={form.amountCents}
-          placeholder={hourly ? '$23.00' : '$60,000'}
+          placeholder={hourly ? 2300 : 6000000}
           onChange={(amountCents) => change({ amountCents })}
           accessibilityLabel={hourly ? 'Pay an hour' : 'Yearly salary'}
           error={missing === 'amount'}

@@ -4,6 +4,7 @@ import { AppState, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Screen } from '@/components';
 import { FunctionError, sendVerifyEmail, signOutUser } from '@/lib/firebase';
+import { useT } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 
@@ -15,8 +16,11 @@ type Message = { text: string; tone: 'info' | 'error' };
  * coming back to the app (or "I've confirmed my email") lets them in.
  */
 export function VerifyEmailScreen() {
+  const t = useT();
   const { user, recheckEmail } = useSession();
-  const email = user?.email ?? 'your email';
+  const email = user?.email ?? t('auth.yourEmail');
+  // "We sent a link to {email}. …" with the email in bold.
+  const [sentBefore, sentAfter] = t('auth.verifySentTo').split('{email}');
   const [message, setMessage] = useState<Message | null>(null);
   const [checking, setChecking] = useState(false);
   const [sending, setSending] = useState(false);
@@ -38,7 +42,7 @@ export function VerifyEmailScreen() {
     if (!confirmed) {
       setMessage({
         tone: 'error',
-        text: 'We don’t see it confirmed yet. Tap the link in the email, then try again.',
+        text: t('auth.notConfirmed'),
       });
     }
     setChecking(false);
@@ -56,12 +60,12 @@ export function VerifyEmailScreen() {
       }
       setMessage({
         tone: 'info',
-        text: `A new link is on its way to ${email}. It can take a minute; check your spam folder too.`,
+        text: t('auth.newLinkSent', { email }),
       });
     } catch (e) {
       setMessage({
         tone: 'error',
-        text: e instanceof FunctionError ? e.message : 'We couldn’t send it. Please try again.',
+        text: e instanceof FunctionError ? e.message : t('auth.couldNotSend'),
       });
     } finally {
       setSending(false);
@@ -75,16 +79,14 @@ export function VerifyEmailScreen() {
           <MailCheck size={32} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
         </View>
         <AppText variant="h1" accessibilityRole="header">
-          Check your email
+          {t('auth.checkEmail')}
         </AppText>
         <AppText color="inkMuted">
-          We sent a link to <AppText variant="bodyStrong">{email}</AppText>. Tap it to confirm your
-          email, then come back here.
+          {sentBefore}
+          <AppText variant="bodyStrong">{email}</AppText>
+          {sentAfter}
         </AppText>
-        <AppText color="inkMuted">
-          You can start using MonthFin once your email is confirmed. This keeps your account safe
-          and makes sure you can reset your password if you ever forget it.
-        </AppText>
+        <AppText color="inkMuted">{t('auth.verifyWhy')}</AppText>
       </View>
       {message ? (
         <AppText
@@ -95,16 +97,16 @@ export function VerifyEmailScreen() {
         </AppText>
       ) : null}
       <View style={styles.actions}>
-        <Button label="I’ve confirmed my email" onPress={checkNow} loading={checking} />
+        <Button label={t('auth.confirmedButton')} onPress={checkNow} loading={checking} />
         <Button
           variant="secondary"
-          label="Send a new email"
+          label={t('auth.sendNew')}
           onPress={sendAgain}
           loading={sending}
         />
         <Button
           variant="text"
-          label="Use a different account"
+          label={t('auth.otherAccount')}
           onPress={() => signOutUser().catch(() => undefined)}
         />
       </View>

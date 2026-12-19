@@ -82,9 +82,20 @@ export function t(key: TextKey, params: TextParams = {}): string {
     );
     text = rule === 'one' ? found.one : found.other;
   }
-  return text.replace(/\{(\w+)\}/g, (place, name: string) =>
+  const filled = text.replace(/\{(\w+)\}/g, (place, name: string) =>
     name in params ? String(params[name]) : place,
   );
+  // French puts a space before ? ! : and ;. A non-breaking one, so the mark never starts a line.
+  return language === 'fr' ? filled.replace(/ ([?!:;])/g, '\u00a0$1') : filled;
+}
+
+/**
+ * A name that owns something: "Alex’s" in English; "d’Alex" or "de Jordan" in French, which
+ * goes after the thing ("Budget d’Alex"). Texts place it with a `{whose}` param.
+ */
+export function possessive(name: string): string {
+  if (currentLanguage() === 'en') return `${name}’s`;
+  return /^[aeiouyhàâäéèêëîïôöûü]/i.test(name) ? `d’${name}` : `de ${name}`;
 }
 
 /** The current language; re-renders the component when it changes. */

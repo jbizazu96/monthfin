@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Logo, Screen, TextField } from '@/components';
 import { friendlyAuthError, signInWithEmail } from '@/lib/firebase';
+import { useT } from '@/lib/i18n';
 import { colors, space } from '@/theme';
 
 import { ForgotPasswordPopup } from './ForgotPasswordPopup';
@@ -19,6 +20,7 @@ type Form = { email: string; password: string };
  * New people tap "Create an account"; someone invited by a partner taps "I have a code".
  */
 export function SignInScreen() {
+  const t = useT();
   const [form, setForm] = useState<Form>({ email: '', password: '' });
   const [errors, setErrors] = useState<FieldErrors<Form>>({});
   const [message, setMessage] = useState<{ text: string; tone: 'info' | 'error' } | null>(null);
@@ -47,21 +49,18 @@ export function SignInScreen() {
       <View style={styles.intro}>
         <Logo size={56} />
         <AppText variant="h1" accessibilityRole="header">
-          Your money, one month at a time.
+          {t('auth.tagline')}
         </AppText>
-        <AppText color="inkMuted">
-          See what’s left, watch your debt go down and your savings go up. Log in to see your
-          monthly budget.
-        </AppText>
+        <AppText color="inkMuted">{t('auth.intro')}</AppText>
         <View style={styles.badge}>
           <Lock size={14} color={colors.evergreen} strokeWidth={2} />
           <AppText variant="caption" color="inkMuted">
-            No bank connection needed
+            {t('auth.noBank')}
           </AppText>
         </View>
       </View>
       <TextField
-        label="Email"
+        label={t('auth.email')}
         value={form.email}
         onChangeText={(email) => setForm((f) => ({ ...f, email }))}
         keyboardType="email-address"
@@ -69,13 +68,13 @@ export function SignInScreen() {
         autoCorrect={false}
         autoComplete="email"
         textContentType="emailAddress"
-        placeholder="you@example.com"
+        placeholder={t('auth.emailExample')}
         returnKeyType="next"
         error={errors.email}
       />
       <PasswordField
         isNew={false}
-        placeholder="Your password"
+        placeholder={t('auth.yourPassword')}
         value={form.password}
         onChangeText={(password) => setForm((f) => ({ ...f, password }))}
         onSubmitEditing={submit}
@@ -91,19 +90,19 @@ export function SignInScreen() {
       ) : null}
       <Button
         variant="text"
-        label="Forgot password?"
+        label={t('auth.forgot')}
         onPress={() => setForgotOpen(true)}
         style={styles.forgot}
       />
-      <Button label="Log in" onPress={submit} loading={busy} />
+      <Button label={t('auth.logIn')} onPress={submit} loading={busy} />
       <SocialSignIn onError={(text) => setMessage(text ? { text, tone: 'error' } : null)} />
       <View style={styles.links}>
         <Button
           variant="secondary"
-          label="Create an account"
+          label={t('auth.createAccount')}
           onPress={() => router.push('/sign-up')}
         />
-        <Button variant="text" label="I have a code" onPress={() => router.push('/join')} />
+        <Button variant="text" label={t('auth.haveCode')} onPress={() => router.push('/join')} />
       </View>
       <ForgotPasswordPopup
         visible={forgotOpen}

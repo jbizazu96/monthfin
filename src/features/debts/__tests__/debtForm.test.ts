@@ -1,5 +1,5 @@
 import {
-  DEBT_SUGGESTIONS,
+  debtSuggestions,
   EMPTY_DEBT_FORM,
   debtFormForEdit,
   debtFormFrom,
@@ -19,7 +19,7 @@ const filled = {
 describe('debt form', () => {
   it('starts blank or from a suggestion', () => {
     expect(debtFormFrom()).toBe(EMPTY_DEBT_FORM);
-    const card = DEBT_SUGGESTIONS.find((s) => s.name === 'Credit card')!;
+    const card = debtSuggestions().find((s) => s.name === 'Credit card')!;
     expect(debtFormFrom(card)).toMatchObject({
       name: 'Credit card',
       type: 'credit_card',

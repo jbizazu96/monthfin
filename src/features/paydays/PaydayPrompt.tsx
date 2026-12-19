@@ -186,7 +186,7 @@ function PaydayForm({ item, today, position, onSave, onNotYet, onSkip, leaveRef 
           </AppText>
           <MoneyInput
             size="field"
-            placeholder="$2,000"
+            placeholder={200000}
             cents={amount}
             error={!!error}
             onChange={(cents) => {

@@ -1,6 +1,7 @@
 import { ChevronLeft } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
+import { useT } from '@/lib/i18n';
 import { colors, radius, sizes, space } from '@/theme';
 
 import { AppText } from './AppText';
@@ -14,12 +15,13 @@ export interface StepHeaderProps {
 
 /** Onboarding header: back chevron, segmented progress, "Step 1 of 4". */
 export function StepHeader({ step, total = 4, onBack }: StepHeaderProps) {
+  const t = useT();
   return (
     <View style={styles.container}>
       <View style={styles.row}>
         {onBack ? (
           <IconButton
-            accessibilityLabel="Back"
+            accessibilityLabel={t('common.back')}
             onPress={onBack}
             icon={
               <ChevronLeft size={sizes.icon} color={colors.ink} strokeWidth={sizes.iconStroke} />
@@ -39,7 +41,7 @@ export function StepHeader({ step, total = 4, onBack }: StepHeaderProps) {
         </View>
       </View>
       <AppText variant="caption" color="inkMuted">
-        Step {step} of {total}
+        {t('components.step', { step, total })}
       </AppText>
     </View>
   );

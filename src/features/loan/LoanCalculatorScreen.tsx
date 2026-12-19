@@ -150,7 +150,7 @@ export function LoanCalculatorScreen() {
           <MoneyInput
             size="field"
             cents={form.downCents}
-            placeholder={form.kind === 'home' ? '$70,000' : '$5,000'}
+            placeholder={form.kind === 'home' ? 7000000 : 500000}
             onChange={(downCents) => change({ downCents })}
             error={missing === 'down'}
             accessibilityLabel="Down payment"
@@ -197,7 +197,7 @@ export function LoanCalculatorScreen() {
           <MoneyInput
             size="field"
             cents={form.taxCents}
-            placeholder="$450"
+            placeholder={45000}
             onChange={(taxCents) => change({ taxCents })}
             accessibilityLabel="Property tax and insurance per month"
           />
@@ -208,7 +208,7 @@ export function LoanCalculatorScreen() {
         <MoneyInput
           size="field"
           cents={form.extraCents}
-          placeholder="$100"
+          placeholder={10000}
           onChange={(extraCents) => change({ extraCents })}
           accessibilityLabel="Extra each month"
         />

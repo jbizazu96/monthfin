@@ -1,4 +1,4 @@
-import { addDays, format } from 'date-fns';
+import { addDays } from 'date-fns';
 import { router } from 'expo-router';
 import { X } from 'lucide-react-native';
 import { useState } from 'react';
@@ -17,7 +17,8 @@ import {
   StepHeader,
   TextField,
 } from '@/components';
-import { firstPaydayToAsk, nextPayday, parseDateKey, toDateKey } from '@/lib/money';
+import { t as text, useT, type TextKey } from '@/lib/i18n';
+import { firstPaydayToAsk, formatDate, nextPayday, parseDateKey, toDateKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
@@ -27,21 +28,24 @@ import { useOnboarding } from './OnboardingContext';
 import { expectedMonthlyIncome, lastPaidWindowDays } from './plan';
 import { useStepChanged } from './useStepChanged';
 
-const FREQUENCIES: { value: IncomeFrequency; label: string }[] = [
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'biweekly', label: 'Biweekly' },
-  { value: 'monthly', label: 'Monthly' },
+const FREQUENCIES: { value: IncomeFrequency; label: TextKey }[] = [
+  { value: 'weekly', label: 'onboarding.income.weekly' },
+  { value: 'biweekly', label: 'onboarding.income.biweekly' },
+  { value: 'monthly', label: 'onboarding.income.monthly' },
 ];
 
 /** "Next one: Fri, Jan 2" under the date, so people can check the guess. */
 function nextPaydayText(income: IncomeDraft, today: string): string {
   let next = nextPayday(income.lastPaid, income.frequency);
   while (next < today) next = nextPayday(next, income.frequency);
-  return `Next one expected ${format(parseDateKey(next), 'EEE, MMM d')}.`;
+  return text('onboarding.income.nextExpected', {
+    date: formatDate(parseDateKey(next), text('dates.dayShort')),
+  });
 }
 
 /** Mockup 4: How does money come in? (step 1 of 4) */
 export function IncomeScreen() {
+  const t = useT();
   const session = useHousehold();
   const { draft, update } = useOnboarding();
   const today = toDateKey(new Date());
@@ -63,12 +67,14 @@ export function IncomeScreen() {
     });
     const existing = (role: 'me' | 'partner') =>
       draft.incomes.find((income) => income.role === role) ?? card(role);
-    const me = { ...existing('me'), who: session?.profile.name || 'You' };
-    const partner = hasPartner ? [{ ...existing('partner'), who: partnerName || 'Partner' }] : [];
+    const me = { ...existing('me'), who: session?.profile.name || t('onboarding.income.you') };
+    const partner = hasPartner
+      ? [{ ...existing('partner'), who: partnerName || t('onboarding.income.partner') }]
+      : [];
     const others = draft.incomes.filter((income) => !income.fixedName);
     return [me, ...partner, ...others];
   });
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
 
   // A shorter pay period can't start further back than one period: reset the date to today.
   const changeFrequency = (income: IncomeDraft, frequency: IncomeFrequency) => {
@@ -104,7 +110,7 @@ export function IncomeScreen() {
   function next() {
     const filled = incomes.filter((income) => income.amountCents && income.amountCents > 0);
     if (filled.length === 0) {
-      setError('Add at least one paycheck amount. A rough number is fine.');
+      setError(true);
       return;
     }
     update({ incomes });
@@ -121,22 +127,19 @@ export function IncomeScreen() {
           {/* Shown next to the button, so it's seen even when the list is scrolled. */}
           {error ? (
             <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
-              {error}
+              {t('onboarding.income.needOne')}
             </AppText>
           ) : null}
-          <Button label="Continue" onPress={next} />
+          <Button label={t('common.continue')} onPress={next} />
         </>
       }
     >
       <StepHeader step={1} onBack={() => router.back()} />
       <View style={styles.intro}>
         <AppText variant="h1" accessibilityRole="header">
-          How does money come in?
+          {t('onboarding.income.title')}
         </AppText>
-        <AppText color="inkMuted">
-          Pay can change, so a rough guess is fine. On each payday we’ll ask how much came in and
-          record the real amount.
-        </AppText>
+        <AppText color="inkMuted">{t('onboarding.income.intro')}</AppText>
       </View>
 
       {incomes.map((income) => (
@@ -144,14 +147,14 @@ export function IncomeScreen() {
           <View style={styles.cardTop}>
             {income.fixedName ? (
               <AppText variant="bodyStrong" style={styles.who}>
-                {income.who} · estimated pay
+                {t('onboarding.income.estimated', { who: income.who })}
               </AppText>
             ) : (
               <View style={styles.who}>
                 <TextField
-                  label="What is it?"
+                  label={t('onboarding.income.whatIsIt')}
                   hideLabel
-                  placeholder="Side job, rent, support"
+                  placeholder={t('onboarding.income.otherExample')}
                   value={income.who}
                   maxLength={40}
                   onChangeText={(who) => change(income.key, { who })}
@@ -160,18 +163,20 @@ export function IncomeScreen() {
             )}
             <MoneyInput
               cents={income.amountCents}
-              placeholder={income.fixedName ? '$2,000' : '$500'}
+              placeholder={income.fixedName ? 200000 : 50000}
               onChange={(amountCents) => {
                 change(income.key, { amountCents });
-                setError(null);
+                setError(false);
               }}
               // "Add at least one paycheck amount": every empty amount is outlined.
-              error={!!error && !income.amountCents}
-              accessibilityLabel={`${income.who || 'Other income'} estimated pay per paycheck`}
+              error={error && !income.amountCents}
+              accessibilityLabel={t('onboarding.income.amountLabel', {
+                who: income.who || t('categories.defaults.otherIncome'),
+              })}
             />
             {income.fixedName ? null : (
               <IconButton
-                accessibilityLabel="Remove this income"
+                accessibilityLabel={t('onboarding.income.removeIncome')}
                 onPress={() => setIncomes((list) => list.filter((i) => i.key !== income.key))}
                 icon={
                   <X
@@ -183,18 +188,22 @@ export function IncomeScreen() {
               />
             )}
           </View>
-          <View style={styles.pills} accessibilityRole="radiogroup" accessibilityLabel="How often">
+          <View
+            style={styles.pills}
+            accessibilityRole="radiogroup"
+            accessibilityLabel={t('onboarding.income.howOften')}
+          >
             {FREQUENCIES.map((option) => (
               <Chip
                 key={option.value}
-                label={option.label}
+                label={t(option.label)}
                 selected={income.frequency === option.value}
                 onPress={() => changeFrequency(income, option.value)}
               />
             ))}
           </View>
           <DayPicker
-            label="When was the last paycheck?"
+            label={t('onboarding.income.lastPaid')}
             value={income.lastPaid}
             onChange={(lastPaid) => change(income.key, { lastPaid })}
             today={today}
@@ -204,7 +213,7 @@ export function IncomeScreen() {
           <AppText variant="caption" color="inkMuted">
             {nextPaydayText(income, today)}
             {firstPaydayToAsk(income.lastPaid, income.frequency, today) === income.lastPaid
-              ? ' We’ll ask for the exact amount of the last one too, so this month starts right.'
+              ? ` ${t('onboarding.income.askLast')}`
               : ''}
           </AppText>
         </Card>
@@ -212,17 +221,17 @@ export function IncomeScreen() {
 
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Add other income, like a side job, rent or support"
+        accessibilityLabel={t('onboarding.income.addOther')}
         onPress={addOther}
         style={({ pressed }) => [styles.dashed, pressed && styles.pressed]}
       >
         <AppText variant="label" color="evergreen">
-          + Add other income (side job, rent, support)
+          {t('onboarding.income.addOtherButton')}
         </AppText>
       </Pressable>
 
       <View style={styles.total}>
-        <AppText color="inkMuted">About per month</AppText>
+        <AppText color="inkMuted">{t('onboarding.income.perMonth')}</AppText>
         <Money cents={monthly} whole color="evergreen" style={styles.totalMoney} />
       </View>
     </Screen>

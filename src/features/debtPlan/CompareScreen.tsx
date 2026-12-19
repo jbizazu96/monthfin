@@ -170,7 +170,7 @@ export function CompareScreen() {
             <MoneyInput
               size="field"
               cents={extraCents}
-              placeholder="$150"
+              placeholder={15000}
               accessibilityLabel="Your extra amount a month"
               error={missingExtra}
               onChange={(cents) => {

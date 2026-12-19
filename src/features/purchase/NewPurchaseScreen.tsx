@@ -207,7 +207,7 @@ export function NewPurchaseScreen() {
         </AppText>
         <MoneyInput
           size="field"
-          placeholder="$18,000"
+          placeholder={1800000}
           cents={price}
           error={error === 'What does it cost?'}
           onChange={(cents) => {
@@ -256,7 +256,7 @@ export function NewPurchaseScreen() {
               </AppText>
               <MoneyInput
                 size="field"
-                placeholder="$6,000"
+                placeholder={600000}
                 cents={down}
                 error={
                   error === 'How much will you put down?' ||
@@ -329,7 +329,7 @@ export function NewPurchaseScreen() {
           </AppText>
           <MoneyInput
             size="field"
-            placeholder="$60"
+            placeholder={6000}
             cents={running}
             onChange={setRunning}
             accessibilityLabel={`${option.runningLabel} a month`}

@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, IconButton, NavHeader, Screen, TextField } from '@/components';
 import { reportWriteError, updateHouseholdPeople } from '@/lib/firebase';
+import { useT } from '@/lib/i18n';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
@@ -27,6 +28,7 @@ export function PeopleScreen() {
 }
 
 function PeopleForm({ householdId }: { householdId: string }) {
+  const t = useT();
   const session = useHousehold();
   const { draft, update } = useOnboarding();
   const household = session?.household;
@@ -37,7 +39,7 @@ function PeopleForm({ householdId }: { householdId: string }) {
 
   const [partnerName, setPartnerName] = useState(saved.partnerName);
   const [children, setChildren] = useState<string[]>(saved.children);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
 
   const people = {
     partnerName: partnerName.trim(),
@@ -48,10 +50,10 @@ function PeopleForm({ householdId }: { householdId: string }) {
   function write(): boolean {
     // A couple always has a partner.
     if (!people.partnerName) {
-      setError('Add your partner’s first name.');
+      setError(true);
       return false;
     }
-    setError(null);
+    setError(false);
     update({ people });
     // Not awaited: saved locally at once, synced when online.
     updateHouseholdPeople(householdId, people).catch(reportWriteError('updateHouseholdPeople'));
@@ -66,25 +68,22 @@ function PeopleForm({ householdId }: { householdId: string }) {
   }
 
   return (
-    <Screen footer={<Button label="Continue" onPress={next} />}>
-      <NavHeader left={{ label: 'Back', onPress: () => router.back() }} />
+    <Screen footer={<Button label={t('common.continue')} onPress={next} />}>
+      <NavHeader left={{ label: t('common.back'), onPress: () => router.back() }} />
       <View style={styles.intro}>
         <AppText variant="h1" accessibilityRole="header">
-          Who’s in your household?
+          {t('onboarding.people.title')}
         </AppText>
-        <AppText color="inkMuted">
-          Add your partner, and your children if you have any. You can invite your partner to the
-          app later.
-        </AppText>
+        <AppText color="inkMuted">{t('onboarding.people.intro')}</AppText>
       </View>
 
       <TextField
-        label="Partner’s first name"
+        label={t('onboarding.people.partnerName')}
         value={partnerName}
-        error={error === 'Add your partner’s first name.'}
+        error={error}
         onChangeText={(text) => {
           setPartnerName(text);
-          setError(null);
+          setError(false);
         }}
         autoCapitalize="words"
         autoComplete="off"
@@ -94,13 +93,13 @@ function PeopleForm({ householdId }: { householdId: string }) {
 
       <View style={styles.children}>
         <AppText variant="label" color="inkMuted">
-          Children (optional)
+          {t('onboarding.people.children')}
         </AppText>
         {children.map((child, index) => (
           <View key={index} style={styles.childRow}>
             <View style={styles.flex}>
               <TextField
-                label={`Child ${index + 1}`}
+                label={t('onboarding.people.child', { number: index + 1 })}
                 hideLabel
                 value={child}
                 onChangeText={(text) =>
@@ -113,7 +112,7 @@ function PeopleForm({ householdId }: { householdId: string }) {
               />
             </View>
             <IconButton
-              accessibilityLabel={`Remove child ${index + 1}`}
+              accessibilityLabel={t('onboarding.people.removeChild', { number: index + 1 })}
               onPress={() => setChildren((list) => list.filter((_, i) => i !== index))}
               icon={
                 <X size={sizes.iconSmall} color={colors.inkMuted} strokeWidth={sizes.iconStroke} />
@@ -124,23 +123,23 @@ function PeopleForm({ householdId }: { householdId: string }) {
         {children.length < MAX_CHILDREN ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Add a child"
+            accessibilityLabel={t('onboarding.people.addChild')}
             onPress={() => setChildren((list) => [...list, ''])}
             style={({ pressed }) => [styles.dashed, pressed && styles.pressed]}
           >
             <AppText variant="label" color="evergreen">
-              + Add a child
+              {t('onboarding.people.addChildButton')}
             </AppText>
           </Pressable>
         ) : null}
         <AppText variant="caption" color="inkMuted">
-          No children? Leave this empty.
+          {t('onboarding.people.noChildren')}
         </AppText>
       </View>
 
       {error ? (
         <AppText color="overInk" accessibilityLiveRegion="polite">
-          {error}
+          {t('onboarding.people.partnerMissing')}
         </AppText>
       ) : null}
     </Screen>

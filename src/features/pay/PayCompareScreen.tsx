@@ -99,7 +99,7 @@ export function PayCompareScreen() {
         <MoneyInput
           size="field"
           cents={takeHome}
-          placeholder="$1,870.00"
+          placeholder={187000}
           onChange={(cents) => {
             setTakeHome(cents);
             setMissing(false);

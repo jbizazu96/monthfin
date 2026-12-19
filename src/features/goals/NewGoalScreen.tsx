@@ -14,7 +14,7 @@ import {
   SegmentedControl,
   TextField,
 } from '@/components';
-import { SAVINGS_SUGGESTIONS } from '@/features/onboarding/goals';
+import { savingsSuggestions } from '@/features/onboarding/goals';
 import {
   createGoal,
   reportWriteError,
@@ -60,7 +60,7 @@ export function NewGoalScreen() {
 
   const [type, setType] = useState<GoalType>('save');
   const [name, setName] = useState('');
-  const [example, setExample] = useState('$5,000');
+  const [example, setExample] = useState(500000);
   const [target, setTarget] = useState<Cents | null>(null);
   const [month, setMonth] = useState(addMonthsToKey(currentMonth, 12));
   const [debtId, setDebtId] = useState<string | null>(null);
@@ -68,7 +68,7 @@ export function NewGoalScreen() {
   const [startMonth] = useState(month);
 
   const taken = new Set(goals.map((g) => g.name.trim().toLowerCase()));
-  const ideas = SAVINGS_SUGGESTIONS.filter((s) => !taken.has(s.name.toLowerCase()));
+  const ideas = savingsSuggestions().filter((s) => !taken.has(s.name.toLowerCase()));
   const payingOff = new Set(goals.filter((g) => g.type === 'pay_off').map((g) => g.accountId));
   const debts = accounts
     .filter(isDebtAccount)
@@ -167,7 +167,7 @@ export function NewGoalScreen() {
                   selected={name === idea.name}
                   onPress={() => {
                     setName(idea.name);
-                    setExample(idea.example);
+                    setExample(idea.example ?? 500000);
                     setMonth(addMonthsToKey(currentMonth, idea.months));
                     setError(null);
                   }}

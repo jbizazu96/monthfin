@@ -8,10 +8,11 @@ import {
   type HouseholdCollection,
 } from '@/lib/firebase';
 import { scheduleReminders, type BillReminder, type PaydayReminder } from '@/lib/notifications';
+import { possessive, t } from '@/lib/i18n';
 import { firstPaydayToAsk, monthOfDateKey, parseDateKey } from '@/lib/money';
 import type { DateKey } from '@/types';
 
-import { INCOME_CATEGORIES, type OnboardingDraft } from './draft';
+import { incomeCategories, type OnboardingDraft } from './draft';
 import { goalMonthly, nextMonthlyDate } from './plan';
 
 interface CommitInput {
@@ -37,7 +38,7 @@ export function commitOnboarding({ householdId: hid, uid, draft, today }: Commit
 
   // Categories: income ones first, then the checked expense ones in list order.
   const incomeCategoryIds: string[] = [];
-  INCOME_CATEGORIES.forEach((category, index) => {
+  incomeCategories().forEach((category, index) => {
     const ref = newDoc('categories');
     incomeCategoryIds.push(ref.id);
     batch.set(ref, {
@@ -97,7 +98,9 @@ export function commitOnboarding({ householdId: hid, uid, draft, today }: Commit
     const dueDay =
       income.frequency === 'monthly' ? parseDateKey(income.lastPaid).getDate() : undefined;
     batch.set(newDoc('recurring'), {
-      name: isPaycheck ? `${income.who}'s paycheck` : income.who.trim() || 'Other income',
+      name: isPaycheck
+        ? t('onboarding.income.paycheckName', { who: income.who, whose: possessive(income.who) })
+        : income.who.trim() || t('categories.defaults.otherIncome'),
       template: {
         type: 'income',
         amountCents: income.amountCents,

@@ -20,6 +20,8 @@ import { Platform } from 'react-native';
 import { auth } from './app';
 import { reportWriteError } from './errors';
 import { saveNewProfile } from './profile';
+import { t } from '@/lib/i18n';
+
 import { sendVerifyEmail, tellPasswordChanged } from './functions';
 import { forgetPush } from './push';
 import { forgetStreak } from './streak';
@@ -170,18 +172,18 @@ export function changePasswordError(error: unknown): string {
   switch (codeOf(error)) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
-      return 'Your current password isn’t right. Try again.';
+      return t('auth.errors.currentWrong');
     case 'auth/weak-password':
     case 'auth/password-does-not-meet-requirements':
-      return 'Pick a stronger password: at least 8 characters, with a letter and a number.';
+      return t('auth.errors.weakPassword');
     case 'auth/too-many-requests':
-      return 'Too many tries. Wait a few minutes, then try again.';
+      return t('auth.errors.tooMany');
     case 'auth/network-request-failed':
-      return 'You’re offline. Connect to the internet to change your password.';
+      return t('auth.errors.offlinePassword');
     case 'auth/requires-recent-login':
-      return 'For your safety, log out and log in again, then change your password.';
+      return t('auth.errors.recentLogin');
     default:
-      return 'Something went wrong. Please try again.';
+      return t('auth.errors.generic');
   }
 }
 
@@ -203,28 +205,28 @@ function codeOf(error: unknown): string {
 export function friendlyAuthError(error: unknown): string {
   switch (codeOf(error)) {
     case 'auth/email-already-in-use':
-      return 'That email already has an account. Try logging in instead.';
+      return t('auth.errors.emailInUse');
     case 'auth/account-exists-with-different-credential':
-      return 'That email already has an account with another sign-in. Use the way you signed up before.';
+      return t('auth.errors.otherSignIn');
     case 'auth/invalid-email':
-      return 'That email doesn’t look right. Check it and try again.';
+      return t('auth.errors.invalidEmail');
     case 'auth/weak-password':
     case 'auth/password-does-not-meet-requirements':
-      return 'Pick a stronger password: at least 8 characters, with a letter and a number.';
+      return t('auth.errors.weakPassword');
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-      return 'That email and password don’t match. Try again or reset your password.';
+      return t('auth.errors.wrongPassword');
     case 'auth/too-many-requests':
-      return 'Too many tries. Wait a few minutes, then try again.';
+      return t('auth.errors.tooMany');
     case 'auth/network-request-failed':
-      return 'You’re offline. Connect to the internet to sign in.';
+      return t('auth.errors.offline');
     case 'auth/user-disabled':
-      return 'This account is turned off. Contact support for help.';
+      return t('auth.errors.disabled');
     case 'PLAY_SERVICES_NOT_AVAILABLE':
-      return 'Google sign-in needs Google Play services on this phone. Try email instead.';
+      return t('auth.errors.noPlay');
     case 'IN_PROGRESS':
-      return 'Sign-in is already open. Finish it there.';
+      return t('auth.errors.inProgress');
     default:
       return 'Something went wrong. Please try again.';
   }

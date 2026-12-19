@@ -1,5 +1,6 @@
 import { addDays, addMonths, addYears, getDaysInMonth, setDate, startOfMonth } from 'date-fns';
 
+import { currentLanguage } from '@/lib/i18n';
 import { formatMoney, nextPayday, parseDateKey, toDateKey } from '@/lib/money';
 import { paymentCoversBill } from '@/features/debts/logic';
 import type { Cents, DateKey, Entry, EntryType, Frequency, MonthKey, RecurringItem } from '@/types';
@@ -203,6 +204,8 @@ export function nextPaycheckLine(
 
 /** "20th", "1st", "22nd", "13th". */
 export function ordinal(day: number): string {
+  // French says "le 1er", then "le 2", "le 15".
+  if (currentLanguage() === 'fr') return day === 1 ? '1er' : String(day);
   const teen = day % 100 >= 11 && day % 100 <= 13;
   const suffix = teen
     ? 'th'

@@ -7,13 +7,14 @@ import { AppText, Button, Card, Chip, IconButton, Money, Screen, StepHeader } fr
 import { ordinal } from '@/features/bills/logic';
 import { DebtFields } from '@/features/debts/DebtFields';
 import {
-  DEBT_SUGGESTIONS,
+  debtSuggestions,
   debtFormFrom,
   readDebtForm,
   type DebtFormState,
   type DebtSuggestion,
 } from '@/features/debts/debtForm';
 import { useToday } from '@/lib/hooks/useToday';
+import { useT } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
 import { colors, radius, sizes, space } from '@/theme';
 import { askToSave, useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
@@ -24,6 +25,7 @@ import { useStepChanged } from './useStepChanged';
 
 /** Mockup 5: What debts are you paying off? (step 2 of 4) */
 export function DebtsScreen() {
+  const t = useT();
   const { draft, update } = useOnboarding();
   const today = useToday();
   const [debts, setDebts] = useState<DebtDraft[]>(draft.debts);
@@ -89,7 +91,7 @@ export function DebtsScreen() {
 
   // Suggestions not added yet (by name, so "Car loan" disappears once there is one).
   const added = new Set(debts.map((debt) => debt.name.trim().toLowerCase()));
-  const suggestions = DEBT_SUGGESTIONS.filter((s) => !added.has(s.name.toLowerCase()));
+  const suggestions = debtSuggestions().filter((s) => !added.has(s.name.toLowerCase()));
 
   function next() {
     keep(debts);
@@ -100,9 +102,9 @@ export function DebtsScreen() {
     <Screen
       footer={
         <>
-          <Button label="Continue" onPress={next} disabled={form !== null} />
+          <Button label={t('common.continue')} onPress={next} disabled={form !== null} />
           {debts.length === 0 && form === null ? (
-            <Button variant="text" label="Skip for now" onPress={next} />
+            <Button variant="text" label={t('common.skip')} onPress={next} />
           ) : null}
         </>
       }
@@ -110,11 +112,9 @@ export function DebtsScreen() {
       <StepHeader step={2} onBack={() => router.back()} />
       <View style={styles.intro}>
         <AppText variant="h1" accessibilityRole="header">
-          What debts are you paying off?
+          {t('onboarding.debts.title')}
         </AppText>
-        <AppText color="inkMuted">
-          Add them now or later. We use them to show your debt-free date.
-        </AppText>
+        <AppText color="inkMuted">{t('onboarding.debts.intro')}</AppText>
       </View>
 
       {debts.map((debt) => (
@@ -122,14 +122,16 @@ export function DebtsScreen() {
           <View style={styles.flex}>
             <AppText variant="bodyStrong">{debt.name}</AppText>
             <AppText variant="caption" color="inkMuted">
-              {formatMoney(debt.minPaymentCents, { whole: true })} a month, due the{' '}
-              {ordinal(debt.dueDay)}
+              {t('onboarding.debts.rowDetail', {
+                amount: formatMoney(debt.minPaymentCents, { whole: true }),
+                day: ordinal(debt.dueDay),
+              })}
               {debt.interestRate !== undefined ? ` · ${debt.interestRate}%` : ''}
             </AppText>
           </View>
           <Money cents={debt.balanceCents} whole />
           <IconButton
-            accessibilityLabel={`Remove ${debt.name}`}
+            accessibilityLabel={t('common.remove', { name: debt.name })}
             onPress={() => setDebts((list) => list.filter((d) => d.key !== debt.key))}
             icon={
               <X size={sizes.iconSmall} color={colors.inkMuted} strokeWidth={sizes.iconStroke} />
@@ -157,13 +159,15 @@ export function DebtsScreen() {
           <View style={styles.fieldRow}>
             <Button
               variant="secondary"
-              label="Cancel"
+              label={t('common.cancel')}
               onPress={() =>
-                typedForm ? askToSave(addDebt, closeForm, { title: 'Add this debt?' }) : closeForm()
+                typedForm
+                  ? askToSave(addDebt, closeForm, { title: t('onboarding.debts.addThis') })
+                  : closeForm()
               }
               style={styles.flex}
             />
-            <Button label="Add debt" onPress={addDebt} style={styles.flex} />
+            <Button label={t('onboarding.debts.addDebt')} onPress={addDebt} style={styles.flex} />
           </View>
         </Card>
       ) : (
@@ -171,14 +175,14 @@ export function DebtsScreen() {
           {suggestions.length > 0 ? (
             <View style={styles.suggestions}>
               <AppText variant="caption" color="inkMuted">
-                Common debts. Tap one to add it.
+                {t('onboarding.debts.common')}
               </AppText>
               <View style={styles.chips}>
                 {suggestions.map((suggestion) => (
                   <Chip
                     key={suggestion.name}
                     label={`+ ${suggestion.name}`}
-                    accessibilityLabel={`Add ${suggestion.name}`}
+                    accessibilityLabel={t('common.addName', { name: suggestion.name })}
                     selected={false}
                     onPress={() => openForm(suggestion)}
                   />
@@ -188,12 +192,12 @@ export function DebtsScreen() {
           ) : null}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Add another debt"
+            accessibilityLabel={t('onboarding.debts.addAnother')}
             onPress={() => openForm()}
             style={({ pressed }) => [styles.dashed, pressed && styles.pressed]}
           >
             <AppText variant="label" color="evergreen">
-              + Add another debt
+              {t('onboarding.debts.addAnotherButton')}
             </AppText>
           </Pressable>
         </>
@@ -202,7 +206,7 @@ export function DebtsScreen() {
       <Card tone="mint" style={styles.info}>
         <Lock size={14} color={colors.inkMuted} strokeWidth={2} />
         <AppText variant="caption" color="inkMuted" style={styles.flex}>
-          No bank connection, ever. MonthFin only knows what you type, and we never sell your data.
+          {t('onboarding.debts.noBank')}
         </AppText>
       </Card>
     </Screen>

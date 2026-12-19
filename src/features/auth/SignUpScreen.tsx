@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText, Button, NavHeader, Screen, TextField } from '@/components';
 import { showDialog } from '@/lib/dialog';
 import { friendlyAuthError, signUpWithEmail } from '@/lib/firebase';
+import { useT } from '@/lib/i18n';
 import { openPage, PRIVACY_URL, TERMS_URL } from '@/lib/links';
 import { goBack } from '@/lib/navigation';
 import { useSession } from '@/lib/session';
@@ -25,11 +26,15 @@ const EMPTY: Form = { firstName: '', lastName: '', email: '', password: '', conf
 
 /** Mockup 2: Create account with name, email and password. Apple and Google are on Log in. */
 export function SignUpScreen() {
+  const t = useT();
   const [form, setForm] = useState<Form>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors<Form>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { whileSigningUp } = useSession();
+
+  // "By continuing you agree to the {terms} and {privacy}." with the two names as links.
+  const agreeParts = t('auth.agree').split(/\{terms\}|\{privacy\}/);
 
   const set = (field: keyof Form) => (value: string) => setForm((f) => ({ ...f, [field]: value }));
 
@@ -48,11 +53,11 @@ export function SignUpScreen() {
       setBusy(false);
       showDialog({
         tone: 'info',
-        title: 'Your account is created',
+        title: t('auth.createdTitle'),
         message: emailSent
-          ? `We sent a link to ${parsed.data.email.trim()}. Tap it to confirm your email, then log in.`
-          : 'We couldn’t send the email to confirm it just now. Log in, then tap “Send a new email”.',
-        confirm: { label: 'Back to log in', onPress: () => goBack('/sign-in') },
+          ? t('auth.createdSent', { email: parsed.data.email.trim() })
+          : t('auth.createdNotSent'),
+        confirm: { label: t('auth.backToLogIn'), onPress: () => goBack('/sign-in') },
       });
     } catch (error) {
       setFormError(friendlyAuthError(error));
@@ -64,9 +69,9 @@ export function SignUpScreen() {
     <Screen
       footer={
         <>
-          <Button label="Create account" onPress={submit} loading={busy} />
+          <Button label={t('auth.signUpButton')} onPress={submit} loading={busy} />
           <AppText variant="caption" color="inkMuted" align="center">
-            By continuing you agree to the{' '}
+            {agreeParts[0]}
             <AppText
               variant="caption"
               color="evergreen"
@@ -74,9 +79,9 @@ export function SignUpScreen() {
               onPress={() => openPage(TERMS_URL)}
               style={styles.link}
             >
-              Terms of Use
-            </AppText>{' '}
-            and{' '}
+              {t('auth.terms')}
+            </AppText>
+            {agreeParts[1]}
             <AppText
               variant="caption"
               color="evergreen"
@@ -84,32 +89,30 @@ export function SignUpScreen() {
               onPress={() => openPage(PRIVACY_URL)}
               style={styles.link}
             >
-              Privacy Policy
+              {t('auth.privacy')}
             </AppText>
-            .
+            {agreeParts[2]}
           </AppText>
         </>
       }
     >
-      <NavHeader left={{ label: 'Back', onPress: () => router.back() }} />
+      <NavHeader left={{ label: t('common.back'), onPress: () => router.back() }} />
       <View style={styles.intro}>
         <AppText variant="h1" accessibilityRole="header">
-          Create your account
+          {t('auth.signUpTitle')}
         </AppText>
-        <AppText color="inkMuted">
-          Your data is saved to your account so you can use MonthFin on more than one phone.
-        </AppText>
+        <AppText color="inkMuted">{t('auth.signUpIntro')}</AppText>
       </View>
       <View style={styles.names}>
         <View style={styles.name}>
           <TextField
-            label="First name"
+            label={t('auth.firstName')}
             value={form.firstName}
             onChangeText={set('firstName')}
             autoCapitalize="words"
             autoComplete="given-name"
             textContentType="givenName"
-            placeholder="Alex"
+            placeholder={t('auth.firstNameExample')}
             maxLength={60}
             returnKeyType="next"
             error={errors.firstName}
@@ -117,13 +120,13 @@ export function SignUpScreen() {
         </View>
         <View style={styles.name}>
           <TextField
-            label="Last name"
+            label={t('auth.lastName')}
             value={form.lastName}
             onChangeText={set('lastName')}
             autoCapitalize="words"
             autoComplete="family-name"
             textContentType="familyName"
-            placeholder="Johnson"
+            placeholder={t('auth.lastNameExample')}
             maxLength={60}
             returnKeyType="next"
             error={errors.lastName}
@@ -131,7 +134,7 @@ export function SignUpScreen() {
         </View>
       </View>
       <TextField
-        label="Email"
+        label={t('auth.email')}
         value={form.email}
         onChangeText={set('email')}
         keyboardType="email-address"
@@ -139,7 +142,7 @@ export function SignUpScreen() {
         autoCorrect={false}
         autoComplete="email"
         textContentType="emailAddress"
-        placeholder="you@example.com"
+        placeholder={t('auth.emailExample')}
         returnKeyType="next"
         error={errors.email}
       />
@@ -147,17 +150,17 @@ export function SignUpScreen() {
         isNew
         value={form.password}
         onChangeText={set('password')}
-        placeholder="At least 8 characters"
+        placeholder={t('auth.newPasswordExample')}
         returnKeyType="next"
         error={errors.password}
-        hint="At least 8 characters, with a letter and a number."
+        hint={t('auth.passwordHint')}
       />
       <PasswordField
         isNew
-        label="Confirm password"
+        label={t('auth.confirmPassword')}
         value={form.confirmPassword}
         onChangeText={set('confirmPassword')}
-        placeholder="Type it again"
+        placeholder={t('auth.typeAgain')}
         onSubmitEditing={submit}
         error={errors.confirmPassword}
       />
@@ -168,7 +171,7 @@ export function SignUpScreen() {
       ) : null}
       <Button
         variant="text"
-        label="Already have an account? Log in"
+        label={t('auth.haveAccount')}
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/sign-in'))}
       />
     </Screen>

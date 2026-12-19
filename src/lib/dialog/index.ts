@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
+import { t } from '@/lib/i18n';
+
 // MonthFin's one popup for questions, warnings and confirmations (Josue's rule: they look the
 // same everywhere, on iOS and Android). Use these instead of React Native's Alert.alert.
 //
@@ -84,8 +86,8 @@ export function confirmDanger(options: {
     tone: 'danger',
     title: options.title,
     message: options.message,
-    confirm: { label: options.confirmLabel ?? 'Delete', onPress: options.onConfirm },
-    cancel: { label: 'Cancel', onPress: options.onCancel },
+    confirm: { label: options.confirmLabel ?? t('components.delete'), onPress: options.onConfirm },
+    cancel: { label: t('common.cancel'), onPress: options.onCancel },
     dismissible: true,
   });
 }
@@ -101,7 +103,7 @@ export function showNotice(options: {
     tone: options.tone ?? 'info',
     title: options.title,
     message: options.message,
-    confirm: { label: 'OK', onPress: options.onClose },
+    confirm: { label: t('common.ok'), onPress: options.onClose },
     dismissible: true,
   });
 }
@@ -117,8 +119,8 @@ export function askYesNo(options: {
     tone: 'question',
     title: options.title,
     message: options.message,
-    confirm: { label: 'YES', onPress: options.onYes },
-    cancel: { label: 'NO', onPress: options.onNo },
+    confirm: { label: t('common.yes'), onPress: options.onYes },
+    cancel: { label: t('common.no'), onPress: options.onNo },
     dismissible: false,
   });
 }

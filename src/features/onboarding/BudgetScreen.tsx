@@ -16,6 +16,7 @@ import {
 } from '@/components';
 import { ordinal } from '@/features/bills/logic';
 import { useToday } from '@/lib/hooks/useToday';
+import { useT } from '@/lib/i18n';
 import { formatMoney, parseDateKey, toDateKey } from '@/lib/money';
 import { space } from '@/theme';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
@@ -27,6 +28,7 @@ import { useStepChanged } from './useStepChanged';
 
 /** Mockup 6: Plan your spending (step 3 of 4). */
 export function BudgetScreen() {
+  const t = useT();
   const { draft, update } = useOnboarding();
   const [categories, setCategories] = useState<CategoryDraft[]>(draft.categories);
   const [newName, setNewName] = useState('');
@@ -91,15 +93,13 @@ export function BudgetScreen() {
   const left = expectedMonthlyIncome(draft.incomes) - planned;
 
   return (
-    <Screen footer={<Button label="Continue" onPress={next} />}>
+    <Screen footer={<Button label={t('common.continue')} onPress={next} />}>
       <StepHeader step={3} onBack={() => router.back()} />
       <View style={styles.intro}>
         <AppText variant="h1" accessibilityRole="header">
-          Plan your spending
+          {t('onboarding.budget.title')}
         </AppText>
-        <AppText color="inkMuted">
-          A rough amount for each. Add anything else you spend on below.
-        </AppText>
+        <AppText color="inkMuted">{t('onboarding.budget.intro')}</AppText>
       </View>
 
       <Card flush>
@@ -115,9 +115,9 @@ export function BudgetScreen() {
               category.checked ? (
                 <MoneyInput
                   cents={category.plannedCents}
-                  placeholder={category.example ?? '$100'}
+                  placeholder={category.example ?? 10000}
                   onChange={(plannedCents) => change(category.key, { plannedCents })}
-                  accessibilityLabel={`${category.label} amount per month`}
+                  accessibilityLabel={t('onboarding.budget.amountLabel', { name: category.label })}
                 />
               ) : null
             }
@@ -126,9 +126,9 @@ export function BudgetScreen() {
         <View style={styles.addRow}>
           <View style={styles.flex}>
             <TextField
-              label="New category"
+              label={t('onboarding.budget.newCategory')}
               hideLabel
-              placeholder="Add your own, like Childcare or Pets"
+              placeholder={t('onboarding.budget.newExample')}
               value={newName}
               maxLength={40}
               onChangeText={setNewName}
@@ -136,7 +136,12 @@ export function BudgetScreen() {
               returnKeyType="done"
             />
           </View>
-          <Button variant="text" label="Add" onPress={addCategory} disabled={!newName.trim()} />
+          <Button
+            variant="text"
+            label={t('common.add')}
+            onPress={addCategory}
+            disabled={!newName.trim()}
+          />
         </View>
       </Card>
 
@@ -146,17 +151,26 @@ export function BudgetScreen() {
         .map((category) => (
           <Card key={category.key} style={styles.due}>
             <DateField
-              label={`When is ${category.name.toLowerCase()} due next? (optional)`}
-              placeholder="Pick a date, or skip"
+              label={t('onboarding.budget.dueNext', {
+                name: category.name,
+                lower: category.name.toLowerCase(),
+              })}
+              placeholder={t('onboarding.budget.pickOrSkip')}
               value={category.dueNext ?? null}
               min={today}
               max={toDateKey(addMonths(parseDateKey(today), 2))}
               hint={
                 !category.dueNext
-                  ? 'We’ll add it to Bills and remind you before it’s due.'
+                  ? t('onboarding.budget.billHint')
                   : category.plannedCents
-                    ? `A monthly bill of ${formatMoney(category.plannedCents)}, every month on the ${ordinal(parseDateKey(category.dueNext).getDate())}.`
-                    : `Add the ${category.name.toLowerCase()} amount above to make it a bill.`
+                    ? t('onboarding.budget.billSet', {
+                        amount: formatMoney(category.plannedCents),
+                        day: ordinal(parseDateKey(category.dueNext).getDate()),
+                      })
+                    : t('onboarding.budget.billNeedsAmount', {
+                        name: category.name,
+                        lower: category.name.toLowerCase(),
+                      })
               }
               onChange={(dueNext) => change(category.key, { dueNext })}
             />
@@ -165,13 +179,17 @@ export function BudgetScreen() {
 
       <View style={styles.total}>
         <AppText variant="caption" color="inkMuted" style={styles.flex}>
-          Planned{debts > 0 ? ` incl. ${formatMoney(debts, { whole: true })} debts` : ''}:{' '}
-          {formatMoney(planned, { whole: true })}
+          {debts > 0
+            ? t('onboarding.budget.plannedWithDebts', {
+                debts: formatMoney(debts, { whole: true }),
+                amount: formatMoney(planned, { whole: true }),
+              })
+            : t('onboarding.budget.planned', { amount: formatMoney(planned, { whole: true }) })}
         </AppText>
         <AppText variant="label" color={left >= 0 ? 'evergreen' : 'overInk'}>
           {left >= 0
-            ? `${formatMoney(left, { whole: true })} left`
-            : `${formatMoney(-left, { whole: true })} more than income`}
+            ? t('onboarding.budget.left', { amount: formatMoney(left, { whole: true }) })
+            : t('onboarding.budget.over', { amount: formatMoney(-left, { whole: true }) })}
         </AppText>
       </View>
     </Screen>

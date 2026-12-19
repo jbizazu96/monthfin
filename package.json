@@ -84,7 +84,9 @@
       "src/lib/coach/**/*.ts",
       "!src/lib/coach/index.ts",
       "src/lib/plans/**/*.ts",
-      "!src/lib/plans/index.ts"
+      "!src/lib/plans/index.ts",
+      "src/lib/i18n/**/*.ts",
+      "!src/lib/i18n/types.ts"
     ],
     "coverageThreshold": {
       "./src/lib/money/": {

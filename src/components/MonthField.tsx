@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { t, useT } from '@/lib/i18n';
+import { formatMonth } from '@/lib/money';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 import type { MonthKey } from '@/types';
 
@@ -25,10 +27,12 @@ interface Props {
  * Used for "By when?" and "When" everywhere (Josue's choice, instead of arrows).
  */
 export function MonthField({ label, value, onChange, min, max }: Props) {
+  // Re-render in a new language; the texts below come from `t`.
+  useT();
   const [open, setOpen] = useState(false);
   const shown = monthLabel(value);
   // "Jun 2027" in the box (it can sit next to another field); the full name for screen readers.
-  const short = `${shown.slice(0, 3)} ${yearOf(value)}`;
+  const short = formatMonth(value, 'MMM yyyy');
   return (
     <View style={styles.container}>
       <AppText variant="label" color="inkMuted">
@@ -37,7 +41,7 @@ export function MonthField({ label, value, onChange, min, max }: Props) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${shown}`}
-        accessibilityHint="Opens a list of months"
+        accessibilityHint={t('components.opensMonths')}
         onPress={() => setOpen(true)}
         style={({ pressed }) => [styles.box, pressed && styles.pressed]}
       >
@@ -93,7 +97,7 @@ function MonthSheet({ title, value, min, max, onPick, onClose }: SheetProps) {
       <Pressable
         style={styles.flex}
         accessibilityRole="button"
-        accessibilityLabel="Close"
+        accessibilityLabel={t('components.close')}
         onPress={onClose}
       />
       <View
@@ -105,7 +109,7 @@ function MonthSheet({ title, value, min, max, onPick, onClose }: SheetProps) {
         </AppText>
         <View style={styles.yearRow}>
           <IconButton
-            accessibilityLabel="Previous year"
+            accessibilityLabel={t('components.previousYear')}
             onPress={() => canGoBack && setYear((y) => y - 1)}
             icon={
               <ChevronLeft
@@ -119,7 +123,7 @@ function MonthSheet({ title, value, min, max, onPick, onClose }: SheetProps) {
             {year}
           </AppText>
           <IconButton
-            accessibilityLabel="Next year"
+            accessibilityLabel={t('components.nextYear')}
             onPress={() => canGoAhead && setYear((y) => y + 1)}
             icon={
               <ChevronRight

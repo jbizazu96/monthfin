@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { dismissToast, useCurrentToast } from '@/lib/toast';
+import { useT } from '@/lib/i18n';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 
 import { AppText } from './AppText';
@@ -13,6 +14,7 @@ const SHOW_MS = 4500;
 
 /** A small celebration banner at the top ("New win: 7-day streak"). Tap opens Wins. */
 export function Toast() {
+  const t = useT();
   const toast = useCurrentToast();
   const insets = useSafeAreaInsets();
 
@@ -28,7 +30,7 @@ export function Toast() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${toast.title}. ${toast.body ?? ''}`}
-        accessibilityHint="Opens your wins"
+        accessibilityHint={t('components.opensWins')}
         accessibilityLiveRegion="polite"
         onPress={() => {
           dismissToast(toast.id);

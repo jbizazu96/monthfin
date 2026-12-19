@@ -8,7 +8,7 @@ import { changePassword, changePasswordError } from '@/lib/firebase';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 
 import { PasswordField } from '@/features/auth/PasswordField';
-import { newPasswordSchema } from '@/features/auth/validation';
+import { firstError, newPasswordSchema } from '@/features/auth/validation';
 
 type Errors = { current?: string; next?: string; confirm?: string; form?: string };
 
@@ -36,7 +36,7 @@ function PasswordForm({ onClose }: { onClose: () => void }) {
     const found: Errors = {};
     if (!current) found.current = 'Enter your current password.';
     const parsed = newPasswordSchema.safeParse(next);
-    if (!parsed.success) found.next = parsed.error.issues[0]?.message;
+    if (!parsed.success) found.next = firstError(parsed.error);
     else if (next === current) found.next = 'Pick a password different from the current one.';
     if (!found.next && confirm !== next) found.confirm = 'The passwords don’t match.';
     setErrors(found);

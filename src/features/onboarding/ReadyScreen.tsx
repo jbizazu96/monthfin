@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, Money, Screen } from '@/components';
 import { formatMonth, formatMoney, toDateKey, toMonthKey } from '@/lib/money';
+import { useT } from '@/lib/i18n';
 import { useHousehold } from '@/lib/session';
 import { colors, space } from '@/theme';
 import type { Cents } from '@/types';
@@ -24,6 +25,7 @@ function Line({ label, cents }: { label: string; cents: Cents }) {
 
 /** Mockup 9: You're all set. "Go to Home" saves everything in one batch. */
 export function ReadyScreen() {
+  const t = useT();
   const session = useHousehold();
   const { draft } = useOnboarding();
   const currentMonth = toMonthKey(new Date());
@@ -42,21 +44,26 @@ export function ReadyScreen() {
   }
 
   return (
-    <Screen footer={<Button label="Go to Home" onPress={finish} />}>
-      <Button variant="text" label="Back" onPress={() => router.back()} style={styles.back} />
+    <Screen footer={<Button label={t('onboarding.ready.goHome')} onPress={finish} />}>
+      <Button
+        variant="text"
+        label={t('common.back')}
+        onPress={() => router.back()}
+        style={styles.back}
+      />
       <View style={styles.intro}>
         <AppText variant="label" color="evergreen">
-          You’re all set
+          {t('onboarding.ready.allSet')}
         </AppText>
         <AppText variant="h1" accessibilityRole="header">
-          Here’s your month at a glance
+          {t('onboarding.ready.title')}
         </AppText>
       </View>
 
       <Card tone="green" style={styles.hero}>
-        <Line label="Expected income" cents={plan.incomeCents} />
-        <Line label="Planned spending" cents={plan.spendingCents} />
-        <Line label="Debt payments" cents={plan.debtCents} />
+        <Line label={t('onboarding.ready.income')} cents={plan.incomeCents} />
+        <Line label={t('onboarding.ready.spending')} cents={plan.spendingCents} />
+        <Line label={t('onboarding.ready.debts')} cents={plan.debtCents} />
         {draft.goals.map((goal) => {
           const cents = goalMonthly(goal, currentMonth);
           return cents > 0 ? <Line key={goal.key} label={goal.name} cents={cents} /> : null;
@@ -64,7 +71,7 @@ export function ReadyScreen() {
         <View style={styles.divider} />
         <View style={styles.line}>
           <AppText variant="bodyStrong" color="onGreenMuted" style={styles.flex}>
-            {plan.leftCents >= 0 ? 'Left for everything else' : 'More than you expect to earn'}
+            {t(plan.leftCents >= 0 ? 'onboarding.ready.left' : 'onboarding.ready.over')}
           </AppText>
           {/* Planning more than the income shows as a negative amount in red, e.g. -$350. */}
           <Money
@@ -80,21 +87,24 @@ export function ReadyScreen() {
         <Card>
           <AppText variant="bodyStrong">
             {debtFree.month
-              ? `Debt-free date: ${formatMonth(debtFree.month, 'MMM yyyy')}`
-              : 'Debt-free date: not yet'}
+              ? t('onboarding.ready.debtFree', { month: formatMonth(debtFree.month, 'MMM yyyy') })
+              : t('onboarding.ready.debtFreeNotYet')}
           </AppText>
           <AppText variant="caption" color="inkMuted">
             {debtFree.month
-              ? `At ${formatMoney(debtFree.monthlyCents, { whole: true })} a month across ${debtFree.count} ${debtFree.count === 1 ? 'debt' : 'debts'}`
-              : 'Payments right now don’t cover the interest. Even a little more each month helps.'}
+              ? t('onboarding.ready.debtFreeDetail', {
+                  amount: formatMoney(debtFree.monthlyCents, { whole: true }),
+                  count: debtFree.count,
+                })
+              : t('onboarding.ready.notCovering')}
           </AppText>
         </Card>
       ) : null}
 
       <Card>
-        <AppText variant="bodyStrong">Next: log your first expense</AppText>
+        <AppText variant="bodyStrong">{t('onboarding.ready.firstExpense')}</AppText>
         <AppText variant="caption" color="inkMuted">
-          Tap the + button on Home. It takes 5 seconds.
+          {t('onboarding.ready.tapPlus')}
         </AppText>
       </Card>
     </Screen>

@@ -6,6 +6,9 @@ import {
   parseAmountInput,
   pressAmountKey,
   setMoneyLanguage,
+  plainAmountText,
+  amountBoxText,
+  decimalMark,
 } from '../format';
 
 describe('formatMoney', () => {
@@ -138,5 +141,26 @@ describe('formatMoney in French', () => {
     expect(plain(formatMoney(-40, { whole: true }))).toBe('0 $');
     // No break before the "$", so it never ends up alone on the next line.
     expect(formatMoney(100)).toContain(' $');
+  });
+});
+
+describe('typed amounts in each language', () => {
+  afterEach(() => setMoneyLanguage('en'));
+
+  it('reads English: commas are thousands', () => {
+    expect(plainAmountText('$1,234.5')).toBe('1234.5');
+    expect(amountBoxText('1234.5')).toBe('$1,234.5');
+    expect(amountBoxText('')).toBe('');
+    expect(decimalMark()).toBe('.');
+  });
+
+  it('reads French: the comma (or a dot) is the decimal mark, kept once', () => {
+    setMoneyLanguage('fr');
+    expect(plainAmountText('12,50 $')).toBe('12.50');
+    expect(plainAmountText('1\u202f234')).toBe('1234');
+    expect(plainAmountText('1,2,3')).toBe('1.23');
+    expect(plainAmountText('4.5')).toBe('4.5');
+    expect(amountBoxText('1234.5')).toBe('1\u202f234,5\u00a0$');
+    expect(decimalMark()).toBe(',');
   });
 });

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { t, useT } from '@/lib/i18n';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 
 import { AppText } from './AppText';
@@ -36,9 +37,11 @@ export function OptionField<T extends string>({
   value,
   options,
   onChange,
-  placeholder = 'Pick one',
+  placeholder,
   error,
 }: Props<T>) {
+  // Re-render in a new language; the texts below come from `t`.
+  useT();
   const [open, setOpen] = useState(false);
   const chosen = options.find((o) => o.value === value);
   return (
@@ -48,8 +51,8 @@ export function OptionField<T extends string>({
       </AppText>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${chosen?.label ?? 'none picked'}`}
-        accessibilityHint="Opens the list to pick from"
+        accessibilityLabel={`${label}: ${chosen?.label ?? t('components.nonePicked')}`}
+        accessibilityHint={t('components.opensList')}
         onPress={() => setOpen(true)}
         style={({ pressed }) => [
           styles.box,
@@ -126,7 +129,7 @@ function OptionSheet<T extends string>({
       <Pressable
         style={styles.flex}
         accessibilityRole="button"
-        accessibilityLabel="Close"
+        accessibilityLabel={t('components.close')}
         onPress={onClose}
       />
       <View

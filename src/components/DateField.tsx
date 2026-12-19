@@ -1,10 +1,11 @@
-import { addMonths, format, isAfter, isBefore, startOfMonth } from 'date-fns';
+import { addMonths, isAfter, isBefore, startOfMonth } from 'date-fns';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { parseDateKey, toDateKey } from '@/lib/money';
+import { formatDate, formatMonth, parseDateKey, toDateKey, toMonthKey } from '@/lib/money';
+import { t, useT } from '@/lib/i18n';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 import type { DateKey } from '@/types';
 
@@ -28,12 +29,12 @@ interface Props {
   error?: string | boolean | null;
 }
 
-const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-
 /** A box that opens a month calendar. Needs no date-picker library. */
 export function DateField({ label, value, onChange, placeholder, min, max, hint, error }: Props) {
+  // Re-render in a new language; the texts below come from `t`.
+  useT();
   const [open, setOpen] = useState(false);
-  const shown = value ? format(parseDateKey(value), 'EEE, MMM d, yyyy') : null;
+  const shown = value ? formatDate(parseDateKey(value), t('dates.day')) : null;
   return (
     <View style={styles.container}>
       <AppText variant="label" color="inkMuted">
@@ -41,13 +42,13 @@ export function DateField({ label, value, onChange, placeholder, min, max, hint,
       </AppText>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label}: ${shown ?? 'not picked'}`}
-        accessibilityHint="Opens a calendar"
+        accessibilityLabel={`${label}: ${shown ?? t('components.notPicked')}`}
+        accessibilityHint={t('components.opensCalendar')}
         onPress={() => setOpen(true)}
         style={({ pressed }) => [styles.box, !!error && styles.errorBox, pressed && styles.pressed]}
       >
         <AppText color={shown ? 'ink' : 'placeholder'} style={styles.flex}>
-          {shown ?? placeholder ?? 'Pick a date'}
+          {shown ?? placeholder ?? t('components.pickDate')}
         </AppText>
         <CalendarDays
           size={sizes.iconSmall}
@@ -115,7 +116,7 @@ function CalendarSheet({ title, value, min, max, onPick, onClose }: SheetProps) 
       <Pressable
         style={styles.flex}
         accessibilityRole="button"
-        accessibilityLabel="Close calendar"
+        accessibilityLabel={t('components.closeCalendar')}
         onPress={onClose}
       />
       <View
@@ -127,7 +128,7 @@ function CalendarSheet({ title, value, min, max, onPick, onClose }: SheetProps) 
         </AppText>
         <View style={styles.monthRow}>
           <IconButton
-            accessibilityLabel="Previous month"
+            accessibilityLabel={t('components.previousMonth')}
             onPress={() => canGoBack && setMonth((m) => addMonths(m, -1))}
             icon={
               <ChevronLeft
@@ -138,10 +139,10 @@ function CalendarSheet({ title, value, min, max, onPick, onClose }: SheetProps) 
             }
           />
           <AppText variant="bodyStrong" accessibilityLiveRegion="polite">
-            {format(month, 'MMMM yyyy')}
+            {formatMonth(toMonthKey(month))}
           </AppText>
           <IconButton
-            accessibilityLabel="Next month"
+            accessibilityLabel={t('components.nextMonth')}
             onPress={() => canGoAhead && setMonth((m) => addMonths(m, 1))}
             icon={
               <ChevronRight
@@ -153,17 +154,19 @@ function CalendarSheet({ title, value, min, max, onPick, onClose }: SheetProps) 
           />
         </View>
         <View style={styles.week}>
-          {WEEKDAYS.map((day, index) => (
-            <AppText
-              key={index}
-              variant="caption"
-              color="inkMuted"
-              style={styles.weekday}
-              importantForAccessibility="no"
-            >
-              {day}
-            </AppText>
-          ))}
+          {t('dates.weekdays')
+            .split(' ')
+            .map((day, index) => (
+              <AppText
+                key={index}
+                variant="caption"
+                color="inkMuted"
+                style={styles.weekday}
+                importantForAccessibility="no"
+              >
+                {day}
+              </AppText>
+            ))}
         </View>
         {monthGrid(month).map((week, index) => (
           <View key={index} style={styles.week}>
@@ -176,7 +179,7 @@ function CalendarSheet({ title, value, min, max, onPick, onClose }: SheetProps) 
                 <Pressable
                   key={slot}
                   accessibilityRole="button"
-                  accessibilityLabel={format(date, 'EEEE, MMMM d')}
+                  accessibilityLabel={formatDate(date, t('dates.dayLong'))}
                   accessibilityState={{ selected, disabled }}
                   disabled={disabled}
                   onPress={() => onPick(key)}

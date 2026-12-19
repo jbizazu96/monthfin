@@ -1,4 +1,4 @@
-import { goalSuggestions, SAVINGS_SUGGESTIONS } from '../goals';
+import { goalSuggestions, savingsSuggestions } from '../goals';
 
 const debts = [
   { key: 'car', name: 'Car loan', balanceCents: 1200000 },
@@ -13,7 +13,7 @@ describe('goalSuggestions', () => {
       'Pay off Visa',
       'Emergency fund',
     ]);
-    expect(list).toHaveLength(2 + SAVINGS_SUGGESTIONS.length);
+    expect(list).toHaveLength(2 + savingsSuggestions().length);
     expect(list[0]).toMatchObject({ kind: 'pay_off', debtKey: 'car' });
   });
 

@@ -3,7 +3,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText, Chip, DateField, MoneyInput, TextField } from '@/components';
 import { ordinal } from '@/features/bills/logic';
-import { parseDateKey, toDateKey } from '@/lib/money';
+import { useT } from '@/lib/i18n';
+import { decimalMark, parseDateKey, toDateKey } from '@/lib/money';
 import { space } from '@/theme';
 import type { DateKey } from '@/types';
 
@@ -24,26 +25,27 @@ interface Props {
  * or credit card, left to pay, monthly payment, interest and the next due date.
  */
 export function DebtFields({ form, onChange, today, earliest = today, error }: Props) {
-  const missing = (key: keyof typeof DEBT_FORM_ERRORS) => error === DEBT_FORM_ERRORS[key];
+  const t = useT();
+  const missing = (key: keyof typeof DEBT_FORM_ERRORS) => error === t(DEBT_FORM_ERRORS[key]);
   return (
     <View style={styles.fields}>
       <TextField
-        label="Name"
-        placeholder="Car loan"
+        label={t('debts.name')}
+        placeholder={t('debts.carLoan')}
         value={form.name}
         error={missing('name')}
         maxLength={40}
         autoCapitalize="sentences"
         onChangeText={(name) => onChange({ ...form, name })}
       />
-      <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel="Kind of debt">
+      <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel={t('debts.kind')}>
         <Chip
-          label="Loan"
+          label={t('debts.loan')}
           selected={form.type === 'debt'}
           onPress={() => onChange({ ...form, type: 'debt' })}
         />
         <Chip
-          label="Credit card"
+          label={t('debts.creditCard')}
           selected={form.type === 'credit_card'}
           onPress={() => onChange({ ...form, type: 'credit_card' })}
         />
@@ -51,7 +53,7 @@ export function DebtFields({ form, onChange, today, earliest = today, error }: P
       <View style={styles.row}>
         <View style={styles.flex}>
           <AppText variant="label" color="inkMuted">
-            Left to pay
+            {t('debts.leftToPay')}
           </AppText>
           <MoneyInput
             size="field"
@@ -59,12 +61,12 @@ export function DebtFields({ form, onChange, today, earliest = today, error }: P
             placeholder={form.examples.balance}
             onChange={(balanceCents) => onChange({ ...form, balanceCents })}
             error={missing('balance')}
-            accessibilityLabel="Left to pay"
+            accessibilityLabel={t('debts.leftToPay')}
           />
         </View>
         <View style={styles.flex}>
           <AppText variant="label" color="inkMuted">
-            Monthly payment
+            {t('debts.monthlyPayment')}
           </AppText>
           <MoneyInput
             size="field"
@@ -72,13 +74,13 @@ export function DebtFields({ form, onChange, today, earliest = today, error }: P
             placeholder={form.examples.payment}
             onChange={(minPaymentCents) => onChange({ ...form, minPaymentCents })}
             error={missing('payment')}
-            accessibilityLabel="Monthly payment"
+            accessibilityLabel={t('debts.monthlyPayment')}
           />
         </View>
       </View>
       <TextField
-        label="Interest % (optional)"
-        placeholder={form.examples.rate}
+        label={t('debts.interest')}
+        placeholder={form.examples.rate.replace('.', decimalMark())}
         keyboardType="decimal-pad"
         value={form.rate}
         error={missing('rate')}
@@ -86,15 +88,15 @@ export function DebtFields({ form, onChange, today, earliest = today, error }: P
         onChangeText={(rate) => onChange({ ...form, rate })}
       />
       <DateField
-        label="Next due date"
-        placeholder="Pick a date"
+        label={t('debts.nextDue')}
+        placeholder={t('components.pickDate')}
         value={form.nextDue}
         error={missing('nextDue')}
         min={earliest}
         max={toDateKey(addMonths(parseDateKey(today), 3))}
         hint={
           form.nextDue
-            ? `Every month on the ${ordinal(parseDateKey(form.nextDue).getDate())}`
+            ? t('debts.everyMonth', { day: ordinal(parseDateKey(form.nextDue).getDate()) })
             : undefined
         }
         onChange={(nextDue) => onChange({ ...form, nextDue })}

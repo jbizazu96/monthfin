@@ -6,6 +6,7 @@ import {
   currentLanguage,
   languageOf,
   setPhoneLanguage,
+  possessive,
   setPickedLanguage,
   subscribeLanguage,
   t,
@@ -50,6 +51,13 @@ it('fills in places and picks plurals by language', () => {
   expect(t('common.days', { count: 2 })).toBe('2 jours');
 });
 
+it('keeps French ? ! : and ; on the same line as the word before them', () => {
+  expect(t('auth.forgot')).toBe('Forgot password?');
+  setPickedLanguage('fr');
+  expect(t('auth.forgot')).toBe('Mot de passe oublié\u00a0?');
+  expect(t('language.phoneHint', { language: 'Français' })).toBe('Actuellement\u00a0: Français');
+});
+
 it('switches money and month formats with the language', () => {
   setPickedLanguage('fr');
   expect(formatMonth('2026-12')).toBe('Décembre 2026');
@@ -92,4 +100,12 @@ it('has every English key in French, and no French text left empty', () => {
       typeof value === 'string' ? [value] : texts(value as object),
     );
   expect(texts(fr).every((text) => text.trim().length > 0)).toBe(true);
+});
+
+it('writes who owns something the way each language does', () => {
+  expect(possessive('Alex')).toBe('Alex’s');
+  setPickedLanguage('fr');
+  expect(possessive('Alex')).toBe('d’Alex');
+  expect(possessive('Hélène')).toBe('d’Hélène');
+  expect(possessive('Jordan')).toBe('de Jordan');
 });

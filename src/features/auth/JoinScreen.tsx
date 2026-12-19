@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, Logo, NavHeader, Screen } from '@/components';
+import { useT } from '@/lib/i18n';
 import { space } from '@/theme';
 
 /**
@@ -10,26 +11,21 @@ import { space } from '@/theme';
  * "Who is this budget for?" page ("I have an invite code").
  */
 export function JoinScreen() {
+  const t = useT();
   return (
     <Screen
-      footer={<Button label="Create an account" onPress={() => router.replace('/sign-up')} />}
+      footer={<Button label={t('auth.createAccount')} onPress={() => router.replace('/sign-up')} />}
     >
-      <NavHeader left={{ label: 'Back', onPress: () => router.back() }} />
+      <NavHeader left={{ label: t('common.back'), onPress: () => router.back() }} />
       <Logo size={56} />
       <View style={styles.intro}>
         <AppText variant="h1" accessibilityRole="header">
-          Joining with a code
+          {t('auth.joinTitle')}
         </AppText>
-        <AppText color="inkMuted">
-          First create your own account. Then, on “Who is this budget for?”, tap “I have an invite
-          code” and type the code your partner sent you.
-        </AppText>
+        <AppText color="inkMuted">{t('auth.joinBody')}</AppText>
       </View>
       <Card tone="mint">
-        <AppText variant="caption">
-          You’ll both log from your own phones into the same household, and every entry shows who
-          added it. Already have an account? Sign in, and the same button is there.
-        </AppText>
+        <AppText variant="caption">{t('auth.joinNote')}</AppText>
       </Card>
     </Screen>
   );
