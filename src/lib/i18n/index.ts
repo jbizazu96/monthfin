@@ -21,11 +21,13 @@ const TEXTS: Record<Language, Texts> = { en, fr };
 
 let phone: Language = 'en';
 let picked: Language | null = null;
+/** Tapped on the sign-in screen, before there's an account to save it to. */
+let start: Language | null = null;
 const listeners = new Set<() => void>();
 
 /** The language the app shows now. */
 export function currentLanguage(): Language {
-  return picked ?? phone;
+  return picked ?? start ?? phone;
 }
 
 /** The phone's language, as MonthFin supports it: French for any French, otherwise English. */
@@ -55,6 +57,18 @@ export function setPickedLanguage(language: Language | null): void {
   changed(() => {
     picked = language;
   });
+}
+
+/** English or Français on the sign-in screen; saved to the account once it exists. */
+export function setStartLanguage(language: Language | null): void {
+  changed(() => {
+    start = language;
+  });
+}
+
+/** The sign-in screen's choice not saved to an account yet, or null. */
+export function startLanguage(): Language | null {
+  return start;
 }
 
 export function subscribeLanguage(listener: () => void): () => void {

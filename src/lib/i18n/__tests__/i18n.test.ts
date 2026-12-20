@@ -8,6 +8,8 @@ import {
   setPhoneLanguage,
   possessive,
   setPickedLanguage,
+  setStartLanguage,
+  startLanguage,
   subscribeLanguage,
   t,
   useLanguage,
@@ -18,6 +20,7 @@ import { fr } from '../fr';
 
 afterEach(() => {
   setPickedLanguage(null);
+  setStartLanguage(null);
   setPhoneLanguage('en');
 });
 
@@ -38,6 +41,19 @@ it('follows the phone until the person picks a language', () => {
   expect(t('common.save')).toBe('Save');
   setPickedLanguage(null);
   expect(currentLanguage()).toBe('fr');
+});
+
+it('uses the sign-in screen’s choice over the phone, and the account’s over both', () => {
+  setPhoneLanguage('en');
+  setStartLanguage('fr');
+  expect(startLanguage()).toBe('fr');
+  expect(currentLanguage()).toBe('fr');
+  setPickedLanguage('en');
+  expect(currentLanguage()).toBe('en');
+  setPickedLanguage(null);
+  setStartLanguage(null);
+  expect(startLanguage()).toBeNull();
+  expect(currentLanguage()).toBe('en');
 });
 
 it('fills in places and picks plurals by language', () => {

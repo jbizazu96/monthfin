@@ -1,10 +1,16 @@
 import { getLocales, useLocales } from 'expo-localization';
 import { useEffect } from 'react';
 
-import { updatePhoneLanguage } from '@/lib/firebase';
+import { updateMyLanguage, updatePhoneLanguage } from '@/lib/firebase';
 import { useSession } from '@/lib/session';
 
-import { languageOf, setPhoneLanguage, setPickedLanguage } from '.';
+import {
+  languageOf,
+  setPhoneLanguage,
+  setPickedLanguage,
+  setStartLanguage,
+  startLanguage,
+} from '.';
 
 // The phone's language right away, so the first screen already shows in it.
 setPhoneLanguage(getLocales()[0]?.languageCode);
@@ -29,6 +35,17 @@ export function LanguageSync() {
   useEffect(() => {
     setPickedLanguage(picked);
   }, [picked]);
+
+  // English or Français tapped on the sign-in screen becomes the account's language, unless
+  // the account already has one (then that one wins).
+  const hasProfile = !!profile;
+  useEffect(() => {
+    if (!uid || !hasProfile) return;
+    const chosen = startLanguage();
+    if (!chosen) return;
+    if (picked === null) updateMyLanguage(uid, chosen);
+    setStartLanguage(null);
+  }, [uid, hasProfile, picked]);
 
   // Emails and partner pushes are written on the server, later: keep it told.
   useEffect(() => {

@@ -9,6 +9,7 @@ import { useT } from '@/lib/i18n';
 import { colors, space } from '@/theme';
 
 import { ForgotPasswordPopup } from './ForgotPasswordPopup';
+import { LanguageToggle } from './LanguageToggle';
 import { PasswordField } from './PasswordField';
 import { SocialSignIn } from './SocialSignIn';
 import { fieldErrors, signInSchema, type FieldErrors } from './validation';
@@ -47,7 +48,10 @@ export function SignInScreen() {
   return (
     <Screen>
       <View style={styles.intro}>
-        <Logo size={56} />
+        <View style={styles.top}>
+          <Logo size={56} />
+          <LanguageToggle />
+        </View>
         <AppText variant="h1" accessibilityRole="header">
           {t('auth.tagline')}
         </AppText>
@@ -115,6 +119,13 @@ export function SignInScreen() {
 
 const styles = StyleSheet.create({
   intro: { gap: space.sm, marginTop: space.lg },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: space.sm,
+  },
   badge: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   links: { gap: space.xs, marginTop: space.sm },
   forgot: { alignSelf: 'flex-end', paddingHorizontal: 0 },
