@@ -1886,7 +1886,6 @@ export const en = {
   language: {
     title: 'Language',
     phone: 'Same as my phone',
-    phoneHint: 'Now: {language}',
     english: 'English',
     french: 'Français',
   },

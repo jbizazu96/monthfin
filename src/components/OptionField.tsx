@@ -74,27 +74,55 @@ export function OptionField<T extends string>({
           strokeWidth={sizes.iconStroke}
         />
       </Pressable>
-      <Modal
+      <OptionModal
         visible={open}
-        transparent
-        animationType="slide"
-        statusBarTranslucent
-        onRequestClose={() => setOpen(false)}
-      >
-        {open ? (
-          <OptionSheet
-            title={label}
-            value={value}
-            options={options}
-            onPick={(next) => {
-              onChange(next);
-              setOpen(false);
-            }}
-            onClose={() => setOpen(false)}
-          />
-        ) : null}
-      </Modal>
+        title={label}
+        value={value}
+        options={options}
+        onPick={(next) => {
+          onChange(next);
+          setOpen(false);
+        }}
+        onClose={() => setOpen(false)}
+      />
     </View>
+  );
+}
+
+/** The list OptionField opens, for a row elsewhere that opens it itself (Profile → Language). */
+export function OptionModal<T extends string>({
+  visible,
+  title,
+  value,
+  options,
+  onPick,
+  onClose,
+}: {
+  visible: boolean;
+  title: string;
+  value: T | null;
+  options: Option<T>[];
+  onPick: (value: T) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      {visible ? (
+        <OptionSheet
+          title={title}
+          value={value}
+          options={options}
+          onPick={onPick}
+          onClose={onClose}
+        />
+      ) : null}
+    </Modal>
   );
 }
 

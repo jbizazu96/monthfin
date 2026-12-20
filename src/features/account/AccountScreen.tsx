@@ -1,18 +1,9 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import {
-  AppText,
-  Button,
-  Card,
-  ListRow,
-  NavHeader,
-  OptionField,
-  Screen,
-  TextField,
-} from '@/components';
-import { signInMethod, updateMyLanguage, updateMyName, type SignInMethod } from '@/lib/firebase';
-import { type TextKey, useLanguage, useT } from '@/lib/i18n';
+import { AppText, Button, Card, ListRow, NavHeader, Screen, TextField } from '@/components';
+import { signInMethod, updateMyName, type SignInMethod } from '@/lib/firebase';
+import { type TextKey, useT } from '@/lib/i18n';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
@@ -27,16 +18,13 @@ const METHOD_LABEL: Record<SignInMethod, TextKey> = {
   other: 'account.methodEmail',
 };
 
-type LanguageChoice = 'phone' | 'en' | 'fr';
-
 /**
- * Profile -> Your account: your name, your email and how you log in, Change password, and the
- * app's language (saved right away, not with the name).
+ * Profile -> Your account: your name, your email and how you log in, and Change password.
+ * The app's language has its own row in Profile (LanguageRow).
  */
 export function AccountScreen() {
   const session = useHousehold();
   const t = useT();
-  const language = useLanguage();
   const savedFirst = session?.profile.name ?? '';
   const savedLast = session?.profile.lastName ?? '';
   const [first, setFirst] = useState(savedFirst);
@@ -121,28 +109,6 @@ export function AccountScreen() {
           {t(method === 'apple' ? 'account.noPasswordApple' : 'account.noPasswordGoogle')}
         </AppText>
       ) : null}
-
-      <View style={styles.fields}>
-        <OptionField<LanguageChoice>
-          label={t('language.title')}
-          value={session.profile.language ?? 'phone'}
-          options={[
-            { value: 'phone', label: t('language.phone') },
-            { value: 'en', label: t('language.english') },
-            { value: 'fr', label: t('language.french') },
-          ]}
-          onChange={(choice) =>
-            updateMyLanguage(session.user.uid, choice === 'phone' ? null : choice)
-          }
-        />
-        {session.profile.language ? null : (
-          <AppText variant="caption" color="inkMuted">
-            {t('language.phoneHint', {
-              language: language === 'fr' ? t('language.french') : t('language.english'),
-            })}
-          </AppText>
-        )}
-      </View>
 
       <ChangePasswordPopup visible={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </Screen>

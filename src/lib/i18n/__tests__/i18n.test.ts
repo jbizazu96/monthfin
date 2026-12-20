@@ -60,7 +60,7 @@ it('fills in places and picks plurals by language', () => {
   expect(t('common.days', { count: 1 })).toBe('1 day');
   expect(t('common.days', { count: 0 })).toBe('0 days');
   expect(t('common.days')).toBe('{count} days');
-  expect(t('language.phoneHint', { language: 'English' })).toBe('Now: English');
+  expect(t('profile.planLabel', { plan: 'Single' })).toBe('Your plan: Single');
   setPickedLanguage('fr');
   expect(t('common.days', { count: 0 })).toBe('0 jour');
   expect(t('common.days', { count: 1 })).toBe('1 jour');
@@ -71,7 +71,7 @@ it('keeps French ? ! : and ; on the same line as the word before them', () => {
   expect(t('auth.forgot')).toBe('Forgot password?');
   setPickedLanguage('fr');
   expect(t('auth.forgot')).toBe('Mot de passe oublié\u00a0?');
-  expect(t('language.phoneHint', { language: 'Français' })).toBe('Actuellement\u00a0: Français');
+  expect(t('profile.planLabel', { plan: 'Single' })).toBe('Ma formule\u00a0: Single');
 });
 
 it('switches money and month formats with the language', () => {

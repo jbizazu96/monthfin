@@ -133,7 +133,7 @@ PRIVÉ PAR CONCEPTION
 | Couple, monthly | MonthFin Pro Couple         | Tout Single, pour vous deux                  |
 | Couple, yearly  | MonthFin Pro Couple, annuel | Tout Single, pour vous deux                  |
 
-Screenshots: take a French set too, with the demo account's phone in French (Profile → Your account → Language → Français).
+Screenshots: take a French set too, with the demo account's phone in French (Profile → Language → Français).
 
 ## In-app subscriptions (MonthFin Pro)
 

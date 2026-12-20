@@ -22,7 +22,7 @@ export { MoneyInput } from './MoneyInput';
 export { MonthField } from './MonthField';
 export { NavHeader } from './NavHeader';
 export { MissingBox } from './MissingBox';
-export { OptionField, type Option } from './OptionField';
+export { OptionField, OptionModal, type Option } from './OptionField';
 export { ProgressBar } from './ProgressBar';
 export { Screen } from './Screen';
 export { SegmentedControl } from './SegmentedControl';

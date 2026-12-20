@@ -27,6 +27,7 @@ import { colors, fonts, radius, space } from '@/theme';
 
 import { shareEntriesCsv } from '@/features/settings/exportCsv';
 import { soonestPayday } from '@/features/paydays/logic';
+import { LanguageRow } from '@/features/account/LanguageRow';
 import { remindersSummary } from '@/features/settings/logic';
 import { ProSheet, useProAccess } from '@/features/pro';
 import { deleteWarning, type ProSheetReason } from '@/features/pro/logic';
@@ -326,6 +327,7 @@ export function ProfileScreen() {
           accessibilityLabel={t('profile.yourAccountLabel')}
           onPress={() => router.push('/settings/account')}
         />
+        <LanguageRow divider />
         <ListRow
           divider
           title={t('profile.reminders')}

@@ -1949,7 +1949,6 @@ export const fr: Texts = {
   language: {
     title: 'Langue',
     phone: 'Comme mon téléphone',
-    phoneHint: 'Actuellement : {language}',
     english: 'English',
     french: 'Français',
   },
