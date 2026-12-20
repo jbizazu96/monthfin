@@ -2,6 +2,7 @@
 // or deleting one, so these run on the server with admin access and check everything
 // themselves. They never log money amounts, and push messages never contain them.
 
+import { langOf, userLang, words, type Lang } from './words';
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 
 import Anthropic from '@anthropic-ai/sdk';
@@ -92,18 +93,15 @@ import {
   cleanName,
   countsAsWrong,
   INVITE_HOURS,
-  INVITE_MESSAGES,
   inviteProblem,
   joinLocked,
   joinProblem,
-  JOIN_MESSAGES,
   type JoinProblem,
   leavePlan,
   localHour,
   makeCode,
   normalizeCode,
   partnerMessage,
-  REMOVE_MESSAGES,
   removedNote,
   removeProblem,
   shouldTellPartner,
@@ -133,9 +131,20 @@ async function householdCouple(hid: unknown): Promise<HouseholdCouple | null> {
   return asCouple((await db.doc(`households/${hid}`).get()).get('couple'));
 }
 
-function signedInUid(auth: { uid: string } | undefined): string {
-  if (!auth) throw new HttpsError('unauthenticated', 'Please sign in first.');
+function signedInUid(auth: { uid: string } | undefined, lang: Lang = 'en'): string {
+  if (!auth) throw new HttpsError('unauthenticated', words(lang).errors.signIn);
   return auth.uid;
+}
+
+/** The app's language, sent with every call (src/lib/firebase/functions.ts). */
+function requestLang(request: { data?: unknown }): Lang {
+  const data = request.data;
+  return langOf(data && typeof data === 'object' ? (data as { lang?: unknown }).lang : undefined);
+}
+
+/** The language someone reads, for emails and pushes sent later (users/{uid}). */
+async function langFor(uid: string): Promise<Lang> {
+  return userLang((await db.doc(`users/${uid}`).get()).data());
 }
 
 function asHousehold(data: FirebaseFirestore.DocumentData | undefined): HouseholdDoc | null {
@@ -165,14 +174,15 @@ function asInvite(data: FirebaseFirestore.DocumentData | undefined): InviteDoc |
  * day left; else a new one. Errors carry `details.reason`: 'not-owner' or 'full'.
  */
 export const createInvite = onCall(async (request) => {
-  const uid = signedInUid(request.auth);
+  const lang = requestLang(request);
+  const errors = words(lang).errors;
+  const uid = signedInUid(request.auth, lang);
   const user = await db.doc(`users/${uid}`).get();
   const hid = user.get('householdId');
-  if (typeof hid !== 'string')
-    throw new HttpsError('failed-precondition', 'Set up your household first.');
+  if (typeof hid !== 'string') throw new HttpsError('failed-precondition', errors.noHousehold);
   const household = asHousehold((await db.doc(`households/${hid}`).get()).data());
   if (!household?.memberIds.includes(uid)) {
-    throw new HttpsError('permission-denied', 'You are not in this household.');
+    throw new HttpsError('permission-denied', errors.notInHousehold);
   }
   // With MonthFin Pro live, inviting a partner needs the owner's own Couple plan.
   const couplePaid = PRO_LIVE ? paysForCouple(await ownSubscription(uid), utcToday()) : null;
@@ -185,7 +195,7 @@ export const createInvite = onCall(async (request) => {
         existing.docs.map((d) => d.id),
         hid,
       );
-    throw new HttpsError('failed-precondition', INVITE_MESSAGES[problem], { reason: problem });
+    throw new HttpsError('failed-precondition', errors.invite[problem], { reason: problem });
   }
 
   const now = Date.now();
@@ -221,7 +231,7 @@ export const createInvite = onCall(async (request) => {
       if ((error as { code?: number }).code !== 6) throw error; // 6 = ALREADY_EXISTS
     }
   }
-  throw new HttpsError('unavailable', 'Could not make a code. Please try again.');
+  throw new HttpsError('unavailable', errors.noCode);
 });
 
 /** Delete invite codes (both copies). */
@@ -242,14 +252,15 @@ async function deleteCodes(codes: string[], hid: string): Promise<void> {
  * owner.
  */
 export const removeMember = onCall(async (request) => {
-  const uid = signedInUid(request.auth);
+  const lang = requestLang(request);
+  const errors = words(lang).errors;
+  const uid = signedInUid(request.auth, lang);
   const memberId = request.data?.memberId;
   if (typeof memberId !== 'string' || !memberId || memberId.includes('/')) {
-    throw new HttpsError('invalid-argument', 'Choose who to remove.');
+    throw new HttpsError('invalid-argument', errors.chooseWho);
   }
   const hid = (await db.doc(`users/${uid}`).get()).get('householdId');
-  if (typeof hid !== 'string')
-    throw new HttpsError('failed-precondition', 'Set up your household first.');
+  if (typeof hid !== 'string') throw new HttpsError('failed-precondition', errors.noHousehold);
 
   const householdRef = db.doc(`households/${hid}`);
   const problem = await db.runTransaction(async (tx) => {
@@ -273,7 +284,7 @@ export const removeMember = onCall(async (request) => {
     }
     return null;
   });
-  if (problem) throw new HttpsError('failed-precondition', REMOVE_MESSAGES[problem]);
+  if (problem) throw new HttpsError('failed-precondition', errors.remove[problem]);
   return { removed: true };
 });
 
@@ -283,12 +294,13 @@ export const removeMember = onCall(async (request) => {
  * hour for that account (counted in the same transaction, so tries at once can't slip past).
  */
 export const joinHousehold = onCall({ secrets: [resendKey] }, async (request) => {
-  const uid = signedInUid(request.auth);
+  const lang = requestLang(request);
+  const errors = words(lang).errors;
+  const uid = signedInUid(request.auth, lang);
   const code = normalizeCode(request.data?.code);
   const name = cleanName(request.data?.name);
-  if (!code)
-    throw new HttpsError('invalid-argument', 'Enter the 6-character code from the invite.');
-  if (!name) throw new HttpsError('invalid-argument', 'Add your first name.');
+  if (!code) throw new HttpsError('invalid-argument', errors.codeShape);
+  if (!name) throw new HttpsError('invalid-argument', errors.addName);
   const email = typeof request.auth?.token.email === 'string' ? request.auth.token.email : '';
 
   const attemptsRef = db.doc(`joinAttempts/${uid}`);
@@ -352,7 +364,7 @@ export const joinHousehold = onCall({ secrets: [resendKey] }, async (request) =>
     return { householdId: invite.householdId, joined: true };
   });
   if ('problem' in outcome) {
-    throw new HttpsError('failed-precondition', JOIN_MESSAGES[outcome.problem]);
+    throw new HttpsError('failed-precondition', errors.join[outcome.problem]);
   }
   if (outcome.joined) await tellOwnerSomeoneJoined(outcome.householdId, name);
   return { householdId: outcome.householdId };
@@ -369,14 +381,16 @@ async function tellOwnerSomeoneJoined(hid: string, memberName: string): Promise<
     const owner = await getAuth().getUser(household.ownerId);
     if (!owner.email || !owner.emailVerified) return;
     const householdName = String((await db.doc(`households/${hid}`).get()).get('name') ?? '');
+    const lang = await langFor(household.ownerId);
     await sendEmail(
       SENDERS.info,
       owner.email,
       memberJoinedEmail(
         await firstName(household.ownerId),
         memberName,
-        householdName.slice(0, 60) || 'your budget',
+        householdName.slice(0, 60) || words(lang).yourBudget,
         new Date().getFullYear(),
+        lang,
       ),
       'member-joined',
     );
@@ -391,7 +405,8 @@ async function tellOwnerSomeoneJoined(hid: string, memberName: string): Promise<
  * entries they logged stay with the household. Their Coach chats and counters are deleted.
  */
 export const deleteAccount = onCall({ secrets: [resendKey] }, async (request) => {
-  const uid = signedInUid(request.auth);
+  const lang = requestLang(request);
+  const uid = signedInUid(request.auth, lang);
   const userRef = db.doc(`users/${uid}`);
   // Read before everything goes: the "account deleted" email needs the address and name.
   const record = await getAuth()
@@ -437,7 +452,7 @@ export const deleteAccount = onCall({ secrets: [resendKey] }, async (request) =>
     await sendEmail(
       SENDERS.info,
       record.email,
-      accountDeletedEmail(name, new Date().getFullYear()),
+      accountDeletedEmail(name, new Date().getFullYear(), lang),
       'account-deleted',
     ).catch(() => undefined);
   }
@@ -457,7 +472,7 @@ export const notifyPartner = onDocumentCreated(
     const household = asHousehold((await db.doc(`households/${event.params.hid}`).get()).data());
     if (!household) return;
     const loggedBy = String(entry.memberId ?? '');
-    const message = partnerMessage(household.members[loggedBy]?.name ?? '');
+    const loggedByName = household.members[loggedBy]?.name ?? '';
     const now = Date.now();
 
     // Logs say why each member was or wasn't told; never amounts, names or categories.
@@ -484,7 +499,7 @@ export const notifyPartner = onDocumentCreated(
       }
       const result = await getMessaging().sendEachForMulticast({
         tokens,
-        notification: message,
+        notification: partnerMessage(loggedByName, await langFor(uid)),
         // Tapping it opens All entries, newest first, so the new expense is at the top.
         data: { url: '/entries' },
         android: { notification: { channelId: 'reminders' } },
@@ -513,8 +528,6 @@ export const notifyPartner = onDocumentCreated(
 /** The Claude API key, kept in Secret Manager (never in the app or in git). */
 const anthropicKey = defineSecret('ANTHROPIC_API_KEY');
 
-const COACH_UNAVAILABLE = "Coach couldn't answer just now. Try again in a moment.";
-
 /**
  * Coach: answer a question about the household's money. The app sends the month summary
  * (totals only, from buildCoachSummary) and the question; earlier messages of the chat are
@@ -524,23 +537,25 @@ const COACH_UNAVAILABLE = "Coach couldn't answer just now. Try again in a moment
 export const askCoach = onCall(
   { secrets: [anthropicKey], timeoutSeconds: 60, memory: '256MiB' },
   async (request) => {
-    const uid = signedInUid(request.auth);
+    const lang = requestLang(request);
+    const errors = words(lang).errors;
+    const uid = signedInUid(request.auth, lang);
     const parsed = askCoachInput.safeParse(request.data);
     if (!parsed.success) {
-      throw new HttpsError('invalid-argument', 'Questions can be up to 500 characters.');
+      throw new HttpsError('invalid-argument', errors.questionLong);
     }
     const input = parsed.data;
 
     const user = await db.doc(`users/${uid}`).get();
     if (!user.get('coachConsentAt')) {
-      throw new HttpsError('failed-precondition', 'Meet Coach first.');
+      throw new HttpsError('failed-precondition', errors.meetCoach);
     }
 
     const coachRef = db.doc(`coach/${uid}`);
     const threads = coachRef.collection('threads');
     const threadRef = input.threadId ? threads.doc(input.threadId) : threads.doc();
     if (input.threadId && !(await threadRef.get()).exists) {
-      throw new HttpsError('not-found', 'That chat was deleted.');
+      throw new HttpsError('not-found', errors.chatDeleted);
     }
     const dayKey = coachDayKey(Date.now(), input.timeZone);
     // MonthFin Pro (their own plan, or their partner's Couple): more questions and charts.
@@ -566,9 +581,7 @@ export const askCoach = onCall(
     if (!reserved.ok) {
       throw new HttpsError(
         'resource-exhausted',
-        reserved.stop === 'paywall'
-          ? "You've used this month's free questions."
-          : "That's all the questions for today. Coach is back tomorrow.",
+        reserved.stop === 'paywall' ? errors.paywall : errors.dailyCap,
         { reason: reserved.stop },
       );
     }
@@ -631,7 +644,7 @@ export const askCoach = onCall(
         // Charts in Coach's answers come with MonthFin Pro.
         if (chart && PRO_LIVE && !pro) {
           chart = null;
-          answer = `${answer}\n\nCharts come with MonthFin Pro.`;
+          answer = `${answer}\n\n${errors.chartsPro}`;
         }
       }
     } catch (error) {
@@ -643,7 +656,7 @@ export const askCoach = onCall(
     // A decline, a cut-off answer, an empty one or an error: tell them, and don't count it.
     if (!answer) {
       await refund();
-      throw new HttpsError('unavailable', COACH_UNAVAILABLE);
+      throw new HttpsError('unavailable', errors.coachUnavailable);
     }
 
     const now = Date.now();
@@ -679,7 +692,7 @@ export const askCoach = onCall(
     } catch {
       // The chat was deleted while Coach was answering: don't count the question.
       await refund();
-      throw new HttpsError('not-found', 'That chat was deleted.');
+      throw new HttpsError('not-found', errors.chatDeleted);
     }
 
     return {
@@ -823,14 +836,12 @@ async function firstName(uid: string): Promise<string> {
  * are already verified.
  */
 export const sendVerifyEmail = onCall({ secrets: [resendKey] }, async (request) => {
-  const uid = signedInUid(request.auth);
+  const lang = requestLang(request);
+  const uid = signedInUid(request.auth, lang);
   const user = await getAuth().getUser(uid);
   if (!user.email || user.emailVerified) return { sent: false };
   if (!(await allowEmail(uid, 'verifySent'))) {
-    throw new HttpsError(
-      'resource-exhausted',
-      'We just sent one. Check your inbox, or try again in an hour.',
-    );
+    throw new HttpsError('resource-exhausted', words(lang).errors.justSent);
   }
   const link = actionLink(await getAuth().generateEmailVerificationLink(user.email));
   const name = await firstName(uid);
@@ -838,11 +849,11 @@ export const sendVerifyEmail = onCall({ secrets: [resendKey] }, async (request) 
     await sendEmail(
       SENDERS.verify,
       user.email,
-      verifyEmail(name, link, new Date().getFullYear()),
+      verifyEmail(name, link, new Date().getFullYear(), lang),
       'verify',
     );
   } catch {
-    throw new HttpsError('unavailable', 'We couldn’t send the email. Please try again.');
+    throw new HttpsError('unavailable', words(lang).errors.emailFailed);
   }
   return { sent: true };
 });
@@ -853,8 +864,9 @@ export const sendVerifyEmail = onCall({ secrets: [resendKey] }, async (request) 
  * each account gets at most 3 an hour.
  */
 export const sendPasswordReset = onCall({ secrets: [resendKey] }, async (request) => {
+  const lang = requestLang(request);
   const email = cleanEmail(request.data?.email);
-  if (!email) throw new HttpsError('invalid-argument', 'Enter a valid email.');
+  if (!email) throw new HttpsError('invalid-argument', words(lang).errors.validEmail);
   try {
     const user = await getAuth().getUserByEmail(email);
     // Only accounts that sign in with a password have one to reset.
@@ -865,7 +877,7 @@ export const sendPasswordReset = onCall({ secrets: [resendKey] }, async (request
     await sendEmail(
       SENDERS.reset,
       email,
-      resetEmail(name, email, link, new Date().getFullYear()),
+      resetEmail(name, email, link, new Date().getFullYear(), lang),
       'reset',
     );
   } catch (error) {
@@ -915,7 +927,7 @@ export const paydayEmails = onSchedule(
           await sendEmail(
             SENDERS.info,
             user.email,
-            paydayEmail(await firstName(uid), year, unsubscribe.page),
+            paydayEmail(await firstName(uid), year, unsubscribe.page, await langFor(uid)),
             'payday',
             unsubscribe.headers,
           );
@@ -949,7 +961,8 @@ export const checkinEmails = onSchedule(
         if (prefs.checkinEmail === false) continue;
         const timeZone = typeof prefs.timeZone === 'string' ? prefs.timeZone : '';
         if (localHour(now, timeZone) < CHECKIN_EMAIL_HOUR) continue;
-        const due = checkinMonth(localDateKey(now, timeZone));
+        const lang = await langFor(uid);
+        const due = checkinMonth(localDateKey(now, timeZone), lang);
         if (!due) continue;
         const logRef = db.doc(`emailLog/${uid}`);
         if ((await logRef.get()).get('checkinSentFor') === due.month) continue;
@@ -963,7 +976,14 @@ export const checkinEmails = onSchedule(
           await sendEmail(
             SENDERS.info,
             user.email,
-            checkinEmail(await firstName(uid), due.label, due.nextLabel, year, unsubscribe.page),
+            checkinEmail(
+              await firstName(uid),
+              due.label,
+              due.nextLabel,
+              year,
+              unsubscribe.page,
+              lang,
+            ),
             'checkin',
             unsubscribe.headers,
           );
@@ -1045,7 +1065,12 @@ export const passwordChanged = onCall({ secrets: [resendKey] }, async (request) 
     await sendEmail(
       SENDERS.reset,
       user.email,
-      passwordChangedEmail(await firstName(user.uid), user.email, new Date().getFullYear()),
+      passwordChangedEmail(
+        await firstName(user.uid),
+        user.email,
+        new Date().getFullYear(),
+        await langFor(user.uid),
+      ),
       'password-changed',
     );
   } catch (error) {
@@ -1083,7 +1108,7 @@ export const welcomeEmails = onDocumentWritten(
       await sendEmail(
         SENDERS.info,
         user.email,
-        welcomeEmail(name, joined, new Date().getFullYear()),
+        welcomeEmail(name, joined, new Date().getFullYear(), userLang(after)),
         'welcome',
       );
     } catch (error) {
@@ -1116,13 +1141,15 @@ export const winsEmails = onDocumentWritten(
 
       // Goal names, for "Halfway to Vacation".
       const goalNames: Record<string, string> = {};
-      const hid = (await db.doc(`users/${uid}`).get()).get('householdId');
+      const profile = (await db.doc(`users/${uid}`).get()).data();
+      const lang = userLang(profile);
+      const hid = profile?.householdId;
       if (typeof hid === 'string' && fresh.some((id) => id.startsWith('goal-'))) {
         const goals = await db.collection(`households/${hid}/goals`).get();
         for (const goal of goals.docs) goalNames[goal.id] = String(goal.get('name') ?? '');
       }
       const wins = fresh
-        .map((id) => winWords(id, goalNames))
+        .map((id) => winWords(id, goalNames, lang))
         .filter((win): win is WinWords => win !== null);
       if (wins.length === 0) return;
 
@@ -1142,7 +1169,7 @@ export const winsEmails = onDocumentWritten(
       await sendEmail(
         SENDERS.info,
         user.email,
-        winsEmail(await firstName(uid), wins, new Date().getFullYear(), unsubscribe.page),
+        winsEmail(await firstName(uid), wins, new Date().getFullYear(), unsubscribe.page, lang),
         'wins',
         unsubscribe.headers,
       );
@@ -1201,24 +1228,26 @@ async function sendCoupleEndedEmails(
   const lastDay = graceEndsOn(couple);
   const year = new Date().getFullYear();
   const nameOf = (id: string) => household.members[id]?.name ?? '';
-  const send = async (uid: string, email: (address: string) => Email, kind: string) => {
+  const send = async (uid: string, email: (lang: Lang) => Email, kind: string) => {
     const record = await getAuth()
       .getUser(uid)
       .catch(() => null);
     if (record?.email && record.emailVerified) {
-      await sendEmail(SENDERS.info, record.email, email(record.email), kind);
+      await sendEmail(SENDERS.info, record.email, email(await langFor(uid)), kind);
     }
   };
   for (const partner of partners) {
     await send(
       partner,
-      () => coupleEndedPartnerEmail(nameOf(partner), nameOf(couple.ownerId), lastDay, year),
+      (lang) =>
+        coupleEndedPartnerEmail(nameOf(partner), nameOf(couple.ownerId), lastDay, year, lang),
       'couple-ended-partner',
     );
   }
   await send(
     couple.ownerId,
-    () => coupleEndedOwnerEmail(nameOf(couple.ownerId), nameOf(partners[0] ?? ''), lastDay, year),
+    (lang) =>
+      coupleEndedOwnerEmail(nameOf(couple.ownerId), nameOf(partners[0] ?? ''), lastDay, year, lang),
     'couple-ended-owner',
   );
 }

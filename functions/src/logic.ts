@@ -1,3 +1,4 @@
+import { fill, words, type Lang } from './words';
 // Pure rules for invites and joining (no Firebase here), so they can be tested on their own.
 
 /** Letters and digits that can't be mixed up when read aloud or typed (no 0/O, 1/I/L). */
@@ -43,12 +44,6 @@ export function inviteProblem(
   return null;
 }
 
-export const INVITE_MESSAGES: Record<InviteProblem, string> = {
-  'not-owner': 'Only the person who set up the household can invite people.',
-  'needs-couple': 'Inviting your partner comes with MonthFin Pro Couple.',
-  full: 'Your household is full, so there’s no code to share.',
-};
-
 export type RemoveProblem = 'not-owner' | 'is-owner' | 'not-member';
 
 /** Why `uid` can't remove `memberId`: only the owner removes, and never themselves. */
@@ -75,12 +70,6 @@ export function removedNote(household: HouseholdDoc): { householdName: string; o
     ownerName: clip(household.members[household.ownerId]?.name, 'The owner'),
   };
 }
-
-export const REMOVE_MESSAGES: Record<RemoveProblem, string> = {
-  'not-owner': 'Only the person who set up the household can remove people.',
-  'is-owner': 'The person who set up the household can’t be removed.',
-  'not-member': 'That person isn’t in this household anymore.',
-};
 
 /**
  * A new invite code like "7KQ2PX". 6 characters from 31 gives about 887 million codes, so
@@ -156,17 +145,6 @@ export function joinProblem(input: {
   if (!hasRoom(household)) return 'household-full';
   return null;
 }
-
-export const JOIN_MESSAGES: Record<JoinProblem, string> = {
-  'not-found': 'That code doesn’t match an invite. Check it and try again.',
-  expired: 'That code has expired. Ask for a new one from Profile → Household members.',
-  'already-member': 'You’re already in this household.',
-  'has-household':
-    'You already have your own household. To join this one, delete your account first or use a different account.',
-  'household-full': 'This household is full.',
-  'too-many-tries':
-    'Too many codes that didn’t work. Wait an hour, then try again with the code from your invite.',
-};
 
 /** Wrong invite codes allowed per account before a pause (Josue's choice: 3). */
 export const MAX_JOIN_TRIES = 3;
@@ -285,9 +263,10 @@ export function shouldTellPartner(
 }
 
 /** The push text. No amount and no category: it goes through Apple's and Google's servers. */
-export function partnerMessage(name: string): { title: string; body: string } {
+export function partnerMessage(name: string, lang: Lang = 'en'): { title: string; body: string } {
+  const w = words(lang);
   return {
-    title: `${name || 'Your partner'} logged a big expense`,
-    body: 'Open MonthFin to see it.',
+    title: fill(w.partnerPush.title, { name: name || w.yourPartner }, lang),
+    body: w.partnerPush.body,
   };
 }

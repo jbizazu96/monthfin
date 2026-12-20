@@ -1,7 +1,7 @@
 import { getApp } from '@react-native-firebase/app';
 import { getIdToken } from '@react-native-firebase/auth';
 
-import { t } from '@/lib/i18n';
+import { currentLanguage, t } from '@/lib/i18n';
 import type { CoachChart } from '@/types';
 
 import { auth } from './app';
@@ -45,7 +45,8 @@ async function callFunction<T>(
         'content-type': 'application/json',
         ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ data }),
+      // The app's language, so the server's messages (and emails it sends now) are in it.
+      body: JSON.stringify({ data: { ...data, lang: currentLanguage() } }),
     });
   } catch {
     throw new FunctionError(t('common.needOnline'), 'OFFLINE');

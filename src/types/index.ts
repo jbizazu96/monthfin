@@ -51,6 +51,8 @@ export interface UserProfile {
   coachNotes: boolean;
   /** The language picked in Your account; null = follow the phone's language. */
   language: Language | null;
+  /** The phone's language (kept by LanguageSync), so the server writes emails in it. */
+  phoneLanguage?: Language;
   /** Left when the owner removed this person, or their Couple plan ended; null otherwise. */
   removedFrom: RemovedFrom | null;
 }

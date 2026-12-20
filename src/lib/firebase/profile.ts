@@ -54,3 +54,10 @@ export function updateMyLanguage(uid: string, language: Language | null): void {
     language: language ?? deleteField(),
   }).catch(reportWriteError('updateMyLanguage'));
 }
+
+/** The phone's language on the profile, so emails and pushes sent later are in it. */
+export function updatePhoneLanguage(uid: string, language: Language): void {
+  updateDoc(refs.user(uid).withConverter(null), { phoneLanguage: language }).catch(
+    reportWriteError('updatePhoneLanguage'),
+  );
+}

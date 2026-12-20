@@ -108,7 +108,7 @@ export {
   useRecurring,
   useReminderSettings,
 } from './hooks';
-export { saveNewProfile, updateMyLanguage, updateMyName } from './profile';
+export { saveNewProfile, updateMyLanguage, updateMyName, updatePhoneLanguage } from './profile';
 export {
   deletePushToken,
   readAlertRecord,

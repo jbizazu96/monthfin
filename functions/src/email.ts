@@ -1,6 +1,9 @@
 // MonthFin emails (sent through Resend): the design, the three messages, and the rules for when
 // they go. Pure functions (no Firebase, no network), so they can be tested on their own.
 // Privacy: emails never include amounts, balances or categories, like the phone's reminders.
+// Words in English and French: words.ts.
+
+import { fill, monthWord, shortDate, whose, words, type Lang } from './words';
 
 /** The app's colors (src/theme/tokens.ts), for emails. */
 const C = {
@@ -111,7 +114,8 @@ const FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, 
  * The MonthFin email: a green header with the logo, a white card, one evergreen button, and a
  * short footer. Built from tables and inline styles, which every mail app understands.
  */
-export function layout(content: Layout, year: number): string {
+export function layout(content: Layout, year: number, lang: Lang = 'en'): string {
+  const w = words(lang).layout;
   const paragraphs = content.paragraphs
     .map(
       (p) =>
@@ -127,7 +131,7 @@ export function layout(content: Layout, year: number): string {
     ? `<p style="margin:0;font-size:13px;line-height:1.5;color:${C.inkMuted};">${content.note}</p>`
     : '';
   return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">
 <title>${escapeHtml(content.title)}</title></head>
 <body style="margin:0;padding:0;background:${C.linen};font-family:${FONT};">
@@ -139,7 +143,7 @@ export function layout(content: Layout, year: number): string {
 <table role="presentation" cellpadding="0" cellspacing="0"><tr>
 <td style="vertical-align:middle;padding-right:14px;"><img src="cid:${LOGO_CID}" width="52" height="52" alt="MonthFin" style="display:block;border:0;border-radius:14px;"></td>
 <td style="vertical-align:middle;"><div style="font-size:26px;font-weight:700;letter-spacing:-0.5px;color:#FFFFFF;">MonthFin</div>
-<div style="font-size:14px;font-weight:500;color:#FFFFFF;padding-top:2px;">Your money, one month at a time.</div></td>
+<div style="font-size:14px;font-weight:500;color:#FFFFFF;padding-top:2px;">${escapeHtml(w.tagline)}</div></td>
 </tr></table></td></tr>
 <tr><td style="height:4px;background:${C.harvest};font-size:0;line-height:0;">&nbsp;</td></tr>
 <tr><td style="padding:32px 32px 12px;">
@@ -152,78 +156,138 @@ ${paragraphs}${button}${note}
       ? `\n<p style="margin:0 0 6px;font-size:13px;line-height:1.5;text-align:center;"><a href="${escapeHtml(content.unsubscribe.url)}" style="color:${C.evergreen};">${escapeHtml(content.unsubscribe.label)}</a></p>`
       : ''
   }
-<p style="margin:0;font-size:13px;color:${C.inkMuted};text-align:center;">&copy; ${year} MonthFin. MonthFin never connects to your bank.</p>
+<p style="margin:0;font-size:13px;color:${C.inkMuted};text-align:center;">&copy; ${year} MonthFin. ${escapeHtml(w.noBank)}</p>
 </td></tr>
 </table></td></tr></table></body></html>`;
 }
 
-const greeting = (name: string) => (name.trim() ? `Hi ${escapeHtml(name.trim())},` : 'Hi,');
+/** A paragraph: plain text (escaped for HTML here), or its own HTML and plain versions. */
+type Paragraph = string | { html: string; text: string };
+
+/** What one email says; `build` turns it into the HTML and plain-text versions. */
+interface Message {
+  subject: string;
+  preview: string;
+  title: string;
+  paragraphs: Paragraph[];
+  button?: { label: string; url: string };
+  /** Shows the button's link under it too ("Button not working?"). */
+  linkNote?: boolean;
+  footer: string;
+  unsubscribe?: { label: string; url: string };
+}
+
+function build(original: Message, year: number, lang: Lang): Email {
+  // French spacing before ? ! : ; on every line (fill already did it for filled templates).
+  const space = (text: string) => fill(text, {}, lang);
+  const message: Message = {
+    ...original,
+    subject: space(original.subject),
+    preview: space(original.preview),
+    title: space(original.title),
+    paragraphs: original.paragraphs.map((p) => (typeof p === 'string' ? space(p) : p)),
+    footer: space(original.footer),
+  };
+  const link = message.button?.url;
+  const note =
+    message.linkNote && link
+      ? `${escapeHtml(words(lang).layout.buttonNotWorking)}<br><a href="${escapeHtml(link)}" style="color:${C.evergreen};word-break:break-all;">${escapeHtml(link)}</a>`
+      : undefined;
+  const html = layout(
+    {
+      preview: message.preview,
+      title: message.title,
+      paragraphs: message.paragraphs.map((p) => (typeof p === 'string' ? escapeHtml(p) : p.html)),
+      button: message.button,
+      note,
+      footer: escapeHtml(message.footer),
+      unsubscribe: message.unsubscribe,
+    },
+    year,
+    lang,
+  );
+  const text = [
+    message.title,
+    ...message.paragraphs.map((p) => (typeof p === 'string' ? p : p.text)),
+    ...(link ? [link] : []),
+    message.footer,
+    ...(message.unsubscribe ? [`${message.unsubscribe.label}: ${message.unsubscribe.url}`] : []),
+  ].join('\n\n');
+  return { subject: message.subject, html, text };
+}
+
+/** "Hi Ana," / "Bonjour Ana,", or without a name. */
+function hi(name: string, lang: Lang): string {
+  const w = words(lang);
+  return name.trim() ? fill(w.hi, { name: name.trim() }) : w.hiNoName;
+}
+
+/** A title with the person's first name, or the one without. */
+const named = (name: string, withName: string, without: string, lang: Lang) =>
+  name.trim() ? fill(withName, { name: name.trim() }, lang) : fill(without, {}, lang);
 
 /** Sent at sign-up (verify@): the Firebase link that confirms the email address. */
-export function verifyEmail(name: string, link: string, year: number): Email {
-  return {
-    subject: 'Confirm your email for MonthFin',
-    html: layout(
-      {
-        preview: 'One tap to confirm your email.',
-        title: 'Confirm your email',
-        paragraphs: [
-          `${greeting(name)} welcome to MonthFin. Tap the button to confirm this is your email address. It keeps your account safe and lets us send you payday reminders.`,
-        ],
-        button: { label: 'Confirm email', url: link },
-        note: `Button not working? Copy this link into your browser:<br><a href="${escapeHtml(link)}" style="color:${C.evergreen};word-break:break-all;">${escapeHtml(link)}</a>`,
-        footer:
-          'You got this because someone signed up for MonthFin with this email. If it wasn’t you, you can ignore it.',
-      },
-      year,
-    ),
-    text: `${name.trim() ? `Hi ${name.trim()},` : 'Hi,'} welcome to MonthFin. Confirm your email address with this link:\n\n${link}\n\nIf you didn't sign up for MonthFin, you can ignore this email.`,
-  };
+export function verifyEmail(name: string, link: string, year: number, lang: Lang = 'en'): Email {
+  const w = words(lang).verify;
+  return build(
+    {
+      subject: w.subject,
+      preview: w.preview,
+      title: w.title,
+      paragraphs: [fill(w.body, { hi: hi(name, lang) }, lang)],
+      button: { label: w.button, url: link },
+      linkNote: true,
+      footer: fill(w.footer, {}, lang),
+    },
+    year,
+    lang,
+  );
 }
 
 /** "Forgot password?" (reset@): the Firebase link to pick a new password (works for an hour). */
-export function resetEmail(name: string, email: string, link: string, year: number): Email {
-  return {
-    subject: 'Reset your MonthFin password',
-    html: layout(
-      {
-        preview: 'Pick a new password. The link works for 1 hour.',
-        title: 'Reset your password',
-        paragraphs: [
-          `${greeting(name)} we got a request to reset the password for ${escapeHtml(email)}. Tap the button to pick a new one. The link works for 1 hour.`,
-        ],
-        button: { label: 'Reset password', url: link },
-        note: `Button not working? Copy this link into your browser:<br><a href="${escapeHtml(link)}" style="color:${C.evergreen};word-break:break-all;">${escapeHtml(link)}</a>`,
-        footer: 'Didn’t ask for this? You can ignore this email. Your password stays the same.',
-      },
-      year,
-    ),
-    text: `${name.trim() ? `Hi ${name.trim()},` : 'Hi,'} reset the password for ${email} with this link (it works for 1 hour):\n\n${link}\n\nDidn't ask for this? Ignore this email; your password stays the same.`,
-  };
+export function resetEmail(
+  name: string,
+  email: string,
+  link: string,
+  year: number,
+  lang: Lang = 'en',
+): Email {
+  const w = words(lang).reset;
+  return build(
+    {
+      subject: w.subject,
+      preview: w.preview,
+      title: w.title,
+      paragraphs: [fill(w.body, { hi: hi(name, lang), email }, lang)],
+      button: { label: w.button, url: link },
+      linkNote: true,
+      footer: fill(w.footer, {}, lang),
+    },
+    year,
+    lang,
+  );
 }
 
-const hi = (name: string) => (name.trim() ? `Hi ${name.trim()},` : 'Hi,');
-
 /** On payday (info@): a nudge to log what came in. No amounts, ever. */
-export function paydayEmail(name: string, year: number, unsubscribeUrl: string): Email {
-  return {
-    subject: 'It’s payday',
-    html: layout(
-      {
-        preview: 'Log what came in, so this month’s money left is right.',
-        title: name.trim() ? `Happy payday, ${name.trim()}!` : 'Happy payday!',
-        paragraphs: [
-          'Your paycheck is due today. Open MonthFin on your phone and log what came in, so your money left this month is right.',
-          'It only takes a few seconds, and it keeps your plan for the month on track.',
-        ],
-        footer:
-          'You get this on paydays you set up in MonthFin. You can also turn it off in MonthFin: Profile, then Reminders, then “Payday email”.',
-        unsubscribe: { label: 'Stop payday emails', url: unsubscribeUrl },
-      },
-      year,
-    ),
-    text: `${name.trim() ? `Happy payday, ${name.trim()}!` : 'Happy payday!'} Your paycheck is due today. Open MonthFin on your phone and log what came in, so your money left this month is right.\n\nStop payday emails: ${unsubscribeUrl}`,
-  };
+export function paydayEmail(
+  name: string,
+  year: number,
+  unsubscribeUrl: string,
+  lang: Lang = 'en',
+): Email {
+  const w = words(lang).payday;
+  return build(
+    {
+      subject: w.subject,
+      preview: w.preview,
+      title: named(name, w.title, w.titleNoName, lang),
+      paragraphs: [w.body1, w.body2],
+      footer: fill(w.footer, {}, lang),
+      unsubscribe: { label: w.stop, url: unsubscribeUrl },
+    },
+    year,
+    lang,
+  );
 }
 
 /** Month-end check-in (info@), on the 28th at 7 PM like the phone's reminder. No amounts. */
@@ -233,95 +297,97 @@ export function checkinEmail(
   nextMonthLabel: string,
   year: number,
   unsubscribeUrl: string,
+  lang: Lang = 'en',
 ): Email {
-  return {
-    subject: `Time for your ${monthLabel} check-in`,
-    html: layout(
-      {
-        preview: `Look back at ${monthLabel} and plan ${nextMonthLabel}.`,
-        title: 'Time for your month-end check-in',
-        paragraphs: [
-          `${greeting(name)} ${escapeHtml(monthLabel)} is almost over. Open MonthFin on your phone to look back at how the month went and plan ${escapeHtml(nextMonthLabel)}.`,
-          'It takes about five minutes, and a little planning now makes next month easier.',
-        ],
-        footer:
-          'You get this once a month. You can also turn it off in MonthFin: Profile, then Reminders, then “Check-in email”.',
-        unsubscribe: { label: 'Stop check-in emails', url: unsubscribeUrl },
-      },
-      year,
-    ),
-    text: `${hi(name)} ${monthLabel} is almost over. Open MonthFin on your phone to look back at the month and plan ${nextMonthLabel}.\n\nStop check-in emails: ${unsubscribeUrl}`,
+  const w = words(lang).checkin;
+  const params = {
+    month: monthLabel,
+    next: nextMonthLabel,
+    // "du bilan de décembre", "du bilan d’octobre"
+    ofMonth: lang === 'fr' ? whose(monthLabel, 'fr') : monthLabel,
+    hi: hi(name, lang),
   };
+  const body1 = fill(w.body1, params, lang);
+  return build(
+    {
+      subject: fill(w.subject, params, lang),
+      preview: fill(w.preview, params, lang),
+      title: w.title,
+      paragraphs: [body1, w.body2],
+      footer: fill(w.footer, {}, lang),
+      unsubscribe: { label: w.stop, url: unsubscribeUrl },
+    },
+    year,
+    lang,
+  );
 }
 
 /** Once, when onboarding is done (info@): what to do first. `joined`: they joined with a code. */
-export function welcomeEmail(name: string, joined: boolean, year: number): Email {
-  const steps = [
-    'Log as you go: tap + and add an expense in a few seconds.',
-    'Check Home to see how much money is left this month.',
-    'At the end of the month, do the check-in to look back and plan the next one.',
-    ...(joined ? [] : ['Budgeting with someone? Invite them from Profile, then Invite.']),
-  ];
-  return {
-    subject: 'Welcome to MonthFin',
-    html: layout(
-      {
-        preview: 'Your budget is ready. Here’s how to get the most from it.',
-        title: name.trim() ? `Welcome, ${name.trim()}!` : 'Welcome to MonthFin!',
-        paragraphs: [
-          joined
-            ? 'You’re in! You now share a budget with your household. Here’s how to get going:'
-            : 'Your budget is ready. Here’s how to get going:',
-          steps.map((step) => `• ${escapeHtml(step)}`).join('<br>'),
-          'Questions or ideas? Just reply to this email.',
-        ],
-        footer: 'You got this because you set up MonthFin. We send it only once.',
-      },
-      year,
-    ),
-    text: `${name.trim() ? `Welcome, ${name.trim()}!` : 'Welcome to MonthFin!'}\n\n${steps.map((step) => `- ${step}`).join('\n')}\n\nQuestions or ideas? Just reply to this email.`,
-  };
+export function welcomeEmail(
+  name: string,
+  joined: boolean,
+  year: number,
+  lang: Lang = 'en',
+): Email {
+  const w = words(lang).welcome;
+  const steps = [w.step1, w.step2, w.step3, ...(joined ? [] : [w.invite])].map((step) =>
+    fill(step, {}, lang),
+  );
+  return build(
+    {
+      subject: w.subject,
+      preview: w.preview,
+      title: named(name, w.title, w.titleNoName, lang),
+      paragraphs: [
+        fill(joined ? w.joined : w.ready, {}, lang),
+        {
+          html: steps.map((step) => `• ${escapeHtml(step)}`).join('<br>'),
+          text: steps.map((step) => `- ${step}`).join('\n'),
+        },
+        fill(w.reply, {}, lang),
+      ],
+      footer: w.footer,
+    },
+    year,
+    lang,
+  );
 }
 
 /** Right after a new password is saved (reset@): so a stranger's change doesn't go unnoticed. */
-export function passwordChangedEmail(name: string, email: string, year: number): Email {
-  return {
-    subject: 'Your MonthFin password was changed',
-    html: layout(
-      {
-        preview: 'If this was you, there’s nothing to do.',
-        title: 'Your password was changed',
-        paragraphs: [
-          `${greeting(name)} the password for ${escapeHtml(email)} was just changed. If this was you, there’s nothing to do.`,
-          'Wasn’t you? Open MonthFin, tap “Forgot password?” to pick a new password right away, and write to info@monthfin.com so we can help.',
-        ],
-        footer: 'We send this every time the password changes, to keep your account safe.',
-      },
-      year,
-    ),
-    text: `${hi(name)} the password for ${email} was just changed. If this was you, there's nothing to do.\n\nWasn't you? Open MonthFin, tap "Forgot password?" to pick a new password, and write to info@monthfin.com.`,
-  };
+export function passwordChangedEmail(
+  name: string,
+  email: string,
+  year: number,
+  lang: Lang = 'en',
+): Email {
+  const w = words(lang).passwordChanged;
+  return build(
+    {
+      subject: w.subject,
+      preview: w.preview,
+      title: w.title,
+      paragraphs: [fill(w.body1, { hi: hi(name, lang), email }, lang), fill(w.body2, {}, lang)],
+      footer: w.footer,
+    },
+    year,
+    lang,
+  );
 }
 
 /** After Delete account (info@): proof it's done, and a warning if it wasn't them. */
-export function accountDeletedEmail(name: string, year: number): Email {
-  return {
-    subject: 'Your MonthFin account is deleted',
-    html: layout(
-      {
-        preview: 'Your account and your personal data are gone.',
-        title: 'Your account is deleted',
-        paragraphs: [
-          `${greeting(name)} your MonthFin account is deleted, along with your settings, Coach chats and other personal data. If you shared a budget, the entries you logged stay with that household.`,
-          'Thanks for using MonthFin. You’re welcome back any time.',
-          'Didn’t delete your account? Write to info@monthfin.com right away.',
-        ],
-        footer: 'This is the last email we send to this address.',
-      },
-      year,
-    ),
-    text: `${hi(name)} your MonthFin account is deleted, along with your settings, Coach chats and other personal data. If you shared a budget, the entries you logged stay with that household.\n\nDidn't delete your account? Write to info@monthfin.com right away.`,
-  };
+export function accountDeletedEmail(name: string, year: number, lang: Lang = 'en'): Email {
+  const w = words(lang).deleted;
+  return build(
+    {
+      subject: w.subject,
+      preview: w.preview,
+      title: w.title,
+      paragraphs: [fill(w.body1, { hi: hi(name, lang) }, lang), w.body2, fill(w.body3, {}, lang)],
+      footer: w.footer,
+    },
+    year,
+    lang,
+  );
 }
 
 /** To the owner when someone joins with their invite code (info@). */
@@ -330,45 +396,28 @@ export function memberJoinedEmail(
   memberName: string,
   householdName: string,
   year: number,
+  lang: Lang = 'en',
 ): Email {
-  const member = memberName.trim() || 'Someone';
-  return {
-    subject: `${member} joined your MonthFin budget`,
-    html: layout(
-      {
-        preview: `${member} used your invite code.`,
-        title: `${member} joined your budget`,
-        paragraphs: [
-          `${greeting(ownerName)} ${escapeHtml(member)} used your invite code and now shares “${escapeHtml(householdName)}” with you. You’ll both see the same budget and entries.`,
-          'Don’t know who this is? Open MonthFin, then Profile, then Invite, and tap Remove.',
-        ],
-        footer: 'You got this because you own this budget in MonthFin.',
-      },
-      year,
-    ),
-    text: `${hi(ownerName)} ${member} used your invite code and now shares "${householdName}" with you.\n\nDon't know who this is? Open MonthFin > Profile > Invite and tap Remove.`,
+  const w = words(lang);
+  const params = {
+    member: memberName.trim() || w.someone,
+    household: householdName,
+    hi: hi(ownerName, lang),
   };
+  return build(
+    {
+      subject: fill(w.memberJoined.subject, params, lang),
+      preview: fill(w.memberJoined.preview, params, lang),
+      title: fill(w.memberJoined.title, params, lang),
+      paragraphs: [fill(w.memberJoined.body1, params, lang), fill(w.memberJoined.body2, {}, lang)],
+      footer: w.memberJoined.footer,
+    },
+    year,
+    lang,
+  );
 }
 
-/** "Dec 26" from 'YYYY-MM-DD' (no time zones involved). */
-export function shortDate(day: string): string {
-  const [, month, date] = day.split('-').map(Number);
-  const names = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  return `${names[(month ?? 1) - 1] ?? ''} ${date ?? ''}`.trim();
-}
+export { shortDate };
 
 /**
  * To the partner, the day after the owner's MonthFin Pro Couple plan ended: nothing changes
@@ -379,25 +428,30 @@ export function coupleEndedPartnerEmail(
   ownerName: string,
   lastDay: string,
   year: number,
+  lang: Lang = 'en',
 ): Email {
-  const owner = ownerName.trim() || 'Your partner';
-  const until = shortDate(lastDay);
-  return {
-    subject: `${owner}’s MonthFin Pro Couple plan has ended`,
-    html: layout(
-      {
-        preview: `You keep MonthFin Pro and your shared budget until ${until}.`,
-        title: 'Your shared plan has ended',
-        paragraphs: [
-          `${greeting(partnerName)} ${escapeHtml(owner)}’s MonthFin Pro Couple plan has ended. Nothing changes for now: you keep MonthFin Pro and your shared budget until ${until}.`,
-          `If ${escapeHtml(owner)} renews before then, everything carries on. If not, you’ll continue on MonthFin Free with your own budget. The entries you logged stay in the shared budget.`,
-        ],
-        footer: 'You got this because you share a budget in MonthFin.',
-      },
-      year,
-    ),
-    text: `${hi(partnerName)} ${owner}'s MonthFin Pro Couple plan has ended. You keep MonthFin Pro and your shared budget until ${until}.\n\nIf ${owner} renews before then, everything carries on. If not, you'll continue on MonthFin Free with your own budget. The entries you logged stay in the shared budget.`,
+  const w = words(lang);
+  const owner = ownerName.trim() || w.yourPartner;
+  const params = {
+    owner,
+    whose: ownerName.trim() ? whose(owner, lang) : w.yourPartnerWhose,
+    until: shortDate(lastDay, lang),
+    hi: hi(partnerName, lang),
   };
+  return build(
+    {
+      subject: fill(w.coupleEndedPartner.subject, params, lang),
+      preview: fill(w.coupleEndedPartner.preview, params, lang),
+      title: w.coupleEndedPartner.title,
+      paragraphs: [
+        fill(w.coupleEndedPartner.body1, params, lang),
+        fill(w.coupleEndedPartner.body2, params, lang),
+      ],
+      footer: w.coupleEndedPartner.footer,
+    },
+    year,
+    lang,
+  );
 }
 
 /** To the owner, the same day: their partner stays until `lastDay` unless they renew. */
@@ -406,25 +460,28 @@ export function coupleEndedOwnerEmail(
   partnerName: string,
   lastDay: string,
   year: number,
+  lang: Lang = 'en',
 ): Email {
-  const partner = partnerName.trim() || 'Your partner';
-  const until = shortDate(lastDay);
-  return {
-    subject: 'Your MonthFin Pro Couple plan has ended',
-    html: layout(
-      {
-        preview: `${partner} keeps your shared budget until ${until}.`,
-        title: 'Your Couple plan has ended',
-        paragraphs: [
-          `${greeting(ownerName)} your MonthFin Pro Couple plan has ended. ${escapeHtml(partner)} keeps MonthFin Pro and your shared budget until ${until}.`,
-          'To keep budgeting together, renew Couple in MonthFin: Profile, then Your plan. Your budget and entries stay either way.',
-        ],
-        footer: 'You got this because you own this budget in MonthFin.',
-      },
-      year,
-    ),
-    text: `${hi(ownerName)} your MonthFin Pro Couple plan has ended. ${partner} keeps MonthFin Pro and your shared budget until ${until}.\n\nTo keep budgeting together, renew Couple in MonthFin: Profile > Your plan. Your budget and entries stay either way.`,
+  const w = words(lang);
+  const params = {
+    partner: partnerName.trim() || w.yourPartner,
+    until: shortDate(lastDay, lang),
+    hi: hi(ownerName, lang),
   };
+  return build(
+    {
+      subject: w.coupleEndedOwner.subject,
+      preview: fill(w.coupleEndedOwner.preview, params, lang),
+      title: w.coupleEndedOwner.title,
+      paragraphs: [
+        fill(w.coupleEndedOwner.body1, params, lang),
+        fill(w.coupleEndedOwner.body2, {}, lang),
+      ],
+      footer: w.coupleEndedOwner.footer,
+    },
+    year,
+    lang,
+  );
 }
 
 // ---------- when emails go ----------
@@ -538,31 +595,21 @@ export function freshPasswordChange(
 export const CHECKIN_EMAIL_DAY = 28;
 export const CHECKIN_EMAIL_HOUR = 19;
 
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
 /**
  * For a local date 'YYYY-MM-DD': the month to check in ('YYYY-MM'), its name and the next
  * month's name, when it's check-in day; otherwise null.
  */
 export function checkinMonth(
   today: string,
+  lang: Lang = 'en',
 ): { month: string; label: string; nextLabel: string } | null {
   const [y, m, d] = today.split('-').map(Number);
   if (!y || !m || d !== CHECKIN_EMAIL_DAY) return null;
-  return { month: `${y}-${pad(m)}`, label: MONTHS[m - 1], nextLabel: MONTHS[m % 12] };
+  return {
+    month: `${y}-${pad(m)}`,
+    label: monthWord(m, lang),
+    nextLabel: monthWord((m % 12) + 1, lang),
+  };
 }
 
 // ---------- wins (kudos) ----------
@@ -577,79 +624,55 @@ export interface WinWords {
   weight: number;
 }
 
-const monthName = (key: string): string => {
+/** "December 2026" / "décembre 2026". */
+const monthName = (key: string, lang: Lang): string => {
   const [y, m] = key.split('-').map(Number);
-  return y && m >= 1 && m <= 12 ? `${MONTHS[m - 1]} ${y}` : '';
+  return y && m >= 1 && m <= 12 ? `${monthWord(m, lang)} ${y}` : '';
 };
+
+/** A sentence starts with a capital, even when it starts with a French month. */
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
  * Words for a badge id (the same ids the app saves in users/{uid}/private/wins), or null for an
  * id this doesn't know (it's then left out). `goalNames` maps goal ids to names.
  */
-export function winWords(id: string, goalNames: Record<string, string>): WinWords | null {
+export function winWords(
+  id: string,
+  goalNames: Record<string, string>,
+  lang: Lang = 'en',
+): WinWords | null {
+  const w = words(lang).wins;
+  const win = (title: string, line: string, weight: number, params = {}) => ({
+    title: fill(title, params, lang),
+    line: capital(fill(line, params, lang)),
+    weight,
+  });
   const streak = /^streak-(\d+)$/.exec(id);
-  if (streak) {
-    return {
-      title: `${streak[1]}-day streak`,
-      line: `You logged ${streak[1]} days in a row.`,
-      weight: 1,
-    };
-  }
-  if (id === 'checkin-1') {
-    return { title: 'First check-in', line: 'You did your first monthly check-in.', weight: 1 };
-  }
+  if (streak) return win(w.streak, w.streakLine, 1, { count: streak[1] });
+  if (id === 'checkin-1') return win(w.firstCheckin, w.firstCheckinLine, 1);
   const run = /^checkin-(\d+)$/.exec(id);
-  if (run) {
-    return {
-      title: 'Steady planner',
-      line: `${run[1]} monthly check-ins in a row.`,
-      weight: 1,
-    };
-  }
-  if (id === 'debt-first') {
-    return { title: 'First debt paid off', line: 'One of your debts is paid off.', weight: 2 };
-  }
-  if (id === 'cards-paid') {
-    return { title: 'Cards paid off', line: 'Every credit card is paid off.', weight: 2 };
-  }
-  if (id === 'debt-free') {
-    return { title: 'Debt-free', line: 'No debt left. That’s huge.', weight: 3 };
-  }
+  if (run) return win(w.steady, w.steadyLine, 1, { count: run[1] });
+  if (id === 'debt-first') return win(w.debtFirst, w.debtFirstLine, 2);
+  if (id === 'cards-paid') return win(w.cards, w.cardsLine, 2);
+  if (id === 'debt-free') return win(w.debtFree, w.debtFreeLine, 3);
   const goal = /^goal-(.+)-(25|50|75|100)$/.exec(id);
   if (goal) {
-    const name = (goalNames[goal[1]] ?? '').trim().slice(0, 60) || 'your goal';
-    const percent = Number(goal[2]);
-    if (percent === 100) {
-      return { title: `${name} reached`, line: `You reached ${name}. You did it!`, weight: 3 };
-    }
-    if (percent === 50) {
-      return {
-        title: `Halfway to ${name}`,
-        line: `You’re halfway to ${name}. Keep going!`,
-        weight: 2,
-      };
-    }
-    return {
-      title: `${name}: ${percent}% there`,
-      line: `You’re ${percent}% of the way to ${name}.`,
-      weight: 1,
+    const params = {
+      goal: (goalNames[goal[1]] ?? '').trim().slice(0, 60) || w.yourGoal,
+      percent: Number(goal[2]),
     };
+    if (params.percent === 100) return win(w.reached, w.reachedLine, 3, params);
+    if (params.percent === 50) return win(w.halfway, w.halfwayLine, 2, params);
+    return win(w.percent, w.percentLine, 1, params);
   }
   const best = /^best-month-(\d{4}-\d{2})$/.exec(id);
-  if (best && monthName(best[1])) {
-    return {
-      title: 'Best month',
-      line: `${monthName(best[1])} was your best month yet.`,
-      weight: 1,
-    };
+  if (best && monthName(best[1], lang)) {
+    return win(w.best, w.bestLine, 1, { month: monthName(best[1], lang) });
   }
   const under = /^under-plan-(\d{4}-\d{2})$/.exec(id);
-  if (under && monthName(under[1])) {
-    return {
-      title: 'Under plan',
-      line: `Every category stayed within plan in ${monthName(under[1])}.`,
-      weight: 1,
-    };
+  if (under && monthName(under[1], lang)) {
+    return win(w.under, w.underLine, 1, { month: monthName(under[1], lang) });
   }
   return null;
 }
@@ -671,35 +694,36 @@ export function winsEmail(
   wins: WinWords[],
   year: number,
   unsubscribeUrl: string,
+  lang: Lang = 'en',
 ): Email {
+  const w = words(lang).wins;
   const sorted = [...wins].sort((a, b) => b.weight - a.weight);
   const top = sorted[0];
+  const count = sorted.length;
+  const sep = lang === 'fr' ? '\u00a0: ' : ': ';
   const subject =
-    sorted.length === 1 || top.weight > 1
-      ? `Kudos! ${top.title}`
-      : `Kudos! ${sorted.length} new wins`;
-  const list = sorted.map(
-    (win) => `<strong>${escapeHtml(win.title)}</strong>: ${escapeHtml(win.line)}`,
+    count === 1 || top.weight > 1
+      ? fill(w.subjectOne, { title: top.title }, lang)
+      : fill(w.subjectMany, { count }, lang);
+  return build(
+    {
+      subject,
+      preview: top.line,
+      title: named(name, w.title, w.titleNoName, lang),
+      paragraphs: [
+        fill(count === 1 ? w.earnedOne : w.earnedMany, { count }, lang),
+        {
+          html: sorted
+            .map((win) => `<strong>${escapeHtml(win.title)}</strong>${sep}${escapeHtml(win.line)}`)
+            .join('<br>'),
+          text: sorted.map((win) => `- ${win.title}${sep}${win.line}`).join('\n'),
+        },
+        w.seeAll,
+      ],
+      footer: w.footer,
+      unsubscribe: { label: w.stop, url: unsubscribeUrl },
+    },
+    year,
+    lang,
   );
-  return {
-    subject,
-    html: layout(
-      {
-        preview: top.line,
-        title: name.trim() ? `Way to go, ${name.trim()}!` : 'Way to go!',
-        paragraphs: [
-          sorted.length === 1
-            ? 'You just earned a new win in MonthFin:'
-            : `You just earned ${sorted.length} new wins in MonthFin:`,
-          list.join('<br>'),
-          'Small steps add up. See all your wins in MonthFin: Profile, then Wins.',
-        ],
-        footer:
-          'You get this when you earn a win. You can also turn it off in MonthFin: Profile, then Reminders, then “Wins email”.',
-        unsubscribe: { label: 'Stop wins emails', url: unsubscribeUrl },
-      },
-      year,
-    ),
-    text: `${name.trim() ? `Way to go, ${name.trim()}!` : 'Way to go!'}\n\n${sorted.map((win) => `- ${win.title}: ${win.line}`).join('\n')}\n\nSee all your wins in MonthFin: Profile > Wins.\n\nStop wins emails: ${unsubscribeUrl}`,
-  };
 }
