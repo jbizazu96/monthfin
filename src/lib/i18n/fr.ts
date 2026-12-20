@@ -277,6 +277,7 @@ export const fr: Texts = {
       dueNext: 'Prochaine échéance : {name}',
       pickDate: 'Choisir une date',
       needThree: 'Choisissez au moins 3 types de dépenses. Vous pouvez ajouter les vôtres en dessous.',
+      needAmounts: 'Ajoutez un montant pour chaque dépense cochée. Une estimation suffit.',
       needDueDate: 'Choisissez la prochaine échéance : {name}.',
       billHint: 'Nous l’ajouterons à vos factures et vous le rappellerons avant l’échéance.',
       billSet: 'Une facture de {amount}, tous les mois le {day}.',

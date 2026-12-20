@@ -268,6 +268,7 @@ export const en = {
       dueNext: 'When is {lower} due next?',
       pickDate: 'Pick a date',
       needThree: 'Pick at least 3 kinds of spending. You can add your own below.',
+      needAmounts: 'Add an amount for each spending you picked. A rough number is fine.',
       needDueDate: 'Pick when {lower} is due next.',
       billHint: 'We’ll add it to Bills and remind you before it’s due.',
       billSet: 'A monthly bill of {amount}, every month on the {day}.',

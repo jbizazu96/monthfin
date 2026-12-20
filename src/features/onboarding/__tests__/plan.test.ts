@@ -252,6 +252,13 @@ describe('budgetProblem', () => {
     expect(budgetProblem([category(1), category(2), category(3)])).toBeNull();
   });
 
+  it('needs an amount on every ticked category', () => {
+    expect(budgetProblem([category(1), category(2), category(null)])).toBe('amounts');
+    expect(
+      budgetProblem([category(1), category(2), category(3), category(null, false)]),
+    ).toBeNull();
+  });
+
   it('needs rent’s next due date while rent is ticked', () => {
     expect(budgetProblem([rent(null), category(2), category(3)])).toBe('dueDate');
     expect(budgetProblem([rent('2027-01-01'), category(2), category(3)])).toBeNull();

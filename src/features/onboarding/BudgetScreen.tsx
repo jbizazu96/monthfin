@@ -109,10 +109,12 @@ export function BudgetScreen() {
             <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
               {problem === 'few'
                 ? t('onboarding.budget.needThree')
-                : t('onboarding.budget.needDueDate', {
-                    name: rentName,
-                    lower: rentName.toLowerCase(),
-                  })}
+                : problem === 'amounts'
+                  ? t('onboarding.budget.needAmounts')
+                  : t('onboarding.budget.needDueDate', {
+                      name: rentName,
+                      lower: rentName.toLowerCase(),
+                    })}
             </AppText>
           ) : null}
           <Button label={t('common.continue')} onPress={next} />
@@ -144,6 +146,7 @@ export function BudgetScreen() {
                     cents={category.plannedCents}
                     placeholder={category.example ?? 10000}
                     onChange={(plannedCents) => change(category.key, { plannedCents })}
+                    error={problem === 'amounts' && !category.plannedCents}
                     accessibilityLabel={t('onboarding.budget.amountLabel', {
                       name: category.label,
                     })}

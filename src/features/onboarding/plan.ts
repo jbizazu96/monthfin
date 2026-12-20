@@ -72,12 +72,14 @@ export function incomeProblem(incomes: IncomeDraft[]): 'none' | 'incomplete' | n
 export const MIN_SPENDING_CATEGORIES = 3;
 
 /**
- * Why Continue can't go on from the budget step: fewer than 3 categories ticked, or Rent ticked
- * without its next due date. Null when it can.
+ * Why Continue can't go on from the budget step (Josue's rules): fewer than 3 categories ticked,
+ * a ticked category without an amount, or Rent ticked without its next due date. Null when it can.
  */
-export function budgetProblem(categories: CategoryDraft[]): 'few' | 'dueDate' | null {
-  if (categories.filter((c) => c.checked).length < MIN_SPENDING_CATEGORIES) return 'few';
-  return categories.some((c) => c.bill && c.checked && !c.dueNext) ? 'dueDate' : null;
+export function budgetProblem(categories: CategoryDraft[]): 'few' | 'amounts' | 'dueDate' | null {
+  const ticked = categories.filter((c) => c.checked);
+  if (ticked.length < MIN_SPENDING_CATEGORIES) return 'few';
+  if (ticked.some((c) => !c.plannedCents)) return 'amounts';
+  return ticked.some((c) => c.bill && !c.dueNext) ? 'dueDate' : null;
 }
 
 export function plannedSpending(categories: CategoryDraft[]): Cents {
