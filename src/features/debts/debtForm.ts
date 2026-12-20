@@ -1,3 +1,4 @@
+import type { IconKey } from '@/components/iconKeys';
 import { t, type TextKey } from '@/lib/i18n';
 import { parseDateKey } from '@/lib/money';
 import type { AccountType, Cents, DateKey } from '@/types';
@@ -15,37 +16,45 @@ export interface DebtExamples {
 export interface DebtSuggestion {
   name: string;
   type: DebtKind;
+  /** Shown on its tile in onboarding. */
+  icon: IconKey;
   examples: DebtExamples;
 }
 
 const SUGGESTIONS: (Omit<DebtSuggestion, 'name'> & { name: TextKey })[] = [
   {
     name: 'debts.carLoan',
+    icon: 'car',
     type: 'debt',
     examples: { balance: 1200000, payment: 35000, rate: '6.5' },
   },
   {
     name: 'debts.studentLoan',
+    icon: 'graduation-cap',
     type: 'debt',
     examples: { balance: 2000000, payment: 25000, rate: '5.5' },
   },
   {
     name: 'debts.creditCard',
+    icon: 'credit-card',
     type: 'credit_card',
     examples: { balance: 300000, payment: 10000, rate: '24' },
   },
   {
     name: 'debts.personalLoan',
+    icon: 'hand-coins',
     type: 'debt',
     examples: { balance: 500000, payment: 20000, rate: '11' },
   },
   {
     name: 'debts.medicalBill',
+    icon: 'stethoscope',
     type: 'debt',
     examples: { balance: 150000, payment: 10000, rate: '0' },
   },
   {
     name: 'debts.mortgage',
+    icon: 'house',
     type: 'debt',
     examples: { balance: 25000000, payment: 160000, rate: '6.8' },
   },

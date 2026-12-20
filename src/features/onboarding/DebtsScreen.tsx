@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
-import { Lock, X } from 'lucide-react-native';
+import { Ban, Lock, Plus, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import {
   AppText,
   Button,
   Card,
-  Chip,
+  CategoryIcon,
+  Checkbox,
   IconButton,
   MissingBox,
   Money,
@@ -23,6 +24,7 @@ import {
   type DebtFormState,
   type DebtSuggestion,
 } from '@/features/debts/debtForm';
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import { useToday } from '@/lib/hooks/useToday';
 import { useT } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
@@ -38,6 +40,11 @@ export function DebtsScreen() {
   const t = useT();
   const { draft, update } = useOnboarding();
   const today = useToday();
+  const largeText = useLargeText();
+  // Square tiles: 3 a row (2 with large text), sized from the row's width.
+  const [gridWidth, setGridWidth] = useState(0);
+  const columns = largeText ? 2 : 3;
+  const tileSize = gridWidth > 0 ? (gridWidth - TILE_GAP * (columns - 1)) / columns : 0;
   const [debts, setDebts] = useState<DebtDraft[]>(draft.debts);
   const [form, setForm] = useState<DebtFormState | null>(null);
   const [formKey, setFormKey] = useState(0);
@@ -201,16 +208,33 @@ export function DebtsScreen() {
               <AppText variant="caption" color="inkMuted">
                 {t('onboarding.debts.common')}
               </AppText>
-              <View style={styles.chips}>
-                {suggestions.map((suggestion) => (
-                  <Chip
-                    key={suggestion.name}
-                    label={`+ ${suggestion.name}`}
-                    accessibilityLabel={t('common.addName', { name: suggestion.name })}
-                    selected={false}
-                    onPress={() => openForm(suggestion)}
-                  />
-                ))}
+              <View
+                style={styles.grid}
+                onLayout={(e: LayoutChangeEvent) => setGridWidth(e.nativeEvent.layout.width)}
+              >
+                {tileSize > 0
+                  ? suggestions.map((suggestion) => (
+                      <Pressable
+                        key={suggestion.name}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('common.addName', { name: suggestion.name })}
+                        onPress={() => openForm(suggestion)}
+                        style={({ pressed }) => [
+                          styles.tile,
+                          { width: tileSize, minHeight: tileSize },
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <View style={styles.plus}>
+                          <Plus size={14} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+                        </View>
+                        <CategoryIcon icon={suggestion.icon} type="debt_payment" />
+                        <AppText variant="label" align="center">
+                          {suggestion.name}
+                        </AppText>
+                      </Pressable>
+                    ))
+                  : null}
               </View>
             </View>
           ) : null}
@@ -227,11 +251,29 @@ export function DebtsScreen() {
           {/* The other answer, until a debt is added. */}
           {debts.length === 0 ? (
             <MissingBox missing={needAnswer} style={styles.noneBox}>
-              <Chip
-                label={t('onboarding.debts.none')}
-                selected={noDebts}
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityLabel={t('onboarding.debts.none')}
+                accessibilityState={{ checked: noDebts }}
                 onPress={() => setNoDebts((on) => !on)}
-              />
+                style={({ pressed }) => [
+                  styles.none,
+                  noDebts && styles.noneSelected,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <View style={styles.noneIcon}>
+                  <Ban
+                    size={sizes.iconSmall}
+                    color={colors.evergreen}
+                    strokeWidth={sizes.iconStroke}
+                  />
+                </View>
+                <AppText variant="bodyStrong" style={styles.flex}>
+                  {t('onboarding.debts.none')}
+                </AppText>
+                <Checkbox checked={noDebts} />
+              </Pressable>
             </MissingBox>
           ) : null}
         </>
@@ -247,13 +289,26 @@ export function DebtsScreen() {
   );
 }
 
+const TILE_GAP = space.sm;
+
 const styles = StyleSheet.create({
   intro: { gap: space.sm },
   flex: { flex: 1, gap: space.xs + 2 },
   debtRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingRight: space.sm },
   form: { gap: space.md },
   suggestions: { gap: space.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: TILE_GAP },
+  tile: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.sm,
+    padding: space.sm,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  plus: { position: 'absolute', top: space.sm, right: space.sm },
   fieldRow: { flexDirection: 'row', gap: space.md },
   dashed: {
     minHeight: 48,
@@ -265,6 +320,31 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pressed: { backgroundColor: colors.mintWash },
-  noneBox: { alignSelf: 'flex-start' },
+  none: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    minHeight: 64,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+  },
+  noneBox: { borderRadius: radius.xl },
+  noneSelected: {
+    backgroundColor: colors.mintWash,
+    borderColor: colors.evergreen,
+    borderWidth: 1.5,
+  },
+  noneIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.sm,
+    backgroundColor: colors.mintWash,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   info: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
 });
