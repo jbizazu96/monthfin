@@ -319,6 +319,7 @@ export function GoalScreen() {
                 {t('onboarding.goals.ideas')}
               </AppText>
               <SuggestionTiles
+                missing={needAnswer}
                 tiles={suggestions.map((suggestion) => {
                   const debt = suggestion.debtKey ? debtsByKey[suggestion.debtKey] : undefined;
                   return {
@@ -340,7 +341,11 @@ export function GoalScreen() {
             accessibilityRole="button"
             accessibilityLabel={t('onboarding.goals.addAnother')}
             onPress={openNew}
-            style={({ pressed }) => [styles.dashed, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.dashed,
+              needAnswer && styles.dashedMissing,
+              pressed && styles.pressed,
+            ]}
           >
             <AppText variant="label" color="evergreen">
               {t('onboarding.goals.addAnotherButton')}
@@ -384,5 +389,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  dashedMissing: { borderColor: colors.overBar, borderWidth: sizes.errorBorder },
   pressed: { backgroundColor: colors.mintWash },
 });

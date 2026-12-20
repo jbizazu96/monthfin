@@ -202,6 +202,7 @@ export function DebtsScreen() {
                 {t('onboarding.debts.common')}
               </AppText>
               <SuggestionTiles
+                missing={needAnswer}
                 tiles={suggestions.map((suggestion) => ({
                   key: suggestion.name,
                   label: suggestion.name,
@@ -216,7 +217,11 @@ export function DebtsScreen() {
             accessibilityRole="button"
             accessibilityLabel={t('onboarding.debts.addAnother')}
             onPress={() => openForm()}
-            style={({ pressed }) => [styles.dashed, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.dashed,
+              needAnswer && styles.dashedMissing,
+              pressed && styles.pressed,
+            ]}
           >
             <AppText variant="label" color="evergreen">
               {t('onboarding.debts.addAnotherButton')}
@@ -260,6 +265,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  dashedMissing: { borderColor: colors.overBar, borderWidth: sizes.errorBorder },
   pressed: { backgroundColor: colors.mintWash },
   info: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
 });

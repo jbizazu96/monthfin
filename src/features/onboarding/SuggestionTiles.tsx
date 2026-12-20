@@ -2,7 +2,7 @@ import { Ban, Plus } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
-import { AppText, Checkbox, MissingBox } from '@/components';
+import { AppText, Checkbox } from '@/components';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { colors, radius, sizes, space } from '@/theme';
 
@@ -21,7 +21,14 @@ const GAP = space.sm;
  * One-tap starters on the onboarding Debts and Goals steps: square tiles with an icon and a
  * name, 3 a row (2 with large text, where they grow taller so names never get cut).
  */
-export function SuggestionTiles({ tiles }: { tiles: SuggestionTile[] }) {
+export function SuggestionTiles({
+  tiles,
+  missing = false,
+}: {
+  tiles: SuggestionTile[];
+  /** Outline each tile in red: Continue was tapped without an answer. */
+  missing?: boolean;
+}) {
   const largeText = useLargeText();
   const [width, setWidth] = useState(0);
   const columns = largeText ? 2 : 3;
@@ -42,6 +49,7 @@ export function SuggestionTiles({ tiles }: { tiles: SuggestionTile[] }) {
               style={({ pressed }) => [
                 styles.tile,
                 { width: size, minHeight: size },
+                missing && styles.missing,
                 pressed && styles.pressed,
               ]}
             >
@@ -61,41 +69,40 @@ export function SuggestionTiles({ tiles }: { tiles: SuggestionTile[] }) {
 
 /**
  * The "nothing to add" answer on a step that needs one ("I have no debts"): a full-width box
- * with a checkbox, outlined in red when Continue was tapped without an answer.
+ * with a checkbox, outlined in red (like each idea) when Continue was tapped without an answer.
  */
 export function NoneChoice({
   label,
   checked,
-  missing,
+  missing = false,
   onToggle,
 }: {
   label: string;
   checked: boolean;
-  missing: boolean;
+  missing?: boolean;
   onToggle: () => void;
 }) {
   return (
-    <MissingBox missing={missing} style={styles.noneBox}>
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityLabel={label}
-        accessibilityState={{ checked }}
-        onPress={onToggle}
-        style={({ pressed }) => [
-          styles.none,
-          checked && styles.noneSelected,
-          pressed && styles.pressed,
-        ]}
-      >
-        <View style={styles.noneIcon}>
-          <Ban size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-        </View>
-        <AppText variant="bodyStrong" style={styles.noneText}>
-          {label}
-        </AppText>
-        <Checkbox checked={checked} />
-      </Pressable>
-    </MissingBox>
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityLabel={label}
+      accessibilityState={{ checked }}
+      onPress={onToggle}
+      style={({ pressed }) => [
+        styles.none,
+        checked && styles.noneSelected,
+        missing && styles.missing,
+        pressed && styles.pressed,
+      ]}
+    >
+      <View style={styles.noneIcon}>
+        <Ban size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+      </View>
+      <AppText variant="bodyStrong" style={styles.noneText}>
+        {label}
+      </AppText>
+      <Checkbox checked={checked} />
+    </Pressable>
   );
 }
 
@@ -113,7 +120,7 @@ const styles = StyleSheet.create({
   },
   plus: { position: 'absolute', top: space.sm, right: space.sm },
   pressed: { backgroundColor: colors.mintWash },
-  noneBox: { borderRadius: radius.xl },
+  missing: { borderColor: colors.overBar, borderWidth: sizes.errorBorder },
   none: {
     flexDirection: 'row',
     alignItems: 'center',
