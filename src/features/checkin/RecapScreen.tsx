@@ -13,6 +13,7 @@ import {
   useCheckins,
   useMonths,
 } from '@/lib/firebase';
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import { useToday } from '@/lib/hooks/useToday';
 import {
   addMonthsToKey,
@@ -46,6 +47,7 @@ const money = (cents: number) => formatMoney(cents, { whole: true });
 /** Mockup 15: how the month went, before planning the next one. */
 export function RecapScreen() {
   useT();
+  const large = useLargeText();
   const params = useLocalSearchParams<{ month?: string }>();
   const today = useToday();
   const month = params.month && isValidMonthKey(params.month) ? params.month : checkinMonth(today);
@@ -176,7 +178,8 @@ export function RecapScreen() {
         ) : null}
       </View>
 
-      <View style={styles.tiles}>
+      {/* With large text the three numbers stack, so their labels never break mid-word. */}
+      <View style={large ? styles.tilesStacked : styles.tiles}>
         <Tile label={t('checkin.earned')} cents={summary.incomeCents} />
         <Tile label={t('checkin.spent')} cents={spending(summary)} />
         {summary.debtPaidCents > 0 || summary.savedCents <= 0 ? (
@@ -252,6 +255,7 @@ const styles = StyleSheet.create({
     minHeight: sizes.touchTarget,
   },
   tiles: { flexDirection: 'row', gap: space.sm },
+  tilesStacked: { gap: space.sm },
   tile: {
     flex: 1,
     gap: 2,

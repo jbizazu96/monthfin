@@ -147,8 +147,9 @@ export function HomeScreen() {
 
   return (
     <Screen startOnTop edges={['top']} contentStyle={styles.content}>
-      <View style={styles.headerRow}>
-        <View style={styles.flex}>
+      {/* With large text the streak tag goes under the month, so "December" never breaks. */}
+      <View style={large ? styles.headerStack : styles.headerRow}>
+        <View style={large ? undefined : styles.flex}>
           <AppText variant="caption" color="inkMuted">
             {t('home.hello', {
               greeting: greeting(new Date().getHours()),
@@ -539,6 +540,23 @@ function BillRow({
   const late = bill.nextDate < today;
   const t = useT();
   const kind = bill.template.type === 'debt_payment' ? t('entryTypes.debt_payment') : null;
+  const paidButton = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('home.markPaid', { name: bill.name })}
+      onPress={onPaid}
+      hitSlop={6}
+      style={({ pressed }) => [
+        styles.paid,
+        large && styles.paidUnder,
+        pressed && styles.paidPressed,
+      ]}
+    >
+      <AppText variant="label" color="evergreen">
+        {t('home.paid')}
+      </AppText>
+    </Pressable>
+  );
   return (
     <Card style={styles.billRow}>
       <View style={[styles.badge, late && styles.badgeLate]} importantForAccessibility="no">
@@ -565,19 +583,11 @@ function BillRow({
           {kind && !late ? kind : dueLabel(bill.nextDate, today)}
         </AppText>
         {large ? <Money cents={bill.template.amountCents} variant="bodyStrong" /> : null}
+        {/* With large text, Paid goes under the amount so the words beside it never break. */}
+        {large ? paidButton : null}
       </View>
       {large ? null : <Money cents={bill.template.amountCents} variant="bodyStrong" />}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('home.markPaid', { name: bill.name })}
-        onPress={onPaid}
-        hitSlop={6}
-        style={({ pressed }) => [styles.paid, pressed && styles.paidPressed]}
-      >
-        <AppText variant="label" color="evergreen">
-          {t('home.paid')}
-        </AppText>
-      </Pressable>
+      {large ? null : paidButton}
     </Card>
   );
 }
@@ -586,6 +596,7 @@ const styles = StyleSheet.create({
   // Room at the bottom so the + button never covers the last row.
   content: { paddingBottom: sizes.fab + space.xxl },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  headerStack: { alignItems: 'flex-start', gap: space.sm },
   streakChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -627,6 +638,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeLate: { backgroundColor: colors.amberWash },
+  paidUnder: { alignSelf: 'flex-start', marginTop: space.xs },
   paid: {
     minHeight: sizes.touchTarget - 8,
     minWidth: 56,

@@ -6,10 +6,14 @@ import { currentLanguage, t, type TextKey } from '@/lib/i18n';
 /** The first this many spending categories are the quick buttons in Quick add. */
 export const QUICK_COUNT = 4;
 
-/** "8:00 PM" for 20:00. */
+/** "8:00 PM" for 20:00 ("20 h" in French). */
 export function timeLabel(hour: number, minute: number): string {
-  // France uses the 24-hour clock: "20:00".
-  if (currentLanguage() === 'fr') return `${hour}:${String(minute).padStart(2, '0')}`;
+  // France uses the 24-hour clock, written "20 h" or "20 h 30" (a no-break space before h).
+  if (currentLanguage() === 'fr') {
+    return minute === 0
+      ? `${hour}\u00a0h`
+      : `${hour}\u00a0h\u00a0${String(minute).padStart(2, '0')}`;
+  }
   const h = hour % 12 === 0 ? 12 : hour % 12;
   return `${h}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
 }

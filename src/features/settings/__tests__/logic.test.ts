@@ -1,3 +1,4 @@
+import { setPickedLanguage } from '@/lib/i18n';
 import type { Entry } from '@/types';
 
 import {
@@ -46,6 +47,13 @@ describe('timeLabel', () => {
     expect(timeLabel(0, 5)).toBe('12:05 AM');
     expect(timeLabel(12, 30)).toBe('12:30 PM');
     expect(timeLabel(9, 0)).toBe('9:00 AM');
+  });
+
+  it('uses the French 24-hour way in French', () => {
+    setPickedLanguage('fr');
+    expect(timeLabel(20, 0)).toBe('20\u00a0h');
+    expect(timeLabel(7, 5)).toBe('7\u00a0h\u00a005');
+    setPickedLanguage(null);
   });
 });
 
