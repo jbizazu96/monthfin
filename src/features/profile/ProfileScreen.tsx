@@ -19,7 +19,7 @@ import {
 import { confirmDanger, showDialog, showNotice } from '@/lib/dialog';
 import { openManageSubscriptions } from '@/lib/purchases';
 import { useToday } from '@/lib/hooks/useToday';
-import { appVersionLabel, contactSupport, openPage, PRIVACY_URL, TERMS_URL } from '@/lib/links';
+import { appVersionLabel, contactSupport, openPage, privacyUrl, termsUrl } from '@/lib/links';
 import { rateMonthFin } from '@/lib/review';
 import { DEFAULT_REMINDERS } from '@/lib/notifications';
 import { useHousehold } from '@/lib/session';
@@ -355,13 +355,13 @@ export function ProfileScreen() {
           divider
           title={t('profile.privacy')}
           showChevron
-          onPress={() => openPage(PRIVACY_URL)}
+          onPress={() => openPage(privacyUrl())}
         />
         <ListRow
           divider
           title={t('profile.terms')}
           showChevron
-          onPress={() => openPage(TERMS_URL)}
+          onPress={() => openPage(termsUrl())}
         />
       </Group>
 

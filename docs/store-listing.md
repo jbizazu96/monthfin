@@ -64,6 +64,77 @@ PRIVATE BY DESIGN
 - **Short description** [80]: Family budget app: log spending, see money left, pay off debt. No bank link.
 - **Full description** [4000]: same as the App Store description above.
 
+## French (France) listing
+
+Add French (France) as a second language in App Store Connect and the Play Console, and paste this there. Money stays in US dollars, as in the app. Prices are set per country in the stores; the amounts below are the US ones.
+
+- **Privacy policy URL (French):** https://www.monthfin.com/fr/confidentialite
+- **Terms of Use (French):** https://www.monthfin.com/fr/conditions
+
+### App Store
+
+- **Subtitle** [30]: Budget en famille, sans banque
+- **Promotional text** [170]: Notez vos dépenses en quelques secondes, voyez ce qu’il reste ce mois-ci et préparez le suivant, ensemble. Aucun lien avec votre banque, jamais.
+- **Keywords** [100]: budget,famille,couple,dépenses,argent,dettes,épargne,factures,foyer,mensuel,économies,suivi
+
+### Description [4000]
+
+MonthFin aide les familles à garder leur argent sur la bonne voie, un mois à la fois.
+
+Vous notez ce que vous dépensez, gagnez, devez et épargnez, et MonthFin fait les calculs : combien il reste ce mois-ci, où l’argent est parti, combien de dettes il reste, et quand vous n’en aurez plus. L’appli ne se connecte jamais à votre banque : rien ne se passe sans vous.
+
+NOTEZ EN QUELQUES SECONDES
+• Ajout rapide : le montant, la catégorie, c’est fait
+• Vos quatre catégories principales à portée d’un geste
+• « Aucune dépense aujourd’hui » compte aussi
+
+VOYEZ OÙ VOUS EN ÊTES
+• Ce qu’il reste ce mois-ci, dès l’accueil
+• Les dépenses par catégorie, face à vos prévisions
+• Revenus et dépenses, mois par mois
+
+REMBOURSEZ VOS DETTES
+• Ce qu’il reste sur chaque dette, et la date où vous n’en aurez plus
+• Notez vos remboursements et regardez le solde baisser
+
+ÉPARGNEZ POUR CE QUI COMPTE
+• Des objectifs d’épargne avec un montant mensuel pour rester dans les temps
+• Une petite fête quand vous les atteignez
+
+PRÉVOYEZ ENSEMBLE
+• Avec MonthFin Pro Couple, invitez votre partenaire avec un code : vous partagez un seul budget
+• Les factures et les paies retenues pour vous
+• Un bilan mensuel pour faire le point et préparer le mois suivant
+
+DES RAPPELS EN DOUCEUR
+• Un petit rappel quotidien, les factures à venir, les jours de paie et le bilan de fin de mois
+• Des heures calmes, et jamais de montant sur l’écran verrouillé
+
+MONTHFIN PRO (FACULTATIF)
+• Single : jusqu’à 30 questions par jour à Coach, des graphiques dans ses réponses, Coach regarde 12 mois en arrière, un rapport PDF mensuel et votre bilan de l’année
+• Couple : tout ce qui est dans Single pour vous deux, chacun avec son propre compte, dans un budget commun
+• Les abonnements se renouvellent automatiquement jusqu’à leur résiliation dans les réglages de l’App Store ou de Google Play. Conditions : https://www.monthfin.com/fr/conditions · Confidentialité : https://www.monthfin.com/fr/confidentialite
+
+PRIVÉ PAR CONCEPTION
+• Aucun lien bancaire, ni pub ni pistage
+• Exportez tout en CSV, ou supprimez votre compte, à tout moment
+
+### Google Play
+
+- **Short description** [80]: Budget en famille : notez vos dépenses, voyez ce qu’il reste. Sans banque.
+- **Full description** [4000]: the French description above.
+
+### Subscriptions (French display names)
+
+| Product         | Display name                | Description [45]                             |
+| --------------- | --------------------------- | -------------------------------------------- |
+| Single, monthly | MonthFin Pro Single         | Coach chaque jour, rapport PDF, bilan annuel |
+| Single, yearly  | MonthFin Pro Single, annuel | Coach chaque jour, rapport PDF, bilan annuel |
+| Couple, monthly | MonthFin Pro Couple         | Tout Single, pour vous deux                  |
+| Couple, yearly  | MonthFin Pro Couple, annuel | Tout Single, pour vous deux                  |
+
+Screenshots: take a French set too, with the demo account's phone in French (Profile → Your account → Language → Français).
+
 ## In-app subscriptions (MonthFin Pro)
 
 Create the same products in App Store Connect and the Play Console (ids `monthfin_pro_single_monthly`, `monthfin_pro_single_yearly`, `monthfin_pro_couple_monthly`, `monthfin_pro_couple_yearly`), in one subscription group "MonthFin Pro" (Couple ranked above Single), no free trial or intro offer. [Check the product ids against RevenueCat when step 8 starts.]

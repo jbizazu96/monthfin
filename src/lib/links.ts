@@ -3,12 +3,21 @@ import * as WebBrowser from 'expo-web-browser';
 import { Linking } from 'react-native';
 
 import { showNotice } from '@/lib/dialog';
-import { t } from '@/lib/i18n';
+import { currentLanguage, t } from '@/lib/i18n';
 
 // MonthFin's public pages (Firebase Hosting, web/; built from docs/ by scripts/build-legal.mjs).
-// Move to monthfin.com once that site is up.
-export const PRIVACY_URL = 'https://www.monthfin.com/privacy';
-export const TERMS_URL = 'https://www.monthfin.com/terms';
+// The French translations live under /fr; the English versions are the ones that count.
+const SITE = 'https://www.monthfin.com';
+
+/** The Privacy Policy, in the app's language. */
+export function privacyUrl(): string {
+  return currentLanguage() === 'fr' ? `${SITE}/fr/confidentialite` : `${SITE}/privacy`;
+}
+
+/** The Terms of Use, in the app's language. */
+export function termsUrl(): string {
+  return currentLanguage() === 'fr' ? `${SITE}/fr/conditions` : `${SITE}/terms`;
+}
 export const SUPPORT_EMAIL = 'info@monthfin.com';
 
 /** "MonthFin 1.0.0", from app.json. */

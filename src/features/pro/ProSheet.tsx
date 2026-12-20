@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Button, DialogHost, IconButton, SegmentedControl } from '@/components';
 import { showNotice } from '@/lib/dialog';
 import { useLargeText } from '@/lib/hooks/useLargeText';
-import { openPage, PRIVACY_URL, TERMS_URL } from '@/lib/links';
+import { openPage, privacyUrl, termsUrl } from '@/lib/links';
 import {
   bestYearlySaving,
   billingNote,
@@ -161,13 +161,13 @@ export function ProSheet({
               <Button
                 variant="text"
                 label={t('pro.terms')}
-                onPress={() => openPage(TERMS_URL)}
+                onPress={() => openPage(termsUrl())}
                 style={styles.link}
               />
               <Button
                 variant="text"
                 label={t('pro.privacy')}
-                onPress={() => openPage(PRIVACY_URL)}
+                onPress={() => openPage(privacyUrl())}
                 style={styles.link}
               />
             </View>

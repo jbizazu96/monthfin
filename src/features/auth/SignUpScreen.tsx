@@ -6,7 +6,7 @@ import { AppText, Button, NavHeader, Screen, TextField } from '@/components';
 import { showDialog } from '@/lib/dialog';
 import { friendlyAuthError, signUpWithEmail } from '@/lib/firebase';
 import { useT } from '@/lib/i18n';
-import { openPage, PRIVACY_URL, TERMS_URL } from '@/lib/links';
+import { openPage, privacyUrl, termsUrl } from '@/lib/links';
 import { goBack } from '@/lib/navigation';
 import { useSession } from '@/lib/session';
 import { space } from '@/theme';
@@ -76,7 +76,7 @@ export function SignUpScreen() {
               variant="caption"
               color="evergreen"
               accessibilityRole="link"
-              onPress={() => openPage(TERMS_URL)}
+              onPress={() => openPage(termsUrl())}
               style={styles.link}
             >
               {t('auth.terms')}
@@ -86,7 +86,7 @@ export function SignUpScreen() {
               variant="caption"
               color="evergreen"
               accessibilityRole="link"
-              onPress={() => openPage(PRIVACY_URL)}
+              onPress={() => openPage(privacyUrl())}
               style={styles.link}
             >
               {t('auth.privacy')}

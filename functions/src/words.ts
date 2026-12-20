@@ -115,7 +115,7 @@ const en = {
     step1: 'Log as you go: tap + and add an expense in a few seconds.',
     step2: 'Check Home to see how much money is left this month.',
     step3: 'At the end of the month, do the check-in to look back and plan the next one.',
-    invite: 'Budgeting with someone? Invite them from Profile, then Invite.',
+    invite: 'Budgeting with someone? Invite them from Profile, then Household members.',
     reply: 'Questions or ideas? Just reply to this email.',
     footer: 'You got this because you set up MonthFin. We send it only once.',
   },
@@ -145,7 +145,7 @@ const en = {
     title: '{member} joined your budget',
     body1:
       '{hi} {member} used your invite code and now shares “{household}” with you. You’ll both see the same budget and entries.',
-    body2: 'Don’t know who this is? Open MonthFin, then Profile, then Invite, and tap Remove.',
+    body2: 'Don’t know who this is? Open MonthFin, then Profile, then Household members, and tap Remove.',
     footer: 'You got this because you own this budget in MonthFin.',
   },
   coupleEndedPartner: {
@@ -330,8 +330,8 @@ const fr: Words = {
     body2:
       'Cela prend environ cinq minutes, et un peu de préparation maintenant rend le mois prochain plus simple.',
     footer:
-      'Vous recevez cet e-mail une fois par mois. Vous pouvez aussi le désactiver dans MonthFin : Profil, puis Rappels, puis « E-mail de bilan ».',
-    stop: 'Ne plus recevoir les e-mails de bilan',
+      'Vous recevez cet e-mail une fois par mois. Vous pouvez aussi le désactiver dans MonthFin : Profil, puis Rappels, puis « E-mail du bilan ».',
+    stop: 'Ne plus recevoir les e-mails du bilan',
   },
   welcome: {
     subject: 'Bienvenue sur MonthFin',
@@ -345,7 +345,7 @@ const fr: Words = {
     step2: 'Regardez l’Accueil pour voir combien il vous reste ce mois-ci.',
     step3: 'À la fin du mois, faites le bilan pour revenir sur le mois et préparer le suivant.',
     invite:
-      'Vous gérez votre budget à deux ? Invitez l’autre personne depuis Profil, puis Inviter.',
+      'Vous gérez votre budget à deux ? Invitez l’autre personne depuis Profil, puis Membres du foyer.',
     reply: 'Des questions ou des idées ? Répondez simplement à cet e-mail.',
     footer:
       'Vous recevez cet e-mail car vous avez configuré MonthFin. Nous ne l’envoyons qu’une fois.',
@@ -378,7 +378,7 @@ const fr: Words = {
     body1:
       '{hi} {member} a utilisé votre code d’invitation et partage maintenant « {household} » avec vous. Vous verrez tous les deux le même budget et les mêmes opérations.',
     body2:
-      'Vous ne savez pas qui c’est ? Ouvrez MonthFin, puis Profil, puis Inviter, et touchez Retirer.',
+      'Vous ne savez pas qui c’est ? Ouvrez MonthFin, puis Profil, puis Membres du foyer, et touchez Retirer.',
     footer: 'Vous recevez cet e-mail car vous êtes propriétaire de ce budget dans MonthFin.',
   },
   coupleEndedPartner: {
@@ -403,16 +403,16 @@ const fr: Words = {
   },
   wins: {
     subjectOne: 'Bravo ! {title}',
-    subjectMany: 'Bravo ! {count} nouvelles réussites',
+    subjectMany: 'Bravo ! {count} nouvelles victoires',
     title: 'Bravo, {name} !',
     titleNoName: 'Bravo !',
-    earnedOne: 'Vous venez d’obtenir une nouvelle réussite dans MonthFin :',
-    earnedMany: 'Vous venez d’obtenir {count} nouvelles réussites dans MonthFin :',
+    earnedOne: 'Vous venez d’obtenir une nouvelle victoire dans MonthFin :',
+    earnedMany: 'Vous venez d’obtenir {count} nouvelles victoires dans MonthFin :',
     seeAll:
-      'Les petits pas comptent. Retrouvez toutes vos réussites dans MonthFin : Profil, puis Réussites.',
+      'Les petits pas comptent. Retrouvez toutes vos victoires dans MonthFin : Profil, puis Victoires.',
     footer:
-      'Vous recevez cet e-mail quand vous obtenez une réussite. Vous pouvez aussi le désactiver dans MonthFin : Profil, puis Rappels, puis « E-mail des réussites ».',
-    stop: 'Ne plus recevoir les e-mails des réussites',
+      'Vous recevez cet e-mail quand vous obtenez une victoire. Vous pouvez aussi le désactiver dans MonthFin : Profil, puis Rappels, puis « E-mail des victoires ».',
+    stop: 'Ne plus recevoir les e-mails des victoires',
     streak: '{count} jours d’affilée',
     streakLine: 'Vous avez fait vos saisies {count} jours d’affilée.',
     firstCheckin: 'Premier bilan',
