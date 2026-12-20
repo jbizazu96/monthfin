@@ -9,6 +9,7 @@ import {
   plainAmountText,
   amountBoxText,
   decimalMark,
+  amountTypedText,
 } from '../format';
 
 describe('formatMoney', () => {
@@ -162,5 +163,13 @@ describe('typed amounts in each language', () => {
     expect(plainAmountText('4.5')).toBe('4.5');
     expect(amountBoxText('1234.5')).toBe('1\u202f234,5\u00a0$');
     expect(decimalMark()).toBe(',');
+  });
+
+  it('leaves the French " $" out of what is typed (it sits beside the box)', () => {
+    setMoneyLanguage('fr');
+    expect(amountTypedText('1234.5')).toBe('1\u202f234,5');
+    expect(amountTypedText('')).toBe('');
+    setMoneyLanguage('en');
+    expect(amountTypedText('1234.5')).toBe('$1,234.5');
   });
 });

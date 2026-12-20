@@ -118,6 +118,16 @@ export function amountBoxText(plain: string): string {
   return `${grouped.split(',').join('\u202f').replace('.', ',')}\u00a0$`;
 }
 
+/**
+ * The part of an amount box people type in. English keeps "$1,234.5" (the sign comes first,
+ * so the cursor never ends up behind it); French types "1 234,5" and shows " $" beside the box,
+ * so the cursor never sits after the sign and backspace always deletes a digit.
+ */
+export function amountTypedText(plain: string): string {
+  const box = amountBoxText(plain);
+  return moneyLanguage === 'fr' ? box.replace(/\u00a0\$$/, '') : box;
+}
+
 /** The decimal mark people see on the amount pad and in typed amounts: "." or ",". */
 export function decimalMark(): string {
   return moneyLanguage === 'fr' ? ',' : '.';
