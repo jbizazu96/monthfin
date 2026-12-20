@@ -8,11 +8,11 @@ import {
   AppText,
   Button,
   Card,
-  Chip,
-  DayPicker,
+  DateField,
   IconButton,
   Money,
   MoneyInput,
+  OptionField,
   Screen,
   StepHeader,
   TextField,
@@ -25,7 +25,13 @@ import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 
 import { newKey, type IncomeDraft, type IncomeFrequency } from './draft';
 import { useOnboarding } from './OnboardingContext';
-import { expectedMonthlyIncome, lastPaidWindowDays } from './plan';
+import {
+  expectedMonthlyIncome,
+  incomeMissing,
+  incomeProblem,
+  incomeStarted,
+  lastPaidWindowDays,
+} from './plan';
 import { useStepChanged } from './useStepChanged';
 
 const FREQUENCIES: { value: IncomeFrequency; label: TextKey }[] = [
@@ -35,9 +41,9 @@ const FREQUENCIES: { value: IncomeFrequency; label: TextKey }[] = [
 ];
 
 /** "Next one: Fri, Jan 2" under the date, so people can check the guess. */
-function nextPaydayText(income: IncomeDraft, today: string): string {
-  let next = nextPayday(income.lastPaid, income.frequency);
-  while (next < today) next = nextPayday(next, income.frequency);
+function nextPaydayText(lastPaid: string, frequency: IncomeFrequency, today: string): string {
+  let next = nextPayday(lastPaid, frequency);
+  while (next < today) next = nextPayday(next, frequency);
   return text('onboarding.income.nextExpected', {
     date: formatDate(parseDateKey(next), text('dates.dayShort')),
   });
@@ -62,8 +68,8 @@ export function IncomeScreen() {
       fixedName: true,
       role,
       amountCents: null,
-      frequency: 'biweekly',
-      lastPaid: today,
+      frequency: null,
+      lastPaid: null,
     });
     const existing = (role: 'me' | 'partner') =>
       draft.incomes.find((income) => income.role === role) ?? card(role);
@@ -74,13 +80,26 @@ export function IncomeScreen() {
     const others = draft.incomes.filter((income) => !income.fixedName);
     return [me, ...partner, ...others];
   });
-  const [error, setError] = useState(false);
+  // Set by Continue: from then on the missing boxes are outlined red as long as they're empty.
+  const [tried, setTried] = useState(false);
+  const problem = tried ? incomeProblem(incomes) : null;
 
-  // A shorter pay period can't start further back than one period: reset the date to today.
+  /** The earliest last payday: one pay period back (a shorter period can't start further back). */
+  const oldestLastPaid = (frequency: IncomeFrequency | null) =>
+    toDateKey(addDays(parseDateKey(today), 1 - lastPaidWindowDays(frequency)));
+
+  // A last payday too far back for the new period is cleared, to be picked again.
   const changeFrequency = (income: IncomeDraft, frequency: IncomeFrequency) => {
-    const oldest = toDateKey(addDays(parseDateKey(today), 1 - lastPaidWindowDays(frequency)));
-    change(income.key, { frequency, lastPaid: income.lastPaid < oldest ? today : income.lastPaid });
+    const tooOld = income.lastPaid !== null && income.lastPaid < oldestLastPaid(frequency);
+    change(income.key, { frequency, ...(tooOld ? { lastPaid: null } : {}) });
   };
+
+  /** Should this box be outlined red? */
+  const missing = (income: IncomeDraft, field: 'name' | 'amount' | 'frequency' | 'lastPaid') =>
+    problem === 'none'
+      ? // Nothing filled in anywhere: outline the first card's boxes.
+        income.key === incomes[0]?.key && incomeMissing(income).includes(field)
+      : problem === 'incomplete' && incomeStarted(income) && incomeMissing(income).includes(field);
 
   const change = (key: string, changes: Partial<IncomeDraft>) =>
     setIncomes((list) =>
@@ -95,8 +114,8 @@ export function IncomeScreen() {
         who: '',
         fixedName: false,
         amountCents: null,
-        frequency: 'monthly',
-        lastPaid: today,
+        frequency: null,
+        lastPaid: null,
       },
     ]);
   }
@@ -108,9 +127,8 @@ export function IncomeScreen() {
   });
 
   function next() {
-    const filled = incomes.filter((income) => income.amountCents && income.amountCents > 0);
-    if (filled.length === 0) {
-      setError(true);
+    if (incomeProblem(incomes)) {
+      setTried(true);
       return;
     }
     update({ incomes });
@@ -125,9 +143,9 @@ export function IncomeScreen() {
       footer={
         <>
           {/* Shown next to the button, so it's seen even when the list is scrolled. */}
-          {error ? (
+          {problem ? (
             <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
-              {t('onboarding.income.needOne')}
+              {t(problem === 'none' ? 'onboarding.income.needOne' : 'onboarding.income.fillIn')}
             </AppText>
           ) : null}
           <Button label={t('common.continue')} onPress={next} />
@@ -156,6 +174,7 @@ export function IncomeScreen() {
                   hideLabel
                   placeholder={t('onboarding.income.otherExample')}
                   value={income.who}
+                  error={missing(income, 'name')}
                   maxLength={40}
                   onChangeText={(who) => change(income.key, { who })}
                 />
@@ -164,12 +183,8 @@ export function IncomeScreen() {
             <MoneyInput
               cents={income.amountCents}
               placeholder={income.fixedName ? 200000 : 50000}
-              onChange={(amountCents) => {
-                change(income.key, { amountCents });
-                setError(false);
-              }}
-              // "Add at least one paycheck amount": every empty amount is outlined.
-              error={error && !income.amountCents}
+              onChange={(amountCents) => change(income.key, { amountCents })}
+              error={missing(income, 'amount')}
               accessibilityLabel={t('onboarding.income.amountLabel', {
                 who: income.who || t('categories.defaults.otherIncome'),
               })}
@@ -188,34 +203,35 @@ export function IncomeScreen() {
               />
             )}
           </View>
-          <View
-            style={styles.pills}
-            accessibilityRole="radiogroup"
-            accessibilityLabel={t('onboarding.income.howOften')}
-          >
-            {FREQUENCIES.map((option) => (
-              <Chip
-                key={option.value}
-                label={t(option.label)}
-                selected={income.frequency === option.value}
-                onPress={() => changeFrequency(income, option.value)}
-              />
-            ))}
-          </View>
-          <DayPicker
+          {/* Both start empty and open a list or a calendar (Josue's rule: nothing pre-picked). */}
+          <OptionField<IncomeFrequency>
+            label={t('onboarding.income.howOften')}
+            value={income.frequency}
+            placeholder={t('onboarding.income.pickOften')}
+            options={FREQUENCIES.map((option) => ({
+              value: option.value,
+              label: t(option.label),
+            }))}
+            onChange={(frequency) => changeFrequency(income, frequency)}
+            error={missing(income, 'frequency')}
+          />
+          <DateField
             label={t('onboarding.income.lastPaid')}
             value={income.lastPaid}
+            placeholder={t('onboarding.income.pickLastPaid')}
+            min={oldestLastPaid(income.frequency)}
+            max={today}
             onChange={(lastPaid) => change(income.key, { lastPaid })}
-            today={today}
-            days={lastPaidWindowDays(income.frequency)}
-            direction="back"
+            error={missing(income, 'lastPaid')}
           />
-          <AppText variant="caption" color="inkMuted">
-            {nextPaydayText(income, today)}
-            {firstPaydayToAsk(income.lastPaid, income.frequency, today) === income.lastPaid
-              ? ` ${t('onboarding.income.askLast')}`
-              : ''}
-          </AppText>
+          {income.lastPaid && income.frequency ? (
+            <AppText variant="caption" color="inkMuted">
+              {nextPaydayText(income.lastPaid, income.frequency, today)}
+              {firstPaydayToAsk(income.lastPaid, income.frequency, today) === income.lastPaid
+                ? ` ${t('onboarding.income.askLast')}`
+                : ''}
+            </AppText>
+          ) : null}
         </Card>
       ))}
 
@@ -243,7 +259,6 @@ const styles = StyleSheet.create({
   card: { gap: space.md },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   who: { flex: 1 },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   dashed: {
     minHeight: 48,
     borderRadius: radius.md,

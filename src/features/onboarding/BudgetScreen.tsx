@@ -9,6 +9,7 @@ import {
   Card,
   CheckRow,
   DateField,
+  MissingBox,
   MoneyInput,
   Screen,
   StepHeader,
@@ -23,7 +24,7 @@ import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 
 import { newKey, type CategoryDraft } from './draft';
 import { useOnboarding } from './OnboardingContext';
-import { expectedMonthlyIncome, monthlyDebtPayments, plannedSpending } from './plan';
+import { budgetProblem, expectedMonthlyIncome, monthlyDebtPayments, plannedSpending } from './plan';
 import { useStepChanged } from './useStepChanged';
 
 /** Mockup 6: Plan your spending (step 3 of 4). */
@@ -32,6 +33,9 @@ export function BudgetScreen() {
   const { draft, update } = useOnboarding();
   const [categories, setCategories] = useState<CategoryDraft[]>(draft.categories);
   const [newName, setNewName] = useState('');
+  // Set by Continue: the message and red outlines stay until the step is complete.
+  const [tried, setTried] = useState(false);
+  const problem = tried ? budgetProblem(categories) : null;
 
   const change = (key: string, changes: Partial<CategoryDraft>) =>
     setCategories((list) => list.map((c) => (c.key === key ? { ...c, ...changes } : c)));
@@ -83,6 +87,10 @@ export function BudgetScreen() {
   );
 
   function next() {
+    if (budgetProblem(categories)) {
+      setTried(true);
+      return;
+    }
     update({ categories });
     router.push('/goal');
   }
@@ -91,9 +99,26 @@ export function BudgetScreen() {
   const debts = monthlyDebtPayments(draft.debts);
   const planned = plannedSpending(categories) + debts;
   const left = expectedMonthlyIncome(draft.incomes) - planned;
+  const rentName = categories.find((category) => category.bill)?.name ?? '';
 
   return (
-    <Screen footer={<Button label={t('common.continue')} onPress={next} />}>
+    <Screen
+      footer={
+        <>
+          {problem ? (
+            <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
+              {problem === 'few'
+                ? t('onboarding.budget.needThree')
+                : t('onboarding.budget.needDueDate', {
+                    name: rentName,
+                    lower: rentName.toLowerCase(),
+                  })}
+            </AppText>
+          ) : null}
+          <Button label={t('common.continue')} onPress={next} />
+        </>
+      }
+    >
       <StepHeader step={3} onBack={() => router.back()} />
       <View style={styles.intro}>
         <AppText variant="h1" accessibilityRole="header">
@@ -102,50 +127,55 @@ export function BudgetScreen() {
         <AppText color="inkMuted">{t('onboarding.budget.intro')}</AppText>
       </View>
 
-      <Card flush>
-        {categories.map((category, index) => (
-          <CheckRow
-            key={category.key}
-            checkboxSide="left"
-            divider={index > 0}
-            title={category.label}
-            checked={category.checked}
-            onToggle={() => change(category.key, { checked: !category.checked })}
-            right={
-              category.checked ? (
-                <MoneyInput
-                  cents={category.plannedCents}
-                  placeholder={category.example ?? 10000}
-                  onChange={(plannedCents) => change(category.key, { plannedCents })}
-                  accessibilityLabel={t('onboarding.budget.amountLabel', { name: category.label })}
-                />
-              ) : null
-            }
-          />
-        ))}
-        <View style={styles.addRow}>
-          <View style={styles.flex}>
-            <TextField
-              label={t('onboarding.budget.newCategory')}
-              hideLabel
-              placeholder={t('onboarding.budget.newExample')}
-              value={newName}
-              maxLength={40}
-              onChangeText={setNewName}
-              onSubmitEditing={addCategory}
-              returnKeyType="done"
+      {/* At least 3 ticked (Josue's rule): the list is outlined while there are fewer. */}
+      <MissingBox missing={problem === 'few'}>
+        <Card flush>
+          {categories.map((category, index) => (
+            <CheckRow
+              key={category.key}
+              checkboxSide="left"
+              divider={index > 0}
+              title={category.label}
+              checked={category.checked}
+              onToggle={() => change(category.key, { checked: !category.checked })}
+              right={
+                category.checked ? (
+                  <MoneyInput
+                    cents={category.plannedCents}
+                    placeholder={category.example ?? 10000}
+                    onChange={(plannedCents) => change(category.key, { plannedCents })}
+                    accessibilityLabel={t('onboarding.budget.amountLabel', {
+                      name: category.label,
+                    })}
+                  />
+                ) : null
+              }
+            />
+          ))}
+          <View style={styles.addRow}>
+            <View style={styles.flex}>
+              <TextField
+                label={t('onboarding.budget.newCategory')}
+                hideLabel
+                placeholder={t('onboarding.budget.newExample')}
+                value={newName}
+                maxLength={40}
+                onChangeText={setNewName}
+                onSubmitEditing={addCategory}
+                returnKeyType="done"
+              />
+            </View>
+            <Button
+              variant="text"
+              label={t('common.add')}
+              onPress={addCategory}
+              disabled={!newName.trim()}
             />
           </View>
-          <Button
-            variant="text"
-            label={t('common.add')}
-            onPress={addCategory}
-            disabled={!newName.trim()}
-          />
-        </View>
-      </Card>
+        </Card>
+      </MissingBox>
 
-      {/* Rent is one payment a month: its due date makes it a bill too (optional). */}
+      {/* Rent is one payment a month: its due date (required) makes it a bill too. */}
       {categories
         .filter((category) => category.bill && category.checked)
         .map((category) => (
@@ -155,8 +185,9 @@ export function BudgetScreen() {
                 name: category.name,
                 lower: category.name.toLowerCase(),
               })}
-              placeholder={t('onboarding.budget.pickOrSkip')}
+              placeholder={t('onboarding.budget.pickDate')}
               value={category.dueNext ?? null}
+              error={problem === 'dueDate' && !category.dueNext}
               min={today}
               max={toDateKey(addMonths(parseDateKey(today), 2))}
               hint={

@@ -92,7 +92,8 @@ export function commitOnboarding({ householdId: hid, uid, draft, today }: Commit
   // to ask about: on that day the app asks for the real amount and date (see features/paydays).
   const paydays: PaydayReminder[] = [];
   for (const income of draft.incomes) {
-    if (!income.amountCents) continue;
+    // The income step lets only complete paychecks through; an empty partner card is skipped.
+    if (!income.amountCents || !income.frequency || !income.lastPaid) continue;
     const isPaycheck = income.fixedName;
     const nextDate = firstPaydayToAsk(income.lastPaid, income.frequency, today);
     const dueDay =

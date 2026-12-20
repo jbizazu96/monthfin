@@ -3,7 +3,17 @@ import { Lock, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, Chip, IconButton, Money, Screen, StepHeader } from '@/components';
+import {
+  AppText,
+  Button,
+  Card,
+  Chip,
+  IconButton,
+  MissingBox,
+  Money,
+  Screen,
+  StepHeader,
+} from '@/components';
 import { ordinal } from '@/features/bills/logic';
 import { DebtFields } from '@/features/debts/DebtFields';
 import {
@@ -34,6 +44,10 @@ export function DebtsScreen() {
   // How the open form started, so just opening it (or tapping a suggestion) isn't a change.
   const [formStart, setFormStart] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Josue's rule: the step needs an answer, a debt or "I have no debts" (no Skip).
+  const [noDebts, setNoDebts] = useState(draft.noDebts);
+  const [tried, setTried] = useState(false);
+  const needAnswer = tried && debts.length === 0 && !noDebts;
   const typedForm = form && JSON.stringify(form) !== formStart ? form : null;
 
   /** The list with the open form's debt added, or null (reason shown) if it isn't complete. */
@@ -63,6 +77,7 @@ export function DebtsScreen() {
 
   function openForm(suggestion?: DebtSuggestion) {
     const start = debtFormFrom(suggestion);
+    setNoDebts(false);
     setError(null);
     setForm(start);
     setFormStart(JSON.stringify(start));
@@ -75,12 +90,15 @@ export function DebtsScreen() {
     const goals = draft.goals.filter(
       (goal) => !goal.debtKey || list.some((d) => d.key === goal.debtKey),
     );
-    update({ debts: list, goals });
+    update({ debts: list, goals, noDebts: list.length === 0 && noDebts });
   }
 
   // Going back with debts changed (or a debt typed in the form) asks YES / NO to keep them.
   useUnsavedChanges(
-    useStepChanged({ debts, form: typedForm }, { debts: draft.debts, form: null }),
+    useStepChanged(
+      { debts, form: typedForm, noDebts },
+      { debts: draft.debts, form: null, noDebts: draft.noDebts },
+    ),
     () => {
       const list = typedForm ? withForm() : debts;
       if (!list) return false;
@@ -94,6 +112,10 @@ export function DebtsScreen() {
   const suggestions = debtSuggestions().filter((s) => !added.has(s.name.toLowerCase()));
 
   function next() {
+    if (debts.length === 0 && !noDebts) {
+      setTried(true);
+      return;
+    }
     keep(debts);
     router.push('/budget');
   }
@@ -102,10 +124,12 @@ export function DebtsScreen() {
     <Screen
       footer={
         <>
-          <Button label={t('common.continue')} onPress={next} disabled={form !== null} />
-          {debts.length === 0 && form === null ? (
-            <Button variant="text" label={t('common.skip')} onPress={next} />
+          {needAnswer ? (
+            <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
+              {t('onboarding.debts.needAnswer')}
+            </AppText>
           ) : null}
+          <Button label={t('common.continue')} onPress={next} disabled={form !== null} />
         </>
       }
     >
@@ -200,6 +224,16 @@ export function DebtsScreen() {
               {t('onboarding.debts.addAnotherButton')}
             </AppText>
           </Pressable>
+          {/* The other answer, until a debt is added. */}
+          {debts.length === 0 ? (
+            <MissingBox missing={needAnswer} style={styles.noneBox}>
+              <Chip
+                label={t('onboarding.debts.none')}
+                selected={noDebts}
+                onPress={() => setNoDebts((on) => !on)}
+              />
+            </MissingBox>
+          ) : null}
         </>
       )}
 
@@ -231,5 +265,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pressed: { backgroundColor: colors.mintWash },
+  noneBox: { alignSelf: 'flex-start' },
   info: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
 });

@@ -1,6 +1,9 @@
 import type { CategoryDraft, DebtDraft, IncomeDraft, OnboardingDraft } from '../draft';
 import {
+  budgetProblem,
   debtFreeEstimate,
+  incomeMissing,
+  incomeProblem,
   expectedMonthlyIncome,
   goalMonthly,
   goalsMonthly,
@@ -58,6 +61,7 @@ const draft: OnboardingDraft = {
   people: { partnerName: 'Maria', children: [] },
   incomes: [income(259600, 'biweekly'), income(152000, 'biweekly')],
   debts,
+  noDebts: false,
   categories: [98400, 19000, 55000, 25000, 20000, 60000].map((c) => category(c)),
   goals: [
     {
@@ -196,5 +200,61 @@ describe('nextMonthlyDate', () => {
   it('clamps to the last day of short months', () => {
     expect(nextMonthlyDate('2027-02-01', 31)).toBe('2027-02-28');
     expect(nextMonthlyDate('2027-01-31', 30)).toBe('2027-02-28');
+  });
+});
+
+describe('incomeProblem (everything on a paycheck is required)', () => {
+  const empty = (fixedName = true): IncomeDraft => ({
+    key: 'e',
+    who: fixedName ? 'Alex' : '',
+    fixedName,
+    amountCents: null,
+    frequency: null,
+    lastPaid: null,
+  });
+
+  it('needs at least one complete paycheck', () => {
+    expect(incomeProblem([empty()])).toBe('none');
+    expect(incomeProblem([])).toBe('none');
+    expect(incomeProblem([income(200000, 'weekly'), empty()])).toBeNull();
+  });
+
+  it('refuses a paycheck that was started and not finished', () => {
+    const started = { ...empty(), amountCents: 200000 };
+    expect(incomeProblem([income(200000, 'weekly'), started])).toBe('incomplete');
+    expect(incomeMissing(started)).toEqual(['frequency', 'lastPaid']);
+    expect(incomeMissing({ ...empty(false), frequency: 'monthly' })).toEqual([
+      'name',
+      'amount',
+      'lastPaid',
+    ]);
+  });
+
+  it('counts only complete paychecks in the monthly total', () => {
+    expect(expectedMonthlyIncome([{ ...empty(), amountCents: 100000 }])).toBe(0);
+  });
+
+  it('goes back a month for the last payday until how often is picked', () => {
+    expect(lastPaidWindowDays(null)).toBe(31);
+  });
+});
+
+describe('budgetProblem', () => {
+  const rent = (dueNext: string | null, checked = true): CategoryDraft => ({
+    ...category(120000, checked),
+    key: 'rent',
+    bill: true,
+    dueNext,
+  });
+
+  it('needs at least 3 categories ticked', () => {
+    expect(budgetProblem([category(1), category(2), category(3, false)])).toBe('few');
+    expect(budgetProblem([category(1), category(2), category(3)])).toBeNull();
+  });
+
+  it('needs rent’s next due date while rent is ticked', () => {
+    expect(budgetProblem([rent(null), category(2), category(3)])).toBe('dueDate');
+    expect(budgetProblem([rent('2027-01-01'), category(2), category(3)])).toBeNull();
+    expect(budgetProblem([rent(null, false), category(2), category(3), category(4)])).toBeNull();
   });
 });

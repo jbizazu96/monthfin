@@ -17,9 +17,10 @@ export interface IncomeDraft {
   role?: 'me' | 'partner';
   /** Estimated pay per paycheck. The real amount is asked for on each payday. */
   amountCents: Cents | null;
-  frequency: IncomeFrequency;
-  /** The most recent payday; future paydays are predicted from it. */
-  lastPaid: DateKey;
+  /** Null until picked (nothing is picked for the person, Josue's rule). */
+  frequency: IncomeFrequency | null;
+  /** The most recent payday, picked on a calendar; future paydays are predicted from it. */
+  lastPaid: DateKey | null;
 }
 
 export interface DebtDraft {
@@ -50,11 +51,11 @@ export interface CategoryDraft {
   /** Example amount in cents, shown in the empty money box ("e.g. $500"). */
   example?: Cents;
   /**
-   * Rent: one fixed payment a month, so the budget step asks when it's due (optional) and it
+   * Rent: one fixed payment a month, so the budget step asks when it's due (required) and it
    * becomes a monthly bill too, with the planned amount. Nobody types it twice.
    */
   bill?: boolean;
-  /** The next due date picked for a `bill` category, or null when skipped. */
+  /** The next due date picked for a `bill` category (required while it's checked). */
   dueNext?: DateKey | null;
 }
 
@@ -84,6 +85,8 @@ export interface OnboardingDraft {
   people: PeopleDraft | null;
   incomes: IncomeDraft[];
   debts: DebtDraft[];
+  /** "I have no debts" tapped on the debts step (it needs a debt or this answer). */
+  noDebts: boolean;
   categories: CategoryDraft[];
   goals: GoalDraft[];
   reminders: ReminderSettings & { enabled: boolean };

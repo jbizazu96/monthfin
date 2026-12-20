@@ -17,14 +17,67 @@ import type { CategoryDraft, DebtDraft, GoalDraft, IncomeDraft, OnboardingDraft 
 export function expectedMonthlyIncome(incomes: IncomeDraft[]): Cents {
   return incomes.reduce(
     (sum, income) =>
-      income.amountCents ? sum + averageMonthly(income.amountCents, income.frequency) : sum,
+      income.amountCents && income.frequency
+        ? sum + averageMonthly(income.amountCents, income.frequency)
+        : sum,
     0,
   );
 }
 
-/** How far back "When was the last paycheck?" goes: one pay period. */
+/** How far back "When was the last paycheck?" goes: one pay period (a month until picked). */
 export function lastPaidWindowDays(frequency: IncomeDraft['frequency']): number {
   return frequency === 'weekly' ? 7 : frequency === 'biweekly' ? 14 : 31;
+}
+
+export type IncomeField = 'name' | 'amount' | 'frequency' | 'lastPaid';
+
+/** A paycheck card with everything filled in, ready to be saved. */
+export function incomeComplete(income: IncomeDraft): boolean {
+  return incomeMissing(income).length === 0;
+}
+
+/** What a paycheck card still needs: amount, how often, last payday (and a name for "other"). */
+export function incomeMissing(income: IncomeDraft): IncomeField[] {
+  const missing: IncomeField[] = [];
+  if (!income.fixedName && !income.who.trim()) missing.push('name');
+  if (!income.amountCents) missing.push('amount');
+  if (!income.frequency) missing.push('frequency');
+  if (!income.lastPaid) missing.push('lastPaid');
+  return missing;
+}
+
+/** True once anything is filled in on a card (a partner's card left empty is fine). */
+export function incomeStarted(income: IncomeDraft): boolean {
+  return (
+    !!income.amountCents ||
+    !!income.frequency ||
+    !!income.lastPaid ||
+    (!income.fixedName && !!income.who.trim())
+  );
+}
+
+/**
+ * Why Continue can't go on from the income step (Josue's rule: everything on a paycheck is
+ * required): 'none' when no paycheck is complete, 'incomplete' when one was started and not
+ * finished, else null.
+ */
+export function incomeProblem(incomes: IncomeDraft[]): 'none' | 'incomplete' | null {
+  if (incomes.some((income) => incomeStarted(income) && !incomeComplete(income))) {
+    return 'incomplete';
+  }
+  return incomes.some(incomeComplete) ? null : 'none';
+}
+
+/** Spending categories the budget step needs ticked before Continue (Josue's rule). */
+export const MIN_SPENDING_CATEGORIES = 3;
+
+/**
+ * Why Continue can't go on from the budget step: fewer than 3 categories ticked, or Rent ticked
+ * without its next due date. Null when it can.
+ */
+export function budgetProblem(categories: CategoryDraft[]): 'few' | 'dueDate' | null {
+  if (categories.filter((c) => c.checked).length < MIN_SPENDING_CATEGORIES) return 'few';
+  return categories.some((c) => c.bill && c.checked && !c.dueNext) ? 'dueDate' : null;
 }
 
 export function plannedSpending(categories: CategoryDraft[]): Cents {
