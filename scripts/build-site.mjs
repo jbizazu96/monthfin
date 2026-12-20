@@ -358,7 +358,7 @@ const pages = [
       .at(-1),
   ],
   ...guides.map((g) => [`/guides/${g.slug}`, g.updated]),
-  ...['privacy', 'terms']
+  ...['privacy', 'terms', 'fr/confidentialite', 'fr/conditions']
     .filter((dir) => existsSync(join(web, dir, 'index.html')))
     .map((dir) => [`/${dir}`, null]),
 ];
