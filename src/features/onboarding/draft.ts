@@ -89,6 +89,8 @@ export interface OnboardingDraft {
   noDebts: boolean;
   categories: CategoryDraft[];
   goals: GoalDraft[];
+  /** "I don't have a goal yet" tapped on the goals step (it needs a goal or this answer). */
+  noGoals: boolean;
   reminders: ReminderSettings & { enabled: boolean };
 }
 

@@ -1,15 +1,5 @@
 import { router } from 'expo-router';
-import {
-  Car,
-  GraduationCap,
-  House,
-  Plane,
-  Shield,
-  Target,
-  TrendingUp,
-  X,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -17,7 +7,7 @@ import {
   AppText,
   Button,
   Card,
-  Chip,
+  CategoryIcon,
   IconButton,
   MoneyInput,
   MonthField,
@@ -25,6 +15,7 @@ import {
   StepHeader,
   TextField,
 } from '@/components';
+import type { IconKey } from '@/components/iconKeys';
 import { useT, type TextKey } from '@/lib/i18n';
 import { addMonthsToKey, formatMonth, formatMoney, toMonthKey } from '@/lib/money';
 import { colors, radius, sizes, space } from '@/theme';
@@ -34,14 +25,16 @@ import { newKey, type GoalDraft } from './draft';
 import { goalSuggestions, type GoalSuggestion } from './goals';
 import { useOnboarding } from './OnboardingContext';
 import { goalMonthly } from './plan';
+import { NoneChoice, SuggestionTiles } from './SuggestionTiles';
 import { useStepChanged } from './useStepChanged';
 
-const ICONS: Record<string, LucideIcon> = {
-  emergency: Shield,
-  vacation: Plane,
-  home: House,
-  car: Car,
-  education: GraduationCap,
+/** Each savings idea's icon on its tile. */
+const ICONS: Record<string, IconKey> = {
+  emergency: 'shield',
+  vacation: 'plane',
+  home: 'house',
+  car: 'car',
+  education: 'graduation-cap',
 };
 
 /** The goal being added or changed. `key` is set when changing one already in the list. */
@@ -73,11 +66,16 @@ export function GoalScreen() {
   const [formStart, setFormStart] = useState<string | null>(null);
   const [error, setError] = useState<TextKey | null>(null);
   const typedForm = form && JSON.stringify(form) !== formStart ? form : null;
+  // Josue's rule: the step needs an answer, a goal or "I don't have a goal yet" (no Skip).
+  const [noGoals, setNoGoals] = useState(draft.noGoals);
+  const [tried, setTried] = useState(false);
+  const needAnswer = tried && goals.length === 0 && !noGoals;
 
   const debtsByKey = Object.fromEntries(draft.debts.map((debt) => [debt.key, debt]));
   const suggestions = goalSuggestions(draft.debts, goals);
 
   function open(next: GoalForm) {
+    setNoGoals(false);
     setError(null);
     setForm(next);
     setFormStart(JSON.stringify(next));
@@ -145,17 +143,28 @@ export function GoalScreen() {
 
   // Going back with goals changed (or a goal typed in the form) asks YES / NO to keep them.
   useUnsavedChanges(
-    useStepChanged({ goals, form: typedForm }, { goals: draft.goals, form: null }),
+    useStepChanged(
+      { goals, form: typedForm, noGoals },
+      { goals: draft.goals, form: null, noGoals: draft.noGoals },
+    ),
     () => {
       const list = typedForm ? withForm() : goals;
       if (!list) return false;
-      update({ goals: list });
+      keep(list);
       return true;
     },
   );
 
+  function keep(list: GoalDraft[]) {
+    update({ goals: list, noGoals: list.length === 0 && noGoals });
+  }
+
   function next() {
-    update({ goals });
+    if (goals.length === 0 && !noGoals) {
+      setTried(true);
+      return;
+    }
+    keep(goals);
     router.push('/reminders');
   }
 
@@ -165,10 +174,12 @@ export function GoalScreen() {
     <Screen
       footer={
         <>
-          <Button label={t('common.continue')} onPress={next} disabled={form !== null} />
-          {goals.length === 0 && form === null ? (
-            <Button variant="text" label={t('common.skip')} onPress={next} />
+          {needAnswer ? (
+            <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
+              {t('onboarding.goals.needAnswer')}
+            </AppText>
           ) : null}
+          <Button label={t('common.continue')} onPress={next} disabled={form !== null} />
         </>
       }
     >
@@ -307,29 +318,22 @@ export function GoalScreen() {
               <AppText variant="caption" color="inkMuted">
                 {t('onboarding.goals.ideas')}
               </AppText>
-              <View style={styles.grid}>
-                {suggestions.map((suggestion) => {
-                  const Icon =
-                    suggestion.kind === 'pay_off' ? TrendingUp : (ICONS[suggestion.id] ?? Target);
-                  return (
-                    <View key={suggestion.id} style={styles.cell}>
-                      <Chip
-                        shape="tile"
-                        label={suggestion.name}
-                        accessibilityLabel={t('common.addName', { name: suggestion.name })}
-                        onPress={() => openSuggestion(suggestion)}
-                        icon={
-                          <Icon
-                            size={sizes.iconSmall}
-                            color={colors.evergreen}
-                            strokeWidth={sizes.iconStroke}
-                          />
-                        }
-                      />
-                    </View>
-                  );
+              <SuggestionTiles
+                tiles={suggestions.map((suggestion) => {
+                  const debt = suggestion.debtKey ? debtsByKey[suggestion.debtKey] : undefined;
+                  return {
+                    key: suggestion.id,
+                    label: suggestion.name,
+                    accessibilityLabel: t('common.addName', { name: suggestion.name }),
+                    icon: debt ? (
+                      <CategoryIcon name={debt.name} type="debt_payment" accountType={debt.type} />
+                    ) : (
+                      <CategoryIcon icon={ICONS[suggestion.id]} type="savings_deposit" />
+                    ),
+                    onPress: () => openSuggestion(suggestion),
+                  };
                 })}
-              </View>
+              />
             </View>
           ) : null}
           <Pressable
@@ -342,6 +346,15 @@ export function GoalScreen() {
               {t('onboarding.goals.addAnotherButton')}
             </AppText>
           </Pressable>
+          {/* The other answer, until a goal is added. */}
+          {goals.length === 0 ? (
+            <NoneChoice
+              label={t('onboarding.goals.none')}
+              checked={noGoals}
+              missing={needAnswer}
+              onToggle={() => setNoGoals((on) => !on)}
+            />
+          ) : null}
         </>
       )}
     </Screen>
@@ -355,8 +368,6 @@ const styles = StyleSheet.create({
   form: { gap: space.md },
   fieldRow: { flexDirection: 'row', gap: space.md },
   suggestions: { gap: space.sm },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  cell: { width: '48%', flexGrow: 1 },
   valueBox: {
     minHeight: sizes.inputHeight,
     borderRadius: radius.md,

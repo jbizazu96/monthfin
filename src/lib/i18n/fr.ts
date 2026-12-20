@@ -234,7 +234,8 @@ export const fr: Texts = {
       you: 'Vous',
       partner: 'Partenaire',
       needOne: 'Ajoutez au moins une paie. Une estimation suffit.',
-      fillIn: 'Complétez chaque paie commencée : le montant, la fréquence et la date de la dernière paie.',
+      fillIn:
+        'Complétez chaque paie commencée : le montant, la fréquence et la date de la dernière paie.',
       pickOften: 'Choisir la fréquence',
       pickLastPaid: 'Choisir la date',
       title: 'Comment l’argent arrive-t-il ?',
@@ -276,7 +277,8 @@ export const fr: Texts = {
       newExample: 'Ajoutez la vôtre, comme Garde d’enfants ou Animaux',
       dueNext: 'Prochaine échéance : {name}',
       pickDate: 'Choisir une date',
-      needThree: 'Choisissez au moins 3 types de dépenses. Vous pouvez ajouter les vôtres en dessous.',
+      needThree:
+        'Choisissez au moins 3 types de dépenses. Vous pouvez ajouter les vôtres en dessous.',
       needAmounts: 'Ajoutez un montant pour chaque dépense cochée. Une estimation suffit.',
       needDueDate: 'Choisissez la prochaine échéance : {name}.',
       billHint: 'Nous l’ajouterons à vos factures et vous le rappellerons avant l’échéance.',
@@ -291,6 +293,8 @@ export const fr: Texts = {
       payOff: 'Rembourser : {name}',
       nameMissing: 'Donnez un nom à votre objectif.',
       amountMissing: 'Ajoutez le montant à atteindre.',
+      none: 'Je n’ai pas encore d’objectif',
+      needAnswer: 'Ajoutez un objectif, ou touchez « Je n’ai pas encore d’objectif ».',
       title: 'Fixez vos objectifs',
       intro: 'Ajoutez-en autant que vous voulez. Vous pourrez les modifier plus tard.',
       change: 'Modifier {name}',

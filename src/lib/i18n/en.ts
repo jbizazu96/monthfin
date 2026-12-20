@@ -282,6 +282,8 @@ export const en = {
       payOff: 'Pay off {name}',
       nameMissing: 'Give your goal a name.',
       amountMissing: 'Add how much you want to reach.',
+      none: 'I don’t have a goal yet',
+      needAnswer: 'Add a goal, or tap “I don’t have a goal yet”.',
       title: 'Set your goals',
       intro: 'Add as many as you like. You can change them later.',
       change: 'Change {name}',

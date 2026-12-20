@@ -62,6 +62,7 @@ const draft: OnboardingDraft = {
   incomes: [income(259600, 'biweekly'), income(152000, 'biweekly')],
   debts,
   noDebts: false,
+  noGoals: false,
   categories: [98400, 19000, 55000, 25000, 20000, 60000].map((c) => category(c)),
   goals: [
     {
