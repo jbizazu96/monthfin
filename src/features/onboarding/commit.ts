@@ -9,7 +9,8 @@ import {
 } from '@/lib/firebase';
 import { scheduleReminders, type BillReminder, type PaydayReminder } from '@/lib/notifications';
 import { possessive, t } from '@/lib/i18n';
-import { firstPaydayToAsk, monthOfDateKey, parseDateKey } from '@/lib/money';
+import { monthOfDateKey, parseDateKey } from '@/lib/money';
+import { markFirstPayday } from '@/features/paydays/logic';
 import type { DateKey } from '@/types';
 
 import { incomeCategories, type OnboardingDraft } from './draft';
@@ -88,17 +89,20 @@ export function commitOnboarding({ householdId: hid, uid, draft, today }: Commit
     });
   batch.set(doc(db, paths.sub(hid, 'budgets'), month), { plannedCents });
 
-  // Paychecks become recurring income with an estimated amount. `nextDate` is the next payday
-  // to ask about: on that day the app asks for the real amount and date (see features/paydays).
+  // Paychecks become recurring income with an estimated amount. `nextDate` is the payday to ask
+  // about: the last paycheck itself, so the payday popup asks for its real amount right after
+  // onboarding (one from last month can count in this month), then each payday after it.
   const paydays: PaydayReminder[] = [];
   for (const income of draft.incomes) {
     // The income step lets only complete paychecks through; an empty partner card is skipped.
     if (!income.amountCents || !income.frequency || !income.lastPaid) continue;
     const isPaycheck = income.fixedName;
-    const nextDate = firstPaydayToAsk(income.lastPaid, income.frequency, today);
+    const nextDate = income.lastPaid;
     const dueDay =
       income.frequency === 'monthly' ? parseDateKey(income.lastPaid).getDate() : undefined;
-    batch.set(newDoc('recurring'), {
+    const ref = newDoc('recurring');
+    markFirstPayday(ref.id);
+    batch.set(ref, {
       name: isPaycheck
         ? t('onboarding.income.paycheckName', { who: income.who, whose: possessive(income.who) })
         : income.who.trim() || t('categories.defaults.otherIncome'),

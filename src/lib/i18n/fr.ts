@@ -867,6 +867,8 @@ export const fr: Texts = {
     enter: 'Saisir',
     position: '{n} sur {count}',
     noAmount: 'Saisissez combien vous avez reçu.',
+    countIn: 'Compter dans',
+    countInNote: 'Elle sera enregistrée le {date}, pour compter en {month}.',
     saveThis: 'Enregistrer cette paie ?',
     enterTitle: 'Saisissez votre paie',
     payday: 'Jour de paie !',

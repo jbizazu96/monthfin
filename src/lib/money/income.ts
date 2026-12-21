@@ -11,7 +11,7 @@ import {
 
 import type { Cents, DateKey, Frequency, MonthKey } from '@/types';
 
-import { monthOfDateKey, parseDateKey, parseMonthKey, toDateKey } from './dates';
+import { parseDateKey, parseMonthKey, toDateKey } from './dates';
 
 /**
  * Real paydays in a month for a repeating paycheck, given one known payday (`anchor`).
@@ -94,20 +94,6 @@ export function nextPayday(date: DateKey, frequency: Frequency, dueDay?: number)
     case 'yearly':
       return toDateKey(addYears(current, 1));
   }
-}
-
-/**
- * The first payday the app asks about, given the last paycheck someone told us about.
- * A paycheck from this month is asked about first (so the month starts with the real amount);
- * one from an earlier month is already in the past, so we wait for the next one.
- */
-export function firstPaydayToAsk(lastPaid: DateKey, frequency: Frequency, today: DateKey): DateKey {
-  if (monthOfDateKey(lastPaid) === monthOfDateKey(today)) return lastPaid;
-  let day = nextPayday(lastPaid, frequency);
-  while (day < today && monthOfDateKey(day) !== monthOfDateKey(today)) {
-    day = nextPayday(day, frequency, parseDateKey(lastPaid).getDate());
-  }
-  return day;
 }
 
 /** Paydays from `from` (included) up to `until` (included), for reminders. */

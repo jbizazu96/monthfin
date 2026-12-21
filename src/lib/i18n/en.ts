@@ -839,6 +839,8 @@ export const en = {
     enter: 'Enter',
     position: '{n} of {count}',
     noAmount: 'Enter how much came in.',
+    countIn: 'Count it in',
+    countInNote: 'It will be saved on {date}, so it counts in {month}.',
     saveThis: 'Save this paycheck?',
     enterTitle: 'Enter your paycheck',
     payday: 'Payday!',

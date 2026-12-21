@@ -18,7 +18,7 @@ import {
   TextField,
 } from '@/components';
 import { t as text, useT, type TextKey } from '@/lib/i18n';
-import { firstPaydayToAsk, formatDate, nextPayday, parseDateKey, toDateKey } from '@/lib/money';
+import { formatDate, nextPayday, parseDateKey, toDateKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
@@ -226,10 +226,7 @@ export function IncomeScreen() {
           />
           {income.lastPaid && income.frequency ? (
             <AppText variant="caption" color="inkMuted">
-              {nextPaydayText(income.lastPaid, income.frequency, today)}
-              {firstPaydayToAsk(income.lastPaid, income.frequency, today) === income.lastPaid
-                ? ` ${t('onboarding.income.askLast')}`
-                : ''}
+              {`${nextPaydayText(income.lastPaid, income.frequency, today)} ${t('onboarding.income.askLast')}`}
             </AppText>
           ) : null}
         </Card>

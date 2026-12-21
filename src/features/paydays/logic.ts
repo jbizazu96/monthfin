@@ -12,6 +12,35 @@ export function duePaychecks(items: RecurringItem[], today: DateKey): RecurringI
     .sort((a, b) => a.nextDate.localeCompare(b.nextDate) || a.name.localeCompare(b.name));
 }
 
+/**
+ * Paychecks just made in onboarding (in memory: the popup asks about them right away). Their
+ * last paycheck, when it came last month, counts in this month by default: it pays for it.
+ */
+const firstPaydays = new Set<string>();
+
+export function markFirstPayday(recurringId: string): void {
+  firstPaydays.add(recurringId);
+}
+
+export function isFirstPayday(recurringId: string): boolean {
+  return firstPaydays.has(recurringId);
+}
+
+/**
+ * Which month a paycheck can count in: its own month, or this month when it came in an earlier
+ * month (a paycheck on Nov 30 often pays for December). Null when there is no choice.
+ */
+export function countInChoices(paidOn: DateKey, today: DateKey): [MonthKey, MonthKey] | null {
+  const paidMonth = monthOfDateKey(paidOn);
+  const thisMonth = monthOfDateKey(today);
+  return paidMonth < thisMonth ? [paidMonth, thisMonth] : null;
+}
+
+/** The date to record: the day it came, or the 1st of the month picked to count it in. */
+export function recordedPayDate(paidOn: DateKey, countIn: MonthKey): DateKey {
+  return monthOfDateKey(paidOn) === countIn ? paidOn : `${countIn}-01`;
+}
+
 /** Which day chips "Paid on" offers: back from today to a few days before the expected day. */
 export function paidOnDays(expected: DateKey, today: DateKey): number {
   const late = differenceInCalendarDays(parseDateKey(today), parseDateKey(expected));

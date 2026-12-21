@@ -1,7 +1,11 @@
 import type { Entry, RecurringItem } from '@/types';
 
 import {
+  countInChoices,
   duePaychecks,
+  isFirstPayday,
+  markFirstPayday,
+  recordedPayDate,
   otherIncome,
   paidOnDays,
   incomeTotals,
@@ -224,5 +228,26 @@ describe('soonestPayday', () => {
     ];
     expect(soonestPayday(items, '2026-12-18')).toBe('2026-12-19');
     expect(soonestPayday([], '2026-12-18')).toBeNull();
+  });
+});
+
+describe('counting a paycheck in another month', () => {
+  it('offers last month or this month for a paycheck from last month', () => {
+    expect(countInChoices('2026-11-30', '2026-12-21')).toEqual(['2026-11', '2026-12']);
+  });
+
+  it('offers no choice for a paycheck from this month', () => {
+    expect(countInChoices('2026-12-04', '2026-12-21')).toBeNull();
+  });
+
+  it('keeps the day it came, or uses the 1st of the month it counts in', () => {
+    expect(recordedPayDate('2026-11-30', '2026-11')).toBe('2026-11-30');
+    expect(recordedPayDate('2026-11-30', '2026-12')).toBe('2026-12-01');
+  });
+
+  it('remembers the paychecks just made in onboarding', () => {
+    expect(isFirstPayday('new-paycheck')).toBe(false);
+    markFirstPayday('new-paycheck');
+    expect(isFirstPayday('new-paycheck')).toBe(true);
   });
 });

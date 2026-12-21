@@ -3,15 +3,15 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText, Button, DayPicker, DialogHost, MoneyInput } from '@/components';
+import { AppText, Button, DayPicker, DialogHost, MoneyInput, SegmentedControl } from '@/components';
 import { recordPayday, reportWriteError, skipPayday, useRecurring } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
 import { askToSave } from '@/lib/hooks/useUnsavedChanges';
-import { formatDate, parseDateKey } from '@/lib/money';
+import { formatDate, formatMonth, monthInText, parseDateKey } from '@/lib/money';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 import type { Cents, DateKey, RecurringItem } from '@/types';
 
-import { duePaychecks, paidOnDays } from './logic';
+import { countInChoices, duePaychecks, isFirstPayday, paidOnDays, recordedPayDate } from './logic';
 import { useReminderSync } from './useReminderSync';
 import { t, useT } from '@/lib/i18n';
 
@@ -134,13 +134,19 @@ function PaydayForm({ item, today, position, onSave, onNotYet, onSkip, leaveRef 
   const [error, setError] = useState<string | null>(null);
   const early = item.nextDate > today;
   const expected = formatDate(parseDateKey(item.nextDate), t('dates.weekdayDayLong'));
+  // Paid last month: count it there, or in this month (it often pays for this one). The last
+  // paycheck typed in onboarding starts on this month, so the budget doesn't start at $0.
+  const choices = countInChoices(date, today);
+  const [countNow, setCountNow] = useState(isFirstPayday(item.id));
+  const countIn = choices ? choices[countNow ? 1 : 0] : null;
+  const recordedOn = countIn ? recordedPayDate(date, countIn) : date;
 
   function save(): boolean {
     if (!amount || amount <= 0) {
       setError(t('paychecks.noAmount'));
       return false;
     }
-    onSave(amount, date);
+    onSave(amount, recordedOn);
     return true;
   }
 
@@ -208,6 +214,30 @@ function PaydayForm({ item, today, position, onSave, onNotYet, onSkip, leaveRef 
           days={paidOnDays(item.nextDate, today)}
           direction="back"
         />
+        {choices ? (
+          <View style={styles.field}>
+            <AppText variant="label" color="inkMuted">
+              {t('paychecks.countIn')}
+            </AppText>
+            <SegmentedControl
+              accessibilityLabel={t('paychecks.countIn')}
+              options={choices.map((month, index) => ({
+                value: index === 1 ? 'now' : 'paid',
+                label: formatMonth(month),
+              }))}
+              value={countNow ? 'now' : 'paid'}
+              onChange={(value) => setCountNow(value === 'now')}
+            />
+            {recordedOn !== date ? (
+              <AppText variant="caption" color="inkMuted">
+                {t('paychecks.countInNote', {
+                  date: formatDate(parseDateKey(recordedOn), t('dates.monthDay')),
+                  month: monthInText(choices[1]),
+                })}
+              </AppText>
+            ) : null}
+          </View>
+        ) : null}
         {error ? (
           <AppText color="overInk" accessibilityLiveRegion="polite">
             {error}

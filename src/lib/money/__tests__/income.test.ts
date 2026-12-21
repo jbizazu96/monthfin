@@ -2,7 +2,6 @@ import {
   averageMonthly,
   expectedIncomeInMonth,
   expectedPaydays,
-  firstPaydayToAsk,
   nextPayday,
   paydaysBetween,
   paydaysInMonth,
@@ -94,21 +93,6 @@ describe('nextPayday', () => {
 
   it('adds a year for yearly pay', () => {
     expect(nextPayday('2026-03-01', 'yearly')).toBe('2027-03-01');
-  });
-});
-
-describe('firstPaydayToAsk', () => {
-  it('asks about a paycheck from this month first', () => {
-    expect(firstPaydayToAsk('2026-12-12', 'biweekly', '2026-12-16')).toBe('2026-12-12');
-  });
-
-  it('waits for the next payday when the last one was last month', () => {
-    expect(firstPaydayToAsk('2026-11-30', 'monthly', '2026-12-16')).toBe('2026-12-30');
-    expect(firstPaydayToAsk('2026-11-27', 'weekly', '2026-12-02')).toBe('2026-12-04');
-  });
-
-  it('skips paydays that are still in an earlier month', () => {
-    expect(firstPaydayToAsk('2026-11-06', 'weekly', '2026-12-02')).toBe('2026-12-04');
   });
 });
 
