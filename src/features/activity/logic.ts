@@ -224,3 +224,57 @@ export function spendingSlices(
     return slice;
   });
 }
+
+/** Trends look back this many months, this one included (fewer when the person started later). */
+export const TREND_MONTHS = 12;
+
+/** The months Trends shows, oldest first: the last 12, never before the first month that opens. */
+export function trendMonths(
+  current: MonthKey,
+  firstOpen: MonthKey,
+  count = TREND_MONTHS,
+): MonthKey[] {
+  return monthsEndingAt(current, count).filter((month) => month >= firstOpen);
+}
+
+// A type (not an interface) so the chart library can treat it as a plain record.
+export type TrendBar = {
+  month: MonthKey;
+  /** Short label under the bars: "Jul". */
+  label: string;
+  /** In dollars (the chart's scale), not cents. */
+  spent: number;
+  plan: number;
+};
+
+/** One category's spending and plan, month by month (in dollars, for the chart). */
+export function categoryTrend(
+  categoryId: string,
+  months: MonthKey[],
+  summaries: Record<MonthKey, MonthSummary>,
+  budgets: Budget[],
+): TrendBar[] {
+  return months.map((month) => ({
+    month,
+    label: formatDate(parseMonthKey(month), 'MMM'),
+    spent: (summaries[month]?.byCategory[categoryId] ?? 0) / 100,
+    plan: (planForMonth(budgets, month)[categoryId] ?? 0) / 100,
+  }));
+}
+
+/** The spending category with the most spent over these months, to show first; null if none. */
+export function busiestCategory(
+  categories: Pick<Category, 'id' | 'kind'>[],
+  months: MonthKey[],
+  summaries: Record<MonthKey, MonthSummary>,
+): string | null {
+  let best: { id: string; cents: Cents } | null = null;
+  for (const category of categories.filter((c) => c.kind === 'expense')) {
+    const cents = months.reduce(
+      (sum, month) => sum + (summaries[month]?.byCategory[category.id] ?? 0),
+      0,
+    );
+    if (cents > 0 && (!best || cents > best.cents)) best = { id: category.id, cents };
+  }
+  return best?.id ?? null;
+}

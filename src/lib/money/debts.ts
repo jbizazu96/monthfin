@@ -1,6 +1,6 @@
 import type { Account, Cents, DateKey, Entry, MonthKey } from '@/types';
 
-import { debtBalance, isDebtAccount, type BalanceEntry } from './balances';
+import { debtBalance, isDebtAccount, savingsBalance, type BalanceEntry } from './balances';
 import { addMonthsToKey } from './dates';
 import { simulatePayoff } from './payoff';
 
@@ -40,6 +40,28 @@ export function totalDebtHistory(
         (sum, account) =>
           sum +
           debtBalance(
+            account,
+            entries.filter((e) => e.date <= monthEndKey(month)),
+          ),
+        0,
+      ),
+  );
+}
+
+/** All savings accounts together at the end of each month (accounts opened later count as 0). */
+export function totalSavingsHistory(
+  accounts: Pick<Account, 'id' | 'type' | 'openingBalanceCents' | 'openedOn'>[],
+  entries: DatedBalanceEntry[],
+  months: MonthKey[],
+): Cents[] {
+  const savings = accounts.filter((account) => account.type === 'savings');
+  return months.map((month) =>
+    savings
+      .filter((account) => account.openedOn <= monthEndKey(month))
+      .reduce(
+        (sum, account) =>
+          sum +
+          savingsBalance(
             account,
             entries.filter((e) => e.date <= monthEndKey(month)),
           ),

@@ -6,6 +6,7 @@ import {
   paidSince,
   payoffMonth,
   totalDebtHistory,
+  totalSavingsHistory,
   type DatedBalanceEntry,
 } from '../debts';
 
@@ -48,6 +49,14 @@ describe('debt balances over time', () => {
     expect(totalDebtHistory([car, card, fund], entries, ['2026-09', '2026-11', '2026-12'])).toEqual(
       [0, 980000, 945000 + 180000],
     );
+  });
+});
+
+describe('savings over time', () => {
+  it('adds up savings accounts that existed by each month, leaving out debts', () => {
+    expect(totalSavingsHistory([car, fund], entries, ['2026-09', '2026-11', '2026-12'])).toEqual([
+      0, 50000, 60000,
+    ]);
   });
 });
 

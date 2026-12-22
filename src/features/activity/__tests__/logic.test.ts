@@ -3,6 +3,9 @@ import type { MonthSummary } from '@/types';
 
 import {
   averageLeftOver,
+  busiestCategory,
+  categoryTrend,
+  trendMonths,
   budgetColors,
   categoryAverage,
   categoryRows,
@@ -177,5 +180,31 @@ describe('spendingSlices', () => {
       color: 'other',
     });
     expect(new Set(slices.map((s) => s.color)).size).toBe(7);
+  });
+});
+
+describe('trends', () => {
+  it('shows the last 12 months, or since the first month that opens', () => {
+    expect(trendMonths('2027-12', '2025-01')).toHaveLength(12);
+    expect(trendMonths('2027-12', '2025-01')[0]).toBe('2027-01');
+    expect(trendMonths('2027-02', '2026-12')).toEqual(['2026-12', '2027-01', '2027-02']);
+  });
+
+  it('gives a category’s spending and plan month by month, in dollars', () => {
+    const bars = categoryTrend('food', ['2026-10', '2026-11'], summaries, [
+      { id: '2026-10', plannedCents: { food: 70000 } },
+    ]);
+    expect(bars[0]).toMatchObject({ month: '2026-10', label: 'Oct', spent: 600, plan: 700 });
+    expect(bars[1]).toMatchObject({ month: '2026-11', plan: 700 });
+  });
+
+  it('starts on the category with the most spent', () => {
+    const categories = [
+      { id: 'food', kind: 'expense' as const },
+      { id: 'rent', kind: 'expense' as const },
+      { id: 'pay', kind: 'income' as const },
+    ];
+    expect(busiestCategory(categories, ['2026-10'], summaries)).toBe('food');
+    expect(busiestCategory(categories, ['2025-01'], summaries)).toBeNull();
   });
 });

@@ -549,6 +549,24 @@ export const fr: Texts = {
     bill: 'Facture',
   },
   activity: {
+    viewMonth: 'Ce mois-ci',
+    viewTrends: 'Tendances',
+    viewSwitch: 'Ce qu’affiche Activité',
+    trendsLast12: 'Les 12 derniers mois.',
+    trendsSince: 'Depuis {month}, quand vous avez commencé.',
+    trendsFew:
+      'Les tendances se remplissent mois après mois. Revenez le mois prochain pour voir vos premières courbes.',
+    trendCategory: 'Dépenses par catégorie',
+    pickCategory: 'Choisir une catégorie',
+    plan: 'Prévu',
+    trendAverage: 'Environ {amount} par mois en moyenne.',
+    trendMonth: '{month} : dépensé {spent}, prévu {plan}',
+    trendChartLabel: '{name} par mois. {summary}',
+    trendSavings: 'Épargne',
+    trendSavingsLabel: 'Épargne totale par mois',
+    trendNoSavings:
+      'Pas encore d’épargne. Vos objectifs d’épargne apparaîtront ici en grandissant.',
+    trendNoDebts: 'Aucune dette. Bravo.',
     currentMonth: 'C’est le mois en cours',
     emptyTitle: 'Rien à afficher pour l’instant',
     emptyBody:
@@ -564,8 +582,6 @@ export const fr: Texts = {
     debts: 'Dettes',
     totalDebt: 'Total des dettes',
     totalByMonth: 'Total des dettes par mois',
-    debtLineSoon:
-      'Votre courbe des dettes commencera le mois prochain, quand il y aura deux mois à comparer.',
     debtFreeBy: 'Sans dettes d’ici {month}',
     leftPaid: 'Reste {left} · {paid} remboursés en {month}',
     categoryHint: 'Affiche les opérations de cette catégorie',

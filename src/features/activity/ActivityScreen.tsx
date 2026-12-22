@@ -12,10 +12,10 @@ import {
   Money,
   ProgressBar,
   Screen,
+  SegmentedControl,
 } from '@/components';
 import { HistoryGateCard, useHistoryLimits } from '@/features/pro';
 import { canGoBack, historyGate, oldestFreeMonth } from '@/lib/plans';
-import { BalanceChart } from '@/features/debts/BalanceChart';
 import { DebtLine } from '@/features/debts/DebtLine';
 import { debtRows } from '@/features/debts/logic';
 import { useLargeText } from '@/lib/hooks/useLargeText';
@@ -32,9 +32,7 @@ import {
   formatMoney,
   formatMonth,
   monthInText,
-  monthOfDateKey,
   toMonthKey,
-  totalDebtHistory,
 } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
@@ -57,6 +55,7 @@ import {
 import { useT } from '@/lib/i18n';
 
 import { SpendingDonut } from './SpendingDonut';
+import { TrendsView } from './TrendsView';
 
 /**
  * Mockup 13: Activity. Month by month: income vs spending, each category against its plan,
@@ -68,6 +67,8 @@ export function ActivityScreen() {
   const hid = session?.household.id ?? '';
   const currentMonth = toMonthKey(new Date());
   const [month, setMonth] = useState(currentMonth);
+  // Josue's choice: one Activity page with a switch, "This month" or "Trends" (not a 5th tab).
+  const [view, setView] = useState<'month' | 'trends'>('month');
   const months = useMonths(hid);
   const budgets = useBudgets(hid);
   const categories = useCategories(hid);
@@ -98,191 +99,205 @@ export function ActivityScreen() {
   const debts = debtSummary(accounts ?? [], balanceEntries ?? [], currentMonth);
   const paidThisMonth = summaries[month]?.debtPaidCents ?? 0;
   const debtList = debtRows(accounts ?? [], balanceEntries ?? [], recurring ?? [], currentMonth);
-  // Total debt at each month end, starting when the first debt was added.
-  const firstDebtMonth = debtList.map((row) => monthOfDateKey(row.account.openedOn)).sort()[0];
-  const debtMonths = chartMonths.filter((m) => firstDebtMonth && m >= firstDebtMonth);
-  const debtHistory = totalDebtHistory(accounts ?? [], balanceEntries ?? [], debtMonths);
   const hasAnything = Object.values(summaries).some((s) => s.entryCount > 0);
   const isCurrent = month === currentMonth;
 
   return (
     <Screen startOnTop edges={['top']} contentStyle={styles.content}>
-      <View style={styles.monthRow}>
-        <IconButton
-          bordered
-          accessibilityLabel={t('components.previousMonth')}
-          // Back only to the first month that can't be opened (it says why), no further.
-          onPress={() => backOpen && setMonth(addMonthsToKey(month, -1))}
-          icon={
-            <ChevronLeft
-              size={sizes.icon}
-              color={backOpen ? colors.ink : colors.border}
-              strokeWidth={sizes.iconStroke}
-            />
-          }
+      <SegmentedControl
+        accessibilityLabel={t('activity.viewSwitch')}
+        options={[
+          { value: 'month', label: t('activity.viewMonth') },
+          { value: 'trends', label: t('activity.viewTrends') },
+        ]}
+        value={view}
+        onChange={setView}
+      />
+      {view === 'trends' ? (
+        <TrendsView
+          limits={limits}
+          summaries={summaries}
+          categories={categories}
+          budgets={budgets}
+          accounts={accounts ?? []}
+          balanceEntries={balanceEntries ?? []}
         />
-        <AppText
-          variant="h1"
-          style={styles.monthTitle}
-          accessibilityRole="header"
-          numberOfLines={1}
-          adjustsFontSizeToFit
-        >
-          {formatMonth(month)}
-        </AppText>
-        <IconButton
-          bordered
-          accessibilityLabel={t(isCurrent ? 'activity.currentMonth' : 'components.nextMonth')}
-          onPress={() => !isCurrent && setMonth(addMonthsToKey(month, 1))}
-          icon={
-            <ChevronRight
-              size={sizes.icon}
-              color={isCurrent ? colors.border : colors.ink}
-              strokeWidth={sizes.iconStroke}
-            />
-          }
-        />
-      </View>
-
-      {gate && limits ? (
-        <HistoryGateCard gate={gate} limits={limits} onGoTo={setMonth} />
       ) : (
         <>
-          {!hasAnything ? (
-            <Card>
-              <EmptyState
-                icon={
-                  <ChartNoAxesColumn
-                    size={sizes.icon}
-                    color={colors.evergreen}
-                    strokeWidth={sizes.iconStroke}
-                  />
-                }
-                title={t('activity.emptyTitle')}
-                body={t('activity.emptyBody')}
-              />
-            </Card>
+          <View style={styles.monthRow}>
+            <IconButton
+              bordered
+              accessibilityLabel={t('components.previousMonth')}
+              // Back only to the first month that can't be opened (it says why), no further.
+              onPress={() => backOpen && setMonth(addMonthsToKey(month, -1))}
+              icon={
+                <ChevronLeft
+                  size={sizes.icon}
+                  color={backOpen ? colors.ink : colors.border}
+                  strokeWidth={sizes.iconStroke}
+                />
+              }
+            />
+            <AppText
+              variant="h1"
+              style={styles.monthTitle}
+              accessibilityRole="header"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {formatMonth(month)}
+            </AppText>
+            <IconButton
+              bordered
+              accessibilityLabel={t(isCurrent ? 'activity.currentMonth' : 'components.nextMonth')}
+              onPress={() => !isCurrent && setMonth(addMonthsToKey(month, 1))}
+              icon={
+                <ChevronRight
+                  size={sizes.icon}
+                  color={isCurrent ? colors.border : colors.ink}
+                  strokeWidth={sizes.iconStroke}
+                />
+              }
+            />
+          </View>
+
+          {gate && limits ? (
+            <HistoryGateCard gate={gate} limits={limits} onGoTo={setMonth} />
           ) : (
             <>
-              <Card style={styles.chartCard}>
-                <View style={styles.chartHeader}>
-                  <AppText variant="h2" style={large ? styles.fullWidth : styles.flex}>
-                    {t('activity.incomeVsSpending')}
-                  </AppText>
-                  <Legend color={colors.evergreen} label={t('activity.income')} />
-                  <Legend color={colors.harvest} label={t('activity.spent')} />
-                </View>
-                <IncomeSpendingChart bars={bars} />
-                {average !== null ? (
-                  <AppText variant="caption" color="inkMuted">
-                    {t('activity.averageLeft')}{' '}
-                    <AppText variant="label" color={average >= 0 ? 'evergreen' : 'overInk'}>
-                      {t('common.aMonth', { amount: formatMoney(average, { whole: true }) })}
-                    </AppText>
-                  </AppText>
-                ) : null}
-              </Card>
-
-              <View style={styles.section}>
-                <AppText variant="h2" accessibilityRole="header">
-                  {t('activity.byCategory')}
-                </AppText>
-                {rows.length === 0 ? (
-                  <Card>
-                    <AppText color="inkMuted">
-                      {t('activity.noSpending', { month: monthInText(month, 'MMMM') })}
-                    </AppText>
-                  </Card>
-                ) : (
-                  <Card flush>
-                    {rows.map((row, index) => (
-                      <CategoryLine
-                        key={row.category.id}
-                        row={row}
-                        month={month}
-                        divider={index > 0}
+              {!hasAnything ? (
+                <Card>
+                  <EmptyState
+                    icon={
+                      <ChartNoAxesColumn
+                        size={sizes.icon}
+                        color={colors.evergreen}
+                        strokeWidth={sizes.iconStroke}
                       />
-                    ))}
-                  </Card>
-                )}
-                <SpendingDonut
-                  categories={categories}
-                  byCategory={summaries[month]?.byCategory ?? {}}
-                />
-                <CoachChips
-                  month={month}
-                  questions={activityQuestions({
-                    month,
-                    currentMonth,
-                    overCategory: mostOverCategory(
-                      categories,
-                      summaries[month]?.byCategory ?? {},
-                      planForMonth(budgets, month),
-                    ),
-                    hasEntries: (summaries[month]?.entryCount ?? 0) > 0,
-                    previousHasEntries: (summaries[addMonthsToKey(month, -1)]?.entryCount ?? 0) > 0,
-                  })}
-                />
-              </View>
-
-              {debts ? (
-                <View style={styles.section}>
-                  <AppText variant="h2" accessibilityRole="header">
-                    {t('activity.debts')}
-                  </AppText>
+                    }
+                    title={t('activity.emptyTitle')}
+                    body={t('activity.emptyBody')}
+                  />
+                </Card>
+              ) : (
+                <>
                   <Card style={styles.chartCard}>
                     <View style={styles.chartHeader}>
-                      <AppText variant="h2" style={styles.flex}>
-                        {t('activity.totalDebt')}
+                      <AppText variant="h2" style={large ? styles.fullWidth : styles.flex}>
+                        {t('activity.incomeVsSpending')}
                       </AppText>
-                      <Money cents={debts.leftCents} whole />
+                      <Legend color={colors.evergreen} label={t('activity.income')} />
+                      <Legend color={colors.harvest} label={t('activity.spent')} />
                     </View>
-                    {debtHistory.length >= 2 ? (
-                      <BalanceChart balances={debtHistory} label={t('activity.totalByMonth')} />
-                    ) : (
+                    <IncomeSpendingChart bars={bars} />
+                    {average !== null ? (
                       <AppText variant="caption" color="inkMuted">
-                        {t('activity.debtLineSoon')}
+                        {t('activity.averageLeft')}{' '}
+                        <AppText variant="label" color={average >= 0 ? 'evergreen' : 'overInk'}>
+                          {t('common.aMonth', { amount: formatMoney(average, { whole: true }) })}
+                        </AppText>
                       </AppText>
-                    )}
+                    ) : null}
                   </Card>
-                  <Card flush>
-                    {debtList.map((row, index) => (
-                      <DebtLine key={row.account.id} row={row} divider={index > 0} />
-                    ))}
-                  </Card>
-                  <Card tone="mint" style={styles.debt}>
-                    <TrendingDown
-                      size={sizes.icon}
-                      color={colors.evergreen}
-                      strokeWidth={sizes.iconStroke}
-                    />
-                    <View style={styles.flex}>
-                      <AppText variant="bodyStrong">
-                        {debts.debtFreeMonth
-                          ? t('activity.debtFreeBy', { month: monthInText(debts.debtFreeMonth) })
-                          : t('onboarding.ready.debtFreeNotYet')}
-                      </AppText>
-                      <AppText variant="caption" color="inkMuted">
-                        {t('activity.leftPaid', {
-                          left: formatMoney(debts.leftCents, { whole: true }),
-                          paid: formatMoney(paidThisMonth, { whole: true }),
-                          month: monthInText(month, 'MMMM'),
-                        })}
-                      </AppText>
-                    </View>
-                  </Card>
-                </View>
-              ) : null}
 
-              <MonthReportButton
-                month={month}
-                summaries={summaries}
-                categories={categories}
-                budgets={budgets}
-                accounts={accounts}
-                balanceEntries={balanceEntries}
-                recurring={recurring}
-              />
+                  <View style={styles.section}>
+                    <AppText variant="h2" accessibilityRole="header">
+                      {t('activity.byCategory')}
+                    </AppText>
+                    {rows.length === 0 ? (
+                      <Card>
+                        <AppText color="inkMuted">
+                          {t('activity.noSpending', { month: monthInText(month, 'MMMM') })}
+                        </AppText>
+                      </Card>
+                    ) : (
+                      <Card flush>
+                        {rows.map((row, index) => (
+                          <CategoryLine
+                            key={row.category.id}
+                            row={row}
+                            month={month}
+                            divider={index > 0}
+                          />
+                        ))}
+                      </Card>
+                    )}
+                    <SpendingDonut
+                      categories={categories}
+                      byCategory={summaries[month]?.byCategory ?? {}}
+                    />
+                    <CoachChips
+                      month={month}
+                      questions={activityQuestions({
+                        month,
+                        currentMonth,
+                        overCategory: mostOverCategory(
+                          categories,
+                          summaries[month]?.byCategory ?? {},
+                          planForMonth(budgets, month),
+                        ),
+                        hasEntries: (summaries[month]?.entryCount ?? 0) > 0,
+                        previousHasEntries:
+                          (summaries[addMonthsToKey(month, -1)]?.entryCount ?? 0) > 0,
+                      })}
+                    />
+                  </View>
+
+                  {debts ? (
+                    <View style={styles.section}>
+                      <AppText variant="h2" accessibilityRole="header">
+                        {t('activity.debts')}
+                      </AppText>
+                      <Card style={styles.chartCard}>
+                        <View style={styles.chartHeader}>
+                          <AppText variant="h2" style={styles.flex}>
+                            {t('activity.totalDebt')}
+                          </AppText>
+                          <Money cents={debts.leftCents} whole />
+                        </View>
+                      </Card>
+                      <Card flush>
+                        {debtList.map((row, index) => (
+                          <DebtLine key={row.account.id} row={row} divider={index > 0} />
+                        ))}
+                      </Card>
+                      <Card tone="mint" style={styles.debt}>
+                        <TrendingDown
+                          size={sizes.icon}
+                          color={colors.evergreen}
+                          strokeWidth={sizes.iconStroke}
+                        />
+                        <View style={styles.flex}>
+                          <AppText variant="bodyStrong">
+                            {debts.debtFreeMonth
+                              ? t('activity.debtFreeBy', {
+                                  month: monthInText(debts.debtFreeMonth),
+                                })
+                              : t('onboarding.ready.debtFreeNotYet')}
+                          </AppText>
+                          <AppText variant="caption" color="inkMuted">
+                            {t('activity.leftPaid', {
+                              left: formatMoney(debts.leftCents, { whole: true }),
+                              paid: formatMoney(paidThisMonth, { whole: true }),
+                              month: monthInText(month, 'MMMM'),
+                            })}
+                          </AppText>
+                        </View>
+                      </Card>
+                    </View>
+                  ) : null}
+
+                  <MonthReportButton
+                    month={month}
+                    summaries={summaries}
+                    categories={categories}
+                    budgets={budgets}
+                    accounts={accounts}
+                    balanceEntries={balanceEntries}
+                    recurring={recurring}
+                  />
+                </>
+              )}
             </>
           )}
         </>

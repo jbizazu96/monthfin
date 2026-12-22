@@ -26,6 +26,7 @@ import {
 import { ProSheet } from '@/features/pro/ProSheet';
 import type { ProSheetReason } from '@/features/pro/logic';
 import { SpendingDonut } from '@/features/activity/SpendingDonut';
+import { CategoryTrendChart } from '@/features/activity/CategoryTrendChart';
 import { BlurredCode } from '@/features/settings/BlurredCode';
 import { CodeBoxes } from '@/features/settings/CodeBoxes';
 import { PlanSheet } from '@/features/settings/PlanSheet';
@@ -56,6 +57,13 @@ const SAMPLE_CATEGORIES = [
   { id: 'pets', name: 'Pets', icon: 'paw-print', kind: 'expense' as const },
   { id: 'fun', name: 'Movies', icon: 'film', kind: 'expense' as const },
 ];
+const SAMPLE_TREND = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((label, i) => ({
+  month: `2026-${String(i + 7).padStart(2, '0')}`,
+  label,
+  spent: [420, 510, 380, 600, 450, 480][i]!,
+  plan: 500,
+}));
+
 const SAMPLE_SPENDING = {
   rent: 120000,
   food: 65000,
@@ -160,6 +168,7 @@ export function ComponentsScreen() {
 
       <Section title="Activity">
         <SpendingDonut categories={SAMPLE_CATEGORIES} byCategory={SAMPLE_SPENDING} />
+        <CategoryTrendChart name="Food" bars={SAMPLE_TREND} />
       </Section>
 
       <Section title="Invite code boxes">
