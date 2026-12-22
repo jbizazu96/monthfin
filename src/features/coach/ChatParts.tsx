@@ -5,7 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { AppText, Button, Money } from '@/components';
 import { COACH_QUESTION_MAX_CHARS } from '@/lib/coach';
-import { categoryColors, colors, radius, sizes, space, type } from '@/theme';
+import { chartColors, colors, radius, sizes, space, type } from '@/theme';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import type { Cents, CoachChart } from '@/types';
 
@@ -102,8 +102,10 @@ export function ChartCard({ chart }: { chart: CoachChart }) {
   return chart.kind === 'pie' ? <PieCard chart={chart} /> : <BarCard chart={chart} />;
 }
 
-/** Slice colors: the category icon colors (each dark enough on white), in a fixed order. */
-const sliceColors = Object.values(categoryColors).map((c) => c.fg);
+/** Slice colors: the chart hues (each clearly different), in a fixed order. */
+const sliceColors = Object.entries(chartColors)
+  .filter(([key]) => key !== 'other')
+  .map(([, color]) => color);
 const PIE_SIZE = 168;
 const PIE_THICKNESS = 34;
 

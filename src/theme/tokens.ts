@@ -46,6 +46,24 @@ export const categoryColors = {
   olive: { bg: '#ECEFDC', fg: '#5A6820' },
 } as const;
 
+/**
+ * Chart slices (Activity's donut, Coach's pies): one clearly different hue for each category
+ * color, so no two slices look alike (the icon colors are too close for big shapes: green,
+ * teal and olive). The legend carries the words, so these are for telling slices apart.
+ */
+export const chartColors = {
+  green: '#2E9D6B',
+  amber: '#E9B620',
+  blue: '#2D6FB7',
+  pink: '#D64F7A',
+  purple: '#7B5CC4',
+  teal: '#22A6C8',
+  clay: '#E0702E',
+  olive: '#8C6A4F',
+  /** "Other": the smallest categories together. */
+  other: '#A7AFAB',
+} as const;
+
 /** Third-party brand colors, only for their official sign-in marks. */
 export const brandColors = {
   googleBlue: '#4285F4',

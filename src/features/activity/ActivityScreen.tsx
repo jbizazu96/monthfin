@@ -56,6 +56,8 @@ import {
 } from './logic';
 import { useT } from '@/lib/i18n';
 
+import { SpendingDonut } from './SpendingDonut';
+
 /**
  * Mockup 13: Activity. Month by month: income vs spending, each category against its plan,
  * and when the debts will be paid off. Reads the month summary docs, not every entry.
@@ -203,6 +205,10 @@ export function ActivityScreen() {
                     ))}
                   </Card>
                 )}
+                <SpendingDonut
+                  categories={categories}
+                  byCategory={summaries[month]?.byCategory ?? {}}
+                />
                 <CoachChips
                   month={month}
                   questions={activityQuestions({

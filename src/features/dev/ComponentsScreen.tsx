@@ -25,6 +25,7 @@ import {
 } from '@/components';
 import { ProSheet } from '@/features/pro/ProSheet';
 import type { ProSheetReason } from '@/features/pro/logic';
+import { SpendingDonut } from '@/features/activity/SpendingDonut';
 import { BlurredCode } from '@/features/settings/BlurredCode';
 import { CodeBoxes } from '@/features/settings/CodeBoxes';
 import { PlanSheet } from '@/features/settings/PlanSheet';
@@ -42,6 +43,30 @@ const TEST_REMINDERS = [
     content: { ...alertText('Food', 'over', 'December'), data: { url: '/activity' } },
   },
 ];
+
+/** Made-up spending for the donut preview (nothing is saved). */
+const SAMPLE_CATEGORIES = [
+  { id: 'rent', name: 'Rent', icon: 'house', kind: 'expense' as const },
+  { id: 'food', name: 'Groceries', icon: 'shopping-cart', kind: 'expense' as const },
+  { id: 'car', name: 'Car', icon: 'car', kind: 'expense' as const },
+  { id: 'out', name: 'Eating out', icon: 'utensils', kind: 'expense' as const },
+  { id: 'phone', name: 'Phone', icon: 'smartphone', kind: 'expense' as const },
+  { id: 'gas', name: 'Gas', icon: 'fuel', kind: 'expense' as const },
+  { id: 'gifts', name: 'Gifts', icon: 'gift', kind: 'expense' as const },
+  { id: 'pets', name: 'Pets', icon: 'paw-print', kind: 'expense' as const },
+  { id: 'fun', name: 'Movies', icon: 'film', kind: 'expense' as const },
+];
+const SAMPLE_SPENDING = {
+  rent: 120000,
+  food: 65000,
+  car: 30000,
+  out: 18000,
+  phone: 8000,
+  gas: 12000,
+  gifts: 5000,
+  pets: 4000,
+  fun: 2500,
+};
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -131,6 +156,10 @@ export function ComponentsScreen() {
           reason={proSheet ?? { kind: 'upgrade' }}
           onClose={() => setProSheet(null)}
         />
+      </Section>
+
+      <Section title="Activity">
+        <SpendingDonut categories={SAMPLE_CATEGORIES} byCategory={SAMPLE_SPENDING} />
       </Section>
 
       <Section title="Invite code boxes">

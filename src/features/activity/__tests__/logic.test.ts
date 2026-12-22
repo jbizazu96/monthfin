@@ -11,6 +11,7 @@ import {
   debtSummary,
   monthsEndingAt,
   planForMonth,
+  spendingSlices,
   suggestedPlan,
 } from '../logic';
 
@@ -138,5 +139,43 @@ describe('budgetColors', () => {
       text: 'ink',
     });
     expect(budgetColors({ plannedCents: 0, actualCents: 500 }).text).toBe('ink');
+  });
+});
+
+describe('spendingSlices', () => {
+  const item = (id: string, cents: number, color: 'green' | 'blue' | 'amber' = 'green') => ({
+    id,
+    name: id,
+    cents,
+    color,
+  });
+
+  it('is empty when nothing was spent', () => {
+    expect(spendingSlices([item('food', 0)], 'Other')).toEqual([]);
+  });
+
+  it('puts the biggest first and goes around the circle once', () => {
+    const slices = spendingSlices([item('food', 10000), item('rent', 30000, 'blue')], 'Other');
+    expect(slices.map((s) => s.id)).toEqual(['rent', 'food']);
+    expect(slices[0]).toMatchObject({ share: 0.75, start: 0, end: 0.75, color: 'blue' });
+    expect(slices[1]).toMatchObject({ start: 0.75, end: 1 });
+  });
+
+  it('gives a slice the next free color when two categories share one', () => {
+    const slices = spendingSlices([item('a', 300), item('b', 200), item('c', 100)], 'Other');
+    expect(new Set(slices.map((s) => s.color)).size).toBe(3);
+  });
+
+  it('groups the smallest categories under Other', () => {
+    const many = Array.from({ length: 9 }, (_, i) => item(`c${i}`, (10 - i) * 100));
+    const slices = spendingSlices(many, 'Other');
+    expect(slices).toHaveLength(7);
+    expect(slices[6]).toMatchObject({
+      id: 'other',
+      name: 'Other',
+      cents: 400 + 300 + 200,
+      color: 'other',
+    });
+    expect(new Set(slices.map((s) => s.color)).size).toBe(7);
   });
 });

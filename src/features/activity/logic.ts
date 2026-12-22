@@ -2,6 +2,7 @@ import { differenceInCalendarDays, endOfMonth } from 'date-fns';
 
 import type { TextColor } from '@/components/AppText';
 import type { ProgressTone } from '@/components/ProgressBar';
+import { COLOR_KEYS, type ColorKey } from '@/components/iconKeys';
 
 import {
   addMonthsToKey,
@@ -167,4 +168,59 @@ export function budgetColors(status: Pick<CategoryStatus, 'plannedCents' | 'actu
   if (actualCents > plannedCents) return { bar: 'over', text: 'overInk' };
   if (actualCents === plannedCents) return { bar: 'evergreen', text: 'evergreen' };
   return { bar: 'harvest', text: 'ink' };
+}
+
+/** The spending donut shows this many slices at most; the smallest categories share "Other". */
+export const PIE_MAX_SLICES = 7;
+
+export interface SpendingSlice {
+  id: string;
+  name: string;
+  cents: Cents;
+  /** Share of the month's spending, 0-1. */
+  share: number;
+  /** Where the slice starts and ends on the circle, 0-1 from 12 o'clock. */
+  start: number;
+  end: number;
+  /** The category's color, or 'other' (grey) for the smallest categories grouped together. */
+  color: ColorKey | 'other';
+}
+
+/**
+ * Activity's "Where the money went" donut: each category's spending this month, biggest first,
+ * in the category's own color (the next free one when two share a color). Past 7 categories,
+ * the smallest are grouped under `otherName`. Empty when nothing was spent.
+ */
+export function spendingSlices(
+  items: { id: string; name: string; cents: Cents; color: ColorKey | 'other' }[],
+  otherName: string,
+  max = PIE_MAX_SLICES,
+): SpendingSlice[] {
+  const spent = items.filter((item) => item.cents > 0).sort((a, b) => b.cents - a.cents);
+  const total = spent.reduce((sum, item) => sum + item.cents, 0);
+  if (total === 0) return [];
+  const kept =
+    spent.length > max
+      ? [
+          ...spent.slice(0, max - 1),
+          {
+            id: 'other',
+            name: otherName,
+            cents: spent.slice(max - 1).reduce((sum, item) => sum + item.cents, 0),
+            color: 'other' as const,
+          },
+        ]
+      : spent;
+  const used = new Set<ColorKey | 'other'>();
+  let at = 0;
+  return kept.map((item) => {
+    const color: ColorKey | 'other' = used.has(item.color)
+      ? (COLOR_KEYS.find((key) => !used.has(key)) ?? item.color)
+      : item.color;
+    used.add(color);
+    const share = item.cents / total;
+    const slice = { ...item, color, share, start: at, end: at + share };
+    at += share;
+    return slice;
+  });
 }
