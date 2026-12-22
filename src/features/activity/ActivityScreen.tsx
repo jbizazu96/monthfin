@@ -103,6 +103,17 @@ export function ActivityScreen() {
   const debtList = debtRows(accounts ?? [], balanceEntries ?? [], recurring ?? [], currentMonth);
   const hasAnything = Object.values(summaries).some((s) => s.entryCount > 0);
   const isCurrent = month === currentMonth;
+  const coachQuestions = activityQuestions({
+    month,
+    currentMonth,
+    overCategory: mostOverCategory(
+      categories,
+      summaries[month]?.byCategory ?? {},
+      planForMonth(budgets, month),
+    ),
+    hasEntries: (summaries[month]?.entryCount ?? 0) > 0,
+    previousHasEntries: (summaries[addMonthsToKey(month, -1)]?.entryCount ?? 0) > 0,
+  });
 
   return (
     <Screen startOnTop edges={['top']} contentStyle={styles.content}>
@@ -124,6 +135,7 @@ export function ActivityScreen() {
           budgets={budgets}
           accounts={accounts ?? []}
           balanceEntries={balanceEntries ?? []}
+          recurring={recurring ?? []}
         />
       ) : (
         <>
@@ -241,21 +253,7 @@ export function ActivityScreen() {
                       categories={categories}
                       byCategory={summaries[month]?.byCategory ?? {}}
                     />
-                    <CoachChips
-                      month={month}
-                      questions={activityQuestions({
-                        month,
-                        currentMonth,
-                        overCategory: mostOverCategory(
-                          categories,
-                          summaries[month]?.byCategory ?? {},
-                          planForMonth(budgets, month),
-                        ),
-                        hasEntries: (summaries[month]?.entryCount ?? 0) > 0,
-                        previousHasEntries:
-                          (summaries[addMonthsToKey(month, -1)]?.entryCount ?? 0) > 0,
-                      })}
-                    />
+                    <CoachChips month={month} questions={coachQuestions} />
                   </View>
 
                   {debts ? (

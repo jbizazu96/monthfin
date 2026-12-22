@@ -28,6 +28,8 @@ export function BalanceChart({ balances, label }: Props) {
   const t = useT();
   const data: Point[] = balances.map((cents, index) => ({ index, balance: cents / 100 }));
   const top = Math.max(1, ...data.map((d) => d.balance));
+  // Net worth can be below zero; balances never are.
+  const bottom = Math.min(0, ...data.map((d) => d.balance));
   const first = balances[0] ?? 0;
   const last = balances[balances.length - 1] ?? 0;
   return (
@@ -46,7 +48,7 @@ export function BalanceChart({ balances, label }: Props) {
           data={data}
           xKey="index"
           yKeys={['balance']}
-          domain={{ y: [0, top * 1.05] }}
+          domain={{ y: [bottom * 1.05, top * 1.05] }}
           xAxis={{ lineWidth: 0 }}
           yAxis={[{ lineWidth: 0 }]}
           frame={{ lineWidth: 0 }}

@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, Loading, Money, OptionField } from '@/components';
 import { EntryRow, entryNames } from '@/features/entries/EntryRow';
+import { CoachChips } from '@/features/coach/CoachChips';
 import { shortMoney } from '@/features/coach/logic';
 import { openCoach } from '@/features/coach/openCoach';
 import { useAccounts, useEntriesInMonth, useRecurring } from '@/lib/firebase';
@@ -30,6 +31,7 @@ import {
   billsStillDue,
   calendarWeeks,
   dayByCategory,
+  dayQuestions,
   noSpendCount,
   spendingPattern,
   startDay,
@@ -322,6 +324,22 @@ export function CalendarView({
             onPress={() => router.push({ pathname: '/entries', params: { month } })}
           />
         </View>
+      ) : null}
+      {/* Ask Coach about the tapped day: the questions carry its facts (Coach has no daily dates). */}
+      {entries.length > 0 && day ? (
+        <CoachChips
+          month={month}
+          title={t('activity.askDayTitle', {
+            date: formatDate(parseDateKey(day.date), t('dates.monthDay')),
+          })}
+          questions={dayQuestions({
+            day,
+            dayEntries,
+            categoryNames: Object.fromEntries(categories.map((c) => [c.id, c.name])),
+            today,
+            month,
+          })}
+        />
       ) : null}
     </View>
   );

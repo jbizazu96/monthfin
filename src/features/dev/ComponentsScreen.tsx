@@ -27,6 +27,7 @@ import { ProSheet } from '@/features/pro/ProSheet';
 import type { ProSheetReason } from '@/features/pro/logic';
 import { SpendingDonut } from '@/features/activity/SpendingDonut';
 import { CategoryTrendChart } from '@/features/activity/CategoryTrendChart';
+import { MoneyLeftChart } from '@/features/activity/MoneyLeftChart';
 import { BlurredCode } from '@/features/settings/BlurredCode';
 import { CodeBoxes } from '@/features/settings/CodeBoxes';
 import { PlanSheet } from '@/features/settings/PlanSheet';
@@ -169,6 +170,12 @@ export function ComponentsScreen() {
       <Section title="Activity">
         <SpendingDonut categories={SAMPLE_CATEGORIES} byCategory={SAMPLE_SPENDING} />
         <CategoryTrendChart name="Food" bars={SAMPLE_TREND} />
+        <MoneyLeftChart
+          bars={[42000, 18000, -9000, 25000, 31000, -4000].map((cents, i) => ({
+            month: `2026-${String(i + 7).padStart(2, '0')}`,
+            cents,
+          }))}
+        />
       </Section>
 
       <Section title="Invite code boxes">

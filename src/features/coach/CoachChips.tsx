@@ -10,7 +10,16 @@ import { monthInText } from '@/lib/money';
 import { useT } from '@/lib/i18n';
 
 /** Activity: "Ask Coach about December" with question chips. A chip opens Coach and sends it. */
-export function CoachChips({ month, questions }: { month: MonthKey; questions: string[] }) {
+export function CoachChips({
+  month,
+  questions,
+  title,
+}: {
+  month: MonthKey;
+  questions: string[];
+  /** Heading; "Ask Coach about <month>" by default. */
+  title?: string;
+}) {
   const t = useT();
   if (questions.length === 0) return null;
   return (
@@ -18,7 +27,7 @@ export function CoachChips({ month, questions }: { month: MonthKey; questions: s
       <View style={styles.title}>
         <Sparkles size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
         <AppText variant="label" color="evergreen" accessibilityRole="header">
-          {t('activity.askCoachAbout', { month: monthInText(month, 'MMMM') })}
+          {title ?? t('activity.askCoachAbout', { month: monthInText(month, 'MMMM') })}
         </AppText>
       </View>
       <View style={styles.chips}>

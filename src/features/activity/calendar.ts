@@ -1,7 +1,8 @@
 import { addDays, getDay } from 'date-fns';
 
 import { billsForMonth, dueDatesInMonth, paidThisItem } from '@/features/bills/logic';
-import { parseDateKey, toDateKey } from '@/lib/money';
+import { t } from '@/lib/i18n';
+import { formatDate, formatMoney, monthInText, parseDateKey, toDateKey } from '@/lib/money';
 import type { Cents, DateKey, Entry, MonthKey, RecurringItem } from '@/types';
 
 /** Something still to come on a day: a bill or repeating payment (usual amount) or a payday (no amount). */
@@ -188,4 +189,79 @@ export function dayByCategory(entries: Entry[], date: DateKey): Record<string, C
     totals[e.categoryId] = (totals[e.categoryId] ?? 0) + e.amountCents;
   }
   return totals;
+}
+
+/** At most this many category names in a day question. */
+const QUESTION_CATEGORIES = 3;
+
+/**
+ * Coach questions for the tapped day on the calendar. Coach's summary has no day-by-day dates,
+ * so each question carries the day's own facts (amounts, category and bill names; never notes).
+ * Up to 2: what was spent, a day with nothing spent, bills or a payday ahead, money that came
+ * in. A day with none of these gets general questions instead.
+ */
+export function dayQuestions({
+  day,
+  dayEntries,
+  categoryNames,
+  today,
+  month,
+}: {
+  day: CalendarDay;
+  dayEntries: Entry[];
+  categoryNames: Record<string, string>;
+  today: DateKey;
+  month: MonthKey;
+}): string[] {
+  const date = formatDate(parseDateKey(day.date), t('dates.monthDay'));
+  const questions: string[] = [];
+  if (day.outCents > 0) {
+    const byCategory = new Map<string, Cents>();
+    for (const e of dayEntries) {
+      if (e.type !== 'expense' || !e.categoryId || !categoryNames[e.categoryId]) continue;
+      byCategory.set(e.categoryId, (byCategory.get(e.categoryId) ?? 0) + e.amountCents);
+    }
+    const names = [...byCategory.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, QUESTION_CATEGORIES)
+      .map(([id]) => categoryNames[id]!);
+    const amount = formatMoney(day.outCents, { whole: true });
+    questions.push(
+      names.length > 0
+        ? t('activity.askDaySpent', { amount, date, categories: names.join(', ') })
+        : t('activity.askDaySpentPlain', { amount, date }),
+    );
+    questions.push(t('activity.askDayPlan', { date, month: monthInText(month, 'MMMM') }));
+  }
+  if (day.noSpend) questions.push(t('activity.askDayNoSpend', { date }));
+  const bills = day.upcoming.filter((u) => u.kind === 'bill');
+  if (bills.length > 0) {
+    questions.push(
+      t('activity.askDayBills', {
+        amount: formatMoney(
+          bills.reduce((sum, u) => sum + (u.amountCents ?? 0), 0),
+          { whole: true },
+        ),
+        date,
+        names: bills
+          .slice(0, QUESTION_CATEGORIES)
+          .map((u) => u.item.name)
+          .join(', '),
+      }),
+    );
+  }
+  if (day.upcoming.some((u) => u.kind === 'payday')) {
+    questions.push(t('activity.askDayPayday', { date }));
+  }
+  if (day.inCents > 0 && day.date <= today) {
+    questions.push(
+      t('activity.askDayIncome', { amount: formatMoney(day.inCents, { whole: true }), date }),
+    );
+  }
+  if (questions.length > 0) return questions.slice(0, 2);
+  // Nothing special that day: questions about the calendar itself.
+  return [
+    t('activity.askMoreNoSpend'),
+    ...(today.startsWith(month) ? [t('activity.askStillSpend')] : []),
+  ];
 }

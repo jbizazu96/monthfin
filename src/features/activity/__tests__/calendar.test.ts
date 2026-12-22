@@ -4,10 +4,12 @@ import {
   billsStillDue,
   calendarWeeks,
   dayByCategory,
+  dayQuestions,
   noSpendCount,
   spendingPattern,
   startDay,
   upcomingByDay,
+  type CalendarDay,
 } from '../calendar';
 
 function item(partial: Partial<RecurringItem>): RecurringItem {
@@ -238,5 +240,80 @@ describe('day donut', () => {
     ];
     expect(dayByCategory(entries, '2026-12-03')).toEqual({ food: 2000, gas: 4000 });
     expect(dayByCategory(entries, '2026-12-10')).toEqual({});
+  });
+});
+
+describe('day questions for Coach', () => {
+  const blank: CalendarDay = {
+    date: '2026-12-16',
+    inMonth: true,
+    inCents: 0,
+    outCents: 0,
+    noSpend: false,
+    upcoming: [],
+    paidBills: [],
+  };
+  const names = { food: 'Food', gas: 'Gas', fun: 'Fun', kids: 'Kids' };
+  const ask = (day: Partial<CalendarDay>, dayEntries: Entry[] = []) =>
+    dayQuestions({
+      day: { ...blank, ...day },
+      dayEntries,
+      categoryNames: names,
+      today: '2026-12-22',
+      month: '2026-12',
+    });
+
+  it('puts what was spent in the question, biggest categories first', () => {
+    const spent = [
+      entry({ id: 'a', categoryId: 'food', amountCents: 2000 }),
+      entry({ id: 'b', categoryId: 'gas', amountCents: 4500 }),
+      entry({ id: 'c', categoryId: 'fun', amountCents: 500 }),
+      entry({ id: 'd', categoryId: 'kids', amountCents: 300 }),
+      entry({ id: 'e', categoryId: 'gone', amountCents: 100 }),
+    ];
+    expect(ask({ outCents: 7400 }, spent)).toEqual([
+      'I spent $74 on Dec 16 (Gas, Food, Fun). Was that a lot for us?',
+      'How does what I spent on Dec 16 fit my plan for December?',
+    ]);
+    const debtOnly = [entry({ type: 'debt_payment', accountId: 'card', amountCents: 5000 })];
+    expect(ask({ outCents: 5000 }, debtOnly)[0]).toBe(
+      'I spent $50 on Dec 16. Was that a lot for us?',
+    );
+  });
+
+  it('asks about a day with nothing spent, bills and paydays ahead, and money in', () => {
+    expect(ask({ noSpend: true })).toEqual([
+      'I spent nothing on Dec 16. How can I have more days like that?',
+    ]);
+    const rent = item({});
+    const payItem = pay;
+    expect(
+      ask({
+        date: '2026-12-28',
+        upcoming: [
+          { item: rent, kind: 'bill', amountCents: 120000 },
+          { item: payItem, kind: 'payday', amountCents: null },
+        ],
+      }),
+    ).toEqual([
+      'I have $1,200 of bills due on Dec 28 (Rent). Will I have enough?',
+      'Payday is on Dec 28. How should I split this paycheck?',
+    ]);
+    expect(ask({ inCents: 200000 })).toEqual(['I got $2,000 on Dec 16. How should I use it?']);
+  });
+
+  it('falls back to calendar questions on a quiet day', () => {
+    expect(ask({})).toEqual([
+      'How can I have more no-spend days?',
+      'How much can I still spend this month?',
+    ]);
+    const past = dayQuestions({
+      day: { ...blank, date: '2026-11-16' },
+      dayEntries: [],
+      categoryNames: names,
+      today: '2026-12-22',
+      month: '2026-11',
+    });
+    expect(past).toEqual(['How can I have more no-spend days?']);
   });
 });
