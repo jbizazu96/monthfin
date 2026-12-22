@@ -531,6 +531,23 @@ export const en = {
   activity: {
     viewCalendar: 'Calendar',
     calLogged: 'Money in or out',
+    calShow: 'Show',
+    calShowAll: 'All money in and out',
+    calPaid: 'Bill paid',
+    calSpentOn: 'Spent on {name} in {month}',
+    calAfterBills: 'After bills still due',
+    calAfterBillsNote:
+      'Money left minus {amount} of bills not paid yet. Paychecks to come aren’t counted.',
+    calNoSpendDays: 'No-spend days',
+    calNoSpendMore: {
+      one: '{count} more than in {month}. Nice.',
+      other: '{count} more than in {month}. Nice.',
+    },
+    calPattern: 'You tend to spend the most on {day}s: about {share}% of your everyday spending.',
+    calPatternQuestion: 'Why do I spend more on {day}s?',
+    calAskCoach: 'Ask Coach about it',
+    calLogDay: 'Log for this day',
+    calA11yPaid: 'paid: {names}',
     calNoSpend: 'Nothing spent',
     calBill: 'Bill due',
     calPayday: 'Payday',

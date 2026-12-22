@@ -29,7 +29,13 @@ import {
 import { askYesNo } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
 import { showToast } from '@/lib/toast';
-import { amountTextToCents, debtBalance, formatMoney, isDebtAccount } from '@/lib/money';
+import {
+  amountTextToCents,
+  debtBalance,
+  formatMoney,
+  isDebtAccount,
+  isValidDateKey,
+} from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { goBack } from '@/lib/navigation';
 import { colors, radius, sizes, space } from '@/theme';
@@ -82,7 +88,7 @@ const DAYS_BACK = 31;
 export function AddScreen() {
   const t = useT();
   // Debt detail's "Log a payment" opens this on Debt with that debt picked.
-  const params = useLocalSearchParams<{ kind?: string; account?: string }>();
+  const params = useLocalSearchParams<{ kind?: string; account?: string; date?: string }>();
   const startKind = KINDS.some((k) => k.value === params.kind) ? (params.kind as Kind) : 'expense';
   const session = useHousehold();
   const hid = session?.household.id ?? '';
@@ -106,7 +112,10 @@ export function AddScreen() {
   // An expense in a bill's category, near its due date, pays that bill (unless unchecked).
   const [paysBill, setPaysBill] = useState(true);
   const [showAll, setShowAll] = useState(false);
-  const [date, setDate] = useState<DateKey | null>(null);
+  // ?date= starts on that day ("Log for this day" on Activity's calendar); never a day ahead.
+  const [date, setDate] = useState<DateKey | null>(
+    params.date && isValidDateKey(params.date) && params.date <= today ? params.date : null,
+  );
   const [pickingDate, setPickingDate] = useState(false);
   const [note, setNote] = useState('');
   const [error, setError] = useState<TextKey | null>(null);

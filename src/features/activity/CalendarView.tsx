@@ -1,19 +1,23 @@
+import { addDays } from 'date-fns';
 import { router } from 'expo-router';
-import { Banknote, CalendarClock } from 'lucide-react-native';
+import { Banknote, CalendarClock, Check, Lightbulb, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, Loading, Money } from '@/components';
+import { AppText, Button, Card, Loading, Money, OptionField } from '@/components';
 import { EntryRow, entryNames } from '@/features/entries/EntryRow';
 import { shortMoney } from '@/features/coach/logic';
+import { openCoach } from '@/features/coach/openCoach';
 import { useAccounts, useEntriesInMonth, useRecurring } from '@/lib/firebase';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { useLanguage, useT } from '@/lib/i18n';
 import {
   emptySummary,
   formatDate,
+  addMonthsToKey,
   formatMoney,
   income,
+  monthInText,
   moneyLeft,
   parseDateKey,
   spending,
@@ -22,7 +26,16 @@ import {
 import { colors, radius, sizes, space } from '@/theme';
 import type { Category, DateKey, MonthKey, MonthSummary } from '@/types';
 
-import { calendarWeeks, startDay, type CalendarDay } from './calendar';
+import {
+  billsStillDue,
+  calendarWeeks,
+  noSpendCount,
+  spendingPattern,
+  startDay,
+  type CalendarDay,
+} from './calendar';
+
+const ALL = 'all';
 
 /**
  * Activity's Calendar view (Josue's request): the month as a calendar. Past days show money in
@@ -36,6 +49,7 @@ export function CalendarView({
   categories,
   members,
   startDate,
+  firstOpen,
 }: {
   hid: string;
   month: MonthKey;
@@ -43,30 +57,84 @@ export function CalendarView({
   categories: Category[];
   members: Record<string, { name: string }>;
   startDate: DateKey | null;
+  /** The oldest month this person can open (MonthFin Free: the last 12). */
+  firstOpen: MonthKey;
 }) {
   const t = useT();
   const large = useLargeText();
   const language = useLanguage();
   const entries = useEntriesInMonth(hid, month);
+  // The two months before, for the no-spend comparison and the spending pattern (never a closed month).
+  const before = addMonthsToKey(month, -1);
+  const twoBefore = addMonthsToKey(month, -2);
+  const beforeEntries = useEntriesInMonth(before >= firstOpen ? hid : '', before);
+  const twoBeforeEntries = useEntriesInMonth(twoBefore >= firstOpen ? hid : '', twoBefore);
+  const [category, setCategory] = useState<string>(ALL);
   const recurring = useRecurring(hid);
   const accounts = useAccounts(hid);
   const today = toDateKey(new Date());
   const [picked, setPicked] = useState<{ month: MonthKey; date: DateKey } | null>(null);
 
-  if (!entries || !recurring || !accounts) return <Loading />;
+  if (!entries || !recurring || !accounts || !beforeEntries || !twoBeforeEntries)
+    return <Loading />;
   // Weeks start on Sunday in the US and on Monday in France.
   const weekStartsOn = language === 'fr' ? 1 : 0;
-  const weeks = calendarWeeks({ month, entries, recurring, today, startDate, weekStartsOn });
+  const spendingCategories = categories.filter((c) => c.kind === 'expense');
+  const filter = spendingCategories.find((c) => c.id === category);
+  const weeks = calendarWeeks({
+    month,
+    entries,
+    recurring,
+    today,
+    startDate,
+    weekStartsOn,
+    categoryId: filter?.id,
+  });
+  const isCurrent = today.startsWith(month);
+  // Money left minus the bills still due (this month only; paychecks to come aren't counted).
+  const due = isCurrent ? billsStillDue(recurring, entries, month, today) : 0;
+  const noSpend = noSpendCount(weeks);
+  const noSpendBefore =
+    before >= firstOpen && startDate && startDate < `${month}-01`
+      ? noSpendCount(
+          calendarWeeks({
+            month: before,
+            entries: beforeEntries,
+            recurring,
+            today,
+            startDate,
+            weekStartsOn,
+          }),
+        )
+      : null;
+  // Up to the end of the month shown (today, in this month).
+  const until = isCurrent ? today : `${addMonthsToKey(month, 1)}-01`;
+  const pattern = spendingPattern([...entries, ...beforeEntries, ...twoBeforeEntries], until);
+  // The weekday's name in the app's language ("Saturday", "samedi"): November 1, 2026 is a Sunday.
+  const patternDay = pattern
+    ? formatDate(addDays(parseDateKey('2026-11-01'), pattern.weekday), 'EEEE')
+    : '';
   const letters = t('dates.weekdays').split(' ');
   const weekdays = [...letters.slice(weekStartsOn), ...letters.slice(0, weekStartsOn)];
   const selected = picked?.month === month ? picked.date : startDay(month, today, entries);
   const day = weeks.flat().find((d) => d.date === selected && d.inMonth);
   const totals = summary ?? emptySummary();
   const names = entryNames(categories, accounts, members);
-  const dayEntries = day ? entries.filter((e) => e.date === day.date) : [];
+  const dayEntries = day
+    ? entries.filter((e) => e.date === day.date && (!filter || e.categoryId === filter.id))
+    : [];
 
   return (
     <View style={styles.list}>
+      <OptionField<string>
+        label={t('activity.calShow')}
+        value={category}
+        options={[
+          { value: ALL, label: t('activity.calShowAll') },
+          ...spendingCategories.map((c) => ({ value: c.id, label: c.name })),
+        ]}
+        onChange={setCategory}
+      />
       <Card style={styles.calendar}>
         <View style={styles.week} importantForAccessibility="no-hide-descendants">
           {weekdays.map((letter, index) => (
@@ -91,17 +159,84 @@ export function CalendarView({
         ))}
         <View style={styles.legend} importantForAccessibility="no-hide-descendants">
           {large ? <Legend dot={styles.dotLogged} label={t('activity.calLogged')} /> : null}
-          <Legend dot={styles.dotNoSpend} label={t('activity.calNoSpend')} />
+          {filter ? null : <Legend dot={styles.dotNoSpend} label={t('activity.calNoSpend')} />}
           <Legend dot={styles.dotBill} label={t('activity.calBill')} />
-          <Legend dot={styles.dotPayday} label={t('activity.calPayday')} />
+          {filter ? null : <Legend dot={styles.dotPayday} label={t('activity.calPayday')} />}
+          <View style={styles.legendItem}>
+            <Check size={12} color={colors.evergreen} strokeWidth={3} />
+            <AppText variant="caption" color="inkMuted">
+              {t('activity.calPaid')}
+            </AppText>
+          </View>
         </View>
       </Card>
 
-      <Card style={[styles.totals, large && styles.totalsStacked]}>
-        <Total label={t('activity.income')} cents={income(totals)} />
-        <Total label={t('activity.spent')} cents={spending(totals)} />
-        <Total label={t('activity.calLeft')} cents={moneyLeft(totals)} />
-      </Card>
+      {filter ? (
+        <Card style={[styles.line, large && styles.lineStacked]}>
+          <AppText style={styles.flex}>
+            {t('activity.calSpentOn', { name: filter.name, month: monthInText(month, 'MMMM') })}
+          </AppText>
+          <Money cents={totals.byCategory[filter.id] ?? 0} whole />
+        </Card>
+      ) : (
+        <Card style={styles.totalsCard}>
+          <View style={[styles.totals, large && styles.totalsStacked]}>
+            <Total label={t('activity.income')} cents={income(totals)} />
+            <Total label={t('activity.spent')} cents={spending(totals)} />
+            <Total label={t('activity.calLeft')} cents={moneyLeft(totals)} />
+          </View>
+          {due > 0 ? (
+            <View style={[styles.line, styles.split, large && styles.lineStacked]}>
+              <View style={styles.flex}>
+                <AppText variant="bodyStrong">{t('activity.calAfterBills')}</AppText>
+                <AppText variant="caption" color="inkMuted">
+                  {t('activity.calAfterBillsNote', { amount: formatMoney(due, { whole: true }) })}
+                </AppText>
+              </View>
+              <Money
+                cents={moneyLeft(totals) - due}
+                whole
+                color={moneyLeft(totals) - due < 0 ? 'overInk' : 'evergreen'}
+              />
+            </View>
+          ) : null}
+          {startDate && startDate <= `${month}-31` && (isCurrent || month < today) ? (
+            <View style={[styles.line, styles.split, large && styles.lineStacked]}>
+              <View style={styles.flex}>
+                <AppText variant="bodyStrong">{t('activity.calNoSpendDays')}</AppText>
+                {noSpendBefore !== null && noSpend > noSpendBefore ? (
+                  <AppText variant="caption" color="evergreen">
+                    {t('activity.calNoSpendMore', {
+                      month: monthInText(before, 'MMMM'),
+                      count: noSpend - noSpendBefore,
+                    })}
+                  </AppText>
+                ) : null}
+              </View>
+              <AppText variant="money">{noSpend}</AppText>
+            </View>
+          ) : null}
+        </Card>
+      )}
+
+      {pattern && !filter ? (
+        <Card tone="mint" style={styles.pattern}>
+          <View style={styles.patternTop}>
+            <Lightbulb size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+            <AppText style={styles.flex}>
+              {t('activity.calPattern', {
+                day: patternDay,
+                share: Math.round(pattern.share * 100),
+              })}
+            </AppText>
+          </View>
+          <Button
+            variant="secondary"
+            label={t('activity.calAskCoach')}
+            onPress={() => openCoach(t('activity.calPatternQuestion', { day: patternDay }))}
+          />
+        </Card>
+      ) : null}
 
       {day ? (
         <View style={styles.section}>
@@ -163,8 +298,18 @@ export function CalendarView({
               </AppText>
             </Card>
           ) : null}
+          {day.date <= today ? (
+            <Button
+              variant="secondary"
+              icon={
+                <Plus size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+              }
+              label={t('activity.calLogDay')}
+              onPress={() => router.push({ pathname: '/add', params: { date: day.date } })}
+            />
+          ) : null}
           <Button
-            variant="secondary"
+            variant="text"
             label={t('home.seeAllEntries')}
             onPress={() => router.push({ pathname: '/entries', params: { month } })}
           />
@@ -199,6 +344,8 @@ function DayCell({
   if (day.noSpend) parts.push(t('activity.calNoSpend'));
   if (bills > 0) parts.push(t('activity.calA11yBills', { count: bills }));
   if (paydays > 0) parts.push(t('activity.calPayday'));
+  if (day.paidBills.length > 0)
+    parts.push(t('activity.calA11yPaid', { names: day.paidBills.join(', ') }));
   return (
     <Pressable
       accessibilityRole="button"
@@ -235,6 +382,9 @@ function DayCell({
         {day.noSpend ? <View style={[styles.dot, styles.dotNoSpend]} /> : null}
         {bills > 0 ? <View style={[styles.dot, styles.dotBill]} /> : null}
         {paydays > 0 ? <View style={[styles.dot, styles.dotPayday]} /> : null}
+        {day.paidBills.length > 0 ? (
+          <Check size={10} color={colors.evergreen} strokeWidth={3} />
+        ) : null}
       </View>
     </Pressable>
   );
@@ -291,7 +441,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   today: { backgroundColor: colors.evergreen },
-  dots: { flexDirection: 'row', gap: 3, marginTop: 2 },
+  dots: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 },
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2 },
   dotLogged: { backgroundColor: colors.inkMuted },
   dotNoSpend: { backgroundColor: colors.evergreen },
@@ -305,7 +455,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.sm,
   },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  totalsCard: { gap: space.md },
   totals: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  lineStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  pattern: { gap: space.md },
+  patternTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   totalsStacked: { flexDirection: 'column' },
   total: { gap: 2 },
   upcoming: {
@@ -316,6 +471,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
   },
   divider: { borderTopWidth: 1, borderTopColor: colors.divider },
+  split: { borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: space.md },
   icon: {
     width: 36,
     height: 36,

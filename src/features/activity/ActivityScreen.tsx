@@ -15,7 +15,7 @@ import {
   SegmentedControl,
 } from '@/components';
 import { HistoryGateCard, useHistoryLimits } from '@/features/pro';
-import { canGoBack, historyGate, oldestFreeMonth } from '@/lib/plans';
+import { canGoBack, firstOpenMonth, historyGate, oldestFreeMonth } from '@/lib/plans';
 import { DebtLine } from '@/features/debts/DebtLine';
 import { debtRows } from '@/features/debts/logic';
 import { useLargeText } from '@/lib/hooks/useLargeText';
@@ -176,6 +176,7 @@ export function ActivityScreen() {
               startDate={
                 session.household.createdAt ? toDateKey(session.household.createdAt) : null
               }
+              firstOpen={firstOpenMonth(limits)}
             />
           ) : (
             <>

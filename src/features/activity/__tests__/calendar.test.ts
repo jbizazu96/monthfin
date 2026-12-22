@@ -1,6 +1,13 @@
 import type { Entry, RecurringItem } from '@/types';
 
-import { calendarWeeks, startDay, upcomingByDay } from '../calendar';
+import {
+  billsStillDue,
+  calendarWeeks,
+  noSpendCount,
+  spendingPattern,
+  startDay,
+  upcomingByDay,
+} from '../calendar';
 
 function item(partial: Partial<RecurringItem>): RecurringItem {
   return {
@@ -126,5 +133,93 @@ describe('calendar', () => {
       ]),
     ).toBe('2026-11-20');
     expect(startDay('2026-10', '2026-12-22', [])).toBeNull();
+  });
+
+  it('marks bills paid on their day', () => {
+    const paid = entry({ id: 'p', date: '2026-12-01', recurringId: 'rent', amountCents: 120000 });
+    const days = calendarWeeks({
+      ...base,
+      entries: [...base.entries, paid],
+      recurring: [item({ nextDate: '2027-01-28' }), pay],
+      weekStartsOn: 0,
+    }).flat();
+    expect(days.find((d) => d.date === '2026-12-01')!.paidBills).toEqual(['Rent']);
+    expect(days.find((d) => d.date === '2026-12-03')!.paidBills).toEqual([]);
+  });
+
+  it('shows one category only: its spending and bills, no money in or dots', () => {
+    const days = calendarWeeks({
+      ...base,
+      entries: [
+        ...base.entries,
+        entry({ id: 'f', date: '2026-12-04', categoryId: 'food', amountCents: 3000 }),
+      ],
+      weekStartsOn: 0,
+      categoryId: 'food',
+    }).flat();
+    const day = (date: string) => days.find((d) => d.date === date)!;
+    expect(day('2026-12-04').outCents).toBe(3000);
+    expect(day('2026-12-03').outCents).toBe(0);
+    expect(day('2026-12-05').inCents).toBe(0);
+    expect(days.some((d) => d.noSpend)).toBe(false);
+    expect(day('2026-12-28').upcoming).toEqual([]);
+    const rent = calendarWeeks({ ...base, weekStartsOn: 0, categoryId: 'rent' }).flat();
+    expect(rent.find((d) => d.date === '2026-12-28')!.upcoming).toHaveLength(1);
+  });
+
+  it('counts the days with nothing spent', () => {
+    // From the 2nd (start) to the 21st, all but the 3rd.
+    expect(noSpendCount(calendarWeeks({ ...base, weekStartsOn: 0 }))).toBe(19);
+  });
+
+  it('adds up the bills still due this month', () => {
+    expect(billsStillDue(base.recurring, base.entries, '2026-12', '2026-12-22')).toBe(120000);
+    expect(billsStillDue([pay], base.entries, '2026-12', '2026-12-22')).toBe(0);
+  });
+});
+
+describe('spending pattern', () => {
+  // Saturdays in November and December 2026: Nov 7, 14, 21, 28, Dec 5, 12.
+  const saturdays = [
+    '2026-11-07',
+    '2026-11-14',
+    '2026-11-21',
+    '2026-11-28',
+    '2026-12-05',
+    '2026-12-12',
+  ];
+  const weekdays = [
+    '2026-11-10',
+    '2026-11-18',
+    '2026-11-26',
+    '2026-12-02',
+    '2026-12-09',
+    '2026-12-16',
+  ];
+  const spent = [
+    ...saturdays.map((date, i) => entry({ id: `s${i}`, date, amountCents: 8000 })),
+    ...weekdays.map((date, i) => entry({ id: `w${i}`, date, amountCents: 2000 })),
+  ];
+
+  it('finds the weekday that holds most of the spending', () => {
+    const pattern = spendingPattern(spent, '2026-12-22');
+    expect(pattern?.weekday).toBe(6);
+    expect(pattern?.share).toBeCloseTo(0.8);
+  });
+
+  it('needs enough days, enough expenses and a clear winner', () => {
+    expect(spendingPattern(spent.slice(0, 9), '2026-12-22')).toBeNull();
+    expect(spendingPattern(spent, '2026-11-30')).toBeNull();
+    const even = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((i) =>
+      entry({ id: `e${i}`, date: `2026-11-${String(i * 2 + 1).padStart(2, '0')}` }),
+    );
+    expect(spendingPattern(even, '2026-12-22')).toBeNull();
+    const free = spent.map((e) => ({ ...e, amountCents: 0 }));
+    expect(spendingPattern(free, '2026-12-22')).toBeNull();
+  });
+
+  it('leaves out bills and debt payments', () => {
+    const bills = spent.map((e) => ({ ...e, recurringId: 'rent' }));
+    expect(spendingPattern(bills, '2026-12-22')).toBeNull();
   });
 });

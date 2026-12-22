@@ -1,6 +1,6 @@
 import { addDays, getDay } from 'date-fns';
 
-import { dueDatesInMonth } from '@/features/bills/logic';
+import { billsForMonth, dueDatesInMonth, paidThisItem } from '@/features/bills/logic';
 import { parseDateKey, toDateKey } from '@/lib/money';
 import type { Cents, DateKey, Entry, MonthKey, RecurringItem } from '@/types';
 
@@ -24,6 +24,8 @@ export interface CalendarDay {
   noSpend: boolean;
   /** Bills and paydays still to come (today and later). */
   upcoming: CalendarUpcoming[];
+  /** Names of the bills and repeating payments paid that day (a check mark on the day). */
+  paidBills: string[];
 }
 
 const isOut = (e: Entry) => e.type === 'expense' || e.type === 'debt_payment';
@@ -40,6 +42,7 @@ export function calendarWeeks({
   today,
   startDate,
   weekStartsOn,
+  categoryId,
 }: {
   month: MonthKey;
   entries: Entry[];
@@ -48,16 +51,25 @@ export function calendarWeeks({
   /** The day the budget started: no "nothing spent" dots before it. */
   startDate: DateKey | null;
   weekStartsOn: 0 | 1;
+  /** Only this spending category: its spending and its bills (no money in, no dots). */
+  categoryId?: string;
 }): CalendarDay[][] {
+  const shown = categoryId
+    ? entries.filter((e) => e.categoryId === categoryId && isOut(e))
+    : entries;
+  const items = categoryId
+    ? recurring.filter((r) => r.template?.categoryId === categoryId)
+    : recurring;
+  const bills = items.filter((r) => r.template && r.template.type !== 'income');
   const first = parseDateKey(`${month}-01`);
   const lead = (getDay(first) - weekStartsOn + 7) % 7;
-  const upcoming = upcomingByDay(recurring, month, today);
+  const upcoming = upcomingByDay(items, month, today);
   const days: CalendarDay[] = [];
   for (let d = addDays(first, -lead); ; d = addDays(d, 1)) {
     const date = toDateKey(d);
     const inMonth = date.startsWith(month);
     if (!inMonth && date > `${month}-01` && days.length % 7 === 0) break;
-    const onDay = inMonth ? entries.filter((e) => e.date === date) : [];
+    const onDay = inMonth ? shown.filter((e) => e.date === date) : [];
     const outCents = onDay.filter(isOut).reduce((sum, e) => sum + e.amountCents, 0);
     const inCents = onDay
       .filter((e) => e.type === 'income')
@@ -67,8 +79,19 @@ export function calendarWeeks({
       inMonth,
       inCents,
       outCents,
-      noSpend: inMonth && date < today && !!startDate && date >= startDate && !onDay.some(isOut),
+      noSpend:
+        !categoryId &&
+        inMonth &&
+        date < today &&
+        !!startDate &&
+        date >= startDate &&
+        !onDay.some(isOut),
       upcoming: inMonth ? (upcoming[date] ?? []) : [],
+      paidBills: [
+        ...new Set(
+          onDay.flatMap((e) => bills.filter((b) => paidThisItem(e, b)).map((b) => b.name)),
+        ),
+      ],
     });
   }
   const weeks: CalendarDay[][] = [];
@@ -106,4 +129,53 @@ export function startDay(month: MonthKey, today: DateKey, entries: Entry[]): Dat
   if (today.startsWith(month)) return today;
   const dates = entries.filter((e) => e.month === month).map((e) => e.date);
   return dates.length ? dates.sort()[dates.length - 1]! : null;
+}
+
+/** How many days of the month had nothing spent (the green dots). */
+export function noSpendCount(weeks: CalendarDay[][]): number {
+  return weeks.flat().filter((d) => d.noSpend).length;
+}
+
+/**
+ * Bills and repeating payments of `month` not paid yet (late ones included), in cents. With the
+ * month's money left, this is what is still free to spend; paychecks to come are not counted
+ * (no pay is guessed), so the number errs on the safe side.
+ */
+export function billsStillDue(
+  recurring: RecurringItem[],
+  entries: Entry[],
+  month: MonthKey,
+  today: DateKey,
+): Cents {
+  return billsForMonth(recurring, entries, month, today)
+    .filter((line) => line.state !== 'paid')
+    .reduce((sum, line) => sum + line.amountCents, 0);
+}
+
+/** Enough to call it a pattern: at least 4 weeks of days and 10 expenses. */
+export const PATTERN_MIN_DAYS = 28;
+export const PATTERN_MIN_ENTRIES = 10;
+/** The top weekday holds at least this share of the spending (an even spread is 1/7, about 14%). */
+export const PATTERN_MIN_SHARE = 0.25;
+
+/**
+ * The weekday that holds most of the everyday spending, when it clearly does: expenses (not
+ * bills, which fall on fixed dates, nor debt payments) on days before `today`. 0 = Sunday.
+ */
+export function spendingPattern(
+  entries: Entry[],
+  today: DateKey,
+): { weekday: number; share: number } | null {
+  const spent = entries.filter((e) => e.type === 'expense' && !e.recurringId && e.date < today);
+  if (spent.length < PATTERN_MIN_ENTRIES) return null;
+  const first = spent.map((e) => e.date).sort()[0]!;
+  const span = (parseDateKey(today).getTime() - parseDateKey(first).getTime()) / 86_400_000;
+  if (span < PATTERN_MIN_DAYS) return null;
+  const byDay = [0, 0, 0, 0, 0, 0, 0];
+  for (const e of spent) byDay[getDay(parseDateKey(e.date))]! += e.amountCents;
+  const total = byDay.reduce((a, b) => a + b, 0);
+  if (total <= 0) return null;
+  const top = byDay.indexOf(Math.max(...byDay));
+  const share = byDay[top]! / total;
+  return share >= PATTERN_MIN_SHARE ? { weekday: top, share } : null;
 }

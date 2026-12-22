@@ -551,6 +551,23 @@ export const fr: Texts = {
   activity: {
     viewCalendar: 'Calendrier',
     calLogged: 'Entrées ou dépenses',
+    calShow: 'Afficher',
+    calShowAll: 'Toutes les entrées et dépenses',
+    calPaid: 'Facture payée',
+    calSpentOn: '{name} : dépensé en {month}',
+    calAfterBills: 'Après les factures à payer',
+    calAfterBillsNote:
+      'Le reste moins {amount} de factures pas encore payées. Les paies à venir ne sont pas comptées.',
+    calNoSpendDays: 'Jours sans dépense',
+    calNoSpendMore: {
+      one: '{count} de plus qu’en {month}. Bravo.',
+      other: '{count} de plus qu’en {month}. Bravo.',
+    },
+    calPattern: 'Vous dépensez surtout le {day} : environ {share} % de vos dépenses courantes.',
+    calPatternQuestion: 'Pourquoi je dépense plus le {day} ?',
+    calAskCoach: 'Demander à Coach',
+    calLogDay: 'Ajouter pour ce jour',
+    calA11yPaid: 'payé : {names}',
     calNoSpend: 'Rien dépensé',
     calBill: 'Facture à payer',
     calPayday: 'Jour de paie',
