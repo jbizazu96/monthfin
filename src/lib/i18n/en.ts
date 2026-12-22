@@ -548,6 +548,7 @@ export const en = {
     calAskCoach: 'Ask Coach about it',
     calLogDay: 'Log for this day',
     calA11yPaid: 'paid: {names}',
+    calDayDonut: 'Where the money went that day',
     calNoSpend: 'Nothing spent',
     calBill: 'Bill due',
     calPayday: 'Payday',

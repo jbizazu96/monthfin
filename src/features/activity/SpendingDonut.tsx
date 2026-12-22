@@ -16,15 +16,18 @@ const SIZE = 200;
 const THICKNESS = 40;
 
 /**
- * "Where the money went": a donut of the month's spending by category (biggest first, each in
+ * "Where the money went": a donut of the month's (or, on the calendar, one day's) spending by category (biggest first, each in
  * its category's color), the total in the middle, and a legend with amounts and shares.
  */
 export function SpendingDonut({
   categories,
   byCategory,
+  title,
 }: {
   categories: Pick<Category, 'id' | 'name' | 'icon' | 'kind'>[];
   byCategory: Record<string, Cents>;
+  /** Heading; "Where the money went" by default (the calendar's day says "that day"). */
+  title?: string;
 }) {
   const t = useT();
   const large = useLargeText();
@@ -46,7 +49,7 @@ export function SpendingDonut({
   return (
     <Card style={styles.card}>
       <AppText variant="h2" accessibilityRole="header">
-        {t('activity.whereMoneyWent')}
+        {title ?? t('activity.whereMoneyWent')}
       </AppText>
       <View
         style={styles.pie}

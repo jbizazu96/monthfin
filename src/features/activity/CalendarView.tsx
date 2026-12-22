@@ -29,11 +29,13 @@ import type { Category, DateKey, MonthKey, MonthSummary } from '@/types';
 import {
   billsStillDue,
   calendarWeeks,
+  dayByCategory,
   noSpendCount,
   spendingPattern,
   startDay,
   type CalendarDay,
 } from './calendar';
+import { SpendingDonut } from './SpendingDonut';
 
 const ALL = 'all';
 
@@ -243,6 +245,12 @@ export function CalendarView({
           <AppText variant="h2" accessibilityRole="header">
             {formatDate(parseDateKey(day.date), t('dates.weekdayDayLong'))}
           </AppText>
+          {/* The day's spending by category, like the month's donut (hidden when nothing was spent). */}
+          <SpendingDonut
+            categories={categories}
+            byCategory={dayByCategory(dayEntries, day.date)}
+            title={t('activity.calDayDonut')}
+          />
           {day.upcoming.length > 0 ? (
             <Card flush>
               {day.upcoming.map((u, index) => (

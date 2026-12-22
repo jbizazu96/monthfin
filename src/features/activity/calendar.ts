@@ -179,3 +179,13 @@ export function spendingPattern(
   const share = byDay[top]! / total;
   return share >= PATTERN_MIN_SHARE ? { weekday: top, share } : null;
 }
+
+/** One day's expenses by category, in cents, for the calendar's donut (like the month's). */
+export function dayByCategory(entries: Entry[], date: DateKey): Record<string, Cents> {
+  const totals: Record<string, Cents> = {};
+  for (const e of entries) {
+    if (e.date !== date || e.type !== 'expense' || !e.categoryId) continue;
+    totals[e.categoryId] = (totals[e.categoryId] ?? 0) + e.amountCents;
+  }
+  return totals;
+}

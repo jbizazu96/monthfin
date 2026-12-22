@@ -3,6 +3,7 @@ import type { Entry, RecurringItem } from '@/types';
 import {
   billsStillDue,
   calendarWeeks,
+  dayByCategory,
   noSpendCount,
   spendingPattern,
   startDay,
@@ -221,5 +222,21 @@ describe('spending pattern', () => {
   it('leaves out bills and debt payments', () => {
     const bills = spent.map((e) => ({ ...e, recurringId: 'rent' }));
     expect(spendingPattern(bills, '2026-12-22')).toBeNull();
+  });
+});
+
+describe('day donut', () => {
+  it("adds up one day's expenses by category", () => {
+    const entries = [
+      entry({ id: 'a', categoryId: 'food', amountCents: 1200 }),
+      entry({ id: 'b', categoryId: 'food', amountCents: 800 }),
+      entry({ id: 'c', categoryId: 'gas', amountCents: 4000 }),
+      entry({ id: 'd', categoryId: 'food', date: '2026-12-04', amountCents: 999 }),
+      entry({ id: 'e', type: 'income', categoryId: 'salary', amountCents: 5000 }),
+      entry({ id: 'f', type: 'debt_payment', accountId: 'card', amountCents: 3000 }),
+      entry({ id: 'g', categoryId: undefined, amountCents: 100 }),
+    ];
+    expect(dayByCategory(entries, '2026-12-03')).toEqual({ food: 2000, gas: 4000 });
+    expect(dayByCategory(entries, '2026-12-10')).toEqual({});
   });
 });

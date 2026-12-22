@@ -568,6 +568,7 @@ export const fr: Texts = {
     calAskCoach: 'Demander à Coach',
     calLogDay: 'Ajouter pour ce jour',
     calA11yPaid: 'payé : {names}',
+    calDayDonut: 'Où est allé l’argent ce jour-là',
     calNoSpend: 'Rien dépensé',
     calBill: 'Facture à payer',
     calPayday: 'Jour de paie',
