@@ -26,10 +26,9 @@ import { useProAccess } from '@/features/pro/useProAccess';
 /**
  * The month summary Coach answers from, built from the household's totals on this phone
  * (`buildCoachSummary`). undefined while the data loads. Totals and names; never people's
- * names or emails. With `shareNotes` ("Let Coach see notes"), also the biggest entries of
- * over-plan categories (amount and note).
+ * names or emails. Also the biggest entries of over-plan categories (amount and note).
  */
-export function useCoachSummary(hid: string, shareNotes = false): string | undefined {
+export function useCoachSummary(hid: string): string | undefined {
   const today = useToday();
   const month = monthOfDateKey(today);
   const totals = useMonth(hid, month);
@@ -44,8 +43,8 @@ export function useCoachSummary(hid: string, shareNotes = false): string | undef
   // MonthFin Pro: Coach looks back 12 finished months instead of 3.
   const access = useProAccess();
   const pro = access ? hasProFeature(access, SUBSCRIPTIONS_LIVE) : false;
-  // This month's entries are read only when notes are shared ('' keeps the listener idle).
-  const monthEntries = useEntriesInMonth(shareNotes ? hid : '', month);
+  // This month's entries, for the biggest ones of over-plan categories and their notes.
+  const monthEntries = useEntriesInMonth(hid, month);
 
   if (
     totals === undefined ||
@@ -57,7 +56,7 @@ export function useCoachSummary(hid: string, shareNotes = false): string | undef
     !recurring ||
     !goals ||
     plan === undefined ||
-    (shareNotes && !monthEntries)
+    !monthEntries
   ) {
     return undefined;
   }
@@ -111,15 +110,13 @@ export function useCoachSummary(hid: string, shareNotes = false): string | undef
       .sort(([a], [b]) => b.localeCompare(a))
       .slice(0, pro ? COACH_PAST_MONTHS.pro : COACH_PAST_MONTHS.free)
       .map(([key, summary]) => ({ month: key, summary })),
-    entries: shareNotes
-      ? (monthEntries ?? [])
-          .filter((e) => e.type === 'expense' && e.categoryId)
-          .map((e) => ({
-            categoryName: categories.find((c) => c.id === e.categoryId)?.name ?? '',
-            amountCents: e.amountCents,
-            note: e.note,
-          }))
-      : undefined,
+    entries: monthEntries
+      .filter((e) => e.type === 'expense' && e.categoryId)
+      .map((e) => ({
+        categoryName: categories.find((c) => c.id === e.categoryId)?.name ?? '',
+        amountCents: e.amountCents,
+        note: e.note,
+      })),
     debtPlan: plan
       ? debtPlanLine(
           strategyInfo(plan.strategy).name,

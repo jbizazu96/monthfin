@@ -90,8 +90,8 @@ export function CoachScreen() {
   if (!session.profile.coachConsentAt && !agreed) {
     return (
       <MeetCoach
-        onAgree={(notes) => {
-          consentSaved.current = saveCoachConsent(uid, notes);
+        onAgree={() => {
+          consentSaved.current = saveCoachConsent(uid);
           setAgreed(true);
         }}
         onNotNow={() => {
@@ -102,14 +102,7 @@ export function CoachScreen() {
       />
     );
   }
-  return (
-    <CoachChat
-      uid={uid}
-      hid={session.household.id}
-      shareNotes={session.profile.coachNotes}
-      consentSaved={consentSaved}
-    />
-  );
+  return <CoachChat uid={uid} hid={session.household.id} consentSaved={consentSaved} />;
 }
 
 /** The question on its way: shown at once, with typing dots, until it is saved in the chat. */
@@ -125,20 +118,17 @@ interface Echo {
 function CoachChat({
   uid,
   hid,
-  shareNotes,
   consentSaved,
 }: {
   uid: string;
   hid: string;
-  /** "Let Coach see notes" (Past chats). */
-  shareNotes: boolean;
   consentSaved: RefObject<Promise<void> | null>;
 }) {
   useT();
   const params = useLocalSearchParams<CoachParams>();
   const today = useToday();
   const month = monthOfDateKey(today);
-  const summary = useCoachSummary(hid, shareNotes);
+  const summary = useCoachSummary(hid);
   const coachState = useCoachState(uid);
   const totals = useMonth(hid, month);
   const accounts = useAccounts(hid);

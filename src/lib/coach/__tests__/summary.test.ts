@@ -191,8 +191,8 @@ describe('buildCoachSummary', () => {
 });
 
 describe('entry notes', () => {
-  it('says notes are not shared when the person did not turn them on', () => {
-    expect(buildCoachSummary(base)).toContain('Entry notes: not shared.');
+  it('says notes are not included when no entries are given', () => {
+    expect(buildCoachSummary(base)).toContain('Entry notes: not included.');
   });
 
   it('lists the biggest entries of over-plan categories, with their notes', () => {

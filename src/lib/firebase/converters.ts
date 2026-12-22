@@ -80,7 +80,6 @@ export const userConverter = makeConverter<UserProfile>((d) => ({
   onboardedAt: toDate(d.onboardedAt),
   createdAt: toDate(d.createdAt),
   coachConsentAt: toDate(d.coachConsentAt),
-  coachNotes: asBool(d.coachNotes),
   language: d.language === 'en' || d.language === 'fr' ? d.language : null,
   phoneLanguage: d.phoneLanguage === 'en' || d.phoneLanguage === 'fr' ? d.phoneLanguage : undefined,
   removedFrom:

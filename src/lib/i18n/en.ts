@@ -1824,15 +1824,10 @@ export const en = {
       'Ask anything about your money. Coach answers in plain words, using your own MonthFin numbers.',
     sees: 'What Coach sees',
     seesBody:
-      'Your household’s totals for this month, plan vs actual per category, debt and savings balances, your goals, and the last 3 months. That includes what your partner logs.',
+      'Your household’s totals for this month, plan vs actual per category, debt and savings balances, your goals, and the last 3 months. For categories over their plan, also the biggest entries this month: amount and note (no names or dates). That includes what your partner logs.',
     notSees: 'What it doesn’t see',
     notSeesBody:
-      'People’s names, emails, or bank details. Single entries and notes only if you choose below. MonthFin has no bank connection.',
-    notes: 'Let Coach see notes',
-    notesMeet:
-      'Helps Coach explain where the money went. For categories over their plan, Coach also gets the biggest entries this month: amount and note, including notes your partner typed. No names or dates. You can change this later in Past chats.',
-    notesPast:
-      'For categories over their plan, Coach also gets the biggest entries this month: amount and note, including notes your partner typed. No names or dates. Off by default.',
+      'People’s names, emails or bank details, or who logged an entry and when. MonthFin has no bank connection.',
     claude:
       'To answer, your question and these totals are sent to Claude, an AI model made by Anthropic. MonthFin never sells your data.',
     advice: 'Coach gives general guidance, not financial, tax or legal advice.',

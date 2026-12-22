@@ -8,9 +8,8 @@ import { COACH_PAST_MONTHS, COACH_SUMMARY_MAX_CHARS } from './constants';
 // The plain-text month summary Coach answers from (design: MonthFin-Coach-workflow.pdf).
 // Built on the phone from the household's totals and sent to the askCoach Cloud Function only
 // after the person agreed in "Meet Coach". It holds totals and names of categories, debts,
-// savings and goals: never people's names or emails. Single entries and their notes go in only
-// when the person turned on "Let Coach see notes" (and then only the biggest entries of
-// categories over their plan: amount and note, no names or dates).
+// savings and goals: never people's names or emails. Single entries go in only as the biggest
+// entries of categories over their plan: amount and note, no names or dates.
 
 export interface CoachCategory {
   name: string;
@@ -39,7 +38,7 @@ export interface CoachGoal {
   targetMonth: MonthKey;
 }
 
-/** One expense of this month, for "Let Coach see notes". */
+/** One expense of this month (the biggest of over-plan categories go in, with their note). */
 export interface CoachEntry {
   categoryName: string;
   amountCents: Cents;
@@ -66,8 +65,8 @@ export interface CoachSummaryInput {
   /** The saved payoff plan, if any: "Snowball, +$200 a month, debt-free May 2028". */
   debtPlan?: string | null;
   /**
-   * This month's expenses, only when the person turned on "Let Coach see notes" (leave out
-   * otherwise). Only the biggest ones in over-plan categories are used.
+   * This month's expenses (left out while they aren't known). Only the biggest ones in
+   * over-plan categories are used.
    */
   entries?: CoachEntry[];
 }
@@ -185,9 +184,7 @@ export function buildCoachSummary(input: CoachSummaryInput): string {
   const categories = orderCategories(input.categories);
   const notable = input.entries ? notableEntries(categories, input.entries) : [];
   if (!input.entries) {
-    header.push(
-      'Entry notes: not shared. The person can turn on "Let Coach see notes" in Past chats.',
-    );
+    header.push('Entry notes: not included.');
   } else if (notable.length === 0) {
     header.push('Entry notes: shared, but no category is over its plan this month.');
   }

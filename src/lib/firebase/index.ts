@@ -58,7 +58,7 @@ export {
   sendVerifyEmail,
   type Invite,
 } from './functions';
-export { deleteCoachThread, saveCoachConsent, setCoachNotes, stopUsingCoach } from './coach';
+export { deleteCoachThread, saveCoachConsent, stopUsingCoach } from './coach';
 export {
   fetchAllEntries,
   saveCategories,

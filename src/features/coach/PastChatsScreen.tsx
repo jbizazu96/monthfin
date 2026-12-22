@@ -6,19 +6,9 @@ import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
-import {
-  AppText,
-  Button,
-  Card,
-  CheckRow,
-  EmptyState,
-  Loading,
-  NavHeader,
-  Screen,
-  ViewMore,
-} from '@/components';
+import { AppText, Button, EmptyState, Loading, NavHeader, Screen, ViewMore } from '@/components';
 import { confirmDanger } from '@/lib/dialog';
-import { deleteCoachThread, setCoachNotes, stopUsingCoach, useCoachThreads } from '@/lib/firebase';
+import { deleteCoachThread, stopUsingCoach, useCoachThreads } from '@/lib/firebase';
 import { COACH_CHAT_DAYS } from '@/lib/coach';
 import { PAGE_SIZE } from '@/lib/hooks/usePaged';
 import { useToday } from '@/lib/hooks/useToday';
@@ -113,20 +103,6 @@ export function PastChatsScreen() {
           />
         </View>
       )}
-      <View style={styles.settings}>
-        <AppText variant="h2" accessibilityRole="header">
-          {t('coach.sees')}
-        </AppText>
-        <Card flush>
-          <CheckRow
-            title={t('coach.notes')}
-            subtitle={t('coach.notesPast')}
-            checked={session.profile.coachNotes}
-            onToggle={() => setCoachNotes(uid, !session.profile.coachNotes)}
-            checkboxSide="right"
-          />
-        </Card>
-      </View>
       <AppText variant="caption" color="inkMuted">
         {t('coach.privateNote', { days: COACH_CHAT_DAYS })}
       </AppText>
@@ -188,7 +164,6 @@ function ChatRow({
 
 const styles = StyleSheet.create({
   list: { gap: space.sm },
-  settings: { gap: space.sm },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

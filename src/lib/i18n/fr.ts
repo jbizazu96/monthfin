@@ -1880,15 +1880,10 @@ export const fr: Texts = {
       'Posez toutes vos questions sur votre argent. Coach répond simplement, avec vos propres chiffres MonthFin.',
     sees: 'Ce que Coach voit',
     seesBody:
-      'Les totaux de votre foyer pour ce mois, le prévu et le réel par catégorie, le solde de vos dettes et de votre épargne, vos objectifs et les 3 derniers mois. Cela inclut ce que saisit votre partenaire.',
+      'Les totaux de votre foyer pour ce mois, le prévu et le réel par catégorie, le solde de vos dettes et de votre épargne, vos objectifs et les 3 derniers mois. Pour les catégories qui dépassent leur budget, aussi les plus grosses opérations du mois : montant et note (ni noms ni dates). Cela inclut ce que saisit votre partenaire.',
     notSees: 'Ce qu’il ne voit pas',
     notSeesBody:
-      'Les noms, les e-mails ou les coordonnées bancaires. Les opérations et les notes seulement si vous le choisissez ci-dessous. MonthFin n’est relié à aucune banque.',
-    notes: 'Laisser Coach voir les notes',
-    notesMeet:
-      'Aide Coach à expliquer où est allé l’argent. Pour les catégories qui dépassent leur budget, Coach reçoit aussi les plus grosses opérations du mois : montant et note, y compris les notes de votre partenaire. Ni noms ni dates. Vous pourrez changer cela plus tard dans Conversations.',
-    notesPast:
-      'Pour les catégories qui dépassent leur budget, Coach reçoit aussi les plus grosses opérations du mois : montant et note, y compris les notes de votre partenaire. Ni noms ni dates. Désactivé par défaut.',
+      'Les noms, les e-mails ou les coordonnées bancaires, ni qui a saisi une opération ou quand. MonthFin n’est relié à aucune banque.',
     claude:
       'Pour répondre, votre question et ces totaux sont envoyés à Claude, un modèle d’IA créé par Anthropic. MonthFin ne vend jamais vos données.',
     advice:

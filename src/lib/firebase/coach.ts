@@ -12,15 +12,13 @@ import { reportWriteError } from './errors';
 import { refs } from './paths';
 
 /**
- * "Start with Coach" in Meet Coach: remember that this person agreed (users/{uid}.coachConsentAt)
- * and their answer to "Let Coach see notes" (coachNotes), asked there before the first question.
+ * "Start with Coach" in Meet Coach: remember that this person agreed (users/{uid}.coachConsentAt).
  * askCoach checks it on the server, so the returned promise lets the first question wait until
  * it is saved. Screens don't wait for it otherwise.
  */
-export function saveCoachConsent(uid: string, notes: boolean): Promise<void> {
+export function saveCoachConsent(uid: string): Promise<void> {
   return updateDoc(refs.user(uid).withConverter(null), {
     coachConsentAt: serverTimestamp(),
-    coachNotes: notes,
   }).catch((error: unknown) => {
     reportWriteError('saveCoachConsent')(error);
     throw error;
@@ -43,8 +41,8 @@ export function deleteCoachThread(uid: string, threadId: string): void {
 const BATCH_LIMIT = 450;
 
 /**
- * "Stop using Coach" (Past chats): take back the agreement from Meet Coach (and "Let Coach see
- * notes"), and delete every chat and message. askCoach refuses questions until the person
+ * "Stop using Coach" (Past chats): take back the agreement from Meet Coach (and coachNotes, a
+ * switch older versions had), and delete every chat and message. askCoach refuses questions until the person
  * agrees again. The question counters stay (they hold no words); they go with the account.
  * Not awaited by screens.
  */
@@ -70,11 +68,4 @@ export function stopUsingCoach(uid: string): void {
       }
     })
     .catch(reportWriteError('stopUsingCoach'));
-}
-
-/** "Let Coach see notes" on or off (users/{uid}.coachNotes). Not awaited: works offline. */
-export function setCoachNotes(uid: string, on: boolean): void {
-  updateDoc(refs.user(uid).withConverter(null), { coachNotes: on }).catch(
-    reportWriteError('setCoachNotes'),
-  );
 }

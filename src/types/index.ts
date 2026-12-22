@@ -47,8 +47,6 @@ export interface UserProfile {
   createdAt: Date | null;
   /** When this person agreed in Meet Coach; null until then (nothing goes to Coach before). */
   coachConsentAt: Date | null;
-  /** "Let Coach see notes": Coach also gets the biggest entries of over-plan categories. */
-  coachNotes: boolean;
   /** The language picked in Your account; null = follow the phone's language. */
   language: Language | null;
   /** The phone's language (kept by LanguageSync), so the server writes emails in it. */
