@@ -15,6 +15,8 @@ import {
   Screen,
   ViewMore,
 } from '@/components';
+import { HistoryGateCard, useHistoryLimits } from '@/features/pro';
+import { firstOpenMonth, historyGate } from '@/lib/plans';
 import { frequencyLabel } from '@/features/bills/logic';
 import { dateBadge } from '@/features/home/logic';
 import { useAllCategories, useEntriesInMonth, useRecurring } from '@/lib/firebase';
@@ -60,8 +62,10 @@ export function PaychecksScreen() {
   // "Other money in" shows 10 at a time.
   const [otherPages, setOtherPages] = useState(1);
   const large = useLargeText();
+  const limits = useHistoryLimits();
 
   if (!session) return null;
+  const gate = limits ? historyGate(month, limits) : null;
   const members = session.household.members;
   const items = recurring ?? [];
   const summaries = paychecksForMonth(items, entries ?? [], month, today);
@@ -84,156 +88,169 @@ export function PaychecksScreen() {
         label={t('paychecks.month')}
         value={month}
         onChange={setMonth}
-        min={addMonthsToKey(thisMonth, -24)}
+        // One month before the first that can be opened, so the page explaining why shows.
+        min={limits ? addMonthsToKey(firstOpenMonth(limits), -1) : thisMonth}
         max={addMonthsToKey(thisMonth, 3)}
       />
 
-      <Card tone="green" style={styles.hero}>
-        <AppText variant="caption" color="onGreenMuted">
-          {t('paychecks.totalIn', { month: monthInText(month, 'MMMM') })}
-        </AppText>
-        <Money cents={totals.totalCents} whole variant="display" color="white" />
-        <View style={large ? styles.statsStacked : styles.stats}>
-          <Stat label={t('paychecks.paychecks')} cents={totals.paychecksCents} large={large} />
-          <Stat label={t('paychecks.otherIncome')} cents={totals.otherCents} large={large} />
-        </View>
-      </Card>
+      {gate && limits ? (
+        <HistoryGateCard gate={gate} limits={limits} onGoTo={setMonth} />
+      ) : (
+        <>
+          <Card tone="green" style={styles.hero}>
+            <AppText variant="caption" color="onGreenMuted">
+              {t('paychecks.totalIn', { month: monthInText(month, 'MMMM') })}
+            </AppText>
+            <Money cents={totals.totalCents} whole variant="display" color="white" />
+            <View style={large ? styles.statsStacked : styles.stats}>
+              <Stat label={t('paychecks.paychecks')} cents={totals.paychecksCents} large={large} />
+              <Stat label={t('paychecks.otherIncome')} cents={totals.otherCents} large={large} />
+            </View>
+          </Card>
 
-      {totals.missed > 0 ? (
-        <Card style={styles.warning}>
-          <AppText color="amberInk" accessibilityLiveRegion="polite">
-            {t('paychecks.missed', { count: totals.missed })}
-          </AppText>
-        </Card>
-      ) : null}
+          {totals.missed > 0 ? (
+            <Card style={styles.warning}>
+              <AppText color="amberInk" accessibilityLiveRegion="polite">
+                {t('paychecks.missed', { count: totals.missed })}
+              </AppText>
+            </Card>
+          ) : null}
 
-      {loading ? <Loading /> : null}
-      {!loading && summaries.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={
-              <Wallet size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-            }
-            title={t('paychecks.emptyTitle')}
-            body={t('paychecks.emptyBody')}
-            actionLabel={t('paychecks.addPaycheck')}
-            onAction={() => router.push({ pathname: '/bills/new', params: { kind: 'income' } })}
-          />
-        </Card>
-      ) : null}
-
-      {!loading
-        ? summaries.map(({ item, lines, last, next }) => (
-            <View key={item.id} style={styles.section}>
-              {/* Edit: the amount, how often (weekly, every 2 weeks, monthly...) and next payday. */}
-              <View style={styles.headerRow}>
-                <View style={styles.header}>
-                  <AppText variant="h2" accessibilityRole="header">
-                    {item.name}
-                  </AppText>
-                  <AppText variant="caption" color="inkMuted">
-                    {frequencyLabel(item.frequency)}
-                  </AppText>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('paychecks.editName', { name: item.name })}
-                  accessibilityHint={t('paychecks.changeOrStop')}
-                  onPress={() => router.push({ pathname: '/bills/[id]', params: { id: item.id } })}
-                  hitSlop={6}
-                  style={({ pressed }) => [styles.editButton, pressed && styles.pressedText]}
-                >
-                  <Pencil
-                    size={sizes.iconSmall}
+          {loading ? <Loading /> : null}
+          {!loading && summaries.length === 0 ? (
+            <Card>
+              <EmptyState
+                icon={
+                  <Wallet
+                    size={sizes.icon}
                     color={colors.evergreen}
                     strokeWidth={sizes.iconStroke}
                   />
-                  <AppText variant="label" color="evergreen">
-                    {t('paychecks.edit')}
-                  </AppText>
-                </Pressable>
-              </View>
-              <Card flush>
-                <View style={styles.facts}>
-                  <Fact
-                    label={t('paychecks.last')}
-                    value={
-                      last
-                        ? `${dayLabel(last.date)} · ${formatMoney(last.amountCents ?? 0)}`
-                        : t('paychecks.noneReceived')
-                    }
-                  />
-                  <Fact
-                    label={t('paychecks.next')}
-                    value={
-                      next
-                        ? next.inMonth
-                          ? dayLabel(next.date)
-                          : t('paychecks.nextMonth', { date: dayLabel(next.date) })
-                        : t('paychecks.logWaiting')
-                    }
-                  />
-                </View>
-                {lines.length === 0 ? (
-                  <View style={[styles.row, styles.divider]}>
-                    <AppText color="inkMuted">{t('paychecks.noPayday')}</AppText>
+                }
+                title={t('paychecks.emptyTitle')}
+                body={t('paychecks.emptyBody')}
+                actionLabel={t('paychecks.addPaycheck')}
+                onAction={() => router.push({ pathname: '/bills/new', params: { kind: 'income' } })}
+              />
+            </Card>
+          ) : null}
+
+          {!loading
+            ? summaries.map(({ item, lines, last, next }) => (
+                <View key={item.id} style={styles.section}>
+                  {/* Edit: the amount, how often (weekly, every 2 weeks, monthly...) and next payday. */}
+                  <View style={styles.headerRow}>
+                    <View style={styles.header}>
+                      <AppText variant="h2" accessibilityRole="header">
+                        {item.name}
+                      </AppText>
+                      <AppText variant="caption" color="inkMuted">
+                        {frequencyLabel(item.frequency)}
+                      </AppText>
+                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t('paychecks.editName', { name: item.name })}
+                      accessibilityHint={t('paychecks.changeOrStop')}
+                      onPress={() =>
+                        router.push({ pathname: '/bills/[id]', params: { id: item.id } })
+                      }
+                      hitSlop={6}
+                      style={({ pressed }) => [styles.editButton, pressed && styles.pressedText]}
+                    >
+                      <Pencil
+                        size={sizes.iconSmall}
+                        color={colors.evergreen}
+                        strokeWidth={sizes.iconStroke}
+                      />
+                      <AppText variant="label" color="evergreen">
+                        {t('paychecks.edit')}
+                      </AppText>
+                    </Pressable>
                   </View>
-                ) : (
-                  lines.map((line) => (
-                    <PaydayRow
-                      key={`${line.date}-${line.entry?.id ?? line.state}`}
-                      line={line}
-                      today={today}
-                      name={item.name}
-                      loggedBy={line.entry ? nameOf(line.entry) : null}
-                      showLoggedBy={session.household.memberIds.length > 1}
-                      onLog={() => setLogging(item)}
-                    />
-                  ))
-                )}
+                  <Card flush>
+                    <View style={styles.facts}>
+                      <Fact
+                        label={t('paychecks.last')}
+                        value={
+                          last
+                            ? `${dayLabel(last.date)} · ${formatMoney(last.amountCents ?? 0)}`
+                            : t('paychecks.noneReceived')
+                        }
+                      />
+                      <Fact
+                        label={t('paychecks.next')}
+                        value={
+                          next
+                            ? next.inMonth
+                              ? dayLabel(next.date)
+                              : t('paychecks.nextMonth', { date: dayLabel(next.date) })
+                            : t('paychecks.logWaiting')
+                        }
+                      />
+                    </View>
+                    {lines.length === 0 ? (
+                      <View style={[styles.row, styles.divider]}>
+                        <AppText color="inkMuted">{t('paychecks.noPayday')}</AppText>
+                      </View>
+                    ) : (
+                      lines.map((line) => (
+                        <PaydayRow
+                          key={`${line.date}-${line.entry?.id ?? line.state}`}
+                          line={line}
+                          today={today}
+                          name={item.name}
+                          loggedBy={line.entry ? nameOf(line.entry) : null}
+                          showLoggedBy={session.household.memberIds.length > 1}
+                          onLog={() => setLogging(item)}
+                        />
+                      ))
+                    )}
+                  </Card>
+                </View>
+              ))
+            : null}
+
+          {!loading && others.length > 0 ? (
+            <View style={styles.section}>
+              <AppText variant="h2" accessibilityRole="header">
+                {t('paychecks.otherMoney')}
+              </AppText>
+              <Card flush>
+                {pageOf(others, otherPages).map((entry, index) => (
+                  <View key={entry.id} style={[styles.row, index > 0 && styles.divider]}>
+                    <Badge date={entry.date} tone="received" />
+                    <View style={styles.flex}>
+                      <AppText variant="bodyStrong">
+                        {entry.note ||
+                          categories?.find((c) => c.id === entry.categoryId)?.name ||
+                          t('paychecks.income')}
+                      </AppText>
+                      <AppText variant="caption" color="inkMuted">
+                        {dayLabel(entry.date)}
+                        {session.household.memberIds.length > 1 ? ` · ${nameOf(entry)}` : ''}
+                      </AppText>
+                    </View>
+                    <Money cents={entry.amountCents} variant="bodyStrong" />
+                  </View>
+                ))}
+                <ViewMore
+                  hidden={others.length - pageOf(others, otherPages).length}
+                  onPress={() => setOtherPages(otherPages + 1)}
+                />
               </Card>
             </View>
-          ))
-        : null}
+          ) : null}
 
-      {!loading && others.length > 0 ? (
-        <View style={styles.section}>
-          <AppText variant="h2" accessibilityRole="header">
-            {t('paychecks.otherMoney')}
-          </AppText>
-          <Card flush>
-            {pageOf(others, otherPages).map((entry, index) => (
-              <View key={entry.id} style={[styles.row, index > 0 && styles.divider]}>
-                <Badge date={entry.date} tone="received" />
-                <View style={styles.flex}>
-                  <AppText variant="bodyStrong">
-                    {entry.note ||
-                      categories?.find((c) => c.id === entry.categoryId)?.name ||
-                      t('paychecks.income')}
-                  </AppText>
-                  <AppText variant="caption" color="inkMuted">
-                    {dayLabel(entry.date)}
-                    {session.household.memberIds.length > 1 ? ` · ${nameOf(entry)}` : ''}
-                  </AppText>
-                </View>
-                <Money cents={entry.amountCents} variant="bodyStrong" />
-              </View>
-            ))}
-            <ViewMore
-              hidden={others.length - pageOf(others, otherPages).length}
-              onPress={() => setOtherPages(otherPages + 1)}
-            />
-          </Card>
-        </View>
-      ) : null}
-
-      <PaydaySheet
-        householdId={hid}
-        uid={uid}
-        item={logging}
-        today={today}
-        onDone={() => setLogging(undefined)}
-      />
+          <PaydaySheet
+            householdId={hid}
+            uid={uid}
+            item={logging}
+            today={today}
+            onDone={() => setLogging(undefined)}
+          />
+        </>
+      )}
     </Screen>
   );
 }

@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -11,6 +11,8 @@ import {
   Screen,
   ViewMore,
 } from '@/components';
+import { HistoryGateCard, useHistoryLimits } from '@/features/pro';
+import { historyGate } from '@/lib/plans';
 import { EntryRow, entryNames } from '@/features/entries/EntryRow';
 import {
   useAccounts,
@@ -49,9 +51,11 @@ export function CategoryScreen() {
   const budgets = useBudgets(hid);
   const entries = useEntriesInMonth(hid, month, categoryId);
   const paged = usePaged(entries ?? [], `${month}|${categoryId}`);
+  const limits = useHistoryLimits();
 
   if (!session) return null;
-  if (!categories || !months || !budgets) return <LoadingScreen />;
+  if (!categories || !months || !budgets || !limits) return <LoadingScreen />;
+  const gate = historyGate(month, limits);
   const category = categories?.find((c) => c.id === categoryId);
   const plan = planForMonth(budgets ?? [], month);
   const spent = months?.[month]?.byCategory[categoryId] ?? 0;
@@ -87,57 +91,67 @@ export function CategoryScreen() {
         left={{ label: t('components.tabActivity'), onPress: () => goBack('/activity') }}
       />
 
-      <Card style={styles.summary}>
-        <View style={styles.topLine}>
-          <Money cents={spent} whole variant="h1" color={tone.text} />
-          {status.plannedCents > 0 ? (
-            <AppText color="inkMuted">
-              {t('activity.ofPlanned', {
-                amount: formatMoney(status.plannedCents, { whole: true }),
-              })}
-            </AppText>
-          ) : null}
-        </View>
-        {status.plannedCents > 0 ? (
-          <ProgressBar
-            value={status.ratio ?? 0}
-            tone={tone.bar}
-            accessibilityLabel={t('activity.barLabel', {
-              name,
-              spent: formatMoney(spent),
-              planned: formatMoney(status.plannedCents),
-            })}
-          />
-        ) : null}
-        <AppText variant="label" color={over ? 'overInk' : 'evergreen'}>
-          {statusLine}
-        </AppText>
-        {average !== null ? (
-          <AppText variant="caption" color="inkMuted">
-            {t('activity.averageFor', { name, amount: formatMoney(average, { whole: true }) })}
-          </AppText>
-        ) : null}
-      </Card>
-
-      <View style={styles.header}>
-        <AppText variant="h2" accessibilityRole="header">
-          {t('activity.entries')}
-        </AppText>
-        <AppText variant="caption" color="inkMuted">
-          {t('activity.thisMonth', { count: list.length })}
-        </AppText>
-      </View>
-      {list.length === 0 ? (
-        <Card>
-          <AppText color="inkMuted">{t('activity.nothingIn', { name })}</AppText>
-        </Card>
+      {gate && limits ? (
+        <HistoryGateCard
+          gate={gate}
+          limits={limits}
+          onGoTo={(m) => router.setParams({ month: m })}
+        />
       ) : (
-        <Card flush>
-          {paged.shown.map((entry, index) => (
-            <EntryRow key={entry.id} entry={entry} names={names} divider={index > 0} showDate />
-          ))}
-          <ViewMore hidden={paged.hidden} onPress={paged.showMore} />
-        </Card>
+        <>
+          <Card style={styles.summary}>
+            <View style={styles.topLine}>
+              <Money cents={spent} whole variant="h1" color={tone.text} />
+              {status.plannedCents > 0 ? (
+                <AppText color="inkMuted">
+                  {t('activity.ofPlanned', {
+                    amount: formatMoney(status.plannedCents, { whole: true }),
+                  })}
+                </AppText>
+              ) : null}
+            </View>
+            {status.plannedCents > 0 ? (
+              <ProgressBar
+                value={status.ratio ?? 0}
+                tone={tone.bar}
+                accessibilityLabel={t('activity.barLabel', {
+                  name,
+                  spent: formatMoney(spent),
+                  planned: formatMoney(status.plannedCents),
+                })}
+              />
+            ) : null}
+            <AppText variant="label" color={over ? 'overInk' : 'evergreen'}>
+              {statusLine}
+            </AppText>
+            {average !== null ? (
+              <AppText variant="caption" color="inkMuted">
+                {t('activity.averageFor', { name, amount: formatMoney(average, { whole: true }) })}
+              </AppText>
+            ) : null}
+          </Card>
+
+          <View style={styles.header}>
+            <AppText variant="h2" accessibilityRole="header">
+              {t('activity.entries')}
+            </AppText>
+            <AppText variant="caption" color="inkMuted">
+              {t('activity.thisMonth', { count: list.length })}
+            </AppText>
+          </View>
+          {list.length === 0 ? (
+            <Card>
+              <AppText color="inkMuted">{t('activity.nothingIn', { name })}</AppText>
+            </Card>
+          ) : (
+            <Card flush>
+              {paged.shown.map((entry, index) => (
+                <EntryRow key={entry.id} entry={entry} names={names} divider={index > 0} showDate />
+              ))}
+              <ViewMore hidden={paged.hidden} onPress={paged.showMore} />
+            </Card>
+          )}
+        </>
       )}
     </Screen>
   );

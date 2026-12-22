@@ -1632,6 +1632,8 @@ export const en = {
     fCharts: 'Charts in Coach’s answers',
     fLookBack: 'Coach looks back 12 months',
     fReport: 'PDF monthly report',
+    fAllHistory: 'All your history, back to your first month',
+    fFreeHistory: 'Your last 12 months of history',
     fCoachDayEach: '30 Coach questions a day each',
     fShared: 'Shared budget, debts and goals',
     fWho: 'See who spent what, together or apart',
@@ -1908,5 +1910,14 @@ export const en = {
     phone: 'Same as my phone',
     english: 'English',
     french: 'Français',
+  },
+  history: {
+    beforeTitle: 'Nothing here yet',
+    beforeBody: 'You started with MonthFin in {month}, so there’s nothing to show before that.',
+    proTitle: 'Older months come with MonthFin Pro',
+    proBody:
+      'MonthFin Free shows your last 12 months. With MonthFin Pro, you can look back at all your history. Nothing is deleted.',
+    seePlans: 'See plans',
+    goTo: 'Go to {month}',
   },
 };

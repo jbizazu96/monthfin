@@ -46,7 +46,7 @@ export const PRO_PLANS: readonly ProPlan[] = [
     blurb: 'pro.singleBlurb',
     monthlyCents: 499,
     yearlyCents: 3999,
-    features: ['pro.fCoachDay', 'pro.fCharts', 'pro.fLookBack', 'pro.fReport'],
+    features: ['pro.fCoachDay', 'pro.fCharts', 'pro.fLookBack', 'pro.fAllHistory', 'pro.fReport'],
   },
   {
     id: 'couple',
@@ -60,4 +60,9 @@ export const PRO_PLANS: readonly ProPlan[] = [
 ];
 
 /** What MonthFin Free includes, for the Your plan page. */
-export const FREE_FEATURES: readonly TextKey[] = ['pro.fWhole', 'pro.fFreeCoach', 'pro.fExport'];
+export const FREE_FEATURES: readonly TextKey[] = [
+  'pro.fWhole',
+  'pro.fFreeHistory',
+  'pro.fFreeCoach',
+  'pro.fExport',
+];

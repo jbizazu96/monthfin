@@ -1682,6 +1682,8 @@ export const fr: Texts = {
     fCharts: 'Des graphiques dans les réponses de Coach',
     fLookBack: 'Coach regarde 12 mois en arrière',
     fReport: 'Rapport mensuel en PDF',
+    fAllHistory: 'Tout votre historique, depuis votre premier mois',
+    fFreeHistory: 'Vos 12 derniers mois d’historique',
     fCoachDayEach: '30 questions à Coach par jour chacun',
     fShared: 'Budget, dettes et objectifs partagés',
     fWho: 'Voir qui a dépensé quoi, ensemble ou séparément',
@@ -1973,5 +1975,14 @@ export const fr: Texts = {
     phone: 'Comme mon téléphone',
     english: 'English',
     french: 'Français',
+  },
+  history: {
+    beforeTitle: 'Rien ici pour l’instant',
+    beforeBody: 'Vous avez commencé avec MonthFin en {month}, il n’y a donc rien à afficher avant.',
+    proTitle: 'Les mois plus anciens sont inclus dans MonthFin Pro',
+    proBody:
+      'MonthFin Gratuit affiche vos 12 derniers mois. Avec MonthFin Pro, vous retrouvez tout votre historique. Rien n’est supprimé.',
+    seePlans: 'Voir les formules',
+    goTo: 'Aller à {month}',
   },
 };

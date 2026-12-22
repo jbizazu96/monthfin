@@ -3,7 +3,18 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Card, IconButton, Loading, NavHeader, Screen, ViewMore } from '@/components';
+import {
+  AppText,
+  Card,
+  IconButton,
+  Loading,
+  LoadingScreen,
+  NavHeader,
+  Screen,
+  ViewMore,
+} from '@/components';
+import { HistoryGateCard, useHistoryLimits } from '@/features/pro';
+import { canGoBack, historyGate } from '@/lib/plans';
 import { useAccounts, useCategories, useEntriesInMonth } from '@/lib/firebase';
 import { usePaged } from '@/lib/hooks/usePaged';
 import { addMonthsToKey, formatMonth, monthInText, parseDateKey, toMonthKey } from '@/lib/money';
@@ -30,8 +41,12 @@ export function AllEntriesScreen() {
   const accounts = useAccounts(hid);
   // 10 entries at a time (newest first), grouped by day; a new month starts over.
   const paged = usePaged(entries ?? [], month);
+  const limits = useHistoryLimits();
 
   if (!session) return null;
+  if (!limits) return <LoadingScreen />;
+  const gate = historyGate(month, limits);
+  const backOpen = canGoBack(month, limits);
   const names = entryNames(categories ?? [], accounts ?? [], session.household.members);
   const days = groupByDay(paged.shown);
   const isCurrent = month === currentMonth;
@@ -46,8 +61,15 @@ export function AllEntriesScreen() {
         <IconButton
           bordered
           accessibilityLabel={t('components.previousMonth')}
-          onPress={() => setMonth(addMonthsToKey(month, -1))}
-          icon={<ChevronLeft size={sizes.icon} color={colors.ink} strokeWidth={sizes.iconStroke} />}
+          // Back only to the first month that can't be opened (it says why), no further.
+          onPress={() => backOpen && setMonth(addMonthsToKey(month, -1))}
+          icon={
+            <ChevronLeft
+              size={sizes.icon}
+              color={backOpen ? colors.ink : colors.border}
+              strokeWidth={sizes.iconStroke}
+            />
+          }
         />
         <AppText variant="h2" align="center" style={styles.flex} accessibilityRole="header">
           {formatMonth(month)}
@@ -66,27 +88,33 @@ export function AllEntriesScreen() {
         />
       </View>
 
-      {entries === undefined ? <Loading /> : null}
-      {entries && days.length === 0 ? (
-        <Card>
-          <AppText color="inkMuted">
-            {t('notify.nothingIn', { month: monthInText(month, 'MMMM') })}
-          </AppText>
-        </Card>
-      ) : null}
-      {days.map((day) => (
-        <View key={day.date} style={styles.day}>
-          <AppText variant="label" color="inkMuted" accessibilityRole="header">
-            {format(parseDateKey(day.date), 'EEEE, MMM d')}
-          </AppText>
-          <Card flush>
-            {day.entries.map((entry, index) => (
-              <EntryRow key={entry.id} entry={entry} names={names} divider={index > 0} />
-            ))}
-          </Card>
-        </View>
-      ))}
-      <ViewMore hidden={paged.hidden} onPress={paged.showMore} />
+      {gate && limits ? (
+        <HistoryGateCard gate={gate} limits={limits} onGoTo={setMonth} />
+      ) : (
+        <>
+          {entries === undefined ? <Loading /> : null}
+          {entries && days.length === 0 ? (
+            <Card>
+              <AppText color="inkMuted">
+                {t('notify.nothingIn', { month: monthInText(month, 'MMMM') })}
+              </AppText>
+            </Card>
+          ) : null}
+          {days.map((day) => (
+            <View key={day.date} style={styles.day}>
+              <AppText variant="label" color="inkMuted" accessibilityRole="header">
+                {format(parseDateKey(day.date), 'EEEE, MMM d')}
+              </AppText>
+              <Card flush>
+                {day.entries.map((entry, index) => (
+                  <EntryRow key={entry.id} entry={entry} names={names} divider={index > 0} />
+                ))}
+              </Card>
+            </View>
+          ))}
+          <ViewMore hidden={paged.hidden} onPress={paged.showMore} />
+        </>
+      )}
     </Screen>
   );
 }
