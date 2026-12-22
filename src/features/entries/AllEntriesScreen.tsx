@@ -1,4 +1,5 @@
 import { format } from 'date-fns';
+import { useLocalSearchParams } from 'expo-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -17,7 +18,14 @@ import { HistoryGateCard, useHistoryLimits } from '@/features/pro';
 import { canGoBack, historyGate } from '@/lib/plans';
 import { useAccounts, useCategories, useEntriesInMonth } from '@/lib/firebase';
 import { usePaged } from '@/lib/hooks/usePaged';
-import { addMonthsToKey, formatMonth, monthInText, parseDateKey, toMonthKey } from '@/lib/money';
+import {
+  addMonthsToKey,
+  formatMonth,
+  isValidMonthKey,
+  monthInText,
+  parseDateKey,
+  toMonthKey,
+} from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { goBack } from '@/lib/navigation';
 import { colors, sizes, space } from '@/theme';
@@ -35,7 +43,11 @@ export function AllEntriesScreen() {
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const currentMonth = toMonthKey(new Date());
-  const [month, setMonth] = useState(currentMonth);
+  // ?month= opens that month (from Activity's calendar); a month ahead of this one isn't shown.
+  const { month: asked } = useLocalSearchParams<{ month?: string }>();
+  const [month, setMonth] = useState(
+    asked && isValidMonthKey(asked) && asked <= currentMonth ? asked : currentMonth,
+  );
   const entries = useEntriesInMonth(hid, month);
   const categories = useCategories(hid);
   const accounts = useAccounts(hid);

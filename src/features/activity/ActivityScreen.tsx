@@ -32,6 +32,7 @@ import {
   formatMoney,
   formatMonth,
   monthInText,
+  toDateKey,
   toMonthKey,
 } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
@@ -56,6 +57,7 @@ import { useT } from '@/lib/i18n';
 
 import { SpendingDonut } from './SpendingDonut';
 import { TrendsView } from './TrendsView';
+import { CalendarView } from './CalendarView';
 
 /**
  * Mockup 13: Activity. Month by month: income vs spending, each category against its plan,
@@ -68,7 +70,7 @@ export function ActivityScreen() {
   const currentMonth = toMonthKey(new Date());
   const [month, setMonth] = useState(currentMonth);
   // Josue's choice: one Activity page with a switch, "This month" or "Trends" (not a 5th tab).
-  const [view, setView] = useState<'month' | 'trends'>('month');
+  const [view, setView] = useState<'month' | 'calendar' | 'trends'>('month');
   const months = useMonths(hid);
   const budgets = useBudgets(hid);
   const categories = useCategories(hid);
@@ -108,6 +110,7 @@ export function ActivityScreen() {
         accessibilityLabel={t('activity.viewSwitch')}
         options={[
           { value: 'month', label: t('activity.viewMonth') },
+          { value: 'calendar', label: t('activity.viewCalendar') },
           { value: 'trends', label: t('activity.viewTrends') },
         ]}
         value={view}
@@ -163,6 +166,17 @@ export function ActivityScreen() {
 
           {gate && limits ? (
             <HistoryGateCard gate={gate} limits={limits} onGoTo={setMonth} />
+          ) : view === 'calendar' ? (
+            <CalendarView
+              hid={hid}
+              month={month}
+              summary={summaries[month]}
+              categories={categories}
+              members={session.household.members}
+              startDate={
+                session.household.createdAt ? toDateKey(session.household.createdAt) : null
+              }
+            />
           ) : (
             <>
               {!hasAnything ? (
