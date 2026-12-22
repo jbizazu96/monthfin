@@ -1,11 +1,14 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
+import { Sparkles } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, Money, Screen } from '@/components';
+import { ProSheet } from '@/features/pro';
 import { formatMonth, formatMoney, toDateKey, toMonthKey } from '@/lib/money';
 import { useT } from '@/lib/i18n';
 import { useHousehold } from '@/lib/session';
-import { colors, space } from '@/theme';
+import { colors, radius, sizes, space } from '@/theme';
 import type { Cents } from '@/types';
 
 import { commitOnboarding } from './commit';
@@ -31,6 +34,8 @@ export function ReadyScreen() {
   const currentMonth = toMonthKey(new Date());
   const plan = monthPlan(draft, currentMonth);
   const debtFree = debtFreeEstimate(draft.debts, currentMonth);
+  const couple = session?.household.audience === 'couple';
+  const [plans, setPlans] = useState(false);
 
   function finish() {
     if (!session) return;
@@ -107,6 +112,32 @@ export function ReadyScreen() {
           {t('onboarding.ready.tapPlus')}
         </AppText>
       </Card>
+
+      {/* MonthFin Pro (Josue's choice): a card with a button, never a page in the way. */}
+      <Card tone="mint" style={styles.pro}>
+        <View style={styles.proHeader}>
+          <View style={styles.proIcon}>
+            <Sparkles size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+          </View>
+          <AppText variant="h2" style={styles.flex}>
+            {t(couple ? 'onboarding.ready.proCoupleTitle' : 'onboarding.ready.proTitle')}
+          </AppText>
+        </View>
+        <AppText color="inkMuted">
+          {t(couple ? 'onboarding.ready.proCouple' : 'onboarding.ready.proFree')}
+        </AppText>
+        <Button
+          variant="secondary"
+          label={t('onboarding.ready.seePlans')}
+          onPress={() => setPlans(true)}
+        />
+      </Card>
+      <ProSheet
+        visible={plans}
+        reason={couple ? { kind: 'couple' } : { kind: 'upgrade' }}
+        onClose={() => setPlans(false)}
+        onBought={() => setPlans(false)}
+      />
     </Screen>
   );
 }
@@ -124,4 +155,14 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: colors.evergreen700, marginVertical: space.xs },
   flex: { flex: 1 },
   left: { fontSize: 32 },
+  pro: { gap: space.md },
+  proHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  proIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

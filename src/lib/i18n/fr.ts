@@ -355,6 +355,13 @@ export const fr: Texts = {
         'Les paiements actuels ne couvrent pas les intérêts. Même un petit peu plus chaque mois aide.',
       firstExpense: 'Prochaine étape : notez votre première dépense',
       tapPlus: 'Touchez le bouton + sur l’accueil. Cela prend 5 secondes.',
+      proTitle: 'Envie d’aller plus loin ?',
+      proFree:
+        'MonthFin est gratuit. MonthFin Pro ajoute 30 questions à Coach par jour, un rapport mensuel et votre année en bref.',
+      proCoupleTitle: 'Un budget à deux ?',
+      proCouple:
+        'MonthFin est gratuit pour une personne. Pour partager ce budget avec votre partenaire, il faut MonthFin Couple. Vous pourrez passer à Couple en l’invitant.',
+      seePlans: 'Voir les formules',
     },
   },
   debts: {

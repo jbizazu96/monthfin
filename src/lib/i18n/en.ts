@@ -342,6 +342,13 @@ export const en = {
         'Payments right now don’t cover the interest. Even a little more each month helps.',
       firstExpense: 'Next: log your first expense',
       tapPlus: 'Tap the + button on Home. It takes 5 seconds.',
+      proTitle: 'Want more from MonthFin?',
+      proFree:
+        'MonthFin is free. MonthFin Pro adds 30 Coach questions a day, a monthly report and your year in review.',
+      proCoupleTitle: 'Budgeting together?',
+      proCouple:
+        'MonthFin is free for one person. To share this budget with your partner, you need MonthFin Couple. You can upgrade when you invite them.',
+      seePlans: 'See plans',
     },
   },
   debts: {

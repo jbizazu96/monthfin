@@ -45,10 +45,13 @@ export function ProSheet({
   visible,
   reason,
   onClose,
+  onBought,
 }: {
   visible: boolean;
   reason: ProSheetReason;
   onClose: () => void;
+  /** After a purchase, instead of the thank-you page (onboarding: its pages come first). */
+  onBought?: () => void;
 }) {
   useT();
   const insets = useSafeAreaInsets();
@@ -71,7 +74,8 @@ export function ProSheet({
     else if (result === 'failed') somethingWentWrong();
     else if (result === 'bought') {
       onClose();
-      router.push({ pathname: '/pro/welcome', params: { plan: plan.id } });
+      if (onBought) onBought();
+      else router.push({ pathname: '/pro/welcome', params: { plan: plan.id } });
     }
   }
 
