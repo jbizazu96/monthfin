@@ -13,6 +13,7 @@ import {
   LoadingScreen,
   MissingBox,
   MoneyInput,
+  OptionField,
   NavHeader,
   Screen,
   SegmentedControl,
@@ -121,7 +122,7 @@ function BillForm({
   const [kind, setKind] = useState<Kind>(existing ? kindOf(existing) : startKind);
   const [name, setName] = useState(existing?.name ?? '');
   const [amount, setAmount] = useState<Cents | null>(existing?.template.amountCents ?? null);
-  const [frequency, setFrequency] = useState<Frequency>(existing?.frequency ?? 'monthly');
+  const [frequency, setFrequency] = useState<Frequency | null>(existing?.frequency ?? null);
   const [nextDate, setNextDate] = useState<DateKey | null>(existing?.nextDate ?? null);
   const [picked, setPicked] = useState<string | undefined>(
     existing?.template.categoryId ?? existing?.template.accountId,
@@ -165,6 +166,7 @@ function BillForm({
     const finalName = name.trim() || debtName || '';
     if (!finalName) return fail(t('bills.form.noName'));
     if (!amount || amount <= 0) return fail(t('bills.form.noAmount'));
+    if (!frequency) return fail(t('bills.form.noOften'));
     if (!nextDate) return fail(t('bills.form.noDate'));
     if (!chosen) return fail(t(kind === 'debt' ? 'bills.form.noDebt' : 'bills.form.noCategory'));
     const input = {
@@ -261,7 +263,11 @@ function BillForm({
       }
     >
       <NavHeader
-        title={existing ? t('bills.form.editTitle') : t('bills.form.newTitle')}
+        title={
+          existing
+            ? t(kind === 'income' ? 'bills.form.editIncome' : 'bills.form.editTitle')
+            : t('bills.form.newTitle')
+        }
         left={{ label: t('common.cancel'), onPress: () => router.back() }}
       />
       {/* Editing keeps its type: a bill doesn't turn into a paycheck. */}
@@ -333,27 +339,24 @@ function BillForm({
               accessibilityLabel={t('bills.form.amount')}
             />
           </View>
-          <View style={styles.field}>
-            <AppText variant="label" color="inkMuted">
-              {t('bills.form.howOften')}
-            </AppText>
-            <View style={styles.chips} accessibilityRole="radiogroup">
-              {FREQUENCIES.map((f) => (
-                <Chip
-                  key={f}
-                  label={frequencyLabel(f)}
-                  selected={frequency === f}
-                  onPress={() => setFrequency(f)}
-                />
-              ))}
-            </View>
-          </View>
+          {/* How often: a box that opens the list (Josue's rule), empty until picked. */}
+          <OptionField<Frequency>
+            label={t('bills.form.howOften')}
+            value={frequency}
+            placeholder={t('bills.form.pickOften')}
+            options={FREQUENCIES.map((f) => ({ value: f, label: frequencyLabel(f) }))}
+            onChange={(f) => {
+              setFrequency(f);
+              setError(null);
+            }}
+            error={error === t('bills.form.noOften')}
+          />
           <DateField
-            label={t('bills.form.nextDue')}
+            label={t(kind === 'income' ? 'bills.form.nextPayday' : 'bills.form.nextDue')}
             value={nextDate}
             error={error === t('bills.form.noDate')}
             min={existing ? undefined : today}
-            hint={nextDate ? repeatHint(frequency, nextDate) : undefined}
+            hint={nextDate && frequency ? repeatHint(frequency, nextDate) : undefined}
             onChange={(date) => {
               setNextDate(date);
               setError(null);

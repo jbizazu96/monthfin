@@ -1,6 +1,6 @@
 import { differenceInCalendarDays } from 'date-fns';
 import { router } from 'expo-router';
-import { Check, Wallet } from 'lucide-react-native';
+import { Check, Pencil, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -125,19 +125,34 @@ export function PaychecksScreen() {
       {!loading
         ? summaries.map(({ item, lines, last, next }) => (
             <View key={item.id} style={styles.section}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityHint={t('paychecks.changeOrStop')}
-                onPress={() => router.push({ pathname: '/bills/[id]', params: { id: item.id } })}
-                style={({ pressed }) => [styles.header, pressed && styles.pressedText]}
-              >
-                <AppText variant="h2" accessibilityRole="header">
-                  {item.name}
-                </AppText>
-                <AppText variant="caption" color="inkMuted">
-                  {frequencyLabel(item.frequency)}
-                </AppText>
-              </Pressable>
+              {/* Edit: the amount, how often (weekly, every 2 weeks, monthly...) and next payday. */}
+              <View style={styles.headerRow}>
+                <View style={styles.header}>
+                  <AppText variant="h2" accessibilityRole="header">
+                    {item.name}
+                  </AppText>
+                  <AppText variant="caption" color="inkMuted">
+                    {frequencyLabel(item.frequency)}
+                  </AppText>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('paychecks.editName', { name: item.name })}
+                  accessibilityHint={t('paychecks.changeOrStop')}
+                  onPress={() => router.push({ pathname: '/bills/[id]', params: { id: item.id } })}
+                  hitSlop={6}
+                  style={({ pressed }) => [styles.editButton, pressed && styles.pressedText]}
+                >
+                  <Pencil
+                    size={sizes.iconSmall}
+                    color={colors.evergreen}
+                    strokeWidth={sizes.iconStroke}
+                  />
+                  <AppText variant="label" color="evergreen">
+                    {t('paychecks.edit')}
+                  </AppText>
+                </Pressable>
+              </View>
               <Card flush>
                 <View style={styles.facts}>
                   <Fact
@@ -365,7 +380,25 @@ const styles = StyleSheet.create({
   statRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   warning: { backgroundColor: colors.amberWash, borderColor: colors.amberWash },
   section: { gap: space.sm },
-  header: { gap: 2 },
+  headerRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.sm,
+  },
+  header: { gap: 2, flexShrink: 1 },
+  editButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    minHeight: sizes.touchTarget,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.evergreen,
+    backgroundColor: colors.card,
+  },
   pressedText: { opacity: 0.6 },
   facts: { padding: space.lg, gap: space.sm },
   fact: { flexDirection: 'row', gap: space.md, alignItems: 'baseline', flexWrap: 'wrap' },
