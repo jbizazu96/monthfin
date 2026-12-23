@@ -49,13 +49,18 @@ export function LanguageSync() {
     writeDeviceLanguage(picked);
   }, [hasProfile, picked]);
 
-  // English or Français tapped on the sign-in screen becomes the account's language, unless
-  // the account already has one (then that one wins).
+  // English or Français tapped on the sign-in screen is the newest pick (Josue's rule): it
+  // becomes the account's language, even over one the account already had. Until the account
+  // shows it, the app keeps showing that pick (no flash of the old language).
   useEffect(() => {
     if (!uid || !hasProfile) return;
     const chosen = startLanguage();
     if (!chosen) return;
-    if (picked === null) updateMyLanguage(uid, chosen);
+    if (picked !== chosen) {
+      setPickedLanguage(chosen);
+      updateMyLanguage(uid, chosen);
+      return;
+    }
     setStartLanguage(null);
   }, [uid, hasProfile, picked]);
 
