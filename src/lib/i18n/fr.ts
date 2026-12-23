@@ -766,7 +766,7 @@ export const fr: Texts = {
     deleting: 'Suppression…',
     deleteAccount: 'Supprimer le compte',
     privacyNote:
-      'Aucune connexion bancaire. Vos données sont uniquement ce que vous saisissez, et elles ne sont jamais vendues. Coach envoie les totaux de votre foyer (et les notes, si vous l’activez) et votre question à Anthropic, seulement après votre accord dans « Découvrir Coach ».',
+      'Aucune connexion bancaire. Vos données sont uniquement ce que vous saisissez, et elles ne sont jamais vendues. Coach envoie les totaux de votre foyer, les notes de vos plus grosses dépenses au-delà du budget et votre question à Anthropic, seulement après votre accord dans « Découvrir Coach ».',
     remindersDaily: 'Chaque jour, {time}',
     on: 'Activés',
     off: 'Désactivés',

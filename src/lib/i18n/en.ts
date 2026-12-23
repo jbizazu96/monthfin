@@ -743,7 +743,7 @@ export const en = {
     deleting: 'Deleting…',
     deleteAccount: 'Delete account',
     privacyNote:
-      'No bank connection. Your data is only what you type, and it is never sold. Coach sends your household’s totals (and notes, if you turn that on) and your question to Anthropic only after you agree in Meet Coach.',
+      'No bank connection. Your data is only what you type, and it is never sold. Coach sends your household’s totals, the notes of your biggest entries over plan and your question to Anthropic, only after you agree in Meet Coach.',
     remindersDaily: 'Daily, {time}',
     on: 'On',
     off: 'Off',

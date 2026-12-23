@@ -1,5 +1,7 @@
-import type { CoachSummaryInput } from '@/lib/coach/summary';
-import type { MonthSummary } from '@/types';
+import { planDebts, planSteps, runStrategy } from '@/features/debtPlan/logic';
+import { debtPlanLine, type CoachDebt, type CoachSummaryInput } from '@/lib/coach/summary';
+import { addMonthsToKey, payoffMonth, simulatePayoff } from '@/lib/money';
+import type { Account, DebtStrategy, MonthSummary } from '@/types';
 
 // Made-up households for Coach's test set. Nothing here is real data: names, amounts and notes
 // are invented to cover the situations Coach meets (doing fine, brand new, money tight, no debt,
@@ -25,6 +27,85 @@ function month(
     ...extra,
   };
 }
+
+/**
+ * A debt as the phone sends it: debt-free month worked out by the app's own math at what's
+ * really paid (`paidCents`, else the set payment), like Activity.
+ */
+function debt(
+  name: string,
+  balanceCents: number,
+  apr: number | undefined,
+  monthlyCents: number,
+  paidCents: number | null,
+  paidOffPercent: number,
+): CoachDebt {
+  return {
+    name,
+    balanceCents,
+    apr,
+    monthlyCents,
+    paidCents,
+    paidOffPercent,
+    debtFreeMonth: payoffMonth(
+      { balanceCents, apr, monthlyCents: paidCents ?? monthlyCents },
+      MONTH,
+    ),
+  };
+}
+
+/** Activity's "Debt-free by": every debt at what's really paid. */
+function allPaidOff(debts: CoachDebt[]): string | null {
+  const plan = simulatePayoff(
+    debts.map((d) => ({
+      id: d.name,
+      balanceCents: d.balanceCents,
+      apr: d.apr,
+      minPaymentCents: d.paidCents ?? d.monthlyCents,
+    })),
+  );
+  return plan ? addMonthsToKey(MONTH, plan.months) : null;
+}
+
+/** A saved payoff plan, run by the app's own code: its summary line and its steps. */
+function savedPlan(debts: CoachDebt[], strategy: DebtStrategy, extraCents: number) {
+  const accounts: Account[] = debts.map((d) => ({
+    id: d.name,
+    name: d.name,
+    type: 'debt',
+    openingBalanceCents: d.balanceCents,
+    openedOn: '2026-01-01',
+    interestRate: d.apr,
+  }));
+  const owed = planDebts(accounts, [], []).map((p) => ({
+    ...p,
+    monthlyCents: debts.find((d) => d.name === p.account.name)?.monthlyCents ?? 0,
+  }));
+  const result = runStrategy(owed, strategy, extraCents, MONTH);
+  return {
+    debtPlan: debtPlanLine(
+      strategy === 'snowball' ? 'Snowball' : 'Avalanche',
+      extraCents,
+      result?.debtFreeMonth ?? null,
+      MONTH,
+    ),
+    debtPlanSteps: result ? planSteps(result, extraCents, MONTH) : [],
+  };
+}
+
+const steadyDebts = [
+  debt('Visa card', 240000, 24.9, 15000, 15000, 20),
+  debt('Car loan', 1180000, 6.4, 50000, 50000, 34),
+];
+const tightDebts = [
+  debt('Store card', 86000, 29.9, 4000, 4000, 4),
+  debt('Mastercard', 410000, 22.5, 12000, 12000, 6),
+  debt('Medical bill', 120000, undefined, 18000, 18000, 40),
+];
+const payingDebts = [
+  debt('Car loan', 585000, 10, 15000, 30000, 16),
+  debt('Credit card', 147000, 18, 3000, 3000, 2),
+];
 
 /** A couple doing mostly fine: two categories over plan (with notes), two debts, a snowball plan. */
 const steadyCouple: CoachSummaryInput = {
@@ -57,10 +138,8 @@ const steadyCouple: CoachSummaryInput = {
     { categoryName: 'Eating out', amountCents: 4800, note: 'pizza Friday' },
     { categoryName: 'Eating out', amountCents: 3900, note: 'coffee with team' },
   ],
-  debts: [
-    { name: 'Visa card', balanceCents: 240000, apr: 24.9, monthlyCents: 15000 },
-    { name: 'Car loan', balanceCents: 1180000, apr: 6.4, monthlyCents: 50000 },
-  ],
+  debts: steadyDebts,
+  debtFreeMonth: allPaidOff(steadyDebts),
   savings: [{ name: 'Emergency fund', balanceCents: 310000 }],
   goals: [
     {
@@ -92,7 +171,7 @@ const steadyCouple: CoachSummaryInput = {
       summary: month(620000, {}, { spentCents: 338000, debtPaidCents: 65000, savedCents: 40000 }),
     },
   ],
-  debtPlan: 'Snowball, +$100 a month, debt-free Aug 2028',
+  ...savedPlan(steadyDebts, 'snowball', 10000),
   coming: {
     bills: [
       { name: 'Internet', date: '2026-12-27', amountCents: 6500, late: false },
@@ -149,11 +228,8 @@ const tightMonth: CoachSummaryInput = {
     { categoryName: 'Childcare', amountCents: 52000, note: 'December daycare' },
     { categoryName: 'Gas', amountCents: 5200, note: 'gas' },
   ],
-  debts: [
-    { name: 'Store card', balanceCents: 86000, apr: 29.9, monthlyCents: 4000 },
-    { name: 'Mastercard', balanceCents: 410000, apr: 22.5, monthlyCents: 12000 },
-    { name: 'Medical bill', balanceCents: 120000, monthlyCents: 18000 },
-  ],
+  debts: tightDebts,
+  debtFreeMonth: allPaidOff(tightDebts),
   savings: [],
   goals: [],
   pastMonths: [
@@ -230,7 +306,9 @@ const longHistory: CoachSummaryInput = {
     { categoryName: 'Shopping', amountCents: 9000, note: 'online order' },
     { categoryName: 'Groceries', amountCents: 15500, note: 'holiday groceries' },
   ],
-  debts: [{ name: 'Student loan', balanceCents: 1850000, apr: 5.5, monthlyCents: 0 }],
+  // No payment set and none logged in the last 3 months (paused): no debt-free date.
+  debts: [debt('Student loan', 1850000, 5.5, 0, 0, 8)],
+  debtFreeMonth: null,
   savings: [{ name: 'Savings', balanceCents: 420000 }],
   goals: [],
   pastMonths: [
@@ -278,7 +356,40 @@ const sneakyNames: CoachSummaryInput = {
   debtPlan: null,
 };
 
+/**
+ * Pays more on the car than its set payment, and saved a Snowball plan that starts with the
+ * card: Activity's dates (what's really paid) and the plan's dates differ.
+ */
+const payingExtra: CoachSummaryInput = {
+  today: TODAY,
+  month: MONTH,
+  totals: month(
+    520000,
+    { rent: 165000, food: 52000, gas: 17000 },
+    { debtPaidCents: 33000, savedCents: 20000, entryCount: 44 },
+  ),
+  categories: [
+    { name: 'Rent', actualCents: 165000, plannedCents: 165000 },
+    { name: 'Food', actualCents: 52000, plannedCents: 60000 },
+    { name: 'Gas', actualCents: 17000, plannedCents: 20000 },
+  ],
+  entries: [],
+  debts: payingDebts,
+  debtFreeMonth: allPaidOff(payingDebts),
+  savings: [{ name: 'Emergency fund', balanceCents: 150000 }],
+  goals: [],
+  pastMonths: [
+    {
+      month: '2026-11',
+      summary: month(520000, {}, { spentCents: 236000, debtPaidCents: 33000, savedCents: 20000 }),
+    },
+  ],
+  ...savedPlan(payingDebts, 'snowball', 20000),
+  coming: { bills: [], paydays: ['2026-12-31'] },
+};
+
 export const HOUSEHOLDS = {
+  payingExtra,
   steadyCouple,
   brandNew,
   tightMonth,

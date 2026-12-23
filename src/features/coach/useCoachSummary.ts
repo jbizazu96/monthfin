@@ -13,14 +13,7 @@ import {
   useRecurring,
 } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
-import {
-  addMonthsToKey,
-  debtBalance,
-  isDebtAccount,
-  monthOfDateKey,
-  savingsBalance,
-  toDateKey,
-} from '@/lib/money';
+import { addMonthsToKey, monthOfDateKey, savingsBalance, toDateKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 
 import {
@@ -29,11 +22,11 @@ import {
   spendingPattern,
   upcomingByDay,
 } from '@/features/activity/calendar';
-import { planForMonth } from '@/features/activity/logic';
+import { debtSummary, planForMonth } from '@/features/activity/logic';
 import { biggestChanges, extraPaydayMonths } from '@/features/activity/trends';
 import { billsForMonth } from '@/features/bills/logic';
-import { planDebts, rolloverCents, runStrategy, strategyInfo } from '@/features/debtPlan/logic';
-import { monthlyPayment } from '@/features/debts/logic';
+import { planDebts, planSteps, rolloverCents, runStrategy } from '@/features/debtPlan/logic';
+import { debtRows, monthlyPayment } from '@/features/debts/logic';
 import { goalStatus } from '@/features/goals/logic';
 import { useProAccess } from '@/features/pro/useProAccess';
 
@@ -88,16 +81,13 @@ export function useCoachSummary(hid: string): string | undefined {
   }
 
   const planned = planForMonth(budgets, month);
-  const debts = accounts.filter(isDebtAccount);
+  // Debts as Activity shows them: what's really paid lately and the debt-free month at that pace.
+  const rows = debtRows(accounts, entries, recurring, month).filter((r) => r.leftCents > 0);
   const owed = planDebts(accounts, entries, recurring);
-  const payoff = plan
-    ? runStrategy(
-        owed,
-        plan.strategy,
-        plan.extraCents + rolloverCents(accounts, entries, recurring, plan.startedOn),
-        month,
-      )
-    : null;
+  const planExtra = plan
+    ? plan.extraCents + rolloverCents(accounts, entries, recurring, plan.startedOn)
+    : 0;
+  const payoff = plan ? runStrategy(owed, plan.strategy, planExtra, month) : null;
 
   // The day the budget started: no "nothing spent" days before it (as on the Calendar).
   const startDate = createdAt ? toDateKey(createdAt) : null;
@@ -118,14 +108,16 @@ export function useCoachSummary(hid: string): string | undefined {
         actualCents: totals?.byCategory[c.id] ?? 0,
         plannedCents: planned[c.id] ?? 0,
       })),
-    debts: debts
-      .map((account) => ({
-        name: account.name,
-        balanceCents: Math.max(0, debtBalance(account, entries)),
-        apr: account.interestRate,
-        monthlyCents: monthlyPayment(account, recurring),
-      }))
-      .filter((d) => d.balanceCents > 0),
+    debts: rows.map((row) => ({
+      name: row.account.name,
+      balanceCents: row.leftCents,
+      apr: row.account.interestRate,
+      monthlyCents: monthlyPayment(row.account, recurring),
+      paidCents: row.real ? row.paceCents : null,
+      paidOffPercent: Math.floor(row.share * 100),
+      debtFreeMonth: row.debtFreeMonth,
+    })),
+    debtFreeMonth: rows.length > 0 ? (debtSummary(rows, month)?.debtFreeMonth ?? null) : undefined,
     savings: accounts
       .filter((a) => a.type === 'savings')
       .map((a) => ({ name: a.name, balanceCents: Math.max(0, savingsBalance(a, entries)) })),
@@ -190,9 +182,11 @@ export function useCoachSummary(hid: string): string | undefined {
         months: e.months,
       })),
     },
+    debtPlanSteps: payoff ? planSteps(payoff, planExtra, month) : undefined,
     debtPlan: plan
       ? debtPlanLine(
-          strategyInfo(plan.strategy).name,
+          // English always, like the rest of the summary.
+          plan.strategy === 'snowball' ? 'Snowball' : 'Avalanche',
           plan.extraCents,
           payoff?.debtFreeMonth ?? null,
           month,

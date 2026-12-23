@@ -26,7 +26,25 @@ export interface CoachDebt {
   balanceCents: Cents;
   /** Interest rate in percent, e.g. 4.9. */
   apr?: number;
+  /** The set payment: its repeating payment, else its minimum. */
   monthlyCents: Cents;
+  /** Average really paid over the last 3 finished months; null before a finished month. */
+  paidCents?: Cents | null;
+  /** 0 to 100. */
+  paidOffPercent?: number;
+  /** Debt-free month as Activity shows it (at the real pace); null when it never gets there. */
+  debtFreeMonth?: MonthKey | null;
+}
+
+/** One step of the saved payoff plan (`planSteps`). */
+export interface CoachPlanStep {
+  /** null for the first step ("now"). */
+  from: MonthKey | null;
+  to: MonthKey;
+  months: number;
+  focus: { name: string; cents: Cents };
+  others: { name: string; cents: Cents }[];
+  paidOff: string[];
 }
 
 export interface CoachSaving {
@@ -102,6 +120,10 @@ export interface CoachSummaryInput {
   pastMonths: CoachPastMonth[];
   /** The saved payoff plan, if any: "Snowball, +$200 a month, debt-free May 2028". */
   debtPlan?: string | null;
+  /** The saved plan as steps to follow (left out without a plan). */
+  debtPlanSteps?: CoachPlanStep[];
+  /** When every debt is paid off at what's really paid (Activity's "Debt-free by"). */
+  debtFreeMonth?: MonthKey | null;
   /**
    * This month's expenses (left out while they aren't known). Only the biggest ones in
    * over-plan categories are used.
@@ -113,7 +135,15 @@ export interface CoachSummaryInput {
 }
 
 /** Most of each list that goes in before trimming for length. */
-const MAX_ITEMS = { categories: 12, debts: 8, savings: 6, goals: 6, entries: 9, bills: 10 };
+const MAX_ITEMS = {
+  categories: 12,
+  debts: 8,
+  savings: 6,
+  goals: 6,
+  entries: 9,
+  bills: 10,
+  steps: 6,
+};
 /** With notes on: the biggest entries of each over-plan category. */
 const ENTRIES_PER_CATEGORY = 3;
 /** Notes are typed by people; keep them short. */
@@ -257,9 +287,56 @@ function patternLines(p: CoachPatterns, month: MonthKey): string[] {
 }
 
 function debtLine(d: CoachDebt): string {
-  const rate = d.apr ? ` at ${d.apr}%` : '';
-  const pays = d.monthlyCents > 0 ? `, pays ${money(d.monthlyCents)}/mo` : '';
-  return `- ${name(d.name)}: ${money(d.balanceCents)}${rate}${pays}`;
+  const parts = [`${money(d.balanceCents)}${d.apr ? ` at ${d.apr}%` : ''}`];
+  parts.push(d.monthlyCents > 0 ? `set ${money(d.monthlyCents)}/mo` : 'no set payment');
+  if (d.paidCents !== undefined) {
+    parts.push(
+      d.paidCents === null
+        ? 'really paid: no finished month yet'
+        : `really paid ${money(d.paidCents)}/mo`,
+    );
+  }
+  if (d.paidOffPercent !== undefined) parts.push(`${d.paidOffPercent}% paid off`);
+  if (d.debtFreeMonth !== undefined) {
+    parts.push(
+      d.debtFreeMonth
+        ? `debt-free ${monthName(d.debtFreeMonth, 'MMM yyyy')}`
+        : d.paidCents === 0
+          ? 'no debt-free date: nothing paid in the last 3 months (logging payments brings it back)'
+          : 'no debt-free date at this pace',
+    );
+  }
+  return `- ${name(d.name)}: ${parts.join(', ')}`;
+}
+
+/**
+ * "Now vs the plan's step 1: Credit card: plan $230/mo, really paid $30/mo; ..." so Coach
+ * doesn't have to work out whether they follow the plan. null when nothing to compare.
+ */
+function planCheckLine(step: CoachPlanStep, debts: CoachDebt[]): string | null {
+  const parts = [step.focus, ...step.others].flatMap((p) => {
+    const paid = debts.find((d) => d.name === p.name)?.paidCents;
+    return typeof paid === 'number'
+      ? [`${name(p.name)}: plan ${money(p.cents)}/mo, really paid ${money(paid)}/mo`]
+      : [];
+  });
+  if (parts.length === 0) return null;
+  const follows = [step.focus, ...step.others].every(
+    (p) => debts.find((d) => d.name === p.name)?.paidCents === p.cents,
+  );
+  return `- Now vs the plan's step 1: ${parts.join('; ')} (${follows ? 'they follow the plan' : 'not following the plan yet'})`;
+}
+
+function stepLine(step: CoachPlanStep, index: number): string {
+  const to = monthName(step.to, 'MMM yyyy');
+  const when = step.from === null ? `now to ${to}` : `${monthName(step.from, 'MMM yyyy')} to ${to}`;
+  const pay = [
+    `${money(step.focus.cents)}/mo on ${name(step.focus.name)}`,
+    ...step.others.map((o) => `keep ${money(o.cents)}/mo on ${name(o.name)}`),
+  ];
+  // Every step ends with at least one debt paid off.
+  const done = `; ${step.paidOff.map(name).join(' and ')} paid off ${to}`;
+  return `- Step ${index + 1}, ${when} (${step.months} months): ${pay.join('; ')}${done}`;
 }
 
 function goalLine(g: CoachGoal): string {
@@ -329,6 +406,16 @@ export function buildCoachSummary(input: CoachSummaryInput): string {
   }
 
   const totalDebt = input.debts.reduce((sum, d) => sum + d.balanceCents, 0);
+  const allFree =
+    input.debtFreeMonth === undefined
+      ? ''
+      : input.debtFreeMonth
+        ? `; all paid off by ${monthName(input.debtFreeMonth, 'MMM yyyy')} at what's really paid`
+        : '; no all-paid-off date at what is really paid';
+  // Says what the parts of each debt line are, once, so the lines stay short.
+  const debtKey =
+    input.debts.some((d) => d.paidCents !== undefined) &&
+    '; each: balance, rate, set monthly payment, average really paid over the last 3 finished months, share paid off, debt-free month at that real pace (as Activity shows it)';
   const totalSaved = input.savings.reduce((sum, s) => sum + s.balanceCents, 0);
   const list = <T>(items: T[], max: number, line: (item: T) => string) => ({
     lines: items.slice(0, max).map(line),
@@ -340,7 +427,7 @@ export function buildCoachSummary(input: CoachSummaryInput): string {
       ...list(categories, MAX_ITEMS.categories, categoryLine),
     },
     {
-      title: `Debts (total ${money(totalDebt)}):`,
+      title: `Debts (total ${money(totalDebt)}${allFree}${debtKey || ''}):`,
       ...list(input.debts, MAX_ITEMS.debts, debtLine),
     },
     {
@@ -375,11 +462,22 @@ export function buildCoachSummary(input: CoachSummaryInput): string {
         'Biggest entries in categories over plan this month (amount and note, typed by the household):',
       ...list(notable, MAX_ITEMS.entries, entryLine),
     },
+    {
+      title:
+        'Debt payoff plan steps (the same total every month; when a debt is paid off, its money moves to the next):',
+      lines: [
+        ...(input.debtPlanSteps?.[0]
+          ? [planCheckLine(input.debtPlanSteps[0], input.debts)].filter((l) => l !== null)
+          : []),
+        ...(input.debtPlanSteps ?? []).slice(0, MAX_ITEMS.steps).map(stepLine),
+      ],
+      hidden: Math.max(0, (input.debtPlanSteps ?? []).length - MAX_ITEMS.steps),
+    },
   ];
 
-  // Too long: drop list items, least useful first (entries, patterns, categories, goals, bills, savings,
-  // debts), one at a time, each counted in "and N more".
-  const trimOrder = [7, 5, 0, 3, 4, 2, 1];
+  // Too long: drop list items, least useful first (entries, patterns, plan steps, categories,
+  // goals, bills, savings, debts), one at a time, each counted in "and N more".
+  const trimOrder = [7, 5, 8, 0, 3, 4, 2, 1];
   let text = render(header, sections);
   // Months past the usual 3 go first (oldest first), then the lists.
   const past = sections[6];

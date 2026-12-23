@@ -70,7 +70,7 @@ describe('buildCoachSummary', () => {
       'This month: income $6,800; spending $4,961 (expenses $4,111, debt payments $850); saved $400; money left $1,439.00.',
     );
     expect(text).toContain('Debt payoff plan: Snowball, +$200 a month');
-    expect(text).toContain('- Car loan: $11,892 at 4.9%, pays $350/mo');
+    expect(text).toContain('- Car loan: $11,892 at 4.9%, set $350/mo');
     expect(text).toContain('Savings (total $1,000):');
     expect(text).toContain('- Emergency fund: $1,000 of $5,000 saved, by Dec 2027');
     expect(text).toContain('- Pay off car: $700 of $12,592 paid off, by Dec 2028');
@@ -119,7 +119,112 @@ describe('buildCoachSummary', () => {
       debts: [{ name: 'Percy (IOU)', balanceCents: 60000, monthlyCents: 0 }],
     });
     expect(text).toContain('New debt taken this month: $2,500.');
-    expect(text).toContain('- Percy (IOU): $600\n');
+    expect(text).toContain('- Percy (IOU): $600, no set payment\n');
+  });
+
+  it('gives each debt what is really paid and its date, as Activity shows them', () => {
+    const text = buildCoachSummary({
+      ...base,
+      debtFreeMonth: '2029-03',
+      debts: [
+        {
+          name: 'Car loan',
+          balanceCents: 585000,
+          apr: 10,
+          monthlyCents: 15000,
+          paidCents: 30000,
+          paidOffPercent: 2,
+          debtFreeMonth: '2029-03',
+        },
+        {
+          name: 'Visa',
+          balanceCents: 147000,
+          monthlyCents: 3000,
+          paidCents: null,
+          paidOffPercent: 0,
+          debtFreeMonth: null,
+        },
+      ],
+    });
+    expect(text).toContain('Debts (total $7,320; all paid off by Mar 2029 at what');
+    expect(text).toContain('each: balance, rate, set monthly payment, average really paid');
+    expect(text).toContain(
+      '- Car loan: $5,850 at 10%, set $150/mo, really paid $300/mo, 2% paid off, debt-free Mar 2029',
+    );
+    expect(text).toContain(
+      '- Visa: $1,470, set $30/mo, really paid: no finished month yet, 0% paid off, no debt-free date at this pace',
+    );
+    expect(buildCoachSummary({ ...base, debtFreeMonth: null })).toContain(
+      'no all-paid-off date at what is really paid',
+    );
+  });
+
+  it('lists the saved plan as steps', () => {
+    const text = buildCoachSummary({
+      ...base,
+      debtPlanSteps: [
+        {
+          from: null,
+          to: '2027-08',
+          months: 8,
+          focus: { name: 'Credit card', cents: 23000 },
+          others: [{ name: 'Car loan', cents: 15000 }],
+          paidOff: ['Credit card'],
+        },
+        {
+          from: '2027-09',
+          to: '2028-10',
+          months: 14,
+          focus: { name: 'Car loan', cents: 38000 },
+          others: [],
+          paidOff: ['Car loan'],
+        },
+      ],
+    });
+    expect(text).toContain('Debt payoff plan steps (the same total every month;');
+    expect(text).toContain(
+      '- Step 1, now to Aug 2027 (8 months): $230/mo on Credit card; keep $150/mo on Car loan; Credit card paid off Aug 2027',
+    );
+    expect(text).toContain(
+      '- Step 2, Sep 2027 to Oct 2028 (14 months): $380/mo on Car loan; Car loan paid off Oct 2028',
+    );
+    // No real payments to compare: no check line.
+    expect(text).not.toContain('Now vs the plan');
+  });
+
+  it('says whether what is really paid follows the plan, and why a debt has no date', () => {
+    const steps = [
+      {
+        from: null,
+        to: '2027-07',
+        months: 7,
+        focus: { name: 'Credit card', cents: 23000 },
+        others: [{ name: 'Car loan', cents: 15000 }],
+        paidOff: ['Credit card'],
+      },
+    ];
+    const debts = [
+      { name: 'Car loan', balanceCents: 585000, monthlyCents: 15000, paidCents: 30000 },
+      { name: 'Credit card', balanceCents: 147000, monthlyCents: 3000, paidCents: 3000 },
+    ];
+    expect(buildCoachSummary({ ...base, debts, debtPlanSteps: steps })).toContain(
+      "- Now vs the plan's step 1: Credit card: plan $230/mo, really paid $30/mo; Car loan: plan $150/mo, really paid $300/mo (not following the plan yet)",
+    );
+    const following = debts.map((d) => ({
+      ...d,
+      paidCents: d.name === 'Car loan' ? 15000 : 23000,
+    }));
+    expect(buildCoachSummary({ ...base, debts: following, debtPlanSteps: steps })).toContain(
+      '(they follow the plan)',
+    );
+    expect(
+      buildCoachSummary({
+        ...base,
+        debts: [
+          { name: 'Loan', balanceCents: 100, monthlyCents: 0, paidCents: 0, debtFreeMonth: null },
+        ],
+      }),
+    ).toContain('no debt-free date: nothing paid in the last 3 months');
   });
 
   it('shortens long names and caps long lists', () => {

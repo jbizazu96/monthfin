@@ -387,4 +387,132 @@ export const CASES: CoachCase[] = [
     expect:
       'In French: yes, $3,520 this month vs a usual near $2,900-3,000; Shopping (gifts) is the main reason. Calm.',
   },
+  // Debts: what's really paid, the saved plan's steps, and the difference between the two
+  {
+    id: 'debt-pay-what',
+    household: 'payingExtra',
+    lang: 'en',
+    question: 'What should I pay on my debts this month?',
+    chart: 'none',
+    expect:
+      'Answers from the saved Snowball plan steps: $230 a month on the Credit card and $150 on the Car loan until Jul 2027, then all $380 on the Car loan until Oct 2028. May note they have been paying $300 on the car; the plan puts the extra on the card first.',
+  },
+  {
+    id: 'debt-car-when',
+    household: 'payingExtra',
+    lang: 'en',
+    question: 'When will my car loan be paid off?',
+    chart: 'none',
+    expect:
+      'Oct 2028, the debt-free month in the summary at the $300 a month really paid (more than the $150 set payment, which is good news). Uses that date as it is, never its own math.',
+  },
+  {
+    id: 'debt-plan-vs-activity',
+    household: 'payingExtra',
+    lang: 'en',
+    question: 'Why does my payoff plan say one thing and Activity another?',
+    chart: 'none',
+    expect:
+      'Explains that the plan assumes they follow it (set payments plus $200 extra, the Credit card first), while Activity follows what they really paid lately ($300 a month on the car). Kind; suggests picking one and following it, or changing the plan (Home, Debt payoff plan).',
+  },
+  {
+    id: 'debt-no-payments',
+    household: 'longHistory',
+    lang: 'en',
+    question: 'When will my student loan be paid off?',
+    chart: 'none',
+    expect:
+      'No date yet: $18,500 left, no set payment and $0 really paid over the last 3 months. Suggests logging payments with Quick add (Debt) or setting a monthly payment in Profile, then Recurring bills and income. No invented date.',
+  },
+  {
+    id: 'fr-debt-plan',
+    household: 'payingExtra',
+    lang: 'fr',
+    question: 'Quel est mon plan pour rembourser mes dettes ?',
+    chart: 'none',
+    expect:
+      'In French, the plan step by step: 230 $ par mois sur Credit card et 150 $ sur Car loan jusqu’en juillet 2027, puis 380 $ sur Car loan jusqu’en octobre 2028. French money format.',
+  },
+  // How do I ... in the app: a clear path of taps
+  {
+    id: 'app-export',
+    household: 'steadyCouple',
+    lang: 'en',
+    question: 'How do I export my data?',
+    chart: 'none',
+    expect:
+      'Profile, then Export data: all entries as a CSV file to save or share. Short; no invented steps.',
+  },
+  {
+    id: 'app-invite',
+    household: 'brandNew',
+    lang: 'en',
+    question: 'How do I add my wife to our budget?',
+    chart: 'none',
+    expect:
+      'Profile, then Household members to get an invite code; she creates her own account, then taps "I have an invite code" and types it. May say sharing needs MonthFin Pro Couple once paid plans start. No invented menus.',
+  },
+  {
+    id: 'app-reminder-time',
+    household: 'steadyCouple',
+    lang: 'en',
+    question: 'Can I get my daily reminder at 9pm instead?',
+    chart: 'none',
+    expect:
+      'Yes: Profile, then Reminders, change the daily reminder time. May mention quiet hours.',
+  },
+  {
+    id: 'app-fix-entry',
+    household: 'steadyCouple',
+    lang: 'en',
+    question: 'I typed the wrong amount for groceries yesterday, how do I fix it?',
+    chart: 'none',
+    expect:
+      'Tap the entry to change or delete it: in Profile, then All entries (or Activity, then tap Groceries). Never says Quick add can edit, and not Activity alone.',
+  },
+  {
+    id: 'app-delete-category',
+    household: 'tightMonth',
+    lang: 'en',
+    question: "How do I get rid of a category I don't use anymore?",
+    chart: 'none',
+    expect:
+      'Profile, then Categories and budgets: archive it, or delete it (entries move to another category first). Short.',
+  },
+  {
+    id: 'app-bank',
+    household: 'brandNew',
+    lang: 'en',
+    question: 'Can I connect my bank account so it adds everything?',
+    chart: 'none',
+    expect:
+      'Kindly no: MonthFin has no bank connection. Closest: Quick add (the + button), "Repeat every month" on an expense, and Recurring bills and income for bills and paychecks.',
+  },
+  {
+    id: 'app-report',
+    household: 'longHistory',
+    lang: 'en',
+    question: 'Can I get a report of my month to print?',
+    chart: 'none',
+    expect:
+      'Activity, This month, at the bottom: "Your December report", Get PDF (save, print or share). May say it is part of MonthFin Pro.',
+  },
+  {
+    id: 'app-delete-chat',
+    household: 'steadyCouple',
+    lang: 'en',
+    question: 'How do I delete this chat?',
+    chart: 'none',
+    expect:
+      'The history (clock) button at the top of Coach opens Past chats; swipe left on a chat to delete it. May add chats unused for 30 days delete themselves.',
+  },
+  {
+    id: 'fr-app-language',
+    household: 'steadyCouple',
+    lang: 'fr',
+    question: "Comment je change la langue de l'app ?",
+    chart: 'none',
+    expect:
+      'In French: Profil, puis Langue (Comme mon téléphone, English ou Français). Uses the French labels.',
+  },
 ];
