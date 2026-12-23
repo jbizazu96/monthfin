@@ -9,6 +9,7 @@ import {
   LoadingScreen,
   Money,
   NavHeader,
+  ProgressBar,
   Screen,
   ViewMore,
 } from '@/components';
@@ -21,7 +22,11 @@ import {
   formatMoney,
   formatMonth,
   monthInText,
+  nextMilestone,
+  originalDebt,
+  paidOffShare,
   paidSince,
+  projectBalances,
   parseDateKey,
   toMonthKey,
 } from '@/lib/money';
@@ -78,6 +83,14 @@ export function DebtScreen() {
   const monthly = monthlyPayment(account, recurring ?? []);
   const options = whatIfs(balance, account.interestRate, monthly, currentMonth);
   const chosen = options.find((o) => o.extraCents === extra) ?? options[0];
+  // What's ahead at the payment picked in the green card: a dotted line down to $0.
+  const ahead = chosen.month
+    ? projectBalances(balance, account.interestRate, chosen.monthlyCents)
+    : [];
+  const original = originalDebt(account, entries);
+  const share = paidOffShare(account, entries);
+  const percent = Math.floor(share * 100);
+  const milestone = nextMilestone(share, original);
   const allPayments = paymentsFor(entries, account.id);
   const payments = pageOf(allPayments, pages);
   // Its pay-off goal, if there is one (Home opens this page from that goal).
@@ -124,19 +137,91 @@ export function DebtScreen() {
         ) : null}
       </View>
 
+      {original > 0 ? (
+        <Card style={styles.progressCard}>
+          <View style={styles.row}>
+            <AppText variant="h2" style={styles.flex}>
+              {t('debt.progress')}
+            </AppText>
+            <AppText variant="h2" color="evergreen">
+              {percent}%
+            </AppText>
+          </View>
+          <ProgressBar value={share} accessibilityLabel={t('debt.percentPaidOff', { percent })} />
+          <AppText variant="caption" color="inkMuted">
+            {t('debt.paidOfTotal', {
+              paid: formatMoney(Math.max(0, original - balance), { whole: true }),
+              total: formatMoney(original, { whole: true }),
+            })}
+            {' · '}
+            {milestone
+              ? t('debt.nextMilestone', {
+                  percent: milestone.percent,
+                  amount: formatMoney(milestone.awayCents, { whole: true }),
+                })
+              : t('debt.allPaidOff')}
+          </AppText>
+        </Card>
+      ) : null}
+
       <Card style={styles.chartCard}>
         <View style={styles.row}>
           <AppText variant="h2" style={styles.flex}>
-            {t('debt.balanceYear')}
+            {ahead.length > 0 ? t('debt.balanceAhead') : t('debt.balanceYear')}
           </AppText>
           <AppText variant="caption" color="inkMuted">
             {t('debt.fromTo', {
-              from: formatMonth(months[0], 'MMM'),
-              to: monthInText(currentMonth, 'MMM'),
+              from: formatMonth(months[0], ahead.length > 0 ? 'MMM yyyy' : 'MMM'),
+              to:
+                ahead.length > 0 && chosen.month
+                  ? monthInText(chosen.month, 'MMM yyyy')
+                  : monthInText(currentMonth, 'MMM'),
             })}
           </AppText>
         </View>
-        {history.length >= 2 ? (
+        {ahead.length > 0 && chosen.month ? (
+          <>
+            <BalanceChart
+              balances={history}
+              ahead={ahead}
+              label={t('debt.chartLabel', { name: account.name })}
+              endText={t('debt.zeroBy', {
+                amount: formatMoney(0, { whole: true }),
+                month: formatMonth(chosen.month, 'MMM yyyy'),
+              })}
+              accessibilityText={t('debt.aheadChartLabel', {
+                name: account.name,
+                first: formatMoney(history[0] ?? 0, { whole: true }),
+                from: monthInText(months[0], 'MMMM yyyy'),
+                now: formatMoney(balance, { whole: true }),
+                amount: formatMoney(chosen.monthlyCents, { whole: true }),
+                month: monthInText(chosen.month, 'MMMM yyyy'),
+              })}
+            />
+            <View style={styles.legend} importantForAccessibility="no-hide-descendants">
+              {history.length >= 2 ? (
+                <View style={styles.legendItem}>
+                  <View style={styles.solid} />
+                  <AppText variant="caption" color="inkMuted">
+                    {t('debt.soFar')}
+                  </AppText>
+                </View>
+              ) : null}
+              <View style={styles.legendItem}>
+                <View style={styles.dashes}>
+                  <View style={styles.dash} />
+                  <View style={styles.dash} />
+                  <View style={styles.dash} />
+                </View>
+                <AppText variant="caption" color="inkMuted">
+                  {t('debt.atAMonth', {
+                    amount: formatMoney(chosen.monthlyCents, { whole: true }),
+                  })}
+                </AppText>
+              </View>
+            </View>
+          </>
+        ) : history.length >= 2 ? (
           <BalanceChart balances={history} label={t('debt.chartLabel', { name: account.name })} />
         ) : (
           <AppText variant="caption" color="inkMuted">
@@ -282,6 +367,12 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   flex: { flex: 1 },
   chartCard: { gap: space.md },
+  progressCard: { gap: space.sm },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  solid: { width: 18, height: 3, borderRadius: 2, backgroundColor: colors.evergreen },
+  dashes: { flexDirection: 'row', gap: 3 },
+  dash: { width: 4, height: 2, backgroundColor: colors.evergreen },
   freeCard: { gap: space.md },
   chips: { flexDirection: 'row', gap: space.sm },
   chip: {

@@ -10,7 +10,7 @@ import { formatMoney } from '@/lib/money';
 import { chartColors, colors, space } from '@/theme';
 import type { Category, Cents } from '@/types';
 
-import { spendingSlices } from './logic';
+import { spendingSlices, type SpendingSlice } from './logic';
 
 const SIZE = 200;
 const THICKNESS = 40;
@@ -30,7 +30,6 @@ export function SpendingDonut({
   title?: string;
 }) {
   const t = useT();
-  const large = useLargeText();
   const slices = spendingSlices(
     categories
       .filter((category) => category.kind === 'expense')
@@ -42,6 +41,29 @@ export function SpendingDonut({
       })),
     t('activity.otherCategories'),
   );
+  return (
+    <DonutCard
+      title={title ?? t('activity.whereMoneyWent')}
+      center={t('activity.spent')}
+      slices={slices}
+    />
+  );
+}
+
+/**
+ * A donut card: the slices (from `spendingSlices`), the total in the middle under `center`
+ * (left out with large text), and a legend with amounts and shares. Nothing when empty.
+ */
+export function DonutCard({
+  title,
+  center,
+  slices,
+}: {
+  title: string;
+  center: string;
+  slices: SpendingSlice[];
+}) {
+  const large = useLargeText();
   if (slices.length === 0) return null;
   const total = slices.reduce((sum, slice) => sum + slice.cents, 0);
   const percent = (share: number) => `${Math.round(share * 100)}%`;
@@ -49,7 +71,7 @@ export function SpendingDonut({
   return (
     <Card style={styles.card}>
       <AppText variant="h2" accessibilityRole="header">
-        {title ?? t('activity.whereMoneyWent')}
+        {title}
       </AppText>
       <View
         style={styles.pie}
@@ -70,7 +92,7 @@ export function SpendingDonut({
         {large ? null : (
           <View style={styles.center}>
             <AppText variant="caption" color="inkMuted">
-              {t('activity.spent')}
+              {center}
             </AppText>
             <AppText variant="h2">{formatMoney(total, { whole: true })}</AppText>
           </View>

@@ -4,6 +4,7 @@ import {
   monthsToPayoff,
   orderDebts,
   type PayoffDebt,
+  projectBalances,
   simulatePayoff,
   whatIfPayMore,
 } from '../payoff';
@@ -148,5 +149,25 @@ describe('simulatePayoff', () => {
         { id: 'slow', balanceCents: MAX_PAYOFF_MONTHS * 100 + 100, minPaymentCents: 100 },
       ]),
     ).toBeNull();
+  });
+});
+
+describe('projectBalances', () => {
+  it('lists each month-end balance down to 0', () => {
+    expect(projectBalances(100000, undefined, 30000)).toEqual([70000, 40000, 10000, 0]);
+    expect(projectBalances(0, 5, 100)).toEqual([]);
+  });
+
+  it('adds interest each month and ends when monthsToPayoff says', () => {
+    const ahead = projectBalances(930000, 6.4, 30000);
+    expect(ahead).toHaveLength(monthsToPayoff(930000, 6.4, 30000)!);
+    // $9,300 + $49.60 interest - $300.
+    expect(ahead[0]).toBe(904960);
+    expect(ahead.at(-1)).toBe(0);
+  });
+
+  it('is empty when the payment never gets ahead of the interest, or takes too long', () => {
+    expect(projectBalances(100000, 24, 2000)).toEqual([]);
+    expect(projectBalances(MAX_PAYOFF_MONTHS * 100 + 100, undefined, 100)).toEqual([]);
   });
 });

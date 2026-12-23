@@ -17,8 +17,9 @@ import {
 } from '@/components';
 import { HistoryGateCard, useHistoryLimits } from '@/features/pro';
 import { canGoBack, firstOpenMonth, historyGate, oldestFreeMonth } from '@/lib/plans';
+import { colorKeyFor } from '@/components/iconKeys';
 import { DebtLine } from '@/features/debts/DebtLine';
-import { debtRows } from '@/features/debts/logic';
+import { debtPaymentsIn, debtRows } from '@/features/debts/logic';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import {
   useAccounts,
@@ -53,10 +54,11 @@ import {
   monthsEndingAt,
   planForMonth,
   type CategoryRow,
+  spendingSlices,
 } from './logic';
 import { useT } from '@/lib/i18n';
 
-import { SpendingDonut } from './SpendingDonut';
+import { DonutCard, SpendingDonut } from './SpendingDonut';
 import { TrendsView } from './TrendsView';
 import { CalendarView } from './CalendarView';
 
@@ -113,6 +115,24 @@ export function ActivityScreen() {
   const debts = debtSummary(accounts ?? [], balanceEntries ?? [], currentMonth);
   const paidThisMonth = summaries[month]?.debtPaidCents ?? 0;
   const debtList = debtRows(accounts ?? [], balanceEntries ?? [], recurring ?? [], currentMonth);
+  // "Where your debt payments went": only with 2 or more debts paid in the month shown.
+  const paidByDebt = debtPaymentsIn(accounts ?? [], balanceEntries ?? [], month);
+  const debtSlices =
+    paidByDebt.length >= 2
+      ? spendingSlices(
+          paidByDebt.map(({ account, cents }) => ({
+            id: account.id,
+            name: account.name,
+            cents,
+            color: colorKeyFor({
+              name: account.name,
+              type: 'debt_payment',
+              accountType: account.type,
+            }),
+          })),
+          t('activity.otherCategories'),
+        )
+      : [];
   const hasAnything = Object.values(summaries).some((s) => s.entryCount > 0);
   const isCurrent = month === currentMonth;
   const coachQuestions = activityQuestions({
@@ -309,6 +329,11 @@ export function ActivityScreen() {
                           </AppText>
                         </View>
                       </Card>
+                      <DonutCard
+                        title={t('activity.debtPaidWhere')}
+                        center={t('activity.debtPaidCenter')}
+                        slices={debtSlices}
+                      />
                     </View>
                   ) : null}
 

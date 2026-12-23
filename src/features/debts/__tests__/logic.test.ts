@@ -2,6 +2,7 @@ import type { Account, Entry, RecurringItem } from '@/types';
 
 import {
   balanceMonths,
+  debtPaymentsIn,
   debtRows,
   monthlyPayment,
   paidSinceDate,
@@ -132,8 +133,9 @@ describe('Activity debt rows', () => {
   it('lists debts, biggest first, with a payoff month', () => {
     const entries = [entry({ accountId: 'car', amountCents: 60000 })];
     expect(debtRows([fund, card, car], entries, [], '2026-12')).toEqual([
-      { account: card, leftCents: 50000, debtFreeMonth: null },
-      { account: car, leftCents: 40000, debtFreeMonth: '2027-04' },
+      { account: card, leftCents: 50000, debtFreeMonth: null, share: 0 },
+      // $600 of $1,000 paid.
+      { account: car, leftCents: 40000, debtFreeMonth: '2027-04', share: 0.6 },
     ]);
     const tie = { ...card, id: 'b', name: 'B', openingBalanceCents: 50000 };
     expect(debtRows([card, tie], [], [], '2026-12').map((r) => r.account.name)).toEqual([
@@ -161,5 +163,30 @@ describe('payment saved', () => {
 
   it('formats short dates', () => {
     expect(shortDate('2027-01-27')).toBe('Jan 27');
+  });
+});
+
+describe('debt payments by debt', () => {
+  it('adds up each debt’s payments in the month, biggest first', () => {
+    const entries = [
+      entry({ accountId: 'card', amountCents: 5000 }),
+      entry({ accountId: 'car', amountCents: 25000 }),
+      entry({ accountId: 'car', amountCents: 5000 }),
+      entry({ accountId: 'car', amountCents: 9900, month: '2026-11', date: '2026-11-20' }),
+      entry({ accountId: 'fund', amountCents: 7000, type: 'savings_deposit' }),
+    ];
+    expect(debtPaymentsIn([fund, card, car], entries, '2026-12')).toEqual([
+      { account: car, cents: 30000 },
+      { account: card, cents: 5000 },
+    ]);
+    expect(debtPaymentsIn([car, card], [], '2026-12')).toEqual([]);
+    const tie = [
+      entry({ accountId: 'car', amountCents: 100 }),
+      entry({ accountId: 'card', amountCents: 100 }),
+    ];
+    expect(debtPaymentsIn([card, car], tie, '2026-12').map((p) => p.account.name)).toEqual([
+      'Car loan',
+      'Visa',
+    ]);
   });
 });

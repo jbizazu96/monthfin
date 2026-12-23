@@ -102,6 +102,8 @@ export interface DebtRow {
   account: Account;
   leftCents: Cents;
   debtFreeMonth: MonthKey | null;
+  /** How much of it is paid off, 0 to 1 (`paidOffShare`): the bar under its name. */
+  share: number;
 }
 
 export function debtRows(
@@ -117,6 +119,7 @@ export function debtRows(
       return {
         account,
         leftCents,
+        share: paidOffShare(account, entries),
         debtFreeMonth: payoffMonth(
           {
             balanceCents: leftCents,
@@ -128,6 +131,29 @@ export function debtRows(
       };
     })
     .sort((a, b) => b.leftCents - a.leftCents || a.account.name.localeCompare(b.account.name));
+}
+
+/** One debt's payments in a month, for Activity's "Where your debt payments went" donut. */
+export interface DebtPaid {
+  account: Account;
+  cents: Cents;
+}
+
+/**
+ * What was paid to each debt in `month`, biggest first (debts with nothing paid left out).
+ * The donut shows only with 2 or more: one debt is already the whole month.
+ */
+export function debtPaymentsIn(accounts: Account[], entries: Entry[], month: MonthKey): DebtPaid[] {
+  return accounts
+    .filter(isDebtAccount)
+    .map((account) => ({
+      account,
+      cents: entries
+        .filter((e) => e.type === 'debt_payment' && e.accountId === account.id && e.month === month)
+        .reduce((sum, e) => sum + e.amountCents, 0),
+    }))
+    .filter((paid) => paid.cents > 0)
+    .sort((a, b) => b.cents - a.cents || a.account.name.localeCompare(b.account.name));
 }
 
 /** Everything on the "Payment saved" screen, from the balances after the payment. */

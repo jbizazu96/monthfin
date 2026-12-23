@@ -134,3 +134,24 @@ export function simulatePayoff(
 
   return { months, payoffMonthById, totalInterestCents };
 }
+
+/**
+ * One debt's balance at the end of each month ahead, paying `paymentCents` a month: from next
+ * month until it is paid off (the last one is 0). The dotted "what's ahead" line on the debt
+ * page. Empty when nothing is owed, or when the payment never gets ahead of the interest.
+ */
+export function projectBalances(
+  balanceCents: Cents,
+  apr: number | undefined,
+  paymentCents: Cents,
+): Cents[] {
+  const balances: Cents[] = [];
+  let balance = balanceCents;
+  while (balance > 0) {
+    const interest = monthlyInterest(balance, apr);
+    if (paymentCents <= interest || balances.length >= MAX_PAYOFF_MONTHS) return [];
+    balance = Math.max(0, balance + interest - paymentCents);
+    balances.push(balance);
+  }
+  return balances;
+}
