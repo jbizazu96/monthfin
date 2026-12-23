@@ -23,11 +23,13 @@ let phone: Language = 'en';
 let picked: Language | null = null;
 /** Tapped on the sign-in screen, before there's an account to save it to. */
 let start: Language | null = null;
+/** The last pick on this phone (deviceLanguage.ts): used while nobody is logged in. */
+let remembered: Language | null = null;
 const listeners = new Set<() => void>();
 
 /** The language the app shows now. */
 export function currentLanguage(): Language {
-  return picked ?? start ?? phone;
+  return picked ?? start ?? remembered ?? phone;
 }
 
 /** The phone's language, as MonthFin supports it: French for any French, otherwise English. */
@@ -63,6 +65,16 @@ export function setPickedLanguage(language: Language | null): void {
 export function setStartLanguage(language: Language | null): void {
   changed(() => {
     start = language;
+  });
+}
+
+/**
+ * The last language picked on this phone (from the account or the sign-in screen); null
+ * follows the phone. Kept after logging out, so the Log in screen stays in that language.
+ */
+export function setRememberedLanguage(language: Language | null): void {
+  changed(() => {
+    remembered = language;
   });
 }
 

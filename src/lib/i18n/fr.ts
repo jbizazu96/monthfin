@@ -596,7 +596,8 @@ export const fr: Texts = {
     askDaySpentPlain: 'J’ai dépensé {amount} le {date}. Est-ce beaucoup pour nous ?',
     askDayPlan: 'Comment mes dépenses du {date} s’accordent-elles avec mon budget de {month} ?',
     askDayNoSpend: 'Je n’ai rien dépensé le {date}. Comment avoir plus de jours comme ça ?',
-    askDayBills: 'J’ai {amount} de factures à payer le {date} ({names}). Est-ce que j’aurai assez ?',
+    askDayBills:
+      'J’ai {amount} de factures à payer le {date} ({names}). Est-ce que j’aurai assez ?',
     askDayPayday: 'C’est jour de paie le {date}. Comment répartir cette paie ?',
     askDayIncome: 'J’ai reçu {amount} le {date}. Comment l’utiliser ?',
     askMoreNoSpend: 'Comment avoir plus de jours sans dépense ?',

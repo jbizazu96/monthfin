@@ -8,12 +8,16 @@ import {
   languageOf,
   setPhoneLanguage,
   setPickedLanguage,
+  setRememberedLanguage,
   setStartLanguage,
   startLanguage,
 } from '.';
+import { readDeviceLanguage, writeDeviceLanguage } from './deviceLanguage';
 
-// The phone's language right away, so the first screen already shows in it.
+// The phone's language and the last pick on this phone right away, so the first screen
+// (Log in, after logging out or restarting) already shows in the right one.
 setPhoneLanguage(getLocales()[0]?.languageCode);
+setRememberedLanguage(readDeviceLanguage());
 
 /**
  * Keeps the app's language in step with the phone (it can change while MonthFin is open)
@@ -36,9 +40,17 @@ export function LanguageSync() {
     setPickedLanguage(picked);
   }, [picked]);
 
+  // Signed in: the phone remembers the account's choice (none = follow the phone), so logging
+  // out doesn't switch the Log in screen to another language. Signed out: keep what it knew.
+  const hasProfile = !!profile;
+  useEffect(() => {
+    if (!hasProfile) return;
+    setRememberedLanguage(picked);
+    writeDeviceLanguage(picked);
+  }, [hasProfile, picked]);
+
   // English or Français tapped on the sign-in screen becomes the account's language, unless
   // the account already has one (then that one wins).
-  const hasProfile = !!profile;
   useEffect(() => {
     if (!uid || !hasProfile) return;
     const chosen = startLanguage();

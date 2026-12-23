@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components';
-import { setStartLanguage, useLanguage, useT } from '@/lib/i18n';
+import { setRememberedLanguage, setStartLanguage, useLanguage, useT } from '@/lib/i18n';
+import { writeDeviceLanguage } from '@/lib/i18n/deviceLanguage';
 import type { Language } from '@/types';
 import { colors, radius, space } from '@/theme';
 
@@ -12,7 +13,8 @@ const OPTIONS: { value: Language; label: string }[] = [
 ];
 
 /**
- * The sign-in screen's English · Français switch. It starts on the phone's language; a tap
+ * The sign-in screen's English · Français switch. It starts on the last language picked on
+ * this phone (else the phone's own); a tap
  * changes the app at once and is saved to the account when it's created (LanguageSync). Later
  * changes are in Profile → Your account → Language.
  */
@@ -33,7 +35,12 @@ export function LanguageToggle() {
             accessibilityRole="radio"
             accessibilityState={{ checked: selected }}
             accessibilityLabel={option.label}
-            onPress={() => setStartLanguage(option.value)}
+            onPress={() => {
+              setStartLanguage(option.value);
+              // Remembered on the phone too, so it's still the language after a restart.
+              setRememberedLanguage(option.value);
+              writeDeviceLanguage(option.value);
+            }}
             hitSlop={6}
             style={[styles.option, selected && styles.selected]}
           >
