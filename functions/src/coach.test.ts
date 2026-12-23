@@ -412,3 +412,64 @@ test('links: the guide list matches docs/guides (run node scripts/build-site.mjs
     assert.ok(header.includes(`description: ${g.description}`), g.slug);
   }
 });
+
+test("a chart may use the person's own numbers, and an even saving plan to them", () => {
+  const asked = ['If I want to buy a sofa for 900, chart saving for 4 months'];
+  const months = (amounts: number[]) =>
+    amounts.map((amount, i) => ({ label: `M${i + 1}`, amount, plan: null }));
+  // From $0 to the price they wrote: $225, $450, $675, $900.
+  const plan = checkChart(
+    { kind: 'bar', title: 'Sofa fund', bars: months([225, 450, 675, 900]) },
+    summary,
+    asked,
+  );
+  assert.deepEqual(
+    plan?.bars.map((b) => b.amountCents),
+    [22500, 45000, 67500, 90000],
+  );
+  // Rounded steps are fine (900 / 7 is not whole).
+  assert.ok(
+    checkChart(
+      { kind: 'bar', title: 'x', bars: months([129, 257, 386, 514, 643, 771, 900]) },
+      summary,
+      asked,
+    ),
+  );
+  // Starting from a known amount ($612 is in the summary) up to $900.
+  assert.ok(
+    checkChart({ kind: 'bar', title: 'x', bars: months([612, 708, 804, 900]) }, summary, asked),
+  );
+  // Not even, not ending at a known amount, or without the person's number: dropped.
+  assert.equal(
+    checkChart({ kind: 'bar', title: 'x', bars: months([200, 450, 675, 900]) }, summary, asked),
+    null,
+  );
+  assert.equal(
+    checkChart({ kind: 'bar', title: 'x', bars: months([250, 500, 750, 1000]) }, summary, asked),
+    null,
+  );
+  assert.equal(
+    checkChart({ kind: 'bar', title: 'x', bars: months([225, 450, 675, 900]) }, summary),
+    null,
+  );
+  // Going down is not a saving plan.
+  assert.equal(
+    checkChart({ kind: 'bar', title: 'x', bars: months([900, 675, 450, 225]) }, summary, asked),
+    null,
+  );
+  // A plain chart of their own numbers: saved now ($612, summary) against the price (900).
+  assert.ok(
+    checkChart(
+      {
+        kind: 'bar',
+        title: 'x',
+        bars: [
+          { label: 'Price', amount: 900, plan: null },
+          { label: 'Saved', amount: 612, plan: null },
+        ],
+      },
+      summary,
+      asked,
+    ),
+  );
+});

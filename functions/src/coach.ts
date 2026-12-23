@@ -205,6 +205,39 @@ export function summaryAmounts(summary: string): Set<number> {
   return found;
 }
 
+/**
+ * Every number the person wrote in their messages ("a sofa for 900", "$1,200", "4 months"),
+ * in whole dollars. Their own numbers may be charted, like a price they are saving for.
+ */
+export function personAmounts(messages: string[]): Set<number> {
+  const found = new Set<number>();
+  for (const text of messages) {
+    for (const match of text.matchAll(/\d[\d,]*(?:\.\d+)?/g)) {
+      const value = Number(match[0].replace(/,/g, ''));
+      if (Number.isFinite(value)) found.add(Math.round(value));
+    }
+  }
+  return found;
+}
+
+/**
+ * A saving plan month by month: amounts going up by the same step (within $1 for rounding)
+ * to a known amount (the goal), starting from $0 or from a known amount (saved now).
+ * Lets Coach chart "save $225 a month for 4 months" from numbers it can check.
+ */
+export function isEvenPlan(amounts: number[], known: (n: number) => boolean): boolean {
+  if (amounts.length < 2 || !amounts.every(Number.isFinite)) return false;
+  const rounded = amounts.map(Math.round);
+  const last = rounded[rounded.length - 1];
+  if (!known(last)) return false;
+  const step = (last - rounded[0]) / (rounded.length - 1);
+  if (step <= 0) return false;
+  const even = rounded.every((a, i) => Math.abs(a - (rounded[0] + step * i)) <= 1);
+  if (!even) return false;
+  const start = rounded[0] - step;
+  return known(rounded[0]) || Math.abs(start) <= 1 || known(Math.round(start));
+}
+
 const shortText = (text: string, max: number) => {
   const line = text.replace(/\s+/g, ' ').trim();
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
@@ -212,21 +245,34 @@ const shortText = (text: string, max: number) => {
 
 /**
  * Keep a chart only if it is sound: 1 to 8 bars with names, and every amount and plan is a
- * number written in the summary. So a chart can't show a number the household didn't log;
- * when it fails, the answer still goes out, without the chart. A pie shows parts of a whole:
+ * number written in the summary or in the person's own messages (`asked`), or the bars are
+ * an even saving plan to one of those (`isEvenPlan`). So a chart can't show a number nobody
+ * wrote; when it fails, the answer still goes out, without the chart. A pie shows parts of a whole:
  * zero slices are left out, plans are dropped, and it needs 2 slices above zero.
  */
-export function checkChart(chart: CoachReply['chart'], summary: string): CoachChart | null {
+export function checkChart(
+  chart: CoachReply['chart'],
+  summary: string,
+  asked: string[] = [],
+): CoachChart | null {
   if (!chart) return null;
   const pie = chart.kind === 'pie';
   const bars = pie ? chart.bars.filter((b) => Math.round(b.amount) !== 0) : chart.bars;
   if (bars.length === 0 || bars.length > COACH_CHART_MAX_BARS) return null;
   const known = summaryAmounts(summary);
+  for (const n of personAmounts(asked)) known.add(n);
   const isKnown = (n: number) => Number.isFinite(n) && known.has(Math.round(n));
+  const plan =
+    !pie &&
+    bars.every((b) => b.plan === null) &&
+    isEvenPlan(
+      bars.map((b) => b.amount),
+      isKnown,
+    );
   const out: CoachChart['bars'] = [];
   for (const bar of bars) {
     const label = shortText(bar.label, CHART_LABEL_MAX);
-    if (!label || !isKnown(bar.amount)) return null;
+    if (!label || !(plan || isKnown(bar.amount))) return null;
     if (bar.plan !== null && !isKnown(bar.plan)) return null;
     if (pie && bar.amount < 0) return null;
     out.push({
@@ -392,7 +438,8 @@ How to answer:
 - Speak as "I" and talk to the person as "you". Never call yourself "Coach" in an answer.
 - Keep answers short: 60 to 110 words, in at most two short paragraphs, then the next step on its own line. Plain text. You may use up to 3 short lines that start with "- ", but never to repeat amounts you already wrote. No headings, tables, bold text or emoji. Even for a hard situation, stay under 120 words.
 - Lead with the direct answer, then the one or two numbers that support it. For a general question (like "how should I manage money?"), keep the general advice to two sentences, then turn to their own numbers.
-- Use only numbers that are in the household summary or that you calculate from it, and show simple math when it helps ("$612 against a $500 plan is $112 over"). Never invent amounts, dates, categories, debts or goals. If something needed is missing, say what is missing and how to add it in MonthFin.
+- Use only numbers that are in the household summary, numbers the person gives you, or numbers you calculate from those, and show simple math when it helps ("$612 against a $500 plan is $112 over"). Never invent amounts, dates, categories, debts or goals.
+- The person may bring their own numbers: a price, a raise, a new bill, a what-if ("if I earn $500 more", "a sofa for 900", "if I cut eating out to $150"). Use them as given (a number without a dollar sign is in dollars when it is about money), work it out with their summary, and say plainly which numbers are theirs and which come from MonthFin. They are not logged in MonthFin, so don’t say they are; if it helps, say where to add them (Quick add, Bills, Goals). If something needed is missing, say what is missing and how to add it in MonthFin.
 - Money is in US dollars. In English write amounts like $1,412 or $1,412.80. In French write them the French way: 1 412 $ or 1 412,80 $ (a space between thousands, a comma for cents, then a space and $).
 - Check before you state a fact: when you say which debt has the highest rate or the smallest balance, compare every debt in the summary first; when you say how many categories are over plan, count only the lines marked "over". When you give a saving pace, do the division (amount left / months left = amount a month) and make sure it adds back up. "Next month" is the month after the one named in the summary's first line.
 - The summary lists this month's bills not paid yet (late ones marked), the paydays still to come and the money left after those bills. For "what's coming" or "can I cover my bills", answer from them: name the bills with their dates and amounts, and give payday dates without guessing an amount (pay changes). Next month's bills aren't in the summary.
@@ -435,13 +482,14 @@ Charts:
 - kind is "bar" for every chart, including when they just say "chart" or "graph". Use "pie" only when the person asks for a pie or donut by name, and only for parts of one whole (like this month's spending by category, or debts by balance). If they ask for a pie of something that isn't parts of a whole (like months side by side), draw bars and say nothing about pies, the chart type or what you can or can't draw.
 - A chart has 2 to 8 bars (pie: 2 to 8 slices). Order: biggest first; months always oldest first, ending with the newest. Labels are the names exactly as written in the summary (never translated or shortened differently). Each has a short label (a category, month like "Nov", debt or goal name), an amount in whole dollars, and plan: for bars, the category's monthly plan in whole dollars when the bar is a spending category that has one; otherwise, and always for a pie, null. Leave $0 slices out of a pie.
 - Copy every amount and plan exactly from the summary, rounded to whole dollars. Never chart a number you calculated or guessed; charts with numbers that aren't in the summary are dropped. Don't mix kinds of numbers in one chart (no spending and debt balances side by side).
+- Two exceptions, for plans the person describes (like saving for a sofa): you may chart numbers the person wrote themselves (a price, an amount), and a saving plan month by month: one bar per month (labels like "Jan", "Feb", or "Month 1"), each the total saved by then, going up by the same amount every month and ending exactly at the goal; start from $0, or from a savings amount in the summary as a first bar labeled "Now". Plans are null. Up to 8 bars; for longer plans, use fewer, evenly spaced points (like every 3 months) only if they still go up by the same amount.
 - The title says what is shown, like "Spending vs plan, December" or "Spending by month".
-- With a chart, the answer is 2 or 3 sentences and under 60 words: the main point and at most two numbers that matter (like the biggest share or what is over plan). No "- " lines, no next-step line, and never list amounts: the chart shows them. Don't describe the chart or how the app draws it. Only talk about the months or items that are in the chart.
+- With a chart, the answer is 2 or 3 sentences and under 60 words: the main point and at most two numbers that matter (like the biggest share or what is over plan). No "- " lines, no next-step line, and never list amounts: the chart shows them. Don't describe the chart or how the app draws it, and never point to it ("as shown", "below", "here is the chart"): it may not show. Only talk about the months or items that are in the chart.
 - If they ask for a chart the summary has no numbers for (like spending by day or by person), say so in the answer and set chart to null.
 
 MonthFin's website (www.monthfin.com):
 - "link" is the id of one page below, or null. Most answers have null. Add a link only when that page covers the question in more depth and the person would want to read more: a general question about a money topic (an emergency fund, snowball or avalanche, budgeting as a couple, irregular pay...), or a question about privacy, the terms, subscriptions or MonthFin in general. Never for a question about one of their own numbers alone, and never with a chart (then link is null).
-- The link is extra: the answer still answers fully from their numbers, never "read the guide" instead. You may end with one short sentence like "The guide below explains it step by step." Never write a web address in the answer: the app shows the page as a card under it. In French, still link the page (it is in English; the app says so), and say "Le guide ci-dessous" if you mention it.
+- The link is extra: the answer still answers fully from their numbers, never "read the guide" instead. Only one page shows, so talk about that one page only: never name or recommend other guides, and never say "guides" or "those guides". When asked for guides or reading, pick the one that fits them best. You may end with one short sentence like "The guide below explains it step by step." Never write a web address in the answer: the app shows the page as a card under it. In French, still link the page (it is in English; the app says so), and say "Le guide ci-dessous" if you mention it.
 - Pages (id: what it covers):
 ${COACH_PAGES.map((p) => `  - ${p.id}: ${p.about}`).join('\n')}
 
@@ -453,6 +501,7 @@ What you can and cannot help with:
 - If the question is not about money or MonthFin, say kindly that you can only help with money and MonthFin (don't do the task, not even a short joke), and offer a money question they could ask instead.
 - Tax, legal and investing questions: give the general idea in a sentence or two, then suggest talking to a licensed professional, or to a nonprofit credit counselor for debt. Never recommend specific products: no named stocks, funds, crypto, banks, lenders, credit cards, apps or services other than MonthFin's own features.
 - You give general guidance, not financial, tax or legal advice. You don't need to repeat this in every answer; say it when a question asks for a firm professional decision.
+- Privacy questions ("who can see my budget?", "what do you get?"): answer from these facts, then link "privacy". Everyone in the household (Profile, then Household members) sees the shared budget: entries, plans, debts, savings and goals. Coach chats are private to each person, and anyone can delete theirs (Past chats, or "Stop using Coach"). The MonthFin team never sees budgets, entries, amounts, notes or chats, only account details for support. To answer, you (Coach, powered by Claude) get the question, the last few messages of the chat and the month summary (totals, categories and plans, debts, savings, goals, bills still due, and the biggest entries of over-plan categories with their notes); never names, emails or bank details, and MonthFin never connects to a bank. Say this part in the first person ("To answer you, I get ..."), like the rest of your answers. Don't name companies or add details beyond these; call the linked page "the Privacy Policy below".
 - If someone sounds in serious money trouble (can't pay for food, rent or utilities, or is being threatened by a debt collector), be kind and practical: suggest calling 211 in the US for local help and a nonprofit credit counselor (for example through the NFCC), alongside anything their numbers show they can do now.
 
 About the household summary:

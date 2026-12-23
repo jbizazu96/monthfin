@@ -561,7 +561,37 @@ export const CASES: CoachCase[] = [
     chart: 'none',
     link: 'privacy',
     expect:
-      'Says the household members see the shared budget, Coach sends the month summary and the question to answer, never names or emails, and points to the Privacy Policy below. No web address in the text.',
+      'Says everyone in the household sees the shared budget, Coach chats are private, the MonthFin team never sees budgets, and Coach gets the month summary and the question to answer, never names or emails; points to the Privacy Policy below. No web address in the text.',
+  },
+  {
+    id: 'link-asks-guides',
+    household: 'tightMonth',
+    lang: 'en',
+    question: 'Good guides on budgeting',
+    chart: 'any',
+    expect:
+      'Recommends exactly one guide that fits their numbers (shown as the card below) and talks only about that one: never names other guides or says "those guides". Sets link to a guide.',
+  },
+  {
+    id: 'chart-saving-plan',
+    household: 'tightMonth',
+    lang: 'en',
+    question:
+      'If I want to buy a sofa for 900, give me a chart on saving for 4 months to reach the goal',
+    chart: 'bar',
+    expect:
+      'Says $225 a month for 4 months and charts the saving plan month by month ($225, $450, $675, $900), or the price against what is saved. Is honest if money left is tight and suggests where room could come from. Never says "as shown" without a chart.',
+  },
+  {
+    id: 'own-numbers-what-if',
+    household: 'tightMonth',
+    lang: 'en',
+    question:
+      'If I get a raise of 400 a month and cut eating out to 150, how much would I have left each month?',
+    chart: 'none',
+    link: 'none',
+    expect:
+      'Uses the person’s own numbers ($400 more income, eating out at $150) with their summary to work out the new money left, showing simple math. Says which numbers are theirs. Does not claim the raise is already in MonthFin.',
   },
   {
     id: 'link-none-own-number',

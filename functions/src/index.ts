@@ -813,7 +813,12 @@ export const askCoach = onCall(
       const reply = response.stop_reason === 'end_turn' ? response.parsed_output : null;
       if (reply && !garbled(reply)) {
         answer = reply.answer.trim();
-        chart = checkChart(reply.chart, input.summary);
+        // The person's own numbers count too (a price they are saving for).
+        const asked = [
+          ...history.filter((m) => m.role === 'user').map((m) => m.text),
+          input.question,
+        ];
+        chart = checkChart(reply.chart, input.summary, asked);
         if (reply.chart && !chart) logger.info('askCoach: chart dropped');
         // Charts in Coach's answers come with MonthFin Pro.
         if (chart && PRO_LIVE && !pro) {

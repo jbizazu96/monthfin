@@ -81,7 +81,7 @@ function codeChecks(c, reply, stop) {
   const n = words(answer);
   // 80-120 words asked; a little slack. With a chart: 2-3 sentences.
   checks.length = reply.chart ? n <= 75 : n <= 140;
-  const kept = coach.checkChart(reply.chart, c.summary);
+  const kept = coach.checkChart(reply.chart, c.summary, [c.question]);
   if (c.chart === 'none') checks.chart = reply.chart === null;
   else if (c.chart === 'any') checks.chart = reply.chart === null || kept !== null;
   else checks.chart = kept !== null && kept.kind === c.chart;
