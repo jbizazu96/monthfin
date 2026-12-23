@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
+  coachModel,
+  coachThinking,
+  looksGarbled,
   COACH_SUMMARY_MAX_CHARS,
   chatCutoffMs,
   COACH_CHAT_DAYS,
@@ -332,4 +335,24 @@ test('chats unused for 30 days are deleted', () => {
   assert.equal(COACH_CHAT_DAYS, 30);
   const now = Date.UTC(2026, 11, 31);
   assert.equal(chatCutoffMs(now), Date.UTC(2026, 11, 1));
+});
+
+test('thinking is turned off the way each model accepts', () => {
+  assert.deepEqual(coachThinking('claude-haiku-5-5'), { type: 'disabled' });
+  assert.deepEqual(coachThinking('claude-sonnet-5-5'), { type: 'between_tools' });
+});
+
+test('Pro asks Sonnet, free questions ask Haiku', () => {
+  assert.equal(coachModel(true), 'claude-sonnet-5-5');
+  assert.equal(coachModel(false), 'claude-haiku-5-5');
+});
+
+test('garbled accents are caught, real French and English are not', () => {
+  assert.equal(looksGarbled('Deux catÃĐgories dÃĐpassent'), true);
+  assert.equal(looksGarbled('Ã©tÃ©'), true);
+  assert.equal(
+    looksGarbled('Deux catégories dépassent leur budget : 1 632 $ à côté, déjà, Noël'),
+    false,
+  );
+  assert.equal(looksGarbled("You're $134 over on Eating out."), false);
 });

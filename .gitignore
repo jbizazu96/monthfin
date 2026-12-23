@@ -86,3 +86,6 @@ firebase-export-*/
 # Personal settings and tokens
 .claude/settings.local.json
 .npmrc
+
+# Coach test runs (made-up households only; reports stay local)
+evals/coach/results/

@@ -30,7 +30,9 @@ import {
   COACH_LIMITS,
   COACH_HISTORY_MESSAGES,
   COACH_MAX_TOKENS,
-  COACH_MODEL,
+  coachModel,
+  coachThinking,
+  looksGarbled,
   COACH_SYSTEM_PROMPT,
   questionsLeft,
   refundQuestion,
@@ -616,20 +618,29 @@ export const askCoach = onCall(
         maxRetries: 2,
         timeout: 45_000,
       });
+      const model = coachModel(pro);
       // Structured output: the reply is JSON with the answer and an optional chart.
-      const response = await client.messages.parse({
-        model: COACH_MODEL,
-        max_tokens: COACH_MAX_TOKENS,
-        thinking: { type: 'disabled' },
-        output_config: { effort: 'low', format: zodOutputFormat(coachReply) },
-        system: [
-          // Same for everyone: cached. The summary changes, so it comes after.
-          { type: 'text', text: COACH_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } },
-          { type: 'text', text: summaryBlock(input.summary) },
-        ],
-        messages: claudeMessages(history, input.question),
-      });
+      const ask = () =>
+        client.messages.parse({
+          model,
+          max_tokens: COACH_MAX_TOKENS,
+          thinking: coachThinking(model),
+          output_config: { effort: 'low', format: zodOutputFormat(coachReply) },
+          system: [
+            // Same for everyone: cached. The summary changes, so it comes after.
+            { type: 'text', text: COACH_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } },
+            { type: 'text', text: summaryBlock(input.summary) },
+          ],
+          messages: claudeMessages(history, input.question),
+        });
+      let response = await ask();
+      // Garbled accents (rare): ask once more.
+      if (response.parsed_output && looksGarbled(response.parsed_output.answer)) {
+        logger.info('askCoach: garbled answer, asking again');
+        response = await ask();
+      }
       logger.info('askCoach: answered', {
+        model,
         stop: response.stop_reason,
         inputTokens: response.usage.input_tokens,
         cachedTokens: response.usage.cache_read_input_tokens ?? 0,
@@ -637,7 +648,7 @@ export const askCoach = onCall(
         outputTokens: response.usage.output_tokens,
       });
       const reply = response.stop_reason === 'end_turn' ? response.parsed_output : null;
-      if (reply) {
+      if (reply && !looksGarbled(reply.answer)) {
         answer = reply.answer.trim();
         chart = checkChart(reply.chart, input.summary);
         if (reply.chart && !chart) logger.info('askCoach: chart dropped');
