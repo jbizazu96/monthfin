@@ -2,6 +2,7 @@ import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useState, type FormEvent } from 'react';
 
 import { Icon } from '../components/icons';
+import { ThemeButton } from '../components/parts';
 import { auth, errorText } from '../firebase';
 
 /**
@@ -35,6 +36,7 @@ export function LoginPage({ message }: { message?: string }) {
 
   return (
     <div className="login">
+      <ThemeButton className="login-theme" />
       <section className="login-brand" aria-hidden="true">
         <div className="login-brand-inner">
           <img src="/logo.png" alt="" width={72} height={72} />

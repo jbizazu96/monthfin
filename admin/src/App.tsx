@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 
 import { Icon, type IconName } from './components/icons';
-import { Avatar } from './components/parts';
+import { Avatar, ThemeSwitch } from './components/parts';
 import { auth, call, errorText } from './firebase';
 import { CoachPage } from './pages/CoachPage';
 import { LoginPage } from './pages/LoginPage';
@@ -172,6 +172,7 @@ function Shell({ me }: { me: Me }) {
               <span>{role}</span>
             </span>
           </div>
+          <ThemeSwitch folded={folded} />
           <button
             type="button"
             className="side-item"

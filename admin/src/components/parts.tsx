@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 
 import { call, errorText } from '../firebase';
+import { chartColors, setTheme, useTheme } from '../theme';
 import type { Count } from '../types';
 import { Icon, type IconName } from './icons';
 
@@ -307,6 +308,7 @@ export function DayChart({
   decimals?: boolean;
 }) {
   const gradient = `bars${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const colors = chartColors(useTheme());
   const values = data.map((d) => Number(d[dataKey]) || 0);
   const total = values.reduce((sum, v) => sum + v, 0);
   const average = data.length ? total / data.length : 0;
@@ -326,15 +328,15 @@ export function DayChart({
           <BarChart data={data} margin={{ top: 12, right: 4, bottom: 0, left: -12 }}>
             <defs>
               <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#2A6E57" />
-                <stop offset="100%" stopColor="#1F5F4A" stopOpacity={0.7} />
+                <stop offset="0%" stopColor={colors.barTop} />
+                <stop offset="100%" stopColor={colors.barBottom} stopOpacity={0.7} />
               </linearGradient>
             </defs>
-            <CartesianGrid vertical={false} stroke="#EFEBE3" />
+            <CartesianGrid vertical={false} stroke={colors.grid} />
             <XAxis
               dataKey="day"
               tickFormatter={shortDay}
-              tick={{ fontSize: 12, fill: '#4A5651' }}
+              tick={{ fontSize: 12, fill: colors.tick }}
               axisLine={false}
               tickLine={false}
               interval="preserveStartEnd"
@@ -342,18 +344,18 @@ export function DayChart({
             />
             <YAxis
               allowDecimals={decimals}
-              tick={{ fontSize: 12, fill: '#4A5651' }}
+              tick={{ fontSize: 12, fill: colors.tick }}
               axisLine={false}
               tickLine={false}
               width={decimals ? 70 : 56}
               tickFormatter={(v: number) => format(v)}
             />
             <Tooltip
-              cursor={{ fill: '#E4EFE9', radius: 6 }}
+              cursor={{ fill: colors.cursor, radius: 6 }}
               content={<ChartTip title={title} format={format} />}
             />
             {average > 0 ? (
-              <ReferenceLine y={average} stroke="#C9861A" strokeDasharray="4 4" />
+              <ReferenceLine y={average} stroke={colors.average} strokeDasharray="4 4" />
             ) : null}
             <Bar
               dataKey={dataKey}
@@ -566,4 +568,41 @@ export function percent(part: number, whole: number): string {
   if (!whole) return '0%';
   const value = Math.round((part / whole) * 100);
   return value === 0 && part > 0 ? 'under 1%' : `${value}%`;
+}
+
+/** The side menu's "Dark mode" row: a switch, with the moon or sun. */
+export function ThemeSwitch({ folded }: { folded: boolean }) {
+  const dark = useTheme() === 'dark';
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={dark}
+      className="side-item theme-switch"
+      data-tip={dark ? 'Dark mode on' : 'Dark mode off'}
+      aria-label={folded ? 'Dark mode' : undefined}
+      title="Dark mode"
+      onClick={() => setTheme(dark ? 'light' : 'dark')}
+    >
+      <Icon name={dark ? 'moon' : 'sun'} />
+      <span className="side-label">Dark mode</span>
+      <span className="switch" aria-hidden="true" />
+    </button>
+  );
+}
+
+/** A round sun or moon button (the log in page, which has no side menu). */
+export function ThemeButton({ className = '' }: { className?: string }) {
+  const dark = useTheme() === 'dark';
+  return (
+    <button
+      type="button"
+      className={`icon-btn ${className}`}
+      aria-label={dark ? 'Use light mode' : 'Use dark mode'}
+      title={dark ? 'Light mode' : 'Dark mode'}
+      onClick={() => setTheme(dark ? 'light' : 'dark')}
+    >
+      <Icon name={dark ? 'sun' : 'moon'} />
+    </button>
+  );
 }
