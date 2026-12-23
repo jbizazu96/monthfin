@@ -7,7 +7,7 @@ import { Text } from 'react-native';
 import { pressDialogButton, resetDialogs, shownDialogs } from '@/lib/dialog';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { createCategory, saveCategories } from '@/lib/firebase';
+import { categoryUsage, createCategory, deleteCategory, saveCategories } from '@/lib/firebase';
 
 import { CategoriesScreen } from '../CategoriesScreen';
 
@@ -46,6 +46,8 @@ jest.mock('@/lib/firebase', () => ({
   useCategories: () => [],
   createCategory: jest.fn(() => ({ id: 'side', saved: Promise.resolve() })),
   saveCategories: jest.fn(() => Promise.resolve()),
+  categoryUsage: jest.fn(() => Promise.resolve({ entries: 0, bills: 0 })),
+  deleteCategory: jest.fn(() => Promise.resolve()),
   reportWriteError: () => () => undefined,
 }));
 
@@ -144,5 +146,61 @@ describe('Categories and budgets', () => {
     await fireEvent.press(screen.getByText('Profile'));
     expect(shownDialogs()).toHaveLength(0);
     expect(screen.getByText('Profile screen')).toBeTruthy();
+  });
+
+  it('deletes an unused category after asking, without a Save question', async () => {
+    await open();
+    await fireEvent.press(screen.getByLabelText('Fun'));
+    await fireEvent.press(screen.getByText('Delete this category'));
+    expect(shownDialogs().at(-1)).toMatchObject({
+      title: 'Delete Fun?',
+      message: 'Nothing uses it. This can’t be undone.',
+    });
+    await act(async () => pressDialogButton('Delete'));
+    expect(deleteCategory).toHaveBeenCalledWith('h1', 'fun', null);
+    expect(screen.queryByText('Fun')).toBeNull();
+
+    await fireEvent.press(screen.getByText('Profile'));
+    expect(shownDialogs()).toHaveLength(1);
+    expect(screen.getByText('Profile screen')).toBeTruthy();
+  });
+
+  it('moves a used category’s entries, bills and plan to the one picked', async () => {
+    (categoryUsage as jest.Mock).mockResolvedValueOnce({ entries: 3, bills: 1 });
+    await open();
+    await fireEvent.press(screen.getByLabelText('Car'));
+    await fireEvent.press(screen.getByText('Delete this category'));
+    expect(screen.getByText('Move its entries to')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Car has 3 entries and 1 repeating bill. Pick a category to move it all to; its monthly plan goes there too.',
+      ),
+    ).toBeTruthy();
+    // The list in the popup (the screen's own Food row is behind it).
+    await fireEvent.press(screen.getAllByLabelText('Food').at(-1)!);
+    expect(shownDialogs().at(-1)?.message).toBe(
+      '3 entries and 1 repeating bill will move to Food, past months included, and its monthly plan will be added there too. This can’t be undone.',
+    );
+    await act(async () => pressDialogButton('Delete'));
+    expect(deleteCategory).toHaveBeenCalledWith('h1', 'car', 'food');
+    // Food's plan now holds Car's: $500 + $300.
+    expect(screen.getByText('$800 a month')).toBeTruthy();
+  });
+
+  it('keeps the last category of a kind', async () => {
+    await open();
+    await fireEvent.press(screen.getByLabelText('Salary'));
+    await fireEvent.press(screen.getByText('Delete this category'));
+    expect(shownDialogs().at(-1)?.title).toBe('Keep at least one income category');
+    expect(deleteCategory).not.toHaveBeenCalled();
+  });
+
+  it('deletes an archived category from its row', async () => {
+    await open();
+    await fireEvent.press(screen.getByText('Show archived categories (1)'));
+    await fireEvent.press(screen.getByLabelText('Delete'));
+    expect(shownDialogs().at(-1)?.title).toBe('Delete Old?');
+    await act(async () => pressDialogButton('Delete'));
+    expect(deleteCategory).toHaveBeenCalledWith('h1', 'old', null);
   });
 });

@@ -39,3 +39,17 @@ export function categoryStatus(plannedCents: Cents, actualCents: Cents): Categor
 export function totalPlanned(plannedCents: Record<string, Cents>): Cents {
   return Object.values(plannedCents).reduce((sum, cents) => sum + cents, 0);
 }
+
+/**
+ * A plan with one category's amount moved onto another (deleting a category, Josue's rule:
+ * its entries, bills and plan go to the category picked). Without `to`, the amount is dropped.
+ */
+export function movePlan<T extends number | null>(
+  plan: Record<string, T>,
+  from: string,
+  to: string | null,
+): Record<string, T> {
+  const { [from]: moved, ...rest } = plan;
+  if (!to || moved === undefined || moved === null) return rest;
+  return { ...rest, [to]: ((rest[to] ?? 0) + moved) as T };
+}

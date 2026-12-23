@@ -14,3 +14,14 @@ export function findCategory(
 export function nextOrder(categories: Category[]): number {
   return categories.reduce((max, c) => Math.max(max, c.order), -1) + 1;
 }
+
+/**
+ * The categories a deleted one's entries can move to: the other active ones of the same kind.
+ * Empty means it is the last of its kind, which stays (Quick add always needs one).
+ */
+export function moveTargets<R extends { id: string; kind: Category['kind'] }>(
+  active: R[],
+  row: R,
+): R[] {
+  return active.filter((r) => r.kind === row.kind && r.id !== row.id);
+}
