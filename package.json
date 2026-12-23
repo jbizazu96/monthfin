@@ -116,10 +116,12 @@
     },
     "testPathIgnorePatterns": [
       "/node_modules/",
-      "<rootDir>/functions/"
+      "<rootDir>/functions/",
+      "<rootDir>/admin/"
     ],
     "modulePathIgnorePatterns": [
-      "<rootDir>/functions/"
+      "<rootDir>/functions/",
+      "<rootDir>/admin/"
     ]
   }
 }

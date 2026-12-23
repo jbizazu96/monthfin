@@ -24,6 +24,7 @@ We don't collect your location, contacts, photos, bank details or card numbers, 
 ## Who can see it
 
 - **You, and the members of your household.** Everyone in the household sees the household's budget and entries. Your reminder settings, streak and badges are visible only to you.
+- **The small MonthFin team, for support.** To help when you write to us, our team can look up an account by its email address and see its status: whether the email is confirmed, how you log in, when the account was made, your household type and how many people are in it, your plan, and how many Coach questions you've asked. They can resend the confirm email, send a password reset, or delete the account when you ask. They never see your budget, entries, amounts, notes or Coach chats. Our team also sees overall counts (such as how many people signed up each day), never anyone's money.
 - **Google Firebase**, which stores the data and handles sign-in for us. Google processes it only to provide that service. Data is encrypted between your phone and the server.
 - **Apple and Google notification services**, which deliver partner-activity notifications. These notifications never include amounts or categories.
 - **Resend**, which sends MonthFin's emails for us (confirming your email, resetting your password, account notices and reminders). It gets your email address and first name, and the email itself. For a "someone joined your budget" email, it also gets the name the new member typed and your household's name. Our emails never include amounts, balances or categories.

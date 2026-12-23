@@ -8,6 +8,6 @@ module.exports = defineConfig([
   expoConfig,
   prettierConfig,
   {
-    ignores: ['dist/*', 'ios/*', 'android/*'],
+    ignores: ['dist/*', 'ios/*', 'android/*', 'admin/*'],
   },
 ]);

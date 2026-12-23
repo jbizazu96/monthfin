@@ -3,6 +3,22 @@
 // themselves. They never log money amounts, and push messages never contain them.
 
 import { langOf, userLang, words, type Lang } from './words';
+import {
+  asAdmin,
+  canDo,
+  coachCost,
+  countByDay,
+  dayKey as statsDay,
+  isAdminAction,
+  lastDays,
+  loginMethods,
+  modelName,
+  searchEmail,
+  tally,
+  type Admin,
+  type AdminRole,
+  type ModelTokens,
+} from './admin';
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 
 import Anthropic from '@anthropic-ai/sdk';
@@ -27,6 +43,7 @@ import {
   claudeMessages,
   coachReply,
   coachDayKey,
+  COACH_DAILY_LIMIT,
   COACH_LIMITS,
   COACH_HISTORY_MESSAGES,
   COACH_MAX_TOKENS,
@@ -115,6 +132,45 @@ import {
 initializeApp();
 setGlobalOptions({ region: 'us-central1', maxInstances: 5 });
 const db = getFirestore();
+
+/**
+ * Counts for the admin dashboard, one document per UTC day (`adminStats/{day}`): Coach questions
+ * and tokens, emails sent and failed, unsubscribes. Only numbers: never text, amounts or who.
+ * A failure here never breaks the feature that counted.
+ */
+async function bumpStats(fields: Record<string, unknown>): Promise<void> {
+  await db
+    .doc(`adminStats/${statsDay(Date.now())}`)
+    .set(fields, { merge: true })
+    .catch((error) =>
+      logger.warn('adminStats failed', { code: (error as { code?: string }).code }),
+    );
+}
+
+/** One Claude call's tokens, by model, for Coach's cost on the dashboard. */
+async function countCoachTokens(
+  model: string,
+  usage: {
+    input_tokens: number;
+    output_tokens: number;
+    cache_read_input_tokens?: number | null;
+    cache_creation_input_tokens?: number | null;
+  },
+): Promise<void> {
+  await bumpStats({
+    coach: {
+      models: {
+        [model]: {
+          questions: FieldValue.increment(1),
+          input: FieldValue.increment(usage.input_tokens),
+          cacheRead: FieldValue.increment(usage.cache_read_input_tokens ?? 0),
+          cacheWrite: FieldValue.increment(usage.cache_creation_input_tokens ?? 0),
+          output: FieldValue.increment(usage.output_tokens),
+        },
+      },
+    },
+  });
+}
 // Resend's key (emails). Defined up here because several functions below send emails.
 const resendKey = defineSecret('RESEND_API_KEY');
 
@@ -410,6 +466,15 @@ async function tellOwnerSomeoneJoined(hid: string, memberName: string): Promise<
 export const deleteAccount = onCall({ secrets: [resendKey] }, async (request) => {
   const lang = requestLang(request);
   const uid = signedInUid(request.auth, lang);
+  await deleteEverythingOf(uid, lang);
+  return { deleted: true };
+});
+
+/**
+ * Everything deleteAccount does, for one person: from the app (their own account) or from the
+ * admin dashboard (a deletion asked for by email). The goodbye email is in `lang`.
+ */
+async function deleteEverythingOf(uid: string, lang: Lang): Promise<void> {
   const userRef = db.doc(`users/${uid}`);
   // Read before everything goes: the "account deleted" email needs the address and name.
   const record = await getAuth()
@@ -459,8 +524,7 @@ export const deleteAccount = onCall({ secrets: [resendKey] }, async (request) =>
       'account-deleted',
     ).catch(() => undefined);
   }
-  return { deleted: true };
-});
+}
 
 /**
  * Partner activity: when someone logs a big expense, tell the other members who turned it on
@@ -636,6 +700,7 @@ export const askCoach = onCall(
         });
       let answeredBy = model;
       let response = await ask(model);
+      await countCoachTokens(model, response.usage);
       // Garbled accents (rare): ask once more.
       const garbled = (reply: typeof response.parsed_output) =>
         !!reply && looksGarbled(`${reply.answer} ${reply.chart?.title ?? ''}`);
@@ -643,6 +708,8 @@ export const askCoach = onCall(
         answeredBy = retryModel(model);
         logger.info('askCoach: garbled answer, asking again', { model: answeredBy });
         response = await ask(answeredBy);
+        await countCoachTokens(answeredBy, response.usage);
+        await bumpStats({ coach: { retries: FieldValue.increment(1) } });
       }
       logger.info('askCoach: answered', {
         model: answeredBy,
@@ -672,8 +739,10 @@ export const askCoach = onCall(
     // A decline, a cut-off answer, an empty one or an error: tell them, and don't count it.
     if (!answer) {
       await refund();
+      await bumpStats({ coach: { failures: FieldValue.increment(1) } });
       throw new HttpsError('unavailable', errors.coachUnavailable);
     }
+    await bumpStats({ coach: { questions: FieldValue.increment(1) } });
 
     const now = Date.now();
     const batch = db.batch();
@@ -793,9 +862,11 @@ async function sendEmail(
   });
   if (!response.ok) {
     logger.error('email failed', { kind, status: response.status });
+    await bumpStats({ emailFailed: { [kind]: FieldValue.increment(1) } });
     throw new Error(`Resend answered ${response.status}`);
   }
   logger.info('email sent', { kind });
+  await bumpStats({ emailSent: { [kind]: FieldValue.increment(1) } });
 }
 
 /**
@@ -854,8 +925,13 @@ async function firstName(uid: string): Promise<string> {
 export const sendVerifyEmail = onCall({ secrets: [resendKey] }, async (request) => {
   const lang = requestLang(request);
   const uid = signedInUid(request.auth, lang);
+  return { sent: await sendVerifyTo(uid, lang) };
+});
+
+/** The "Confirm your email" email for one account; false when it's confirmed already. */
+async function sendVerifyTo(uid: string, lang: Lang): Promise<boolean> {
   const user = await getAuth().getUser(uid);
-  if (!user.email || user.emailVerified) return { sent: false };
+  if (!user.email || user.emailVerified) return false;
   if (!(await allowEmail(uid, 'verifySent'))) {
     throw new HttpsError('resource-exhausted', words(lang).errors.justSent);
   }
@@ -871,8 +947,8 @@ export const sendVerifyEmail = onCall({ secrets: [resendKey] }, async (request) 
   } catch {
     throw new HttpsError('unavailable', words(lang).errors.emailFailed);
   }
-  return { sent: true };
-});
+  return true;
+}
 
 /**
  * "Forgot password?": a reset email from reset@ with Firebase's reset link. Anyone can call it
@@ -883,11 +959,23 @@ export const sendPasswordReset = onCall({ secrets: [resendKey] }, async (request
   const lang = requestLang(request);
   const email = cleanEmail(request.data?.email);
   if (!email) throw new HttpsError('invalid-argument', words(lang).errors.validEmail);
+  await sendResetTo(email, lang);
+  return { ok: true };
+});
+
+/**
+ * The "Reset your password" email. 'sent', or why not: no such account, no password (Apple or
+ * Google login), or 3 already this hour.
+ */
+async function sendResetTo(
+  email: string,
+  lang: Lang,
+): Promise<'sent' | 'no-account' | 'no-password' | 'limit' | 'failed'> {
   try {
     const user = await getAuth().getUserByEmail(email);
     // Only accounts that sign in with a password have one to reset.
-    if (!user.providerData.some((p) => p.providerId === 'password')) return { ok: true };
-    if (!(await allowEmail(user.uid, 'resetSent'))) return { ok: true };
+    if (!user.providerData.some((p) => p.providerId === 'password')) return 'no-password';
+    if (!(await allowEmail(user.uid, 'resetSent'))) return 'limit';
     const link = actionLink(await getAuth().generatePasswordResetLink(email));
     const name = await firstName(user.uid);
     await sendEmail(
@@ -896,12 +984,14 @@ export const sendPasswordReset = onCall({ secrets: [resendKey] }, async (request
       resetEmail(name, email, link, new Date().getFullYear(), lang),
       'reset',
     );
+    return 'sent';
   } catch (error) {
     const code = (error as { code?: string }).code;
-    if (code !== 'auth/user-not-found') logger.error('sendPasswordReset failed', { code });
+    if (code === 'auth/user-not-found') return 'no-account';
+    logger.error('sendPasswordReset failed', { code });
+    return 'failed';
   }
-  return { ok: true };
-});
+}
 
 /**
  * Every hour: on a payday (a repeating income with reminders on), email each member of that
@@ -1052,6 +1142,7 @@ export const emailUnsubscribe = onRequest(
       .doc(`users/${uid}/private/reminders`)
       .set({ [UNSUBSCRIBE_KINDS[kind]]: false }, { merge: true });
     logger.info('unsubscribed', { kind });
+    await bumpStats({ unsubscribed: { [kind]: FieldValue.increment(1) } });
     res.json({ ok: true, kind });
   },
 );
@@ -1307,3 +1398,324 @@ async function endCouple(
     householdRef.id,
   );
 }
+
+// ---------------------------------------------------------------------------------------------
+// Admin dashboard (admin.monthfin.com). Josue's rules: admins are added by hand in Firebase (an
+// Authentication user plus `admins/{uid}` with a role), nobody signs up online, and admins
+// never see anyone's money: no entries, amounts, notes, budgets, debts, goals, household names
+// or Coach chats. Only counts and account status. Every action is written to `adminLog`.
+
+/** The signed-in admin, or an error for anyone not in `admins`. */
+async function requireAdmin(
+  auth:
+    | {
+        uid: string;
+        token: { email?: string };
+      }
+    | undefined,
+): Promise<{ uid: string; email: string; admin: Admin }> {
+  if (!auth?.uid) throw new HttpsError('unauthenticated', 'Log in first.');
+  const admin = asAdmin((await db.doc(`admins/${auth.uid}`).get()).data());
+  if (!admin) throw new HttpsError('permission-denied', 'No access.');
+  return { uid: auth.uid, email: String(auth.token.email ?? ''), admin };
+}
+
+/** Admin uids, left out of every count (their logins aren't customers). */
+async function adminIds(): Promise<Set<string>> {
+  return new Set((await db.collection('admins').select().get()).docs.map((d) => d.id));
+}
+
+/** Every Firebase Auth account, page by page. */
+async function allAuthUsers() {
+  const users: Awaited<ReturnType<ReturnType<typeof getAuth>['listUsers']>>['users'] = [];
+  let pageToken: string | undefined;
+  do {
+    const page = await getAuth().listUsers(1000, pageToken);
+    users.push(...page.users);
+    pageToken = page.pageToken;
+  } while (pageToken);
+  return users;
+}
+
+/** The `adminStats` documents of these days (missing days are empty). */
+async function statsFor(days: string[]): Promise<FirebaseFirestore.DocumentData[]> {
+  const docs = await db.getAll(...days.map((d) => db.doc(`adminStats/${d}`)));
+  return docs.map((d) => d.data() ?? {});
+}
+
+/** Adds up `{ kind: count }` maps of several days. */
+function sumMaps(maps: unknown[]): { name: string; count: number }[] {
+  const total = new Map<string, number>();
+  for (const map of maps) {
+    for (const [name, count] of Object.entries((map as Record<string, number>) ?? {})) {
+      total.set(name, (total.get(name) ?? 0) + (Number(count) || 0));
+    }
+  }
+  return [...total]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+/** Who is signed in to the dashboard, and their role. */
+export const adminMe = onCall(async (request) => {
+  const me = await requireAdmin(request.auth);
+  return { email: me.email, role: me.admin.role };
+});
+
+/** Overview: people, households, languages, phones, activity and emails. Counts only. */
+export const adminOverview = onCall({ timeoutSeconds: 120 }, async (request) => {
+  await requireAdmin(request.auth);
+  const now = Date.now();
+  const admins = await adminIds();
+  const people = (await allAuthUsers()).filter((u) => !admins.has(u.uid));
+  const ids = new Set(people.map((u) => u.uid));
+  const profiles = new Map(
+    (await db.collection('users').select('onboardedAt', 'language', 'phoneLanguage').get()).docs
+      .filter((d) => ids.has(d.id))
+      .map((d) => [d.id, d]),
+  );
+  const days = lastDays(now, 30);
+
+  const households = (await db.collection('households').select('audience', 'memberIds').get()).docs;
+  const phones = new Map<string, string>();
+  for (const doc of (await db.collectionGroup('pushTokens').select('platform').get()).docs) {
+    const uid = doc.ref.parent.parent?.id;
+    if (!uid || !ids.has(uid)) continue;
+    phones.set(uid, doc.get('platform') === 'ios' ? 'iPhone' : 'Android');
+  }
+  const weekAgo = statsDay(now - 6 * 24 * 60 * 60 * 1000);
+  const active = (
+    await db.collectionGroup('private').where('lastLoggedOn', '>=', weekAgo).select().get()
+  ).docs.filter((d) => d.id === 'streak' && ids.has(d.ref.parent.parent?.id ?? '')).length;
+  const stats = await statsFor(days);
+
+  return {
+    people: people.length,
+    signups: countByDay(
+      people.map((u) => Date.parse(u.metadata.creationTime)),
+      days,
+    ),
+    waitingEmail: people.filter(
+      (u) => !u.emailVerified && u.providerData.some((p) => p.providerId === 'password'),
+    ).length,
+    onboarded: people.filter((u) => profiles.get(u.uid)?.get('onboardedAt')).length,
+    activeThisWeek: active,
+    logins: tally(people.flatMap((u) => loginMethods(u.providerData.map((p) => p.providerId)))),
+    languages: tally(
+      people.map((u) => {
+        const profile = profiles.get(u.uid);
+        const lang = profile?.get('language') ?? profile?.get('phoneLanguage');
+        return lang === 'fr' ? 'French' : lang === 'en' ? 'English' : 'Not known yet';
+      }),
+    ),
+    phones: tally([...phones.values()]),
+    households: tally(
+      households.map((h) =>
+        h.get('audience') === 'couple'
+          ? 'Couple'
+          : h.get('audience') === 'solo'
+            ? 'Just me'
+            : 'Older (family or no type)',
+      ),
+    ),
+    sharedHouseholds: households.filter((h) => (h.get('memberIds') ?? []).length >= 2).length,
+    emailsSent: sumMaps(stats.map((s) => s.emailSent)),
+    emailsFailed: sumMaps(stats.map((s) => s.emailFailed)),
+    unsubscribed: sumMaps(stats.map((s) => s.unsubscribed)),
+  };
+});
+
+/** Coach: questions and cost per day, by model, and how many people use it. Never any text. */
+export const adminCoach = onCall({ timeoutSeconds: 120 }, async (request) => {
+  await requireAdmin(request.auth);
+  const now = Date.now();
+  const days = lastDays(now, 30);
+  const stats = await statsFor(days);
+  const admins = await adminIds();
+  const perDay = days.map((day, i) => {
+    const coach = (stats[i].coach ?? {}) as {
+      questions?: number;
+      failures?: number;
+      retries?: number;
+      models?: Record<string, Partial<ModelTokens>>;
+    };
+    const models = coach.models ?? {};
+    return {
+      day,
+      questions: coach.questions ?? 0,
+      failures: coach.failures ?? 0,
+      retries: coach.retries ?? 0,
+      cost: coachCost(models),
+      byModel: Object.fromEntries(
+        Object.entries(models).map(([m, t]) => [modelName(m), t.questions ?? 0]),
+      ),
+    };
+  });
+  const agreed = new Set(
+    (await db.collection('users').where('coachConsentAt', '!=', null).select().get()).docs
+      .map((d) => d.id)
+      .filter((id) => !admins.has(id)),
+  );
+  const coachDocs = (await db.collection('coach').select('dayKey', 'dayCount').get()).docs.filter(
+    (d) => !admins.has(d.id),
+  );
+  const yesterday = statsDay(now - 24 * 60 * 60 * 1000);
+  return {
+    perDay,
+    questions: perDay.reduce((sum, d) => sum + d.questions, 0),
+    failures: perDay.reduce((sum, d) => sum + d.failures, 0),
+    cost: Math.round(perDay.reduce((sum, d) => sum + d.cost, 0) * 10000) / 10000,
+    agreed: agreed.size,
+    askedEver: coachDocs.length,
+    stopped: coachDocs.filter((d) => !agreed.has(d.id)).length,
+    atDailyLimit: coachDocs.filter(
+      (d) =>
+        String(d.get('dayKey') ?? '') >= yesterday &&
+        Number(d.get('dayCount')) >= COACH_DAILY_LIMIT,
+    ).length,
+    dailyLimit: COACH_DAILY_LIMIT,
+  };
+});
+
+/** Support: one person's account facts, by email. Never their money or their household's. */
+export const adminFindUser = onCall(async (request) => {
+  await requireAdmin(request.auth);
+  const email = searchEmail(request.data?.email);
+  if (!email) throw new HttpsError('invalid-argument', 'Type a whole email address.');
+  const user = await getAuth()
+    .getUserByEmail(email)
+    .catch(() => null);
+  if (!user) return { found: false };
+  const uid = user.uid;
+  const [profile, subscription, coach, lock, admin] = await Promise.all([
+    db.doc(`users/${uid}`).get(),
+    db.doc(`subscriptions/${uid}`).get(),
+    db.doc(`coach/${uid}`).get(),
+    db.doc(`joinAttempts/${uid}`).get(),
+    db.doc(`admins/${uid}`).get(),
+  ]);
+  const hid = profile.get('householdId');
+  const household = typeof hid === 'string' ? await db.doc(`households/${hid}`).get() : null;
+  const language = profile.get('language') ?? profile.get('phoneLanguage');
+  return {
+    found: true,
+    uid,
+    email: user.email ?? email,
+    emailConfirmed: user.emailVerified,
+    logins: loginMethods(user.providerData.map((p) => p.providerId)),
+    createdAt: user.metadata.creationTime,
+    lastLogin: user.metadata.lastSignInTime ?? null,
+    disabled: user.disabled,
+    isAdmin: admin.exists,
+    onboarded: !!profile.get('onboardedAt'),
+    language: language === 'fr' ? 'French' : language === 'en' ? 'English' : 'Not known yet',
+    household: household?.exists
+      ? {
+          type:
+            household.get('audience') === 'couple'
+              ? 'Couple'
+              : household.get('audience') === 'solo'
+                ? 'Just me'
+                : 'Older (family or no type)',
+          people: (household.get('memberIds') ?? []).length,
+          isOwner: household.get('ownerId') === uid,
+        }
+      : null,
+    removedFromHousehold: !!profile.get('removedFrom'),
+    plan: subscription.exists
+      ? {
+          plan: subscription.get('plan'),
+          billing: subscription.get('billing'),
+          expiresOn: subscription.get('expiresOn'),
+          willRenew: subscription.get('willRenew') === true,
+        }
+      : null,
+    coach: {
+      agreed: !!profile.get('coachConsentAt'),
+      freeUsed: coach.get('freeUsed') ?? 0,
+      freeMonth: coach.get('freeMonth') ?? null,
+      today: coach.get('dayKey') ?? null,
+      todayCount: coach.get('dayCount') ?? 0,
+    },
+    joinLocked: Number(lock.get('lockedUntilMs') ?? 0) > Date.now(),
+  };
+});
+
+/**
+ * Support actions on one account, each logged in `adminLog`: resend the confirm email, send a
+ * password reset, clear an invite-code lock, or delete the account (owner only; the admin types
+ * the person's email again to confirm; never an admin's account).
+ */
+export const adminAction = onCall({ secrets: [resendKey] }, async (request) => {
+  const me = await requireAdmin(request.auth);
+  const action = request.data?.action;
+  const uid = String(request.data?.uid ?? '');
+  if (!isAdminAction(action) || !/^[A-Za-z0-9]{1,128}$/.test(uid)) {
+    throw new HttpsError('invalid-argument', 'Unknown action.');
+  }
+  if (!canDo(me.admin.role, action)) {
+    throw new HttpsError('permission-denied', 'Only the owner can do this.');
+  }
+  const user = await getAuth()
+    .getUser(uid)
+    .catch(() => null);
+  if (!user) throw new HttpsError('not-found', 'This account no longer exists.');
+  const lang = await langFor(uid);
+
+  let result: string;
+  if (action === 'sendVerify') {
+    result = (await sendVerifyTo(uid, lang)) ? 'sent' : 'already confirmed';
+  } else if (action === 'sendReset') {
+    result = user.email ? await sendResetTo(user.email, lang) : 'no-account';
+  } else if (action === 'clearJoinLock') {
+    await db.doc(`joinAttempts/${uid}`).delete();
+    result = 'cleared';
+  } else {
+    if ((await db.doc(`admins/${uid}`).get()).exists) {
+      throw new HttpsError('failed-precondition', 'Admin accounts are removed in Firebase.');
+    }
+    if (searchEmail(request.data?.confirmEmail) !== (user.email ?? '').toLowerCase()) {
+      throw new HttpsError('invalid-argument', 'Type their email exactly to confirm.');
+    }
+    await deleteEverythingOf(uid, lang);
+    result = 'deleted';
+  }
+  await db.collection('adminLog').add({
+    at: FieldValue.serverTimestamp(),
+    by: me.uid,
+    byEmail: me.email,
+    action,
+    uid,
+    email: user.email ?? '',
+    result,
+  });
+  return { result };
+});
+
+/** The team (from `admins`, changed only in Firebase) and the last 50 actions. */
+export const adminTeam = onCall(async (request) => {
+  await requireAdmin(request.auth);
+  const admins = (await db.collection('admins').get()).docs;
+  const team = await Promise.all(
+    admins.map(async (d) => ({
+      uid: d.id,
+      email:
+        (
+          await getAuth()
+            .getUser(d.id)
+            .catch(() => null)
+        )?.email ?? '(no login)',
+      role: (asAdmin(d.data())?.role ?? 'none') as AdminRole | 'none',
+    })),
+  );
+  const log = (await db.collection('adminLog').orderBy('at', 'desc').limit(50).get()).docs.map(
+    (d) => ({
+      at: (d.get('at') as Timestamp | undefined)?.toDate().toISOString() ?? null,
+      byEmail: d.get('byEmail') ?? '',
+      action: d.get('action') ?? '',
+      email: d.get('email') ?? '',
+      result: d.get('result') ?? '',
+    }),
+  );
+  return { team, log };
+});

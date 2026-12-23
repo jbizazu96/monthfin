@@ -1,0 +1,363 @@
+/* MonthFin Admin: the app's colors (src/theme/tokens.ts) and fonts (self-hosted, OFL). */
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/Inter_400Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/Inter_600SemiBold.ttf') format('truetype');
+  font-weight: 600 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('/fonts/SpaceGrotesk_600SemiBold.ttf') format('truetype');
+  font-weight: 600;
+  font-display: swap;
+}
+
+:root {
+  --evergreen: #1f5f4a;
+  --evergreen-dark: #174a39;
+  --harvest: #f2b544;
+  --amber-ink: #a35f00;
+  --amber-wash: #fff3d6;
+  --over-ink: #b3261e;
+  --over-bar: #d93025;
+  --over-wash: #fde7e5;
+  --ink: #1c2421;
+  --ink-muted: #4a5651;
+  --linen: #f7f5f0;
+  --card: #ffffff;
+  --border: #e6e1d6;
+  --divider: #efebe3;
+  --track: #ece8df;
+  --mint-wash: #e4efe9;
+
+  font: 15px/1.5 'Inter', system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--linen);
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+h1 {
+  font: 600 30px/1.2 'Space Grotesk', system-ui, sans-serif;
+  letter-spacing: -0.5px;
+  margin: 0;
+}
+h2 {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 12px;
+}
+h2.section {
+  margin: 28px 0 12px;
+}
+p {
+  margin: 0 0 12px;
+}
+
+.muted {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+.small-text {
+  font-size: 13px;
+}
+.center {
+  text-align: center;
+  padding: 80px 20px;
+}
+.number {
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Layout */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 12px 24px;
+  background: var(--evergreen);
+  color: #fff;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+}
+.brand img {
+  border-radius: 8px;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1;
+}
+.tabs a {
+  color: #cfe3da;
+  text-decoration: none;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.tabs a:hover {
+  color: #fff;
+}
+.tabs a.active {
+  background: var(--mint-wash);
+  color: var(--evergreen);
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.top .muted {
+  color: #cfe3da;
+}
+.top .link {
+  color: #fff;
+}
+.page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 20px 60px;
+}
+.page > h1,
+.page-title {
+  margin-bottom: 20px;
+}
+.page-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Cards and grids */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.card.warn {
+  background: var(--amber-wash);
+  color: var(--amber-ink);
+}
+.grid {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.grid > .card {
+  margin-bottom: 0;
+}
+.grid.stats {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+.grid.lists {
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stat strong {
+  font-size: 32px;
+  line-height: 1.1;
+}
+.chart-box {
+  width: 100%;
+}
+
+/* Count lists */
+.counts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.counts li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--divider);
+}
+.counts li:first-child {
+  border-top: 0;
+}
+.track {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--track);
+  overflow: hidden;
+}
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--evergreen);
+  border-radius: 999px;
+}
+
+/* Tables and facts */
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th,
+td {
+  text-align: left;
+  padding: 8px 8px 8px 0;
+  border-top: 1px solid var(--divider);
+  vertical-align: top;
+}
+th {
+  font-size: 13px;
+  color: var(--ink-muted);
+  border-top: 0;
+}
+.card:has(table) {
+  overflow-x: auto;
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+  margin: 0 0 12px;
+}
+.facts dt {
+  color: var(--ink-muted);
+}
+.facts dd {
+  margin: 0;
+}
+
+/* Forms and buttons */
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 13px;
+  flex: 1;
+}
+input {
+  font: inherit;
+  font-weight: 400;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+}
+input:focus {
+  outline: 2px solid var(--evergreen);
+  outline-offset: 1px;
+}
+input[aria-invalid='true'] {
+  border: 2px solid var(--over-bar);
+}
+button {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 18px;
+  min-height: 44px;
+  padding: 0 20px;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.primary {
+  background: var(--evergreen);
+  color: #fff;
+  border: 0;
+  height: 48px;
+}
+.primary:hover:not(:disabled) {
+  background: var(--evergreen-dark);
+}
+.secondary {
+  background: #fff;
+  color: var(--evergreen);
+  border: 1px solid var(--evergreen);
+}
+.secondary.small {
+  min-height: 36px;
+  padding: 0 14px;
+}
+.danger {
+  background: #fff;
+  color: var(--over-ink);
+  border: 1px solid var(--over-ink);
+}
+.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  min-height: 0;
+  text-decoration: underline;
+  color: var(--evergreen);
+}
+.error {
+  color: var(--over-ink);
+  font-weight: 600;
+}
+.done {
+  background: var(--mint-wash);
+  color: var(--evergreen-dark);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-weight: 600;
+}
+
+.search {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
+}
+
+/* Log in */
+.login {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.login-card {
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 28px 24px;
+}
+.login-card .brand {
+  font-size: 18px;
+}

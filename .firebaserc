@@ -1,5 +1,17 @@
 {
   "projects": {
     "default": "monthfin"
+  },
+  "targets": {
+    "monthfin": {
+      "hosting": {
+        "site": [
+          "monthfin"
+        ],
+        "admin": [
+          "monthfin-admin"
+        ]
+      }
+    }
   }
 }
