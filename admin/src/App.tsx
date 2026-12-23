@@ -1,19 +1,32 @@
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 
 import { Icon, type IconName } from './components/icons';
 import { Avatar, ThemeSwitch } from './components/parts';
+import { useIdleLogout } from './components/useIdleLogout';
 import { auth, call, errorText } from './firebase';
 import { CoachPage } from './pages/CoachPage';
 import { LoginPage } from './pages/LoginPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { SupportPage } from './pages/SupportPage';
 import { TeamPage } from './pages/TeamPage';
+import { TwoStepPage } from './pages/TwoStepPage';
+import {
+  clearFreshLogin,
+  IDLE_REASON,
+  idleTooLong,
+  isFreshLogin,
+  setLogoutReason,
+  takeLogoutReason,
+} from './session';
 import type { Me } from './types';
 
 type Gate =
-  { state: 'loading' } | { state: 'out'; message?: string } | { state: 'in'; user: User; me: Me };
+  | { state: 'loading' }
+  | { state: 'out'; message?: string }
+  | { state: 'setup'; user: User; me: Me }
+  | { state: 'in'; user: User; me: Me };
 
 const PAGES: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Overview', icon: 'dashboard' },
@@ -38,29 +51,49 @@ function usePhone() {
 }
 
 /**
- * Who gets in: a Firebase login that is also in the `admins` list (added by hand in Firebase).
- * Anyone else is signed out right away with "No access". There is no sign-up.
+ * Who gets in: a Firebase login that is also in the `admins` list (added by hand in Firebase)
+ * and that used the authenticator app's code (two-step login; set up on first login). Anyone
+ * else is signed out right away with "No access". There is no sign-up. A login left alone for
+ * 30 minutes is logged out.
  */
 export function App() {
   const [gate, setGate] = useState<Gate>({ state: 'loading' });
 
+  const check = useCallback(async (user: User) => {
+    if (idleTooLong()) {
+      setLogoutReason(IDLE_REASON);
+      await signOut(auth);
+      return;
+    }
+    setGate({ state: 'loading' });
+    try {
+      // Right after logging in, the server writes the login to the log (once it used the code).
+      const me = await call<Me>('adminMe', isFreshLogin() ? { login: true } : {});
+      if (me.twoStep) {
+        clearFreshLogin();
+        setGate({ state: 'in', user, me });
+      } else {
+        setGate({ state: 'setup', user, me });
+      }
+    } catch (error) {
+      await signOut(auth);
+      setGate({ state: 'out', message: errorText(error) });
+    }
+  }, []);
+
   useEffect(
     () =>
-      onAuthStateChanged(auth, async (user) => {
-        if (!user) {
-          setGate((g) => (g.state === 'out' ? g : { state: 'out' }));
+      onAuthStateChanged(auth, (user) => {
+        if (user) {
+          void check(user);
           return;
         }
-        setGate({ state: 'loading' });
-        try {
-          const me = await call<Me>('adminMe');
-          setGate({ state: 'in', user, me });
-        } catch (error) {
-          await signOut(auth);
-          setGate({ state: 'out', message: errorText(error) });
-        }
+        const reason = takeLogoutReason();
+        setGate((g) =>
+          reason ? { state: 'out', message: reason } : g.state === 'out' ? g : { state: 'out' },
+        );
       }),
-    [],
+    [check],
   );
 
   if (gate.state === 'loading') {
@@ -71,7 +104,10 @@ export function App() {
       </div>
     );
   }
-  if (gate.state === 'out') return <LoginPage message={gate.message} />;
+  if (gate.state === 'out') return <LoginPage key={gate.message} message={gate.message} />;
+  if (gate.state === 'setup') {
+    return <TwoStepPage user={gate.user} me={gate.me} onDone={() => void check(gate.user)} />;
+  }
   return <Shell me={gate.me} />;
 }
 
@@ -81,6 +117,7 @@ function Shell({ me }: { me: Me }) {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === '1');
   const [drawer, setDrawer] = useState(false);
+  const idleWarning = useIdleLogout();
 
   useEffect(() => {
     localStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '0');
@@ -219,6 +256,7 @@ function Shell({ me }: { me: Me }) {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
+        {idleWarning}
       </div>
     </div>
   );

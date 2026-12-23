@@ -2,17 +2,26 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  alertsFor,
   asAdmin,
+  browserName,
   canDo,
   coachCost,
   countByDay,
   dayKey,
+  deviceLabel,
+  funnel,
   isAdminAction,
+  JOBS,
+  jobStatus,
   lastDays,
   loginMethods,
   modelName,
+  passedTwoStep,
   searchEmail,
   tally,
+  wantsAdminEmails,
+  weekStart,
 } from './admin';
 
 test('only documents with a known role are admins', () => {
@@ -23,13 +32,163 @@ test('only documents with a known role are admins', () => {
   assert.equal(asAdmin(undefined), null);
 });
 
-test('support can do everything but delete an account', () => {
+test('support sends emails and clears locks; only the owner pauses, deletes or resets', () => {
   assert.ok(isAdminAction('sendReset'));
+  assert.ok(isAdminAction('disable'));
   assert.ok(!isAdminAction('readBudget'));
   assert.ok(canDo('support', 'sendVerify'));
   assert.ok(canDo('support', 'clearJoinLock'));
-  assert.ok(!canDo('support', 'deleteAccount'));
-  assert.ok(canDo('owner', 'deleteAccount'));
+  for (const action of ['deleteAccount', 'disable', 'enable', 'resetTwoStep'] as const) {
+    assert.ok(!canDo('support', action), action);
+    assert.ok(canDo('owner', action), action);
+  }
+});
+
+test('admin emails: the owner unless turned off, support only when turned on', () => {
+  assert.deepEqual(asAdmin({ role: 'owner', digest: false }), { role: 'owner', digest: false });
+  assert.ok(wantsAdminEmails({ role: 'owner' }));
+  assert.ok(!wantsAdminEmails({ role: 'owner', digest: false }));
+  assert.ok(!wantsAdminEmails({ role: 'support' }));
+  assert.ok(wantsAdminEmails({ role: 'support', digest: true }));
+});
+
+test('two-step: only a login with a second factor passes', () => {
+  assert.ok(passedTwoStep({ firebase: { sign_in_second_factor: 'totp' } }));
+  assert.ok(!passedTwoStep({ firebase: { sign_in_provider: 'password' } }));
+  assert.ok(!passedTwoStep(undefined));
+});
+
+const job = (name: string) => JOBS.find((j) => j.name === name)!;
+const at = (iso: string) => Date.parse(iso);
+
+test('a job is late after 1.5 times its interval plus 15 minutes, and failed when it threw', () => {
+  const payday = job('paydayEmails');
+  const now = at('2026-12-23T12:00:00Z');
+  assert.equal(jobStatus(payday, null, now), 'waiting');
+  assert.equal(jobStatus(payday, { lastRunMs: at('2026-12-23T11:00:00Z'), lastOk: true }, now), 'ok');
+  assert.equal(jobStatus(payday, { lastRunMs: at('2026-12-23T10:14:00Z'), lastOk: true }, now), 'late');
+  assert.equal(jobStatus(payday, { lastRunMs: now, lastOk: false }, now), 'failed');
+});
+
+test('check-in emails are only watched on the 28th and 29th', () => {
+  const checkin = job('checkinEmails');
+  const lastMonth = { lastRunMs: at('2026-11-29T23:00:00Z'), lastOk: true };
+  assert.equal(jobStatus(checkin, lastMonth, at('2026-12-23T12:00:00Z')), 'ok');
+  assert.equal(jobStatus(checkin, null, at('2026-12-23T12:00:00Z')), 'waiting');
+  // Early on the 28th, last month's run isn't held against it.
+  assert.equal(jobStatus(checkin, lastMonth, at('2026-12-28T00:30:00Z')), 'ok');
+  assert.equal(jobStatus(checkin, lastMonth, at('2026-12-28T03:00:00Z')), 'late');
+  assert.equal(
+    jobStatus(checkin, { lastRunMs: at('2026-12-29T09:00:00Z'), lastOk: true }, at('2026-12-29T09:50:00Z')),
+    'ok',
+  );
+});
+
+test('weeks start on Monday (UTC)', () => {
+  assert.equal(weekStart(at('2026-12-23T12:00:00Z')), '2026-12-21');
+  assert.equal(weekStart(at('2026-12-21T00:00:00Z')), '2026-12-21');
+  assert.equal(weekStart(at('2026-12-20T23:59:00Z')), '2026-12-14');
+});
+
+test('the funnel counts each step and each sign-up week', () => {
+  const now = at('2026-12-23T12:00:00Z');
+  const person = (created: string, confirmed: boolean, onboarded: boolean, last: string | null) => ({
+    createdMs: at(created),
+    confirmed,
+    onboarded,
+    lastLoggedOn: last,
+  });
+  const result = funnel(
+    [
+      person('2026-12-22T10:00:00Z', true, true, '2026-12-22'),
+      person('2026-12-21T10:00:00Z', false, false, null),
+      person('2026-11-02T10:00:00Z', true, true, '2026-12-20'),
+      person('2026-11-03T10:00:00Z', true, true, '2026-11-10'),
+      person('2025-01-01T10:00:00Z', true, false, null),
+    ],
+    now,
+    8,
+  );
+  assert.deepEqual(
+    result.steps.map((s) => s.count),
+    [5, 4, 3, 3, 2],
+  );
+  // Signed up 4+ weeks ago: three people, one still logging.
+  assert.deepEqual(result.stillLogging, { of: 3, count: 1 });
+  assert.equal(result.weeks.length, 8);
+  assert.deepEqual(result.weeks[0], {
+    week: '2026-12-21',
+    signedUp: 2,
+    confirmed: 1,
+    onboarded: 1,
+    logged: 1,
+    active: 1,
+  });
+  const nov = result.weeks.find((w) => w.week === '2026-11-02')!;
+  assert.equal(nov.signedUp, 2);
+  assert.equal(nov.active, 1);
+});
+
+test('alerts: over the cost limit, many failures, a late or failed job; small numbers never', () => {
+  const calm = {
+    coachCost: 1,
+    coachCostLimit: 5,
+    coachQuestions: 10,
+    coachFailures: 4,
+    emailsSent: 10,
+    emailsFailed: 4,
+    jobs: [{ label: 'Payday emails', status: 'ok' as const }],
+  };
+  assert.deepEqual(alertsFor(calm), []);
+  const busy = alertsFor({
+    ...calm,
+    coachCost: 5.2,
+    coachFailures: 6,
+    emailsFailed: 5,
+    jobs: [
+      { label: 'Payday emails', status: 'late' },
+      { label: 'Couple plan endings', status: 'failed' },
+    ],
+  });
+  assert.deepEqual(
+    busy.map((a) => a.key),
+    [
+      'coach-cost',
+      'coach-failures',
+      'email-failures',
+      'job-late-Payday emails',
+      'job-failed-Couple plan endings',
+    ],
+  );
+  assert.match(busy[0].text, /\$5\.20 today, over your \$5 limit/);
+  // A limit of 0 turns the cost alert off.
+  assert.deepEqual(alertsFor({ ...calm, coachCost: 9, coachCostLimit: 0 }), []);
+});
+
+test('browser names for the login log', () => {
+  const chromeMac =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+  assert.equal(browserName(chromeMac), 'Chrome on macOS');
+  assert.equal(
+    browserName('Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1'),
+    'Safari on iPhone or iPad',
+  );
+  assert.equal(browserName(`${chromeMac} Edg/131.0`), 'Edge on macOS');
+  assert.equal(browserName('Mozilla/5.0 (Windows NT 10.0; rv:133.0) Gecko/20100101 Firefox/133.0'), 'Firefox on Windows');
+  assert.equal(browserName(undefined), 'A browser');
+});
+
+test('the app version and phone, as the app saves them', () => {
+  assert.deepEqual(deviceLabel({ app: '1.0.2', platform: 'ios', os: '18.2', model: 'iPhone 15' }), {
+    app: '1.0.2',
+    phone: 'iPhone 15 (iOS 18.2)',
+  });
+  assert.deepEqual(deviceLabel({ app: '1.0.2', platform: 'android' }), {
+    app: '1.0.2',
+    phone: '(Android)',
+  });
+  assert.equal(deviceLabel(undefined), null);
+  assert.equal(deviceLabel({ platform: 'ios' }), null);
 });
 
 test('days are UTC and counted oldest first', () => {

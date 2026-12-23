@@ -7,25 +7,58 @@ export type AdminRole = 'owner' | 'support';
 
 export interface Admin {
   role: AdminRole;
+  /** The daily summary and alert emails: on or off (missing = the role's default). */
+  digest?: boolean;
 }
 
 /** An `admins/{uid}` document, or null when it isn't a valid admin. */
 export function asAdmin(data: unknown): Admin | null {
-  const role = (data as { role?: unknown } | undefined)?.role;
-  return role === 'owner' || role === 'support' ? { role } : null;
+  const d = data as { role?: unknown; digest?: unknown } | undefined;
+  const role = d?.role;
+  if (role !== 'owner' && role !== 'support') return null;
+  return typeof d?.digest === 'boolean' ? { role, digest: d.digest } : { role };
+}
+
+/** Who gets the daily summary and alerts: the owner unless turned off, support only if on. */
+export function wantsAdminEmails(admin: Admin): boolean {
+  return admin.digest ?? admin.role === 'owner';
+}
+
+/**
+ * Every admin function needs a login that passed the second step (an authenticator app code).
+ * Only `adminMe` answers without it, so the dashboard can show the setup.
+ */
+export const ADMIN_TWO_STEP_REQUIRED = true;
+
+/** True when the ID token's login used a second factor (Firebase's `sign_in_second_factor`). */
+export function passedTwoStep(token: unknown): boolean {
+  const firebase = (token as { firebase?: { sign_in_second_factor?: unknown } } | undefined)
+    ?.firebase;
+  return typeof firebase?.sign_in_second_factor === 'string';
 }
 
 /** What an admin can do to one person's account from Support. */
-export const ADMIN_ACTIONS = ['sendVerify', 'sendReset', 'clearJoinLock', 'deleteAccount'] as const;
+export const ADMIN_ACTIONS = [
+  'sendVerify',
+  'sendReset',
+  'clearJoinLock',
+  'disable',
+  'enable',
+  'deleteAccount',
+  'resetTwoStep',
+] as const;
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 
 export function isAdminAction(value: unknown): value is AdminAction {
   return ADMIN_ACTIONS.includes(value as AdminAction);
 }
 
-/** Deleting an account is the owner's alone; support does the rest. */
+/** Actions only the owner can take: pausing or deleting an account, resetting an admin's login. */
+const OWNER_ONLY: AdminAction[] = ['disable', 'enable', 'deleteAccount', 'resetTwoStep'];
+
+/** Support sends emails and clears locks; the owner does everything. */
 export function canDo(role: AdminRole, action: AdminAction): boolean {
-  return action === 'deleteAccount' ? role === 'owner' : true;
+  return role === 'owner' || !OWNER_ONLY.includes(action);
 }
 
 /** The UTC day of a time, "2026-12-23": stats are kept per UTC day. */
@@ -111,4 +144,252 @@ export function searchEmail(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const email = value.trim().toLowerCase();
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254 ? email : null;
+}
+
+// ---------- Scheduled jobs: are they running? ----------
+
+export type JobName =
+  | 'paydayEmails'
+  | 'checkinEmails'
+  | 'coupleEndings'
+  | 'cleanCoachChats'
+  | 'adminAlerts'
+  | 'adminDigest';
+
+export interface JobInfo {
+  name: JobName;
+  label: string;
+  /** How often it runs, for the dashboard. */
+  schedule: string;
+  everyMinutes: number;
+  /** Runs only on these days of the month (UTC); quiet on the others. */
+  onlyDays?: number[];
+}
+
+/** The scheduled functions the dashboard watches (index.ts records each run in `adminJobs`). */
+export const JOBS: JobInfo[] = [
+  { name: 'paydayEmails', label: 'Payday emails', schedule: 'Every hour', everyMinutes: 60 },
+  {
+    name: 'checkinEmails',
+    label: 'Check-in emails',
+    schedule: 'Every hour on the 28th and 29th',
+    everyMinutes: 60,
+    onlyDays: [28, 29],
+  },
+  {
+    name: 'coupleEndings',
+    label: 'Couple plan endings',
+    schedule: 'Every morning',
+    everyMinutes: 1440,
+  },
+  {
+    name: 'cleanCoachChats',
+    label: 'Old Coach chats cleanup',
+    schedule: 'Every night',
+    everyMinutes: 1440,
+  },
+  { name: 'adminAlerts', label: 'Admin alerts', schedule: 'Every hour', everyMinutes: 60 },
+  {
+    name: 'adminDigest',
+    label: 'Daily summary email',
+    schedule: 'Every morning',
+    everyMinutes: 1440,
+  },
+];
+
+/** What `adminJobs/{name}` remembers about a job's last run. */
+export interface JobRun {
+  lastRunMs: number;
+  lastOk: boolean;
+}
+
+export type JobStatus = 'ok' | 'late' | 'failed' | 'waiting';
+
+const MINUTE = 60 * 1000;
+
+/**
+ * A job is late when it hasn't run for 1.5 times its interval plus 15 minutes (a little slack
+ * for slow runs). A job that only runs on some days is checked from the start of those days.
+ */
+export function jobStatus(job: JobInfo, run: JobRun | null, nowMs: number): JobStatus {
+  if (run && !run.lastOk) return 'failed';
+  const allowed = job.everyMinutes * 1.5 * MINUTE + 15 * MINUTE;
+  let since = run?.lastRunMs ?? null;
+  if (job.onlyDays) {
+    const now = new Date(nowMs);
+    const first = Math.min(...job.onlyDays);
+    if (!job.onlyDays.includes(now.getUTCDate())) return run ? 'ok' : 'waiting';
+    const windowStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), first);
+    since = Math.max(since ?? windowStart, windowStart);
+  }
+  if (since === null) return 'waiting';
+  return nowMs - since > allowed ? 'late' : 'ok';
+}
+
+// ---------- Where people drop off ----------
+
+/** One person, as the funnel needs them: dates and yes/no only. */
+export interface FunnelPerson {
+  createdMs: number;
+  confirmed: boolean;
+  onboarded: boolean;
+  /** Their streak's last logged day ("2026-12-20", their own time), or null if never. */
+  lastLoggedOn: string | null;
+}
+
+export interface FunnelStep {
+  name: string;
+  count: number;
+}
+
+export interface FunnelWeek {
+  /** The Monday the week starts (UTC). */
+  week: string;
+  signedUp: number;
+  confirmed: number;
+  onboarded: number;
+  logged: number;
+  active: number;
+}
+
+const DAY = 24 * MINUTE * 60;
+
+/** The Monday (UTC) of the week a time falls in. */
+export function weekStart(ms: number): string {
+  const d = new Date(ms);
+  const back = (d.getUTCDay() + 6) % 7;
+  return dayKey(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - back));
+}
+
+/**
+ * Sign-up to "still logging": each step counts people who reached it, and by sign-up week
+ * (the last `weeks` weeks, newest first). "Active" is logging in the last 7 days.
+ */
+export function funnel(people: FunnelPerson[], nowMs: number, weeks = 8) {
+  const recent = dayKey(nowMs - 7 * DAY);
+  const isActive = (p: FunnelPerson) => p.lastLoggedOn !== null && p.lastLoggedOn >= recent;
+  const steps: FunnelStep[] = [
+    { name: 'Signed up', count: people.length },
+    { name: 'Confirmed their email', count: people.filter((p) => p.confirmed).length },
+    { name: 'Finished onboarding', count: people.filter((p) => p.onboarded).length },
+    { name: 'Logged something', count: people.filter((p) => p.lastLoggedOn !== null).length },
+    { name: 'Logged in the last 7 days', count: people.filter(isActive).length },
+  ];
+  const old = people.filter((p) => p.createdMs <= nowMs - 28 * DAY);
+  const stillLogging = { of: old.length, count: old.filter(isActive).length };
+
+  const thisWeek = weekStart(nowMs);
+  const starts = Array.from({ length: weeks }, (_, i) =>
+    weekStart(Date.parse(`${thisWeek}T12:00:00Z`) - i * 7 * DAY),
+  );
+  const byWeek = new Map<string, FunnelWeek>(
+    starts.map((week) => [
+      week,
+      { week, signedUp: 0, confirmed: 0, onboarded: 0, logged: 0, active: 0 },
+    ]),
+  );
+  for (const p of people) {
+    const row = byWeek.get(weekStart(p.createdMs));
+    if (!row) continue;
+    row.signedUp += 1;
+    if (p.confirmed) row.confirmed += 1;
+    if (p.onboarded) row.onboarded += 1;
+    if (p.lastLoggedOn !== null) row.logged += 1;
+    if (isActive(p)) row.active += 1;
+  }
+  return { steps, stillLogging, weeks: starts.map((w) => byWeek.get(w) as FunnelWeek) };
+}
+
+// ---------- Alerts ----------
+
+export interface AlertInput {
+  coachCost: number;
+  coachCostLimit: number;
+  coachQuestions: number;
+  coachFailures: number;
+  emailsSent: number;
+  emailsFailed: number;
+  jobs: { label: string; status: JobStatus }[];
+}
+
+export interface Alert {
+  /** Sent once a day per key. */
+  key: string;
+  text: string;
+}
+
+/** Coach's daily cost alert starts at this many dollars until the owner sets another. */
+export const DEFAULT_COACH_COST_LIMIT = 5;
+
+/** What's wrong today, worth an email right away. Small numbers never alert. */
+export function alertsFor(input: AlertInput): Alert[] {
+  const alerts: Alert[] = [];
+  if (input.coachCostLimit > 0 && input.coachCost >= input.coachCostLimit) {
+    alerts.push({
+      key: 'coach-cost',
+      text: `Coach has cost $${input.coachCost.toFixed(2)} today, over your $${input.coachCostLimit} limit.`,
+    });
+  }
+  const tries = input.coachQuestions + input.coachFailures;
+  if (input.coachFailures >= 5 && input.coachFailures / tries >= 0.2) {
+    alerts.push({
+      key: 'coach-failures',
+      text: `Coach couldn't answer ${input.coachFailures} of ${tries} questions today.`,
+    });
+  }
+  const emails = input.emailsSent + input.emailsFailed;
+  if (input.emailsFailed >= 5 && input.emailsFailed / emails >= 0.1) {
+    alerts.push({
+      key: 'email-failures',
+      text: `${input.emailsFailed} of ${emails} emails failed to send today.`,
+    });
+  }
+  for (const job of input.jobs) {
+    if (job.status === 'failed') {
+      alerts.push({ key: `job-failed-${job.label}`, text: `${job.label}: the last run failed.` });
+    } else if (job.status === 'late') {
+      alerts.push({ key: `job-late-${job.label}`, text: `${job.label}: hasn't run on time.` });
+    }
+  }
+  return alerts;
+}
+
+// ---------- Logins ----------
+
+/** "Chrome on macOS" from a browser's user agent, for the login log. */
+export function browserName(userAgent: unknown): string {
+  const ua = typeof userAgent === 'string' ? userAgent : '';
+  const browser = /Edg\//.test(ua)
+    ? 'Edge'
+    : /Firefox\//.test(ua)
+      ? 'Firefox'
+      : /Chrome\//.test(ua) || /CriOS\//.test(ua)
+        ? 'Chrome'
+        : /Safari\//.test(ua)
+          ? 'Safari'
+          : 'A browser';
+  const system = /iPhone|iPad/.test(ua)
+    ? 'iPhone or iPad'
+    : /Android/.test(ua)
+      ? 'Android'
+      : /Mac OS X|Macintosh/.test(ua)
+        ? 'macOS'
+        : /Windows/.test(ua)
+          ? 'Windows'
+          : /Linux/.test(ua)
+            ? 'Linux'
+            : '';
+  return system ? `${browser} on ${system}` : browser;
+}
+
+// ---------- App version and phone ----------
+
+/** `users/{uid}.device` as the app saves it, or null. */
+export function deviceLabel(device: unknown): { app: string; phone: string } | null {
+  const d = device as { app?: unknown; platform?: unknown; os?: unknown; model?: unknown };
+  if (!d || typeof d.app !== 'string') return null;
+  const system = d.platform === 'ios' ? 'iOS' : d.platform === 'android' ? 'Android' : '';
+  const os = typeof d.os === 'string' && d.os ? `${system} ${d.os}`.trim() : system;
+  const model = typeof d.model === 'string' ? d.model : '';
+  return { app: d.app, phone: [model, os && `(${os})`].filter(Boolean).join(' ') || 'Unknown' };
 }

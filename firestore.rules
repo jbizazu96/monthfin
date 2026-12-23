@@ -41,7 +41,7 @@ service cloud.firestore {
     // ---------- users ----------
     match /users/{userId} {
       function validUser() {
-        return data().keys().hasOnly(['name', 'lastName', 'email', 'householdId', 'onboardedAt', 'createdAt', 'coachConsentAt', 'coachNotes', 'removedFrom', 'language', 'phoneLanguage'])
+        return data().keys().hasOnly(['name', 'lastName', 'email', 'householdId', 'onboardedAt', 'createdAt', 'coachConsentAt', 'coachNotes', 'removedFrom', 'language', 'phoneLanguage', 'device'])
           // "You're no longer in ..." note: written only by the removeMember function. The person
           // can keep it as it is or delete it (after reading it), never write or change one.
           && (!('removedFrom' in data())
@@ -56,6 +56,13 @@ service cloud.firestore {
           && optional('language', data().language in ['en', 'fr'])
           // The phone's language, kept by the app, so emails and pushes sent later are in it.
           && optional('phoneLanguage', data().phoneLanguage in ['en', 'fr'])
+          // The app version and phone model, for support: { app, platform, os, model }.
+          && optional('device', data().device is map
+            && data().device.keys().hasOnly(['app', 'platform', 'os', 'model'])
+            && isText(data().device.app, 1, 40)
+            && data().device.platform in ['ios', 'android']
+            && isText(data().device.os, 0, 40)
+            && isText(data().device.model, 0, 40))
           && optional('lastName', isText(data().lastName, 0, 60))
           && data().email is string && data().email.size() <= 254
           // A profile can only point at a household this person belongs to.
@@ -303,6 +310,16 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /adminLog/{id} {
+      allow read, write: if false;
+    }
+    // Scheduled jobs' last runs, the alert settings and the dashboard's login log.
+    match /adminJobs/{name} {
+      allow read, write: if false;
+    }
+    match /adminSettings/{name} {
+      allow read, write: if false;
+    }
+    match /adminLogins/{id} {
       allow read, write: if false;
     }
 

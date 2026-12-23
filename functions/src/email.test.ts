@@ -3,6 +3,9 @@ import { test } from 'node:test';
 
 import {
   accountDeletedEmail,
+  adminAlertEmail,
+  adminDigestEmail,
+  ADMIN_URL,
   newWinIds,
   winsEmail,
   winWords,
@@ -238,4 +241,41 @@ test('tells the partner and the owner calmly when Couple ends', () => {
   const owner = coupleEndedOwnerEmail('Alex', '', '2027-01-02', 2026);
   assert.equal(owner.subject, 'Your MonthFin Pro Couple plan has ended');
   assert.match(owner.text, /Your partner keeps MonthFin Pro and your shared budget until Jan 2/);
+});
+
+test('sums up yesterday for the admins, with what needs a look', () => {
+  const numbers = {
+    dayLabel: 'Tuesday, December 22',
+    newPeople: 1,
+    people: 40,
+    onboarded: 2,
+    active: 12,
+    coachQuestions: 9,
+    coachCost: 0.0412,
+    coachFailures: 0,
+    emailsSent: 1234,
+    emailsFailed: 1,
+    unsubscribed: 0,
+    problems: [] as string[],
+  };
+  const calm = adminDigestEmail(numbers, 2026);
+  assert.equal(calm.subject, 'MonthFin yesterday: 1 sign-up, 9 Coach questions');
+  assert.match(calm.text, /New people: 1 \(40 in all\)/);
+  assert.match(calm.text, /about \$0\.04/);
+  assert.match(calm.text, /1,234 sent/);
+  assert.match(calm.text, /Every scheduled job ran on time/);
+  assert.match(calm.html, new RegExp(ADMIN_URL));
+  const worried = adminDigestEmail({ ...numbers, problems: ['Payday emails: <late>'] }, 2026);
+  assert.match(worried.text, /Needs a look/);
+  assert.match(worried.html, /&lt;late&gt;/);
+});
+
+test('sends admin alerts as one email', () => {
+  assert.equal(
+    adminAlertEmail(['Coach is costly.'], 2026).subject,
+    'MonthFin alert: Coach is costly.',
+  );
+  const many = adminAlertEmail(['One.', 'Two.'], 2026);
+  assert.equal(many.subject, 'MonthFin: 2 alerts');
+  assert.match(many.text, /- One\.\n- Two\./);
 });

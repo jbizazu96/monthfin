@@ -727,3 +727,104 @@ export function winsEmail(
     lang,
   );
 }
+
+// ---------- Admin emails (only to the MonthFin team; English) ----------
+// Counts only, like the dashboard: never anyone's name, email or money.
+
+/** The admin dashboard, linked from the team's emails. */
+export const ADMIN_URL = 'https://admin.monthfin.com';
+
+const ADMIN_FOOTER = "You get this as a MonthFin admin. Turn it off on the dashboard's Team page.";
+
+const count = (value: number) => value.toLocaleString('en-US');
+const counted = (value: number, one: string, many: string) =>
+  `${count(value)} ${value === 1 ? one : many}`;
+
+/** Lines of "Label: value", bold labels in the HTML. */
+function labelled(rows: [string, string][]): Paragraph {
+  return {
+    html: rows
+      .map(([label, value]) => `<strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}`)
+      .join('<br>'),
+    text: rows.map(([label, value]) => `- ${label}: ${value}`).join('\n'),
+  };
+}
+
+function bullets(items: string[]): Paragraph {
+  return {
+    html: items.map(escapeHtml).join('<br>'),
+    text: items.map((item) => `- ${item}`).join('\n'),
+  };
+}
+
+export interface DigestNumbers {
+  /** "Tuesday, December 22" */
+  dayLabel: string;
+  newPeople: number;
+  people: number;
+  onboarded: number;
+  /** Logged something in the last 7 days. */
+  active: number;
+  coachQuestions: number;
+  /** Dollars. */
+  coachCost: number;
+  coachFailures: number;
+  emailsSent: number;
+  emailsFailed: number;
+  unsubscribed: number;
+  /** Late or failed scheduled jobs, and alerts sent that day. */
+  problems: string[];
+}
+
+/** Each morning: yesterday in numbers, and anything that needs a look. */
+export function adminDigestEmail(d: DigestNumbers, year: number): Email {
+  return build(
+    {
+      subject: `MonthFin yesterday: ${counted(d.newPeople, 'sign-up', 'sign-ups')}, ${counted(d.coachQuestions, 'Coach question', 'Coach questions')}`,
+      preview: d.problems.length
+        ? `${counted(d.problems.length, 'thing needs', 'things need')} a look.`
+        : 'Everything ran on time.',
+      title: 'MonthFin yesterday',
+      paragraphs: [
+        `Here's ${d.dayLabel} (UTC).`,
+        labelled([
+          ['New people', `${count(d.newPeople)} (${count(d.people)} in all)`],
+          ['Finished onboarding', count(d.onboarded)],
+          ['Logged in the last 7 days', count(d.active)],
+          [
+            'Coach',
+            `${counted(d.coachQuestions, 'question', 'questions')}, about $${d.coachCost.toFixed(2)}, ${count(d.coachFailures)} not answered`,
+          ],
+          [
+            'Emails',
+            `${count(d.emailsSent)} sent, ${count(d.emailsFailed)} failed, ${count(d.unsubscribed)} unsubscribed`,
+          ],
+        ]),
+        ...(d.problems.length
+          ? ['Needs a look:', bullets(d.problems)]
+          : ['Every scheduled job ran on time.']),
+      ],
+      button: { label: 'Open the dashboard', url: ADMIN_URL },
+      footer: ADMIN_FOOTER,
+    },
+    year,
+    'en',
+  );
+}
+
+/** Right away, when something's wrong (Coach's cost, failures, a late job). */
+export function adminAlertEmail(alerts: string[], year: number): Email {
+  return build(
+    {
+      subject:
+        alerts.length === 1 ? `MonthFin alert: ${alerts[0]}` : `MonthFin: ${alerts.length} alerts`,
+      preview: alerts[0] ?? '',
+      title: alerts.length === 1 ? 'Something needs a look' : 'A few things need a look',
+      paragraphs: [bullets(alerts), "You'll get each alert at most once a day."],
+      button: { label: 'Open the dashboard', url: ADMIN_URL },
+      footer: ADMIN_FOOTER,
+    },
+    year,
+    'en',
+  );
+}

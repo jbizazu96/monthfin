@@ -51,8 +51,18 @@ export interface UserProfile {
   language: Language | null;
   /** The phone's language (kept by LanguageSync), so the server writes emails in it. */
   phoneLanguage?: Language;
+  /** The app version and phone model (kept by DeviceSync), for support. */
+  device?: DeviceInfo;
   /** Left when the owner removed this person, or their Couple plan ended; null otherwise. */
   removedFrom: RemovedFrom | null;
+}
+
+/** The app version and phone, as the admin dashboard's Support page shows them. */
+export interface DeviceInfo {
+  app: string;
+  platform: 'ios' | 'android';
+  os: string;
+  model: string;
 }
 
 /** Which household the person was removed from, and who to ask for a new code. */

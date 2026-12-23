@@ -10,6 +10,7 @@ import type { ErrorBoundaryProps } from 'expo-router';
 import { DialogHost, ErrorScreen } from '@/components';
 
 import { clearScheduledReminders, configureNotifications } from '@/lib/notifications';
+import { DeviceSync } from '@/lib/device/DeviceSync';
 import { LanguageSync } from '@/lib/i18n/LanguageSync';
 import { SessionProvider, useSession } from '@/lib/session';
 import { colors, fontAssets } from '@/theme';
@@ -31,6 +32,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <SessionProvider>
         <LanguageSync />
+        <DeviceSync />
         <StatusBar style="dark" />
         <RootNavigator ready={fontsLoaded || !!fontError} />
         <DialogHost fallback />

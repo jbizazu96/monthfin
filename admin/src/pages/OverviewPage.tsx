@@ -1,13 +1,18 @@
+import { FunnelPanel } from '../components/FunnelPanel';
+import { Icon } from '../components/icons';
 import {
+  Badge,
   CountList,
   DayChart,
   Loaded,
   PageHeader,
+  Panel,
   percent,
   Stat,
+  timeAgo,
   useCall,
 } from '../components/parts';
-import type { Overview } from '../types';
+import type { JobHealth, Overview } from '../types';
 
 const EMAIL_NAMES: Record<string, string> = {
   verify: 'Confirm email',
@@ -21,7 +26,54 @@ const EMAIL_NAMES: Record<string, string> = {
   'account-deleted': 'Account deleted',
   'couple-ended-partner': 'Couple ended (partner)',
   'couple-ended-owner': 'Couple ended (owner)',
+  'admin-digest': 'Daily summary (admins)',
+  'admin-alert': 'Alerts (admins)',
 };
+
+const STATUS: Record<
+  JobHealth['status'],
+  { label: string; tone: 'mint' | 'amber' | 'red' | 'ink' }
+> = {
+  ok: { label: 'On time', tone: 'mint' },
+  late: { label: 'Late', tone: 'amber' },
+  failed: { label: 'Failed', tone: 'red' },
+  waiting: { label: 'No run yet', tone: 'ink' },
+};
+
+/** Each scheduled job: when it last ran and whether it's on time. */
+function HealthPanel({ jobs }: { jobs: JobHealth[] }) {
+  const bad = jobs.filter((j) => j.status === 'late' || j.status === 'failed').length;
+  return (
+    <Panel
+      icon="gauge"
+      title="System health"
+      aside={bad ? `${bad} need${bad === 1 ? 's' : ''} a look` : 'All good'}
+    >
+      <ul className="health">
+        {jobs.map((job) => {
+          const status = STATUS[job.status];
+          return (
+            <li key={job.name}>
+              <span className={`health-dot tone-${status.tone}`} aria-hidden="true" />
+              <span className="health-name">
+                <strong>{job.label}</strong>
+                <span>
+                  {job.schedule}
+                  {job.lastRunAt ? ` · last run ${timeAgo(job.lastRunAt)}` : ''}
+                </span>
+              </span>
+              <Badge tone={status.tone}>{status.label}</Badge>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="footnote">
+        <Icon name="mail" size={14} /> A late or failed job, Coach’s cost over its limit, or many
+        failures email the team right away (once a day each). Set it on the Team page.
+      </p>
+    </Panel>
+  );
+}
 const named = (items: Overview['emailsSent']) =>
   items.map((i) => ({ ...i, name: EMAIL_NAMES[i.name] ?? i.name }));
 
@@ -91,6 +143,11 @@ export function OverviewPage() {
 
               <DayChart icon="userPlus" title="Sign-ups per day" data={o.signups} dataKey="count" />
 
+              <h2 className="section-title">
+                Where people drop off <span>everyone so far</span>
+              </h2>
+              <FunnelPanel />
+
               <div className="grid lists">
                 <CountList icon="home" title="Households" items={o.households} />
                 <CountList icon="globe" title="Language" items={o.languages} tone="harvest" />
@@ -101,7 +158,10 @@ export function OverviewPage() {
                   tone="mint"
                 />
                 <CountList icon="key" title="How they log in" items={o.logins} />
+                <CountList icon="cpu" title="App version" items={o.appVersions} tone="mint" />
               </div>
+
+              <HealthPanel jobs={o.health} />
 
               <h2 className="section-title">
                 Emails <span>last 30 days</span>

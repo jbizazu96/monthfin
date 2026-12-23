@@ -82,6 +82,15 @@ export const userConverter = makeConverter<UserProfile>((d) => ({
   coachConsentAt: toDate(d.coachConsentAt),
   language: d.language === 'en' || d.language === 'fr' ? d.language : null,
   phoneLanguage: d.phoneLanguage === 'en' || d.phoneLanguage === 'fr' ? d.phoneLanguage : undefined,
+  device:
+    d.device && typeof d.device === 'object' && typeof d.device.app === 'string'
+      ? {
+          app: d.device.app,
+          platform: d.device.platform === 'android' ? 'android' : 'ios',
+          os: asString(d.device.os),
+          model: asString(d.device.model),
+        }
+      : undefined,
   removedFrom:
     d.removedFrom && typeof d.removedFrom === 'object'
       ? {

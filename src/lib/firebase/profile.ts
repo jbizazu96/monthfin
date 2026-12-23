@@ -6,7 +6,7 @@ import {
   writeBatch,
 } from '@react-native-firebase/firestore';
 
-import type { Language } from '@/types';
+import type { DeviceInfo, Language } from '@/types';
 
 import { db } from './app';
 import { refs } from './paths';
@@ -60,4 +60,9 @@ export function updatePhoneLanguage(uid: string, language: Language): void {
   updateDoc(refs.user(uid).withConverter(null), { phoneLanguage: language }).catch(
     reportWriteError('updatePhoneLanguage'),
   );
+}
+
+/** The app version and phone model, for support (DeviceSync writes it when it changes). */
+export function updateDevice(uid: string, device: DeviceInfo): void {
+  updateDoc(refs.user(uid).withConverter(null), { device }).catch(reportWriteError('updateDevice'));
 }

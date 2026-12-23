@@ -37,5 +37,19 @@ export function errorText(error: unknown): string {
     return 'That email and password don’t match an admin login.';
   }
   if (code === 'auth/too-many-requests') return 'Too many tries. Wait a few minutes.';
+  if (code === 'auth/invalid-verification-code' || code === 'auth/invalid-totp-code') {
+    return 'That code didn’t work. Type the 6 numbers your authenticator app shows now.';
+  }
+  if (code === 'auth/user-disabled') return 'This login is paused.';
+  if (code === 'auth/requires-recent-login') {
+    return 'For safety, log out and log in again, then set up the app.';
+  }
+  if (code === 'auth/unverified-email') return 'Confirm your email first.';
+  if (
+    code === 'auth/missing-multi-factor-session' ||
+    code === 'auth/invalid-multi-factor-session'
+  ) {
+    return 'That took too long. Log in again.';
+  }
   return message || 'Something went wrong. Try again.';
 }

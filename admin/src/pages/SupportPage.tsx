@@ -28,6 +28,8 @@ const RESULTS: Record<string, { text: string; tone: 'done' | 'info' }> = {
   failed: { text: 'The email couldn’t be sent. Try again.', tone: 'info' },
   cleared: { text: 'Invite-code lock cleared. They can type a code again.', tone: 'done' },
   deleted: { text: 'The account and its data are deleted.', tone: 'done' },
+  paused: { text: 'Account paused. They’re logged out within the hour.', tone: 'done' },
+  'turned back on': { text: 'Account turned back on. They can log in again.', tone: 'done' },
 };
 
 const dateTime = (iso: string | null) =>
@@ -240,6 +242,8 @@ function Person({
     icon: IconName;
     title: string;
     text: string;
+    button?: string;
+    tone?: Ask['tone'];
     ask: Omit<Ask, 'icon' | 'tone'>;
   }[] = [];
   if (!user.emailConfirmed && hasPassword) {
@@ -282,6 +286,37 @@ function Person({
     });
   }
 
+  if (role === 'owner' && !user.isAdmin) {
+    actions.push(
+      user.disabled
+        ? {
+            action: 'enable',
+            icon: 'unlock',
+            title: 'Turn the account back on',
+            text: 'They can log in again with their usual login.',
+            button: 'Turn on',
+            ask: {
+              title: 'Turn this account back on?',
+              message: `${user.email} can log in to MonthFin again.`,
+              confirmLabel: 'Turn on',
+            },
+          }
+        : {
+            action: 'disable',
+            icon: 'lock',
+            title: 'Pause the account',
+            text: 'For abuse or a takeover: they can’t log in, and are logged out within the hour. Nothing is deleted.',
+            button: 'Pause',
+            tone: 'danger',
+            ask: {
+              title: 'Pause this account?',
+              message: `${user.email} can’t log in until you turn it back on. Their budget stays as it is.`,
+              confirmLabel: 'Pause account',
+            },
+          },
+    );
+  }
+
   return (
     <div className="person">
       <section className="card person-head">
@@ -316,7 +351,7 @@ function Person({
             ) : null}
             {user.disabled ? (
               <Badge tone="red" icon="xCircle">
-                Disabled in Firebase
+                Paused
               </Badge>
             ) : null}
             {user.isAdmin ? (
@@ -334,6 +369,8 @@ function Person({
             <Fact label="Logs in with">{user.logins.join(', ') || 'Unknown'}</Fact>
             <Fact label="Email">{user.emailConfirmed ? 'Confirmed' : 'Not confirmed yet'}</Fact>
             <Fact label="Language">{user.language}</Fact>
+            <Fact label="App">{user.device ? `Version ${user.device.app}` : 'Not known yet'}</Fact>
+            <Fact label="Phone">{user.device?.phone ?? 'Not known yet'}</Fact>
           </dl>
         </Panel>
         <Panel icon="home" title="Household">
@@ -404,10 +441,10 @@ function Person({
                   className="btn secondary small"
                   disabled={busy}
                   onClick={() =>
-                    onAsk({ ...a.ask, action: a.action, icon: a.icon, tone: 'question' })
+                    onAsk({ ...a.ask, action: a.action, icon: a.icon, tone: a.tone ?? 'question' })
                   }
                 >
-                  {a.title.split(' ')[0]}
+                  {a.button ?? a.title.split(' ')[0]}
                 </button>
               </li>
             ))}

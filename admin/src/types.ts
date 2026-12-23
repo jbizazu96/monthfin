@@ -6,6 +6,22 @@ export type Role = 'owner' | 'support';
 export interface Me {
   email: string;
   role: Role;
+  /** This login used the authenticator app code. */
+  twoStep: boolean;
+  /** An authenticator app is set up. */
+  enrolled: boolean;
+  /** Setting one up needs a confirmed email. */
+  emailConfirmed: boolean;
+}
+
+export type JobStatus = 'ok' | 'late' | 'failed' | 'waiting';
+
+export interface JobHealth {
+  name: string;
+  label: string;
+  schedule: string;
+  status: JobStatus;
+  lastRunAt: string | null;
 }
 
 export interface Count {
@@ -22,11 +38,30 @@ export interface Overview {
   logins: Count[];
   languages: Count[];
   phones: Count[];
+  appVersions: Count[];
   households: Count[];
   sharedHouseholds: number;
   emailsSent: Count[];
   emailsFailed: Count[];
   unsubscribed: Count[];
+  health: JobHealth[];
+}
+
+export interface FunnelWeek {
+  /** The Monday the week starts (UTC). */
+  week: string;
+  signedUp: number;
+  confirmed: number;
+  onboarded: number;
+  logged: number;
+  active: number;
+}
+
+export interface Funnel {
+  steps: Count[];
+  /** Signed up 4+ weeks ago and logged in the last 7 days. */
+  stillLogging: { of: number; count: number };
+  weeks: FunnelWeek[];
 }
 
 export interface CoachStats {
@@ -62,6 +97,7 @@ export type FoundUser =
       isAdmin: boolean;
       onboarded: boolean;
       language: string;
+      device: { app: string; phone: string } | null;
       household: { type: string; people: number; isOwner: boolean } | null;
       removedFromHousehold: boolean;
       plan: { plan: string; billing: string; expiresOn: string; willRenew: boolean } | null;
@@ -75,9 +111,30 @@ export type FoundUser =
       joinLocked: boolean;
     };
 
-export type Action = 'sendVerify' | 'sendReset' | 'clearJoinLock' | 'deleteAccount';
+export type Action =
+  | 'sendVerify'
+  | 'sendReset'
+  | 'clearJoinLock'
+  | 'disable'
+  | 'enable'
+  | 'deleteAccount'
+  | 'resetTwoStep';
 
 export interface Team {
-  team: { uid: string; email: string; role: Role | 'none' }[];
-  log: { at: string | null; byEmail: string; action: Action; email: string; result: string }[];
+  team: {
+    uid: string;
+    email: string;
+    role: Role | 'none';
+    twoStep: boolean;
+    lastLogin: string | null;
+  }[];
+  log: {
+    at: string | null;
+    byEmail: string;
+    action: Action | 'costLimit';
+    email: string;
+    result: string;
+  }[];
+  logins: { at: string | null; email: string; browser: string }[];
+  settings: { digest: boolean; coachCostLimit: number };
 }

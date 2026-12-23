@@ -154,14 +154,14 @@ Data used to track you: **None**.
 
 Data linked to you, all for **App Functionality** only:
 
-| Type           | Items                                                                                                                                                       |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Contact Info   | Name, Email Address                                                                                                                                         |
-| Financial Info | Other Financial Info (amounts typed in by the user)                                                                                                         |
-| User Content   | Other User Content (notes, category and goal names; Coach questions and answers)                                                                            |
-| Identifiers    | User ID                                                                                                                                                     |
-| Purchases      | Purchase History (MonthFin Pro, through RevenueCat)                                                                                                         |
-| Diagnostics    | Other Diagnostic Data (device type, app version, sent to RevenueCat with purchases) [Check against RevenueCat's App Store privacy guide before submitting.] |
+| Type           | Items                                                                                                                                                                                                                  |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contact Info   | Name, Email Address                                                                                                                                                                                                    |
+| Financial Info | Other Financial Info (amounts typed in by the user)                                                                                                                                                                    |
+| User Content   | Other User Content (notes, category and goal names; Coach questions and answers)                                                                                                                                       |
+| Identifiers    | User ID                                                                                                                                                                                                                |
+| Purchases      | Purchase History (MonthFin Pro, through RevenueCat)                                                                                                                                                                    |
+| Diagnostics    | Other Diagnostic Data (app version and phone model on the profile, for support; device type and app version sent to RevenueCat with purchases) [Check against RevenueCat's App Store privacy guide before submitting.] |
 
 ## Data safety (Google Play)
 
@@ -170,6 +170,7 @@ Data linked to you, all for **App Functionality** only:
   - Financial info: Other financial info
   - App activity: Other user-generated content
   - Financial info: Purchase history (MonthFin Pro, through RevenueCat, a service provider)
+  - App info and performance: Other app performance data (the MonthFin version and phone model, for support)
   - Device or other IDs: through RevenueCat, only with purchases [Check against RevenueCat's Data safety guide before submitting.]
 - Purpose: App functionality and account management only.
 - Shared with third parties: **No**. Firebase is a service provider; sharing within your own household is not "sharing" under Play's definition. Anthropic receives a summary of totals (and the biggest entries of over-plan categories with their notes) and the question only when the person uses Coach, and processes it on MonthFin's behalf to answer (a service provider). [Check this against Play's current definition of "sharing" and Apple's third-party partner rules before submitting.]
