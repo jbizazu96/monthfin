@@ -1,17 +1,33 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
+import { Icon, type IconName } from '../components/icons';
+import {
+  Avatar,
+  Badge,
+  ConfirmDialog,
+  PageHeader,
+  Panel,
+  useToast,
+  type Ask,
+} from '../components/parts';
 import { call, errorText } from '../firebase';
 import type { Action, FoundUser, Role } from '../types';
 
-const RESULTS: Record<string, string> = {
-  sent: 'Email sent.',
-  'already confirmed': 'Their email is already confirmed.',
-  'no-account': 'No account with that email.',
-  'no-password': 'They log in with Apple or Google, so there’s no password to reset.',
-  limit: 'They already got 3 of these this hour. Try again later.',
-  failed: 'The email couldn’t be sent. Try again.',
-  cleared: 'The invite-code lock is cleared. They can type a code again.',
-  deleted: 'The account and its data are deleted.',
+type Found = Extract<FoundUser, { found: true }>;
+
+const RESULTS: Record<string, { text: string; tone: 'done' | 'info' }> = {
+  sent: { text: 'Email sent.', tone: 'done' },
+  'already confirmed': { text: 'Their email is already confirmed.', tone: 'info' },
+  'no-account': { text: 'No account with that email.', tone: 'info' },
+  'no-password': {
+    text: 'They log in with Apple or Google, so there’s no password to reset.',
+    tone: 'info',
+  },
+  limit: { text: 'They already got 3 of these this hour. Try again later.', tone: 'info' },
+  failed: { text: 'The email couldn’t be sent. Try again.', tone: 'info' },
+  cleared: { text: 'Invite-code lock cleared. They can type a code again.', tone: 'done' },
+  deleted: { text: 'The account and its data are deleted.', tone: 'done' },
 };
 
 const dateTime = (iso: string | null) =>
@@ -25,25 +41,32 @@ const dateTime = (iso: string | null) =>
       })
     : 'Never';
 
+/** "Dec 21, 2026" from "2026-12-21", "December 2026" from "2026-12". */
+const plainDate = (value: string) =>
+  new Date(`${value.length === 7 ? `${value}-01` : value}T12:00:00Z`).toLocaleDateString(
+    'en-US',
+    value.length === 7
+      ? { month: 'long', year: 'numeric', timeZone: 'UTC' }
+      : { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' },
+  );
+
 /** Look up one person by email: account status and safe actions. Never their money. */
 export function SupportPage({ role }: { role: Role }) {
-  const [email, setEmail] = useState('');
+  // The email searched stays in the address (?email=), so Refresh or Back keeps the person.
+  const [params, setParams] = useSearchParams();
+  const [email, setEmail] = useState(params.get('email') ?? '');
   const [user, setUser] = useState<FoundUser>();
   const [error, setError] = useState('');
+  const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState('');
+  const [ask, setAsk] = useState<(Ask & { action: Action }) | null>(null);
+  const toast = useToast();
 
-  async function search(event?: FormEvent) {
-    event?.preventDefault();
-    if (!email.trim()) {
-      setError('Type the person’s email.');
-      return;
-    }
+  async function find(value = email) {
     setBusy(true);
     setError('');
-    setDone('');
     try {
-      setUser(await call<FoundUser>('adminFindUser', { email }));
+      setUser(await call<FoundUser>('adminFindUser', { email: value }));
     } catch (err) {
       setError(errorText(err));
       setUser(undefined);
@@ -51,177 +74,385 @@ export function SupportPage({ role }: { role: Role }) {
     setBusy(false);
   }
 
-  async function act(action: Action, question: string) {
-    if (!user?.found) return;
-    let confirmEmail: string | undefined;
-    if (action === 'deleteAccount') {
-      const typed = window.prompt(
-        `${question}\n\nThis can't be undone. Type their email to confirm:\n${user.email}`,
-      );
-      if (typed === null) return;
-      confirmEmail = typed;
-    } else if (!window.confirm(question)) {
+  // Opened with ?email=: look that person up once.
+  useEffect(() => {
+    const searched = params.get('email');
+    if (searched) void find(searched);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!email.trim()) {
+      setMissing(true);
+      setError('Type the person’s email.');
       return;
     }
+    setParams({ email: email.trim() }, { replace: true });
+    void find(email.trim());
+  }
+
+  async function run(action: Action) {
+    if (!user?.found) return;
+    setAsk(null);
     setBusy(true);
-    setDone('');
-    setError('');
     try {
       const { result } = await call<{ result: string }>('adminAction', {
         uid: user.uid,
         action,
-        confirmEmail,
+        confirmEmail: action === 'deleteAccount' ? user.email : undefined,
       });
-      setDone(RESULTS[result] ?? result);
-      if (result === 'deleted') setUser(undefined);
-      else await search();
+      const shown = RESULTS[result] ?? { text: result, tone: 'info' as const };
+      toast.show(shown.text, shown.tone);
+      if (result === 'deleted') {
+        setUser(undefined);
+        setEmail('');
+        setParams({}, { replace: true });
+        setBusy(false);
+      } else {
+        await find(user.email);
+      }
     } catch (err) {
-      setError(errorText(err));
+      toast.show(errorText(err), 'info');
+      setBusy(false);
     }
-    setBusy(false);
   }
 
   return (
     <>
-      <h1>Support</h1>
-      <form className="card search" onSubmit={search} noValidate>
-        <label>
-          Find a person by email
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="name@example.com"
-            aria-invalid={!!error && !email.trim()}
-          />
-        </label>
-        <button type="submit" className="primary" disabled={busy}>
-          {busy ? 'Looking…' : 'Find'}
-        </button>
-      </form>
-      {error ? (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      ) : null}
-      {done ? (
-        <p className="done" role="status">
-          {done}
-        </p>
-      ) : null}
+      <PageHeader
+        icon="support"
+        title="Support"
+        subtitle="Find a person by email to help them. Their budget always stays private."
+      />
 
-      {user && !user.found ? <p className="muted">No MonthFin account uses that email.</p> : null}
-      {user?.found ? (
-        <div className="grid lists">
-          <div className="card">
-            <h2>{user.email}</h2>
-            <dl className="facts">
-              <dt>Email</dt>
-              <dd>{user.emailConfirmed ? 'Confirmed' : 'Not confirmed yet'}</dd>
-              <dt>Logs in with</dt>
-              <dd>{user.logins.join(', ') || 'Unknown'}</dd>
-              <dt>Joined</dt>
-              <dd>{dateTime(user.createdAt)}</dd>
-              <dt>Last login</dt>
-              <dd>{dateTime(user.lastLogin)}</dd>
-              <dt>Onboarding</dt>
-              <dd>{user.onboarded ? 'Finished' : 'Not finished'}</dd>
-              <dt>Language</dt>
-              <dd>{user.language}</dd>
-              <dt>Household</dt>
-              <dd>
-                {user.household
-                  ? `${user.household.type} · ${user.household.people} ${
-                      user.household.people === 1 ? 'person' : 'people'
-                    } · ${user.household.isOwner ? 'owner' : 'member'}`
-                  : user.removedFromHousehold
-                    ? 'None (removed from one)'
-                    : 'None yet'}
-              </dd>
-              <dt>Plan</dt>
-              <dd>
-                {user.plan
-                  ? `MonthFin Pro ${user.plan.plan === 'couple' ? 'Couple' : 'Single'}, ${user.plan.billing}, ${
-                      user.plan.willRenew ? 'renews' : 'ends'
-                    } ${user.plan.expiresOn}`
-                  : 'Free'}
-              </dd>
-              <dt>Coach</dt>
-              <dd>
-                {user.coach.agreed ? 'Agreed in Meet Coach' : 'Not using it'}
-                {user.coach.freeMonth ? ` · ${user.coach.freeUsed} free in ${user.coach.freeMonth}` : ''}
-                {user.coach.today ? ` · ${user.coach.todayCount} on ${user.coach.today}` : ''}
-              </dd>
-              <dt>Invite code</dt>
-              <dd>{user.joinLocked ? 'Locked after 3 wrong codes' : 'Not locked'}</dd>
-              {user.disabled ? (
-                <>
-                  <dt>Account</dt>
-                  <dd>Disabled in Firebase</dd>
-                </>
-              ) : null}
-              {user.isAdmin ? (
-                <>
-                  <dt>Admin</dt>
-                  <dd>Yes</dd>
-                </>
-              ) : null}
-            </dl>
-            <p className="muted small-text">
-              Their budget, entries, notes and chats are private: the dashboard never shows them.
-            </p>
-          </div>
-          <div className="card actions">
-            <h2>Actions</h2>
-            {!user.emailConfirmed && user.logins.includes('Email and password') ? (
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy}
-                onClick={() => act('sendVerify', `Send a new “Confirm your email” to ${user.email}?`)}
-              >
-                Resend confirm email
-              </button>
-            ) : null}
-            {user.logins.includes('Email and password') ? (
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy}
-                onClick={() => act('sendReset', `Send a password reset email to ${user.email}?`)}
-              >
-                Send password reset
-              </button>
-            ) : null}
-            {user.joinLocked ? (
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy}
-                onClick={() => act('clearJoinLock', 'Clear the invite-code lock so they can try again?')}
-              >
-                Clear invite-code lock
-              </button>
-            ) : null}
-            {role === 'owner' && !user.isAdmin ? (
-              <button
-                type="button"
-                className="danger"
-                disabled={busy}
-                onClick={() =>
-                  act(
-                    'deleteAccount',
-                    `Delete ${user.email}'s account? Do this only when they asked for it. Shared budgets keep their entries; a budget only they use is deleted.`,
-                  )
+      <form className="card search" onSubmit={submit} noValidate role="search">
+        <label className="field grow">
+          <span>Their email</span>
+          <span className={`input-wrap big${missing ? ' invalid' : ''}`}>
+            <Icon name="search" size={20} />
+            <input
+              type="email"
+              value={email}
+              autoFocus
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (missing) {
+                  setMissing(false);
+                  setError('');
                 }
-              >
-                Delete account
-              </button>
-            ) : null}
-            <p className="muted small-text">Every action is written to the Team page’s log.</p>
-          </div>
+              }}
+              placeholder="name@example.com"
+              aria-invalid={missing}
+            />
+          </span>
+        </label>
+        <button type="submit" className="btn primary" disabled={busy}>
+          {busy ? <span className="spinner small" aria-hidden="true" /> : null}
+          {busy ? 'Looking' : 'Find'}
+        </button>
+        {error ? (
+          <p className="form-error full" role="alert">
+            <Icon name="alert" size={16} /> {error}
+          </p>
+        ) : null}
+      </form>
+
+      {user === undefined ? <Tips /> : null}
+      {user && !user.found ? (
+        <div className="card empty-state">
+          <span className="empty-icon">
+            <Icon name="search" size={28} />
+          </span>
+          <h2>No account uses that email</h2>
+          <p>Check the spelling, or ask which email they signed up with.</p>
         </div>
       ) : null}
+      {user?.found ? (
+        <Person user={user} role={role} busy={busy} onAsk={(next) => setAsk(next)} />
+      ) : null}
+
+      <ConfirmDialog
+        ask={ask}
+        onCancel={() => setAsk(null)}
+        onConfirm={() => ask && void run(ask.action)}
+      />
+      {toast.view}
     </>
+  );
+}
+
+/** What Support can do, shown before a search. */
+function Tips() {
+  const tips: { icon: IconName; title: string; text: string }[] = [
+    {
+      icon: 'mail',
+      title: 'Resend the confirm email',
+      text: 'For someone stuck on “Check your email”.',
+    },
+    { icon: 'key', title: 'Send a password reset', text: 'For email-and-password accounts.' },
+    {
+      icon: 'unlock',
+      title: 'Clear the invite-code lock',
+      text: 'After 3 wrong codes, joining pauses an hour.',
+    },
+    { icon: 'trash', title: 'Delete an account', text: 'Owner only, and only when they ask.' },
+  ];
+  return (
+    <div className="grid tips">
+      {tips.map((tip) => (
+        <div key={tip.title} className="card tip">
+          <span className="tip-icon">
+            <Icon name={tip.icon} size={20} />
+          </span>
+          <strong>{tip.title}</strong>
+          <span>{tip.text}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </>
+  );
+}
+
+/** One person's account: who they are, four fact cards, and what Support can do. */
+function Person({
+  user,
+  role,
+  busy,
+  onAsk,
+}: {
+  user: Found;
+  role: Role;
+  busy: boolean;
+  onAsk: (ask: Ask & { action: Action }) => void;
+}) {
+  const hasPassword = user.logins.includes('Email and password');
+  const household = user.household;
+  const actions: {
+    action: Action;
+    icon: IconName;
+    title: string;
+    text: string;
+    ask: Omit<Ask, 'icon' | 'tone'>;
+  }[] = [];
+  if (!user.emailConfirmed && hasPassword) {
+    actions.push({
+      action: 'sendVerify',
+      icon: 'mail',
+      title: 'Resend confirm email',
+      text: 'A new “Confirm your email” link. Up to 3 an hour.',
+      ask: {
+        title: 'Resend the confirm email?',
+        message: `A new “Confirm your email” link goes to ${user.email}.`,
+        confirmLabel: 'Send email',
+      },
+    });
+  }
+  if (hasPassword) {
+    actions.push({
+      action: 'sendReset',
+      icon: 'key',
+      title: 'Send password reset',
+      text: 'A “Reset your password” link. Up to 3 an hour.',
+      ask: {
+        title: 'Send a password reset?',
+        message: `A “Reset your password” link goes to ${user.email}.`,
+        confirmLabel: 'Send email',
+      },
+    });
+  }
+  if (user.joinLocked) {
+    actions.push({
+      action: 'clearJoinLock',
+      icon: 'unlock',
+      title: 'Clear invite-code lock',
+      text: 'They typed 3 wrong codes. Let them try again now.',
+      ask: {
+        title: 'Clear the invite-code lock?',
+        message: 'They can type an invite code again right away.',
+        confirmLabel: 'Clear lock',
+      },
+    });
+  }
+
+  return (
+    <div className="person">
+      <section className="card person-head">
+        <Avatar email={user.email} size={56} />
+        <div className="person-id">
+          <h2>{user.email}</h2>
+          <p>
+            Joined {dateTime(user.createdAt)} · Last login {dateTime(user.lastLogin)}
+          </p>
+          <div className="badges">
+            {user.emailConfirmed ? (
+              <Badge tone="mint" icon="check">
+                Email confirmed
+              </Badge>
+            ) : (
+              <Badge tone="amber" icon="inbox">
+                Email not confirmed
+              </Badge>
+            )}
+            {user.onboarded ? (
+              <Badge tone="mint" icon="userCheck">
+                Onboarded
+              </Badge>
+            ) : (
+              <Badge tone="harvest">Onboarding not finished</Badge>
+            )}
+            {user.plan ? <Badge tone="green">MonthFin Pro</Badge> : <Badge tone="ink">Free</Badge>}
+            {user.joinLocked ? (
+              <Badge tone="amber" icon="lock">
+                Invite codes locked
+              </Badge>
+            ) : null}
+            {user.disabled ? (
+              <Badge tone="red" icon="xCircle">
+                Disabled in Firebase
+              </Badge>
+            ) : null}
+            {user.isAdmin ? (
+              <Badge tone="green" icon="shield">
+                Admin
+              </Badge>
+            ) : null}
+          </div>
+        </div>
+      </section>
+
+      <div className="grid facts-grid">
+        <Panel icon="key" title="Account">
+          <dl className="facts">
+            <Fact label="Logs in with">{user.logins.join(', ') || 'Unknown'}</Fact>
+            <Fact label="Email">{user.emailConfirmed ? 'Confirmed' : 'Not confirmed yet'}</Fact>
+            <Fact label="Language">{user.language}</Fact>
+          </dl>
+        </Panel>
+        <Panel icon="home" title="Household">
+          <dl className="facts">
+            {household ? (
+              <>
+                <Fact label="Type">{household.type}</Fact>
+                <Fact label="People">{household.people}</Fact>
+                <Fact label="They are">{household.isOwner ? 'The owner' : 'A member'}</Fact>
+              </>
+            ) : (
+              <Fact label="Household">
+                {user.removedFromHousehold ? 'None (removed from one)' : 'None yet'}
+              </Fact>
+            )}
+          </dl>
+        </Panel>
+        <Panel icon="card" title="Plan">
+          <dl className="facts">
+            {user.plan ? (
+              <>
+                <Fact label="Plan">
+                  MonthFin Pro {user.plan.plan === 'couple' ? 'Couple' : 'Single'}
+                </Fact>
+                <Fact label="Billing">{user.plan.billing === 'yearly' ? 'Yearly' : 'Monthly'}</Fact>
+                <Fact label={user.plan.willRenew ? 'Renews' : 'Ends'}>
+                  {plainDate(user.plan.expiresOn)}
+                </Fact>
+              </>
+            ) : (
+              <Fact label="Plan">MonthFin Free</Fact>
+            )}
+          </dl>
+        </Panel>
+        <Panel icon="coach" title="Coach">
+          <dl className="facts">
+            <Fact label="Using Coach">{user.coach.agreed ? 'Yes' : 'No'}</Fact>
+            <Fact label="Free questions">
+              {user.coach.freeMonth
+                ? `${user.coach.freeUsed} in ${plainDate(user.coach.freeMonth)}`
+                : 'None yet'}
+            </Fact>
+            <Fact label="Last day asked">
+              {user.coach.today
+                ? `${user.coach.todayCount} on ${plainDate(user.coach.today)}`
+                : 'Never'}
+            </Fact>
+          </dl>
+        </Panel>
+      </div>
+
+      <Panel icon="support" title="Actions" aside="Each one is written to the Team log">
+        {actions.length === 0 ? (
+          <p className="empty">Nothing to fix here: their account looks fine.</p>
+        ) : (
+          <ul className="action-list">
+            {actions.map((a) => (
+              <li key={a.action}>
+                <span className="action-icon">
+                  <Icon name={a.icon} size={20} />
+                </span>
+                <span className="action-text">
+                  <strong>{a.title}</strong>
+                  <span>{a.text}</span>
+                </span>
+                <button
+                  type="button"
+                  className="btn secondary small"
+                  disabled={busy}
+                  onClick={() =>
+                    onAsk({ ...a.ask, action: a.action, icon: a.icon, tone: 'question' })
+                  }
+                >
+                  {a.title.split(' ')[0]}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      {role === 'owner' && !user.isAdmin ? (
+        <section className="card danger-zone">
+          <span className="action-icon danger">
+            <Icon name="trash" size={20} />
+          </span>
+          <span className="action-text">
+            <strong>Delete this account</strong>
+            <span>
+              Only when they ask. A budget only they use is deleted; a shared one keeps its entries.
+              This can’t be undone.
+            </span>
+          </span>
+          <button
+            type="button"
+            className="btn danger"
+            disabled={busy}
+            onClick={() =>
+              onAsk({
+                action: 'deleteAccount',
+                tone: 'danger',
+                icon: 'trash',
+                title: 'Delete this account?',
+                message:
+                  'Their login, profile, Coach chats and a budget only they use are deleted for good.',
+                confirmLabel: 'Delete account',
+                typeToConfirm: user.email,
+              })
+            }
+          >
+            Delete
+          </button>
+        </section>
+      ) : null}
+
+      <p className="footnote">
+        <Icon name="lock" size={16} /> Their budget, entries, notes and Coach chats are private. The
+        dashboard never shows them.
+      </p>
+    </div>
   );
 }

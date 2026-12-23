@@ -1,49 +1,111 @@
-import { CountList, DayChart, Loaded, PageTitle, Stat, useCall } from '../components/parts';
+import { Icon } from '../components/icons';
+import {
+  CountList,
+  DayChart,
+  Loaded,
+  PageHeader,
+  percent,
+  Stat,
+  useCall,
+} from '../components/parts';
 import type { CoachStats } from '../types';
 
 const dollars = (v: number) =>
-  v < 1 && v > 0 ? `$${v.toFixed(3)}` : `$${v.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+  v > 0 && v < 1
+    ? `$${v.toFixed(v < 0.01 ? 4 : v < 0.1 ? 3 : 2)}`
+    : `$${v.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+const n = (value: number) => value.toLocaleString('en-US');
 
 /** Coach's use and cost. Never questions, answers or anyone's numbers. */
 export function CoachPage() {
-  const { data, error, reload } = useCall<CoachStats>('adminCoach');
+  const { data, error, loading, updatedAt, reload } = useCall<CoachStats>('adminCoach');
   return (
     <>
-      <PageTitle title="Coach" onReload={reload} />
-      <Loaded data={data} error={error} reload={reload}>
+      <PageHeader
+        icon="coach"
+        title="Coach"
+        subtitle="Questions and cost over the last 30 days. Never what people asked."
+        onReload={reload}
+        loading={loading}
+        updatedAt={updatedAt}
+      />
+      <Loaded data={data} error={error} reload={reload} stats={6}>
         {(c) => {
           const byModel = new Map<string, number>();
           for (const day of c.perDay) {
-            for (const [model, n] of Object.entries(day.byModel)) {
-              byModel.set(model, (byModel.get(model) ?? 0) + n);
+            for (const [model, count] of Object.entries(day.byModel)) {
+              byModel.set(model, (byModel.get(model) ?? 0) + count);
             }
           }
-          const answered = c.questions + c.failures;
+          const tries = c.questions + c.failures;
+          const perQuestion = c.questions ? c.cost / c.questions : 0;
           return (
             <>
               <div className="grid stats">
-                <Stat label="Questions answered, 30 days" value={c.questions} />
-                <Stat label="Estimated cost, 30 days" value={dollars(c.cost)} />
+                <Stat icon="coach" label="Questions answered" value={n(c.questions)} />
                 <Stat
-                  label="Couldn’t answer"
-                  value={c.failures}
-                  note={answered ? `${Math.round((c.failures / answered) * 100)}% of tries` : ''}
+                  icon="dollar"
+                  tone="harvest"
+                  label="Estimated cost"
+                  value={dollars(c.cost)}
+                  note={perQuestion ? `About ${dollars(perQuestion)} a question` : undefined}
                 />
-                <Stat label="Agreed in Meet Coach" value={c.agreed} />
-                <Stat label="Stopped using Coach" value={c.stopped} note={`of ${c.askedEver} who asked`} />
-                <Stat label={`At the ${c.dailyLimit}-a-day limit`} value={c.atDailyLimit} note="Today or yesterday" />
+                <Stat
+                  icon="xCircle"
+                  tone={c.failures ? 'amber' : 'mint'}
+                  label="Couldn’t answer"
+                  value={n(c.failures)}
+                  note={tries ? `${percent(c.failures, tries)} of tries` : undefined}
+                />
+                <Stat icon="check" tone="mint" label="Agreed in Meet Coach" value={n(c.agreed)} />
+                <Stat
+                  icon="history"
+                  tone="ink"
+                  label="Stopped using Coach"
+                  value={n(c.stopped)}
+                  note={`of ${n(c.askedEver)} who ever asked`}
+                />
+                <Stat
+                  icon="gauge"
+                  tone={c.atDailyLimit ? 'amber' : 'mint'}
+                  label={`At the ${c.dailyLimit}-a-day limit`}
+                  value={n(c.atDailyLimit)}
+                  note="Today or yesterday"
+                />
               </div>
-              <DayChart title="Questions per day" data={c.perDay} dataKey="questions" />
-              <DayChart title="Cost per day" data={c.perDay} dataKey="cost" format={dollars} />
+
+              <div className="grid two">
+                <DayChart
+                  icon="coach"
+                  title="Questions per day"
+                  data={c.perDay}
+                  dataKey="questions"
+                />
+                <DayChart
+                  decimals
+                  icon="dollar"
+                  title="Cost per day"
+                  data={c.perDay}
+                  dataKey="cost"
+                  format={dollars}
+                />
+              </div>
+
               <div className="grid lists">
                 <CountList
-                  title="Claude calls by model, 30 days"
-                  items={[...byModel].map(([name, count]) => ({ name, count }))}
+                  icon="cpu"
+                  title="Claude calls by model"
+                  items={[...byModel]
+                    .map(([name, count]) => ({ name, count }))
+                    .sort((a, b) => b.count - a.count)}
+                  tone="harvest"
                 />
               </div>
-              <p className="muted small-text">
-                Counted from today on (the counts started with this dashboard). Costs are estimates from
-                token counts; the Anthropic console has the bill.
+
+              <p className="footnote">
+                <Icon name="clock" size={16} /> Counted since Dec 23, 2026, when this dashboard
+                started. Costs are estimates from token counts; the Anthropic console has the real
+                bill.
               </p>
             </>
           );

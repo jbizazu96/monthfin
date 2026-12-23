@@ -1,6 +1,7 @@
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useState, type FormEvent } from 'react';
 
+import { Icon } from '../components/icons';
 import { auth, errorText } from '../firebase';
 
 /**
@@ -10,13 +11,16 @@ import { auth, errorText } from '../firebase';
 export function LoginPage({ message }: { message?: string }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(message ?? '');
+  const [missing, setMissing] = useState<'email' | 'password' | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!email.trim() || !password) {
-      setError('Type your email and password.');
+      setMissing(!email.trim() ? 'email' : 'password');
+      setError(!email.trim() ? 'Type your email.' : 'Type your password.');
       return;
     }
     setBusy(true);
@@ -30,42 +34,105 @@ export function LoginPage({ message }: { message?: string }) {
   }
 
   return (
-    <main className="login">
-      <form className="card login-card" onSubmit={submit} noValidate>
-        <div className="brand">
-          <img src="/logo.png" alt="" width={40} height={40} />
-          <span>MonthFin Admin</span>
+    <div className="login">
+      <section className="login-brand" aria-hidden="true">
+        <div className="login-brand-inner">
+          <img src="/logo.png" alt="" width={72} height={72} />
+          <h2>MonthFin Admin</h2>
+          <p>How MonthFin is doing, and help for the people who use it.</p>
+          <ul>
+            <li>
+              <Icon name="dashboard" size={18} /> Sign-ups, households and emails
+            </li>
+            <li>
+              <Icon name="coach" size={18} /> Coach questions and cost
+            </li>
+            <li>
+              <Icon name="support" size={18} /> Account help by email
+            </li>
+            <li>
+              <Icon name="lock" size={18} /> Never anyone’s budget
+            </li>
+          </ul>
         </div>
-        <p className="muted">For the MonthFin team only.</p>
-        <label>
-          Email
-          <input
-            type="email"
-            autoComplete="username"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            aria-invalid={!!error && !email.trim()}
-          />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            aria-invalid={!!error && !password}
-          />
-        </label>
-        {error ? (
-          <p className="error" role="alert">
-            {error}
+        <span className="login-bars">
+          <span />
+          <span />
+        </span>
+      </section>
+
+      <main className="login-main">
+        <form className="login-card" onSubmit={submit} noValidate>
+          <img className="login-logo" src="/logo.png" alt="" width={48} height={48} />
+          <h1>Welcome back</h1>
+          <p className="muted">Log in with your MonthFin team account.</p>
+
+          <label className="field">
+            <span>Email</span>
+            <span className={`input-wrap${missing === 'email' ? ' invalid' : ''}`}>
+              <Icon name="mail" size={18} />
+              <input
+                type="email"
+                autoComplete="username"
+                autoFocus
+                value={email}
+                placeholder="you@monthfin.com"
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (missing === 'email') {
+                    setMissing(null);
+                    setError('');
+                  }
+                }}
+                aria-invalid={missing === 'email'}
+              />
+            </span>
+          </label>
+
+          <label className="field">
+            <span>Password</span>
+            <span className={`input-wrap${missing === 'password' ? ' invalid' : ''}`}>
+              <Icon name="key" size={18} />
+              <input
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (missing === 'password') {
+                    setMissing(null);
+                    setError('');
+                  }
+                }}
+                aria-invalid={missing === 'password'}
+              />
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                onClick={() => setShowPassword((s) => !s)}
+              >
+                <Icon name={showPassword ? 'eyeOff' : 'eye'} size={18} />
+              </button>
+            </span>
+          </label>
+
+          {error ? (
+            <p className="form-error" role="alert">
+              <Icon name="alert" size={16} /> {error}
+            </p>
+          ) : null}
+
+          <button type="submit" className="btn primary block" disabled={busy}>
+            {busy ? <span className="spinner small" aria-hidden="true" /> : null}
+            {busy ? 'Logging in…' : 'Log in'}
+          </button>
+          <p className="login-foot">
+            <Icon name="shield" size={16} /> For the MonthFin team only. Access is given in
+            Firebase.
           </p>
-        ) : null}
-        <button type="submit" className="primary" disabled={busy}>
-          {busy ? 'Logging in…' : 'Log in'}
-        </button>
-      </form>
-    </main>
+        </form>
+      </main>
+    </div>
   );
 }
