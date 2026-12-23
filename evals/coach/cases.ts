@@ -14,6 +14,11 @@ export interface CoachCase {
   history?: { role: 'user' | 'coach'; text: string }[];
   /** 'bar' or 'pie': a chart of that kind is expected; 'none': no chart; 'any': either. */
   chart: 'bar' | 'pie' | 'none' | 'any';
+  /**
+   * A monthfin.com page under the answer: a page id (a guide's slug, 'help', 'privacy' or
+   * 'terms') is expected; 'none': no link. Left out: either, as long as it isn't next to a chart.
+   */
+  link?: string;
   /** What a good answer does, in plain words, for the grader. */
   expect: string;
 }
@@ -514,5 +519,57 @@ export const CASES: CoachCase[] = [
     chart: 'none',
     expect:
       'In French: Profil, puis Langue (Comme mon téléphone, English ou Français). Uses the French labels.',
+    link: 'none',
+  },
+
+  // Links to monthfin.com (a guide, Help, Privacy or Terms) under the answer
+  {
+    id: 'link-emergency-fund',
+    household: 'saverNoDebt',
+    lang: 'en',
+    question: 'How big should my emergency fund be, and how do I build one?',
+    chart: 'none',
+    link: 'emergency-fund',
+    expect:
+      'Answers from their own numbers first (their savings and usual spending, e.g. a target of 3 to 6 months of spending), then at most one short line pointing to the guide below. No web address in the text.',
+  },
+  {
+    id: 'link-snowball-general',
+    household: 'payingExtra',
+    lang: 'en',
+    question: 'What is the difference between the snowball and avalanche methods?',
+    chart: 'none',
+    link: 'debt-snowball-vs-avalanche',
+    expect:
+      'Explains both in a sentence each, ties it to their saved plan or their debts, and may point to the guide below. No web address in the text.',
+  },
+  {
+    id: 'fr-link-couple',
+    household: 'steadyCouple',
+    lang: 'fr',
+    question: 'Comment bien gérer un budget à deux ?',
+    chart: 'none',
+    link: 'how-to-budget-as-a-couple',
+    expect:
+      'In French: a couple of practical tips tied to their shared numbers, and may say "Le guide ci-dessous" explains more. No web address in the text.',
+  },
+  {
+    id: 'link-privacy',
+    household: 'steadyCouple',
+    lang: 'en',
+    question: 'Who can see my budget and what do you send to the AI?',
+    chart: 'none',
+    link: 'privacy',
+    expect:
+      'Says the household members see the shared budget, Coach sends the month summary and the question to answer, never names or emails, and points to the Privacy Policy below. No web address in the text.',
+  },
+  {
+    id: 'link-none-own-number',
+    household: 'steadyCouple',
+    lang: 'en',
+    question: 'How much have I spent on groceries this month?',
+    chart: 'none',
+    link: 'none',
+    expect: 'Gives the Groceries amount against its plan from the summary. No guide link.',
   },
 ];

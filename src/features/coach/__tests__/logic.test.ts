@@ -1,6 +1,7 @@
-import type { CoachState } from '@/types';
+import type { CoachLink, CoachState } from '@/types';
 
 import {
+  linkTarget,
   activityQuestions,
   answerNote,
   canSend,
@@ -310,5 +311,45 @@ describe('chats unused for 30 days are deleted', () => {
   it('says when', () => {
     expect(deletesIn(14)).toBe('Deletes in 14 days');
     expect(deletesIn(1)).toBe('Deletes tomorrow');
+  });
+});
+
+describe('linkTarget', () => {
+  const guide: CoachLink = {
+    id: 'emergency-fund',
+    kind: 'guide',
+    title: 'How to build an emergency fund',
+    url: 'https://www.monthfin.com/guides/emergency-fund',
+  };
+
+  it('opens a guide, and says it is in English for French', () => {
+    expect(linkTarget(guide, 'en')).toEqual({ url: guide.url, englishOnly: false });
+    expect(linkTarget(guide, 'fr')).toEqual({ url: guide.url, englishOnly: true });
+    expect(
+      linkTarget({ ...guide, kind: 'help', url: 'https://www.monthfin.com/help' }, 'fr'),
+    ).toEqual({ url: 'https://www.monthfin.com/help', englishOnly: true });
+  });
+
+  it('opens Privacy and Terms in the app language', () => {
+    const privacy: CoachLink = {
+      ...guide,
+      kind: 'privacy',
+      url: 'https://www.monthfin.com/privacy',
+    };
+    expect(linkTarget(privacy, 'fr')).toEqual({
+      url: 'https://www.monthfin.com/fr/confidentialite',
+      englishOnly: false,
+    });
+    expect(linkTarget(privacy, 'en')?.url).toBe('https://www.monthfin.com/privacy');
+    const terms: CoachLink = { ...guide, kind: 'terms', url: 'https://www.monthfin.com/terms' };
+    expect(linkTarget(terms, 'fr')?.url).toBe('https://www.monthfin.com/fr/conditions');
+    expect(linkTarget(terms, 'en')?.url).toBe('https://www.monthfin.com/terms');
+  });
+
+  it('never opens a page outside monthfin.com', () => {
+    expect(linkTarget({ ...guide, url: 'https://evil.example/guides/x' }, 'en')).toBeNull();
+    expect(
+      linkTarget({ ...guide, url: 'https://www.monthfin.com.evil.example/x' }, 'en'),
+    ).toBeNull();
   });
 });

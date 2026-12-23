@@ -2,7 +2,7 @@ import { getApp } from '@react-native-firebase/app';
 import { getIdToken } from '@react-native-firebase/auth';
 
 import { currentLanguage, t } from '@/lib/i18n';
-import type { CoachChart } from '@/types';
+import type { CoachChart, CoachLink } from '@/types';
 
 import { auth } from './app';
 
@@ -130,6 +130,8 @@ export interface CoachAnswer {
   answer: string;
   /** A bar chart, when Coach drew one. */
   chart: CoachChart | null;
+  /** A MonthFin page to read more (a guide, Help, Privacy or Terms), or null. */
+  link: CoachLink | null;
   /** Questions left: free ones, and today's (Coach Pro). */
   left: { plan: 'free' | 'pro'; freeLeft: number; todayLeft: number };
 }

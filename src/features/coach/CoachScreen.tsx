@@ -31,7 +31,7 @@ import {
 } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
-import type { CoachChart } from '@/types';
+import type { CoachChart, CoachLink } from '@/types';
 
 import { planForMonth } from '@/features/activity/logic';
 
@@ -111,6 +111,7 @@ interface Echo {
   question: string;
   answer: string | null;
   chart?: CoachChart | null;
+  link?: CoachLink | null;
   /** Messages the chat had when it was sent: the echo hides once both new ones are there. */
   before: number;
 }
@@ -214,6 +215,7 @@ function CoachChat({
         question,
         answer: result.answer,
         chart: result.chart,
+        link: result.link,
         before,
       });
       if (!reduceMotion) setFresh({ text: result.answer, startedAt: Date.now() });
@@ -383,6 +385,7 @@ function CoachChat({
             role={message.role}
             text={message.text}
             chart={message.chart}
+            link={message.link}
             note={message.id === lastCoach ? answerNote(month) : undefined}
             typing={message.id === lastCoach ? typingFor(message.text) : undefined}
           />
@@ -395,6 +398,7 @@ function CoachChat({
                 role="coach"
                 text={showEcho.answer}
                 chart={showEcho.chart}
+                link={showEcho.link}
                 note={answerNote(month)}
                 typing={typingFor(showEcho.answer)}
               />

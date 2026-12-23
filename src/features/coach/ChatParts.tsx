@@ -1,4 +1,13 @@
-import { ArrowUp, Moon, Sparkles } from 'lucide-react-native';
+import {
+  ArrowUp,
+  BookOpen,
+  CircleHelp,
+  ExternalLink,
+  FileText,
+  Moon,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -7,10 +16,19 @@ import { AppText, Button, Money } from '@/components';
 import { COACH_QUESTION_MAX_CHARS } from '@/lib/coach';
 import { chartColors, colors, radius, sizes, space, type } from '@/theme';
 import { useLargeText } from '@/lib/hooks/useLargeText';
-import type { Cents, CoachChart } from '@/types';
+import { openPage } from '@/lib/links';
+import type { Cents, CoachChart, CoachLink } from '@/types';
 
-import { canSend, chartColumns, donutPath, pieSlices, typedText, typingStep } from './logic';
-import { t } from '@/lib/i18n';
+import {
+  canSend,
+  chartColumns,
+  donutPath,
+  linkTarget,
+  pieSlices,
+  typedText,
+  typingStep,
+} from './logic';
+import { currentLanguage, t } from '@/lib/i18n';
 
 /** The small green tile with sparkles (Meet Coach, Coach Pro sheet). */
 export function CoachMark() {
@@ -50,19 +68,21 @@ function useTyped(text: string, typing: Typing | undefined): string {
 /**
  * One message: the person's question on the right (green), Coach's answer on the left. A new
  * answer can type itself out (`typing`): tapping it shows the rest, screen readers get it all
- * at once, and its chart and note show when the typing is done.
+ * at once, and its chart, link and note show when the typing is done.
  */
 export function Bubble({
   role,
   text,
   note,
   chart,
+  link,
   typing,
 }: {
   role: 'user' | 'coach';
   text: string;
   note?: string;
   chart?: CoachChart | null;
+  link?: CoachLink | null;
   typing?: Typing;
 }) {
   const mine = role === 'user';
@@ -84,6 +104,7 @@ export function Bubble({
       {typing ? null : (
         <>
           {chart && !mine ? <ChartCard chart={chart} /> : null}
+          {link && !mine ? <LinkCard link={link} /> : null}
           {note ? (
             <AppText variant="small" color="inkMuted" style={styles.note}>
               {note}
@@ -92,6 +113,56 @@ export function Bubble({
         </>
       )}
     </View>
+  );
+}
+
+const linkIcons = { guide: BookOpen, help: CircleHelp, privacy: ShieldCheck, terms: FileText };
+
+/**
+ * A MonthFin page Coach suggests reading (a guide, Help, Privacy or Terms), opened in the
+ * in-app browser. Guides keep their English name; in French the card says the page is in
+ * English and the browser can translate it.
+ */
+export function LinkCard({ link }: { link: CoachLink }) {
+  const lang = currentLanguage();
+  const target = linkTarget(link, lang);
+  if (!target) return null;
+  const Icon = linkIcons[link.kind];
+  const title =
+    link.kind === 'guide'
+      ? link.title
+      : t(
+          link.kind === 'help'
+            ? 'coach.linkHelp'
+            : link.kind === 'privacy'
+              ? 'coach.linkPrivacy'
+              : 'coach.linkTerms',
+        );
+  const heading = t(link.kind === 'guide' ? 'coach.linkGuide' : 'coach.linkMore');
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.link, pressed && styles.linkPressed]}
+      accessibilityRole="link"
+      accessibilityLabel={`${heading}: ${title}`}
+      accessibilityHint={target.englishOnly ? t('coach.linkEnglish') : t('coach.linkHint')}
+      onPress={() => openPage(target.url)}
+    >
+      <View style={styles.linkIcon}>
+        <Icon size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+      </View>
+      <View style={styles.linkText}>
+        <AppText variant="small" color="evergreen">
+          {heading}
+        </AppText>
+        <AppText variant="bodyStrong">{title}</AppText>
+        {target.englishOnly ? (
+          <AppText variant="small" color="inkMuted">
+            {t('coach.linkEnglish')}
+          </AppText>
+        ) : null}
+      </View>
+      <ExternalLink size={sizes.iconSmall} color={colors.inkMuted} strokeWidth={sizes.iconStroke} />
+    </Pressable>
   );
 }
 
@@ -423,6 +494,27 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: space.xs,
   },
   note: { paddingHorizontal: space.xs },
+  link: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    minHeight: 44,
+    padding: space.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.evergreen,
+    backgroundColor: colors.mintWash,
+  },
+  linkPressed: { opacity: 0.8 },
+  linkIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.sm,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  linkText: { flex: 1, gap: 2 },
   chart: {
     backgroundColor: colors.card,
     borderWidth: 1,

@@ -8,13 +8,14 @@ import type {
 
 import type {
   Account,
-  DebtPlan,
   Budget,
   Category,
   CoachChart,
+  CoachLink,
   CoachMessage,
   CoachState,
   CoachThread,
+  DebtPlan,
   Entry,
   Goal,
   Household,
@@ -315,10 +316,22 @@ function asCoachChart(value: unknown): CoachChart | undefined {
   return { kind: kind === 'pie' ? 'pie' : 'bar', title: asString(title), bars: out };
 }
 
+/** A saved link, or undefined when it is missing or not in the expected shape. */
+function asCoachLink(value: unknown): CoachLink | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const { id, kind, title, url } = value as Record<string, unknown>;
+  if (typeof id !== 'string' || typeof url !== 'string') return undefined;
+  if (kind !== 'guide' && kind !== 'help' && kind !== 'privacy' && kind !== 'terms') {
+    return undefined;
+  }
+  return { id, kind, title: asString(title), url };
+}
+
 export const coachMessageConverter = makeConverter<CoachMessage>((d, id) => ({
   id,
   role: d.role === 'coach' ? 'coach' : 'user',
   text: asString(d.text),
   chart: asCoachChart(d.chart),
+  link: asCoachLink(d.link),
   createdAt: toDate(d.createdAt),
 }));

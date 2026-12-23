@@ -278,10 +278,22 @@ export interface CoachChart {
   bars: { label: string; amountCents: Cents; planCents: Cents | null }[];
 }
 
+/**
+ * A MonthFin page Coach linked under an answer (checked by askCoach: only monthfin.com guides,
+ * Help, Privacy Policy and Terms of Use). `title` is the guide's English card name.
+ */
+export interface CoachLink {
+  id: string;
+  kind: 'guide' | 'help' | 'privacy' | 'terms';
+  title: string;
+  url: string;
+}
+
 export interface CoachMessage {
   id: string;
   role: 'user' | 'coach';
   text: string;
   chart?: CoachChart;
+  link?: CoachLink;
   createdAt: Date | null;
 }

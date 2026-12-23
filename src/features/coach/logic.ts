@@ -11,8 +11,34 @@ import {
   type CoachLimits,
 } from '@/lib/coach';
 import { addMonthsToKey, formatDate, formatMoney, monthInText, monthOfDateKey } from '@/lib/money';
-import type { Category, CoachChart, CoachState, DateKey, MonthKey } from '@/types';
+import type { Category, CoachChart, CoachLink, CoachState, DateKey, MonthKey } from '@/types';
 import { currentLanguage, t } from '@/lib/i18n';
+
+/** MonthFin's website: the only place a Coach link can open. */
+const SITE = 'https://www.monthfin.com';
+
+/**
+ * Where a link under an answer opens, and whether to say the page is in English. Privacy and
+ * Terms open in the app's language (they have French versions); guides and Help are English
+ * only for now, so in French the card says the browser can translate them. Anything that
+ * isn't a monthfin.com page is never opened.
+ */
+export function linkTarget(
+  link: CoachLink,
+  lang: 'en' | 'fr',
+): { url: string; englishOnly: boolean } | null {
+  if (link.kind === 'privacy') {
+    return {
+      url: lang === 'fr' ? `${SITE}/fr/confidentialite` : `${SITE}/privacy`,
+      englishOnly: false,
+    };
+  }
+  if (link.kind === 'terms') {
+    return { url: lang === 'fr' ? `${SITE}/fr/conditions` : `${SITE}/terms`, englishOnly: false };
+  }
+  if (!link.url.startsWith(`${SITE}/`)) return null;
+  return { url: link.url, englishOnly: lang === 'fr' };
+}
 
 /** Why a question can't be sent now. */
 export type CoachLimit = 'paywall' | 'daily-cap';

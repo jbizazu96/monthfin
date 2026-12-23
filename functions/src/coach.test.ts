@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
+  checkLink,
+  COACH_PAGES,
   coachModel,
   coachThinking,
   looksGarbled,
@@ -28,6 +32,7 @@ import {
   type CoachLimits,
   type CoachState,
 } from './coach';
+import { GUIDES } from './guides.gen';
 
 const ALL: CoachLimits = { paywall: true, dailyCap: true };
 const NONE: CoachLimits = { paywall: false, dailyCap: false };
@@ -290,14 +295,15 @@ test('long chart titles and labels are cut, and an empty title gets a default', 
 });
 
 test('the reply schema takes an answer with or without a chart', () => {
-  assert.ok(coachReply.safeParse({ answer: 'Hi', chart: null }).success);
+  assert.ok(coachReply.safeParse({ answer: 'Hi', chart: null, link: null }).success);
   assert.ok(
     coachReply.safeParse({
       answer: 'Hi',
       chart: { kind: 'pie', title: 't', bars: [{ label: 'Food', amount: 1, plan: null }] },
+      link: null,
     }).success,
   );
-  assert.ok(!coachReply.safeParse({ answer: 'Hi' }).success);
+  assert.ok(!coachReply.safeParse({ answer: 'Hi', chart: null }).success);
 });
 
 test('a pie keeps its slices above zero, without plans, and needs two of them', () => {
@@ -364,4 +370,45 @@ test('garbled accents are caught, real French and English are not', () => {
 test('a garbled answer is asked again of Haiku', () => {
   assert.equal(retryModel('claude-sonnet-5-5'), 'claude-haiku-5-5');
   assert.equal(retryModel('claude-haiku-5-5'), 'claude-haiku-5-5');
+});
+
+test('links: only pages on the list, never with a chart', () => {
+  assert.deepEqual(checkLink('emergency-fund', false), {
+    id: 'emergency-fund',
+    kind: 'guide',
+    title: 'How to build an emergency fund',
+    url: 'https://www.monthfin.com/guides/emergency-fund',
+  });
+  assert.equal(checkLink('privacy', false)?.url, 'https://www.monthfin.com/privacy');
+  assert.equal(checkLink('help', false)?.kind, 'help');
+  assert.equal(checkLink('emergency-fund', true), null);
+  assert.equal(checkLink('https://evil.example', false), null);
+  assert.equal(checkLink(null, false), null);
+  for (const page of COACH_PAGES) assert.ok(page.url.startsWith('https://www.monthfin.com/'));
+});
+
+test('links: the reply format allows only known ids', () => {
+  const base = { answer: 'Hi', chart: null };
+  assert.ok(coachReply.safeParse({ ...base, link: 'emergency-fund' }).success);
+  assert.ok(coachReply.safeParse({ ...base, link: null }).success);
+  assert.ok(!coachReply.safeParse({ ...base, link: 'somewhere-else' }).success);
+});
+
+test('links: every page is in the instructions', () => {
+  for (const page of COACH_PAGES)
+    assert.ok(COACH_SYSTEM_PROMPT.includes(`  - ${page.id}: `), page.id);
+});
+
+test('links: the guide list matches docs/guides (run node scripts/build-site.mjs)', () => {
+  const dir = join(__dirname, '../../docs/guides');
+  const files = readdirSync(dir).filter((f) => f.endsWith('.md'));
+  assert.deepEqual(
+    GUIDES.map((g) => g.slug).sort(),
+    files.map((f) => f.replace(/\.md$/, '')).sort(),
+  );
+  for (const g of GUIDES) {
+    const header = readFileSync(join(dir, `${g.slug}.md`), 'utf8').split('\n---\n')[0];
+    assert.ok(header.includes(`card: ${g.card}`), g.slug);
+    assert.ok(header.includes(`description: ${g.description}`), g.slug);
+  }
 });

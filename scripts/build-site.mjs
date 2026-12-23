@@ -89,6 +89,23 @@ for (const g of guides) {
   for (const r of g.related) if (!bySlug[r]) throw new Error(`${g.slug}: related "${r}" not found`);
 }
 
+// ---------------------------------------------------------------- Coach's list of guides
+
+// Coach may link one guide under an answer (functions/src/coach.ts): it gets this list, made
+// from the same files, so a new or renamed guide reaches Coach with the next build and deploy.
+writeFileSync(
+  join(root, 'functions/src/guides.gen.ts'),
+  `// Made by scripts/build-site.mjs from docs/guides. Don't edit: run node scripts/build-site.mjs.
+
+/** The website's guides, for Coach's links (https://www.monthfin.com/guides/<slug>). */
+export const GUIDES: readonly { slug: string; card: string; description: string }[] = ${JSON.stringify(
+    guides.map((g) => ({ slug: g.slug, card: g.card, description: g.description })),
+    null,
+    2,
+  )};
+`,
+);
+
 // ---------------------------------------------------------------- page parts
 
 const home = readFileSync(join(web, 'index.html'), 'utf8');
@@ -377,5 +394,5 @@ ${pages
 );
 
 console.log(
-  `Built ${guides.length} guides, the Guides page, Home's cards and the sitemap (${pages.length} pages).`,
+  `Built ${guides.length} guides, the Guides page, Home's cards, the sitemap (${pages.length} pages) and Coach's guide list.`,
 );

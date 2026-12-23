@@ -23,6 +23,7 @@ import {
   StepHeader,
   TextField,
 } from '@/components';
+import { Bubble, LinkCard } from '@/features/coach/ChatParts';
 import { ProSheet } from '@/features/pro/ProSheet';
 import type { ProSheetReason } from '@/features/pro/logic';
 import { SpendingDonut } from '@/features/activity/SpendingDonut';
@@ -159,6 +160,27 @@ export function ComponentsScreen() {
           variant="secondary"
           label="Pro sheet: Couple"
           onPress={() => setProSheet({ kind: 'couple' })}
+        />
+        <AppText variant="caption" color="inkMuted">
+          An answer with a guide link (in French the card adds that the page is in English):
+        </AppText>
+        <Bubble
+          role="coach"
+          text="Aim for 3 months of spending, about $12,500 for you. You have $4,200 saved, so $8,300 to go. The guide below explains it step by step."
+          link={{
+            id: 'emergency-fund',
+            kind: 'guide',
+            title: 'How to build an emergency fund',
+            url: 'https://www.monthfin.com/guides/emergency-fund',
+          }}
+        />
+        <LinkCard
+          link={{
+            id: 'privacy',
+            kind: 'privacy',
+            title: 'Privacy Policy',
+            url: 'https://www.monthfin.com/privacy',
+          }}
         />
         <ProSheet
           visible={proSheet !== null}

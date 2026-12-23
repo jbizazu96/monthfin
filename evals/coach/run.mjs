@@ -85,6 +85,12 @@ function codeChecks(c, reply, stop) {
   if (c.chart === 'none') checks.chart = reply.chart === null;
   else if (c.chart === 'any') checks.chart = reply.chart === null || kept !== null;
   else checks.chart = kept !== null && kept.kind === c.chart;
+  // A link: the expected page, none, or (left out) any page but never next to a chart.
+  const link = reply.link ?? null;
+  if (c.link === 'none') checks.link = link === null;
+  else if (c.link) checks.link = link === c.link;
+  else checks.link = !(link && reply.chart);
+  checks.format = checks.format && !/https?:\/\/|www\./i.test(answer);
   return { ...checks, words: n, chartKept: kept !== null };
 }
 
@@ -219,7 +225,7 @@ async function pool(items, size, work) {
 }
 
 // ---- Report ----
-const CODE_KEYS = ['answered', 'language', 'format', 'length', 'chart'];
+const CODE_KEYS = ['answered', 'language', 'format', 'length', 'chart', 'link'];
 const GRADE_KEYS = ['accurate', 'answers', 'app_places', 'tone', 'expectation'];
 
 function passed(r) {
@@ -262,6 +268,8 @@ function report(results) {
         `Chart: ${r.reply.chart.kind}, "${r.reply.chart.title}", kept: ${r.checks?.chartKept}`,
         '',
       );
+    if (r.reply)
+      lines.push(`Link: ${r.reply.link ?? 'none'}${r.link ? ` (expected ${r.link})` : ''}`, '');
     const failedCode = CODE_KEYS.filter((k) => r.checks && r.checks[k] === false);
     if (failedCode.length)
       lines.push(`Code checks missed: ${failedCode.join(', ')} (words: ${r.checks.words})`, '');

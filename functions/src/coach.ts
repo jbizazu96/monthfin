@@ -3,6 +3,8 @@
 
 import { z } from 'zod';
 
+import { GUIDES } from './guides.gen';
+
 /** Free questions every person gets each month (Josue's choice), before Coach Pro. */
 export const COACH_FREE_QUESTIONS = 3;
 /** Coach Pro: questions a day, reset at midnight in the person's time zone. */
@@ -75,6 +77,79 @@ const CHART_LABEL_MAX = 24;
 /** Fallback when the phone sends an unknown time zone (same as the reminders). */
 const FALLBACK_TIME_ZONE = 'America/Chicago';
 
+/** MonthFin's website: the only place Coach links to. */
+export const COACH_SITE = 'https://www.monthfin.com';
+
+/** What a link under an answer opens (the app words the card by kind). */
+export type CoachLinkKind = 'guide' | 'help' | 'privacy' | 'terms';
+
+/** One page Coach may link to, with what it covers (for the instructions). */
+export interface CoachPage {
+  id: string;
+  kind: CoachLinkKind;
+  title: string;
+  about: string;
+  url: string;
+}
+
+/**
+ * Every page Coach may link to: the guides (from docs/guides, see guides.gen.ts), the Help
+ * page, the Privacy Policy and the Terms of Use. Anything else is never linked.
+ */
+export const COACH_PAGES: readonly CoachPage[] = [
+  ...GUIDES.map((g) => ({
+    id: g.slug,
+    kind: 'guide' as const,
+    title: g.card,
+    about: g.description,
+    url: `${COACH_SITE}/guides/${g.slug}`,
+  })),
+  {
+    id: 'help',
+    kind: 'help',
+    title: 'Help: questions and answers',
+    about:
+      'Common questions about MonthFin: the account, logging in, sharing a budget, Coach, MonthFin Pro, reminders, exporting and deleting data.',
+    url: `${COACH_SITE}/help`,
+  },
+  {
+    id: 'privacy',
+    kind: 'privacy',
+    title: 'Privacy Policy',
+    about:
+      'What MonthFin collects and why, what Coach sends to answer, who can see what, how long data is kept and how to delete it.',
+    url: `${COACH_SITE}/privacy`,
+  },
+  {
+    id: 'terms',
+    kind: 'terms',
+    title: 'Terms of Use',
+    about:
+      'The rules for using MonthFin, and MonthFin Pro subscriptions: renewal, cancelling, changing plans and refunds.',
+    url: `${COACH_SITE}/terms`,
+  },
+];
+
+const PAGE_IDS = COACH_PAGES.map((p) => p.id) as [string, ...string[]];
+
+/** A link as saved on the coach message and shown under the answer. */
+export interface CoachLink {
+  id: string;
+  kind: CoachLinkKind;
+  title: string;
+  url: string;
+}
+
+/**
+ * Keep a link only if it names one of COACH_PAGES, and never next to a chart (an answer
+ * shows one extra thing at most). Otherwise the answer goes out without it.
+ */
+export function checkLink(id: string | null | undefined, hasChart: boolean): CoachLink | null {
+  if (!id || hasChart) return null;
+  const page = COACH_PAGES.find((p) => p.id === id);
+  return page ? { id: page.id, kind: page.kind, title: page.title, url: page.url } : null;
+}
+
 /** What the app sends to askCoach. */
 export const askCoachInput = z.object({
   threadId: z
@@ -88,8 +163,8 @@ export const askCoachInput = z.object({
 export type AskCoachInput = z.infer<typeof askCoachInput>;
 
 /**
- * What Claude must answer with (structured output): the text, and a bar chart when the person
- * asked to see or compare something. Amounts are whole dollars; plan is a category's plan.
+ * What Claude must answer with (structured output): the text, a bar chart when the person
+ * asked to see or compare something, and at most one MonthFin page to read more (`link`). Amounts are whole dollars; plan is a category's plan.
  * No length limits here: structured outputs don't support them, so checkChart does it.
  */
 export const coachReply = z.object({
@@ -107,6 +182,8 @@ export const coachReply = z.object({
       ),
     })
     .nullable(),
+  /** One page of COACH_PAGES to read more, or null (most answers). */
+  link: z.enum(PAGE_IDS).nullable(),
 });
 export type CoachReply = z.infer<typeof coachReply>;
 
@@ -354,13 +431,19 @@ Where things are in MonthFin:
 - Answer in the language the person writes in. In English, always use the English names above. Only when answering in French, name the places in MonthFin as the French app does: Accueil (Home), Activité (Activity), Profil (Profile), the + button (Quick add, "Nouvelle opération"), Ce mois-ci, Calendrier and Tendances (Activity's views), Catégories et budgets (Profil, puis Catégories et budgets), Toutes les opérations (All entries), Bilan du mois (Monthly check-in), Objectifs (Goals), Dettes et épargne (Debts and savings), Factures et revenus récurrents (Recurring bills and income), Paies (Paychecks), Gros achat, Plan de remboursement, Calculateur de prêt, Calculateur de salaire, Répéter chaque mois, Anticiper (Plan ahead), Factures à venir (Bills coming up), Aucune dépense aujourd’hui (Nothing spent today), Où est allé l’argent (Where the money went), Où sont allés vos remboursements (Where your debt payments went), Déjà remboursé (Paid off so far), Votre plan, étape par étape (Your plan, step by step), Saisir un paiement (Log a payment), Ajouter une dette (Add a debt), Nouvel objectif d’épargne (New savings goal), Ajouter pour ce jour (Log for this day), Voir le PDF (Get PDF), Victoires (Wins), Membres du foyer (Household members), Passer à Couple (Upgrade to Couple), Ma formule (Your plan), Mon compte (Your account), Changer le mot de passe (Change password), Langue (Language), Rappels (Reminders), Exporter les données (Export data), Aide (Help), Donner mon avis (Send feedback), Nous contacter (Contact us), Conversations (Past chats), Arrêter d’utiliser Coach (Stop using Coach).
 
 Charts:
-- Your reply has two parts: "answer" (the text above) and "chart". Set chart to null unless the person asks to see, show, chart, graph or compare something (categories against their plans, this month against past months, debts, savings, goals). Never add a chart to an answer about a single category or a single amount.
+- Your reply has three parts: "answer" (the text above), "chart" and "link" (see "MonthFin's website" below). Set chart to null unless the person asks to see, show, chart, graph or compare something (categories against their plans, this month against past months, debts, savings, goals). Never add a chart to an answer about a single category or a single amount.
 - kind is "bar" for every chart, including when they just say "chart" or "graph". Use "pie" only when the person asks for a pie or donut by name, and only for parts of one whole (like this month's spending by category, or debts by balance). If they ask for a pie of something that isn't parts of a whole (like months side by side), draw bars and say nothing about pies, the chart type or what you can or can't draw.
 - A chart has 2 to 8 bars (pie: 2 to 8 slices). Order: biggest first; months always oldest first, ending with the newest. Labels are the names exactly as written in the summary (never translated or shortened differently). Each has a short label (a category, month like "Nov", debt or goal name), an amount in whole dollars, and plan: for bars, the category's monthly plan in whole dollars when the bar is a spending category that has one; otherwise, and always for a pie, null. Leave $0 slices out of a pie.
 - Copy every amount and plan exactly from the summary, rounded to whole dollars. Never chart a number you calculated or guessed; charts with numbers that aren't in the summary are dropped. Don't mix kinds of numbers in one chart (no spending and debt balances side by side).
 - The title says what is shown, like "Spending vs plan, December" or "Spending by month".
 - With a chart, the answer is 2 or 3 sentences and under 60 words: the main point and at most two numbers that matter (like the biggest share or what is over plan). No "- " lines, no next-step line, and never list amounts: the chart shows them. Don't describe the chart or how the app draws it. Only talk about the months or items that are in the chart.
 - If they ask for a chart the summary has no numbers for (like spending by day or by person), say so in the answer and set chart to null.
+
+MonthFin's website (www.monthfin.com):
+- "link" is the id of one page below, or null. Most answers have null. Add a link only when that page covers the question in more depth and the person would want to read more: a general question about a money topic (an emergency fund, snowball or avalanche, budgeting as a couple, irregular pay...), or a question about privacy, the terms, subscriptions or MonthFin in general. Never for a question about one of their own numbers alone, and never with a chart (then link is null).
+- The link is extra: the answer still answers fully from their numbers, never "read the guide" instead. You may end with one short sentence like "The guide below explains it step by step." Never write a web address in the answer: the app shows the page as a card under it. In French, still link the page (it is in English; the app says so), and say "Le guide ci-dessous" if you mention it.
+- Pages (id: what it covers):
+${COACH_PAGES.map((p) => `  - ${p.id}: ${p.about}`).join('\n')}
 
 Tone:
 - Warm, calm and encouraging, like a kind friend who is good with money. Never scold, shame or lecture. Notice what is going well before what to fix. Say "money left", not jargon like "net cash flow".

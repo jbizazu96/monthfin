@@ -59,6 +59,7 @@ import {
   askCoachInput,
   chatCutoffMs,
   checkChart,
+  checkLink,
   claudeMessages,
   coachReply,
   coachDayKey,
@@ -77,6 +78,7 @@ import {
   summaryBlock,
   threadTitle,
   type CoachChart,
+  type CoachLink,
   type StoredMessage,
 } from './coach';
 
@@ -765,6 +767,7 @@ export const askCoach = onCall(
 
     let answer = '';
     let chart: CoachChart | null = null;
+    let link: CoachLink | null = null;
     try {
       const client = new Anthropic({
         apiKey: anthropicKey.value(),
@@ -817,6 +820,9 @@ export const askCoach = onCall(
           chart = null;
           answer = `${answer}\n\n${errors.chartsPro}`;
         }
+        // One page of monthfin.com to read more (a guide, Help, Privacy or Terms), or none.
+        link = checkLink(reply.link, !!chart);
+        if (reply.link && !link) logger.info('askCoach: link dropped');
       }
     } catch (error) {
       logger.warn('askCoach: Claude API error', {
@@ -858,6 +864,7 @@ export const askCoach = onCall(
       role: 'coach',
       text: answer,
       ...(chart ? { chart } : {}),
+      ...(link ? { link } : {}),
       createdAt: Timestamp.fromMillis(now + 1),
     });
     try {
@@ -872,6 +879,7 @@ export const askCoach = onCall(
       threadId: threadRef.id,
       answer,
       chart,
+      link,
       left: questionsLeft(reserved.state, dayKey),
     };
   },
