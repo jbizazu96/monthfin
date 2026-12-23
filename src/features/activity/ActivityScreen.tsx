@@ -1,6 +1,7 @@
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
+import type { BottomTabNavigationProp } from 'expo-router/js-tabs';
 import { ChartNoAxesColumn, ChevronLeft, ChevronRight, TrendingDown } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -71,6 +72,17 @@ export function ActivityScreen() {
   const [month, setMonth] = useState(currentMonth);
   // Josue's choice: one Activity page with a switch, "This month" or "Trends" (not a 5th tab).
   const [view, setView] = useState<'month' | 'calendar' | 'trends'>('month');
+  // Josue's rule: tapping the Activity tab always lands on This month, for the current month
+  // (like the scroll back to the top). Coming back from a page opened here keeps the place.
+  const navigation = useNavigation<BottomTabNavigationProp<Record<string, undefined>>>();
+  useEffect(
+    () =>
+      navigation.addListener('tabPress', () => {
+        setView('month');
+        setMonth(toMonthKey(new Date()));
+      }),
+    [navigation],
+  );
   const months = useMonths(hid);
   const budgets = useBudgets(hid);
   const categories = useCategories(hid);
