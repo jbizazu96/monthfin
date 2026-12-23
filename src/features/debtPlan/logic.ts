@@ -98,6 +98,8 @@ export function rolloverCents(
 
 export interface OrderedDebt extends PlanDebt {
   payoffMonth: MonthKey;
+  /** Its balance at the end of each month ahead under the plan, down to 0 (`balancesById`). */
+  ahead: Cents[];
 }
 
 export interface StrategyResult {
@@ -133,6 +135,7 @@ export function runStrategy(
   const order = orderDebts(input, strategy).map((d) => ({
     ...d.debt,
     payoffMonth: addMonthsToKey(currentMonth, plan.payoffMonthById[d.id]),
+    ahead: plan.balancesById[d.id],
   }));
   const first = Math.min(...Object.values(plan.payoffMonthById));
   return {
@@ -202,6 +205,87 @@ export function compareNote(
   }
   if (parts.length === 1) parts.push(t('debtPlan.pickOne'));
   return parts.join(' ');
+}
+
+/** One debt as the payoff plan sees it: the debt page follows this while a plan is shown. */
+export interface DebtInPlan {
+  /** 1 = the debt getting the extra money now. */
+  place: number;
+  payoffMonth: MonthKey;
+  ahead: Cents[];
+  /** What it gets each month now: its own payment, plus all the extra when it's first. */
+  nowCents: Cents;
+  /** The debt paid off just before it, whose money then rolls into it; null when it's first. */
+  afterName: string | null;
+}
+
+/** Where a debt sits in the plan; null when it isn't in it (paid off, or not a debt). */
+export function debtInPlan(
+  result: StrategyResult,
+  accountId: string,
+  extraCents: Cents,
+): DebtInPlan | null {
+  const index = result.order.findIndex((d) => d.account.id === accountId);
+  if (index < 0) return null;
+  const debt = result.order[index];
+  return {
+    place: index + 1,
+    payoffMonth: debt.payoffMonth,
+    ahead: debt.ahead,
+    nowCents: index === 0 ? focusPayment(result, extraCents) : debt.monthlyCents,
+    afterName: index === 0 ? null : result.order[index - 1].account.name,
+  };
+}
+
+/** One step of the plan: from one debt paid off to the next. */
+export interface PlanStep {
+  /** First month of the step; null for the first step ("Now"). */
+  from: MonthKey | null;
+  /** Last month of the step: when a debt is paid off. */
+  to: MonthKey;
+  months: number;
+  /** The debt getting the extra money, and what it gets each month in this step. */
+  focus: { name: string; cents: Cents };
+  /** The other debts still owed: their own payments (debts paid $0 a month are left out). */
+  others: { name: string; cents: Cents }[];
+  /** Debts paid off at the end of this step. */
+  paidOff: string[];
+}
+
+/**
+ * The plan as steps to follow: the same money every month (each debt's payment plus the extra),
+ * all of what's not needed for the other debts' own payments going to the first debt in line.
+ * A new step starts each time a debt is paid off and its money moves on. Built from the
+ * payoff months `runStrategy` worked out, so the steps match the order list.
+ */
+export function planSteps(
+  result: StrategyResult,
+  extraCents: Cents,
+  currentMonth: MonthKey,
+): PlanStep[] {
+  const total = result.order.reduce((sum, d) => sum + d.monthlyCents, 0) + extraCents;
+  const ends = [...new Set(result.order.map((d) => d.payoffMonth))].sort();
+  let from: MonthKey | null = null;
+  let done = 0;
+  return ends.map((to) => {
+    // Still owed during this step: the debts paid off at its end or later, in plan order.
+    const [focus, ...others] = result.order.filter((d) => d.payoffMonth >= to);
+    const othersCents = others.reduce((sum, d) => sum + d.monthlyCents, 0);
+    const reached = monthsBetween(currentMonth, to);
+    const step: PlanStep = {
+      from,
+      to,
+      months: reached - done,
+      focus: { name: focus.account.name, cents: total - othersCents },
+      others: others
+        .filter((d) => d.monthlyCents > 0)
+        .map((d) => ({ name: d.account.name, cents: d.monthlyCents })),
+      paidOff: result.order.filter((d) => d.payoffMonth === to).map((d) => d.account.name),
+    };
+    done = reached;
+    from = addMonthsToKey(to, 1);
+    return step;
+  });
 }
 
 /** What the debt to focus on gets each month: its own payment plus all the extra. */

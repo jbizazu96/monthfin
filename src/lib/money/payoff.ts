@@ -76,6 +76,11 @@ export interface PayoffPlan {
   months: number;
   /** Month number (1 = next month) each debt is paid off. */
   payoffMonthById: Record<string, number>;
+  /**
+   * Each debt's balance at the end of each month, from next month until it is paid off (the last
+   * one is 0): the debt page's dotted line when it follows the plan. Empty for a debt already at 0.
+   */
+  balancesById: Record<string, Cents[]>;
   totalInterestCents: Cents;
 }
 
@@ -92,7 +97,9 @@ export function simulatePayoff(
   const budget = debts.reduce((sum, debt) => sum + debt.minPaymentCents, 0) + extraCents;
   const balances: Record<string, Cents> = {};
   const payoffMonthById: Record<string, number> = {};
+  const balancesById: Record<string, Cents[]> = {};
   for (const debt of debts) {
+    balancesById[debt.id] = [];
     balances[debt.id] = Math.max(0, debt.balanceCents);
     if (balances[debt.id] === 0) payoffMonthById[debt.id] = 0;
   }
@@ -126,13 +133,14 @@ export function simulatePayoff(
     }
 
     for (const debt of debts) {
-      if (balances[debt.id] === 0 && !(debt.id in payoffMonthById))
-        payoffMonthById[debt.id] = months;
+      if (debt.id in payoffMonthById) continue;
+      balancesById[debt.id].push(balances[debt.id]);
+      if (balances[debt.id] === 0) payoffMonthById[debt.id] = months;
     }
     if (owed() >= startOwed) return null;
   }
 
-  return { months, payoffMonthById, totalInterestCents };
+  return { months, payoffMonthById, balancesById, totalInterestCents };
 }
 
 /**

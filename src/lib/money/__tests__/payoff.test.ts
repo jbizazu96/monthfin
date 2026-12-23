@@ -134,7 +134,27 @@ describe('simulatePayoff', () => {
 
   it('marks debts already at zero as paid in month 0', () => {
     const plan = simulatePayoff([{ id: 'done', balanceCents: 0, minPaymentCents: 100 }]);
-    expect(plan).toEqual({ months: 0, payoffMonthById: { done: 0 }, totalInterestCents: 0 });
+    expect(plan).toEqual({
+      months: 0,
+      payoffMonthById: { done: 0 },
+      balancesById: { done: [] },
+      totalInterestCents: 0,
+    });
+  });
+
+  it('keeps each debt’s month-end balances, speeding up when the first one is gone', () => {
+    const plan = simulatePayoff(
+      [
+        { id: 'small', balanceCents: 20000, minPaymentCents: 10000 },
+        { id: 'big', balanceCents: 100000, minPaymentCents: 10000 },
+      ],
+      0,
+      'snowball',
+    );
+    expect(plan?.balancesById.small).toEqual([10000, 0]);
+    // $100 a month, then $200 once the small one is paid off.
+    expect(plan?.balancesById.big).toEqual([90000, 80000, 60000, 40000, 20000, 0]);
+    expect(plan?.payoffMonthById).toEqual({ small: 2, big: 6 });
   });
 
   it('is null when payments never get ahead of interest', () => {

@@ -13,10 +13,12 @@ import { colors, radius, space } from '@/theme';
 import type { DebtStrategy } from '@/types';
 
 import { DebtSegments } from './DebtSegments';
+import { PlanStepsCard } from './PlanStepsCard';
 import {
   debtSegments,
   focusPayment,
   nextWinText,
+  planSteps,
   runStrategy,
   strategyInfo,
   type OrderedDebt,
@@ -195,6 +197,12 @@ export function PayoffOrderScreen() {
         </AppText>
       </Card>
 
+      <PlanStepsCard
+        steps={planSteps(result, extra, data.currentMonth)}
+        totalCents={result.order.reduce((sum, d) => sum + d.monthlyCents, 0) + extra}
+        debtFreeMonth={result.debtFreeMonth}
+      />
+
       <AppText variant="h2" accessibilityRole="header">
         {t('debtPlan.order')}
       </AppText>
@@ -207,6 +215,11 @@ export function PayoffOrderScreen() {
             focusCents={i === 0 ? focusPayment(result, extra) : null}
             divider={i > 0}
             large={large}
+            preview={
+              previewing && !saved
+                ? { strategy: shown.strategy, extra: String(shown.extraCents) }
+                : undefined
+            }
           />
         ))}
       </Card>
@@ -228,6 +241,7 @@ function OrderRow({
   focusCents,
   divider,
   large,
+  preview,
 }: {
   debt: OrderedDebt;
   place: number;
@@ -235,6 +249,8 @@ function OrderRow({
   focusCents: number | null;
   divider: boolean;
   large: boolean;
+  /** Set while previewing: the plan the debt page should follow. */
+  preview: { strategy: string; extra: string } | undefined;
 }) {
   const { account } = debt;
   const rate = account.interestRate
@@ -256,7 +272,10 @@ function OrderRow({
         month,
       })}
       accessibilityHint={t('debtPlan.opensDebt')}
-      onPress={() => router.push({ pathname: '/debts/[id]', params: { id: account.id } })}
+      // A preview isn't saved yet, so the debt page is told which plan to follow.
+      onPress={() =>
+        router.push({ pathname: '/debts/[id]', params: { id: account.id, ...preview } })
+      }
       style={({ pressed }) => [styles.row, divider && styles.divider, pressed && styles.pressed]}
     >
       <View style={[styles.place, focusCents !== null && styles.placeFocus]}>

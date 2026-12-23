@@ -1057,6 +1057,14 @@ export const en = {
     zeroBy: '{amount} · {month}',
     aheadChartLabel:
       '{name} balance: {first} in {from}, {now} now, and at {amount} a month, $0 in {month}',
+    withPlan: 'With the {plan} plan',
+    planFirst:
+      'It’s first in your payoff plan, so it gets {amount} a month now: its own payment plus your extra.',
+    planLater:
+      'Number {place} in your payoff plan: {amount} a month for now. Once {name} is paid off, that money rolls in here.',
+    orAlone: 'Or see this debt on its own:',
+    aheadPlanLabel:
+      '{name} balance: {first} in {from}, {now} now, and $0 in {month} with the {plan} plan',
     progress: 'Paid off so far',
     paidOfTotal: '{paid} of {total} paid',
     paidOffWell: 'Paid off. Well done!',
@@ -1460,6 +1468,15 @@ export const en = {
     nextWin: 'Next win:',
     debtsLeft: '{debts} left, {rule}',
     debtsRule: '{debts}, {rule}',
+    stepsTitle: 'Your plan, step by step',
+    stepsTotal: '{amount} a month toward your debts the whole time. Only where it goes changes.',
+    stepNow: 'Now to {to}',
+    stepRange: '{from} to {to}',
+    payOn: 'Pay {amount} a month on {name}',
+    payAll: 'Pay all {amount} a month on {name}',
+    keepPaying: 'Keep paying {amount} a month on {name}',
+    debtFreeIn: 'Debt-free in {month}',
+    stepLabel: 'Step {n}',
     order: 'Order and payoff month',
     rollNote:
       'When a debt is paid off, its payment rolls into the next one, so the plan speeds up.',

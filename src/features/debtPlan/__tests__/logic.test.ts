@@ -6,12 +6,14 @@ import {
   debtSegments,
   downToGo,
   extraHeadline,
+  debtInPlan,
   firstWin,
   focusPayment,
   monthsAway,
   nextWin,
   nextWinText,
   planDebts,
+  planSteps,
   rolloverCents,
   runStrategy,
   strategyInfo,
@@ -122,6 +124,81 @@ describe('runStrategy', () => {
         .sort()
         .at(-1),
     );
+    // Each debt's line ends at 0 in its payoff month.
+    expect(snow?.order[0].ahead).toEqual([40000, 20000, 0]);
+    for (const d of snow!.order) {
+      expect(d.ahead.at(-1)).toBe(0);
+      expect(d.ahead).toHaveLength(monthsAway('2026-12', d.payoffMonth));
+    }
+  });
+});
+
+describe('planSteps', () => {
+  const two = planDebts(
+    [
+      account({ id: 'card', name: 'Card', openingBalanceCents: 50000, minPaymentCents: 5000 }),
+      account({ id: 'car', name: 'Car', openingBalanceCents: 300000, minPaymentCents: 15000 }),
+    ],
+    [],
+    noRecurring,
+  );
+
+  it('moves the money to the next debt each time one is paid off', () => {
+    const snow = runStrategy(two, 'snowball', 20000, '2026-12')!;
+    // $400 a month in all: $250 on the card and $150 on the car, then all $400 on the car.
+    expect(planSteps(snow, 20000, '2026-12')).toEqual([
+      {
+        from: null,
+        to: '2027-02',
+        months: 2,
+        focus: { name: 'Card', cents: 25000 },
+        others: [{ name: 'Car', cents: 15000 }],
+        paidOff: ['Card'],
+      },
+      {
+        from: '2027-03',
+        to: '2027-09',
+        months: 7,
+        focus: { name: 'Car', cents: 40000 },
+        others: [],
+        paidOff: ['Car'],
+      },
+    ]);
+  });
+
+  it('lists a debt paid off on its own payments in the step it ends, and skips $0 payments', () => {
+    const ava = runStrategy(planDebts(accounts, [], noRecurring), 'avalanche', 20000, '2026-12')!;
+    const steps = planSteps(ava, 20000, '2026-12');
+    expect(steps[0].focus.name).toBe('Amazon card');
+    expect(steps[0].others.map((o) => o.name)).toEqual(['Car loan']);
+    expect(steps.flatMap((s) => s.paidOff).sort()).toEqual(['Amazon card', 'Car loan', 'Percy']);
+    expect(steps.reduce((sum, s) => sum + s.months, 0)).toBe(
+      monthsAway('2026-12', ava.debtFreeMonth),
+    );
+    expect(steps.at(-1)?.to).toBe(ava.debtFreeMonth);
+  });
+});
+
+describe('debtInPlan', () => {
+  const snow = runStrategy(planDebts(accounts, [], noRecurring), 'snowball', 20000, '2026-12')!;
+
+  it('gives the first debt its own payment plus all the extra', () => {
+    expect(debtInPlan(snow, 'percy', 20000)).toEqual({
+      place: 1,
+      payoffMonth: '2027-03',
+      ahead: [40000, 20000, 0],
+      nowCents: 20000,
+      afterName: null,
+    });
+  });
+
+  it('gives a later debt its own payment and names the one before it', () => {
+    const next = debtInPlan(snow, 'amazon', 20000);
+    expect(next).toMatchObject({ place: 2, nowCents: 9500, afterName: 'Percy' });
+  });
+
+  it('is null for a debt not in the plan', () => {
+    expect(debtInPlan(snow, 'gone', 20000)).toBeNull();
   });
 });
 
@@ -162,6 +239,7 @@ describe('compareNote', () => {
   const debt = (id: string) => ({
     ...planDebts([account({ id, openingBalanceCents: 1 })], [], noRecurring)[0],
     payoffMonth: '2027-01',
+    ahead: [],
   });
   const a = debt('a');
   const b = debt('b');

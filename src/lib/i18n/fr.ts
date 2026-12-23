@@ -1094,6 +1094,14 @@ export const fr: Texts = {
     zeroBy: '{amount} · {month}',
     aheadChartLabel:
       'Solde de {name} : {first} en {from}, {now} aujourd’hui, et à {amount} par mois, 0 $ en {month}',
+    withPlan: 'Avec le plan {plan}',
+    planFirst:
+      'Elle passe en premier dans votre plan, donc elle reçoit {amount} par mois : son paiement plus votre extra.',
+    planLater:
+      'N° {place} de votre plan : {amount} par mois pour l’instant. Quand {name} sera remboursé, cet argent viendra ici.',
+    orAlone: 'Ou voir cette dette seule :',
+    aheadPlanLabel:
+      'Solde de {name} : {first} en {from}, {now} aujourd’hui, et 0 $ en {month} avec le plan {plan}',
     progress: 'Déjà remboursé',
     paidOfTotal: '{paid} remboursés sur {total}',
     paidOffWell: 'Remboursée. Bravo !',
@@ -1508,6 +1516,15 @@ export const fr: Texts = {
     nextWin: 'Prochaine victoire :',
     debtsLeft: '{debts} restantes, {rule}',
     debtsRule: '{debts}, {rule}',
+    stepsTitle: 'Votre plan, étape par étape',
+    stepsTotal: '{amount} par mois pour vos dettes du début à la fin. Seule la destination change.',
+    stepNow: 'Dès maintenant jusqu’à {to}',
+    stepRange: 'De {from} à {to}',
+    payOn: 'Payez {amount} par mois sur {name}',
+    payAll: 'Mettez les {amount} par mois sur {name}',
+    keepPaying: 'Continuez à payer {amount} par mois sur {name}',
+    debtFreeIn: 'Sans dette en {month}',
+    stepLabel: 'Étape {n}',
     order: 'Ordre et mois de remboursement',
     rollNote:
       'Quand une dette est remboursée, son paiement passe sur la suivante, donc le plan accélère.',

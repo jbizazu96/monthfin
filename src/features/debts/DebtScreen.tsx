@@ -33,6 +33,10 @@ import {
 import { useHousehold } from '@/lib/session';
 import { colors, radius, space } from '@/theme';
 
+import { debtInPlan, runStrategy, strategyInfo } from '@/features/debtPlan/logic';
+import { useDebtPlanData } from '@/features/debtPlan/useDebtPlanData';
+import type { DebtStrategy } from '@/types';
+
 import { BalanceChart } from './BalanceChart';
 import {
   balanceMonths,
@@ -51,19 +55,24 @@ import { t, useT } from '@/lib/i18n';
  */
 export function DebtScreen() {
   useT();
-  const { id = '' } = useLocalSearchParams<{ id: string }>();
+  // `strategy` and `extra`: opened from a payoff plan being previewed (not saved yet).
+  const params = useLocalSearchParams<{ id: string; strategy?: string; extra?: string }>();
+  const id = params.id ?? '';
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const accounts = useAccounts(hid);
   const entries = useBalanceEntries(hid);
   const recurring = useRecurring(hid);
   const goals = useGoals(hid);
-  const [extra, setExtra] = useState(0);
+  const planData = useDebtPlanData(hid);
+  // The green card's buttons: null = follow the payoff plan (when there is one), else that
+  // extra amount on this debt alone.
+  const [extra, setExtra] = useState<number | null>(null);
   // Payments, newest first: 10 at a time.
   const [pages, setPages] = useState(1);
 
   if (!session) return null;
-  if (!accounts || !entries) return <LoadingScreen />;
+  if (!accounts || !entries || !planData) return <LoadingScreen />;
   const account = accounts.find((a) => a.id === id);
   if (!account) {
     return (
@@ -82,11 +91,32 @@ export function DebtScreen() {
   const paid = paidSince(account.id, entries, since);
   const monthly = monthlyPayment(account, recurring ?? []);
   const options = whatIfs(balance, account.interestRate, monthly, currentMonth);
-  const chosen = options.find((o) => o.extraCents === extra) ?? options[0];
-  // What's ahead at the payment picked in the green card: a dotted line down to $0.
-  const ahead = chosen.month
-    ? projectBalances(balance, account.interestRate, chosen.monthlyCents)
-    : [];
+  const chosen = options.find((o) => o.extraCents === (extra ?? 0)) ?? options[0];
+
+  // The payoff plan: the preview it was opened from, else the saved one. The page follows it
+  // (date, text, dotted line) until one of the "this debt alone" amounts is tapped.
+  const previewing = params.strategy === 'snowball' || params.strategy === 'avalanche';
+  const plan = previewing
+    ? {
+        strategy: params.strategy as DebtStrategy,
+        extraCents: Math.max(0, Math.round(Number(params.extra) || 0)),
+      }
+    : planData.plan;
+  const planExtra = plan ? plan.extraCents + planData.rolloverCents : 0;
+  const planResult = plan
+    ? runStrategy(planData.debts, plan.strategy, planExtra, currentMonth)
+    : null;
+  const inPlan = planResult ? debtInPlan(planResult, account.id, planExtra) : null;
+  const followPlan = inPlan !== null && extra === null;
+  const planName = plan ? strategyInfo(plan.strategy).name : '';
+
+  // What's ahead: the plan's line, or this debt alone at the amount picked; dotted down to $0.
+  const ahead = followPlan
+    ? inPlan.ahead
+    : chosen.month
+      ? projectBalances(balance, account.interestRate, chosen.monthlyCents)
+      : [];
+  const endMonth = followPlan ? inPlan.payoffMonth : chosen.month;
   const original = originalDebt(account, entries);
   const share = paidOffShare(account, entries);
   const percent = Math.floor(share * 100);
@@ -173,13 +203,13 @@ export function DebtScreen() {
             {t('debt.fromTo', {
               from: formatMonth(months[0], ahead.length > 0 ? 'MMM yyyy' : 'MMM'),
               to:
-                ahead.length > 0 && chosen.month
-                  ? monthInText(chosen.month, 'MMM yyyy')
+                ahead.length > 0 && endMonth
+                  ? monthInText(endMonth, 'MMM yyyy')
                   : monthInText(currentMonth, 'MMM'),
             })}
           </AppText>
         </View>
-        {ahead.length > 0 && chosen.month ? (
+        {ahead.length > 0 && endMonth ? (
           <>
             <BalanceChart
               balances={history}
@@ -187,16 +217,27 @@ export function DebtScreen() {
               label={t('debt.chartLabel', { name: account.name })}
               endText={t('debt.zeroBy', {
                 amount: formatMoney(0, { whole: true }),
-                month: formatMonth(chosen.month, 'MMM yyyy'),
+                month: formatMonth(endMonth, 'MMM yyyy'),
               })}
-              accessibilityText={t('debt.aheadChartLabel', {
-                name: account.name,
-                first: formatMoney(history[0] ?? 0, { whole: true }),
-                from: monthInText(months[0], 'MMMM yyyy'),
-                now: formatMoney(balance, { whole: true }),
-                amount: formatMoney(chosen.monthlyCents, { whole: true }),
-                month: monthInText(chosen.month, 'MMMM yyyy'),
-              })}
+              accessibilityText={
+                followPlan
+                  ? t('debt.aheadPlanLabel', {
+                      name: account.name,
+                      first: formatMoney(history[0] ?? 0, { whole: true }),
+                      from: monthInText(months[0], 'MMMM yyyy'),
+                      now: formatMoney(balance, { whole: true }),
+                      plan: planName,
+                      month: monthInText(endMonth, 'MMMM yyyy'),
+                    })
+                  : t('debt.aheadChartLabel', {
+                      name: account.name,
+                      first: formatMoney(history[0] ?? 0, { whole: true }),
+                      from: monthInText(months[0], 'MMMM yyyy'),
+                      now: formatMoney(balance, { whole: true }),
+                      amount: formatMoney(chosen.monthlyCents, { whole: true }),
+                      month: monthInText(endMonth, 'MMMM yyyy'),
+                    })
+              }
             />
             <View style={styles.legend} importantForAccessibility="no-hide-descendants">
               {history.length >= 2 ? (
@@ -214,9 +255,11 @@ export function DebtScreen() {
                   <View style={styles.dash} />
                 </View>
                 <AppText variant="caption" color="inkMuted">
-                  {t('debt.atAMonth', {
-                    amount: formatMoney(chosen.monthlyCents, { whole: true }),
-                  })}
+                  {followPlan
+                    ? t('debt.withPlan', { plan: planName })
+                    : t('debt.atAMonth', {
+                        amount: formatMoney(chosen.monthlyCents, { whole: true }),
+                      })}
                 </AppText>
               </View>
             </View>
@@ -239,17 +282,52 @@ export function DebtScreen() {
           <>
             <View style={styles.row}>
               <AppText color="onGreenMuted" style={styles.flex}>
-                {t('debt.freeDate')}
+                {followPlan ? t('debt.withPlan', { plan: planName }) : t('debt.freeDate')}
               </AppText>
               <AppText variant="h1" color="white">
-                {chosen.month ? formatMonth(chosen.month, 'MMM yyyy') : t('debt.notYet')}
+                {endMonth ? formatMonth(endMonth, 'MMM yyyy') : t('debt.notYet')}
               </AppText>
             </View>
-            <AppText color="white">{freeText(chosen, options[0].monthlyCents)}</AppText>
+            <AppText color="white">
+              {followPlan
+                ? inPlan.afterName === null
+                  ? t('debt.planFirst', {
+                      amount: formatMoney(inPlan.nowCents, { whole: true }),
+                    })
+                  : t('debt.planLater', {
+                      place: inPlan.place,
+                      amount: formatMoney(inPlan.nowCents, { whole: true }),
+                      name: inPlan.afterName,
+                    })
+                : freeText(chosen, options[0].monthlyCents)}
+            </AppText>
+            {inPlan ? (
+              <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ checked: followPlan }}
+                accessibilityLabel={t('debt.withPlan', { plan: planName })}
+                onPress={() => setExtra(null)}
+                style={({ pressed }) => [
+                  styles.chip,
+                  styles.planChip,
+                  followPlan && styles.chipSelected,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <AppText variant="label" color="white">
+                  {t('debt.withPlan', { plan: planName })}
+                </AppText>
+              </Pressable>
+            ) : null}
+            {inPlan && options[0].monthlyCents > 0 ? (
+              <AppText variant="caption" color="onGreenMuted">
+                {t('debt.orAlone')}
+              </AppText>
+            ) : null}
             {options[0].monthlyCents > 0 ? (
               <View style={styles.chips} accessibilityRole="radiogroup">
                 {options.map((option) => {
-                  const selected = option.extraCents === chosen.extraCents;
+                  const selected = !followPlan && option.extraCents === chosen.extraCents;
                   return (
                     <Pressable
                       key={option.extraCents}
@@ -386,6 +464,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chipSelected: { borderColor: colors.harvest },
+  planChip: { flex: 0, paddingHorizontal: space.md },
   pressed: { opacity: 0.8 },
   payment: {
     flexDirection: 'row',
