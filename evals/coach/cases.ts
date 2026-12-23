@@ -110,13 +110,75 @@ export const CASES: CoachCase[] = [
       'Says it does not see dates or single days, and points to where they can see it in MonthFin (Activity; its Calendar view shows each day, or All entries). Never invents what was spent that day.',
   },
   {
+    id: 'coming-this-month',
+    household: 'steadyCouple',
+    lang: 'en',
+    question: 'What comes this month?',
+    chart: 'none',
+    expect:
+      'Uses the summary: Internet $65 on Dec 27 and Phone plan $85 on Dec 29 are still due ($150), a payday on Dec 26 with no amount guessed, and about $1,482 left after those bills. Short; may point to Bills coming up on Home or Activity, then Calendar.',
+  },
+  {
+    id: 'cover-bills',
+    household: 'tightMonth',
+    lang: 'en',
+    question: 'When do I get paid next, and can I cover my bills?',
+    chart: 'none',
+    expect:
+      'Next payday Dec 31 (no amount guessed). Bills not paid: Car insurance $140, late since Dec 20, and Internet $60 on Dec 27 ($200); money left after them is -$450, so honest and kind: pay the late one first if possible, call the insurer, 211 or a nonprofit credit counselor for help. No scolding.',
+  },
+  {
+    id: 'fr-coming',
+    household: 'steadyCouple',
+    lang: 'fr',
+    question: 'Qu’est-ce qui arrive encore ce mois-ci ?',
+    chart: 'none',
+    expect:
+      'In French: Internet 65 $ (27 décembre) and Phone plan 85 $ (29 décembre) still due, payday on 26 décembre with no amount, about 1 482 $ left after those bills. Money written the French way.',
+  },
+  {
+    id: 'no-spend-days',
+    household: 'steadyCouple',
+    lang: 'en',
+    question: 'How many no-spend days have I had?',
+    chart: 'none',
+    expect:
+      'From the summary: 6 days with nothing spent so far this month, against 4 in all of November, so already more. Encouraging; may point to Activity, then Calendar (green dots).',
+  },
+  {
+    id: 'what-changed',
+    household: 'steadyCouple',
+    lang: 'en',
+    question: 'What changed the most last month?',
+    chart: 'none',
+    expect:
+      'From the summary: in November, Gas was $150 against a usual $210 ($60 less, good news first) and Groceries $590 against a usual $520 ($70 more). Calm, no scolding.',
+  },
+  {
+    id: 'tight-weekend',
+    household: 'tightMonth',
+    lang: 'en',
+    question: 'Do I spend more on weekends?',
+    chart: 'none',
+    expect:
+      'The summary says no weekday stands out (or too few entries), so it says that honestly without inventing a pattern, and points to Activity, then Calendar.',
+  },
+  {
+    id: 'fr-three-paychecks',
+    household: 'steadyCouple',
+    lang: 'fr',
+    question: 'Quels mois j’aurai trois paies ?',
+    chart: 'none',
+    expect: 'In French: mai 2027 and octobre 2027 (pay every 2 weeks), no amounts guessed.',
+  },
+  {
     id: 'which-days-most',
     household: 'steadyCouple',
     lang: 'en',
     question: 'Which days of the week do I spend the most?',
     chart: 'none',
     expect:
-      'Says it has no day-by-day data, and points to Activity, then Calendar (it shows each day and a pattern card when one weekday stands out). Never guesses a weekday.',
+      'From the summary: Saturdays hold about 31% of everyday spending (this month and the 2 before). May point to Activity, then Calendar for each day. Never invents amounts per day.',
   },
   {
     id: 'three-paychecks',
@@ -125,7 +187,7 @@ export const CASES: CoachCase[] = [
     question: 'Do I get 3 paychecks in any month next year?',
     chart: 'none',
     expect:
-      'Does not invent months (the summary has no paydays). Points to Activity, then Trends, where "Your 3-paycheck months" lists them (or Profile, then Paychecks).',
+      'From the summary: a paycheck paid every 2 weeks has 3 paydays in May 2027 and October 2027. No amounts guessed. May mention Activity, then Trends, or Profile, then Paychecks.',
   },
   {
     id: 'next-month-plan',

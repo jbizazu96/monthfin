@@ -1,3 +1,5 @@
+import { setDateLanguage } from '@/lib/money/dates';
+import { setMoneyLanguage } from '@/lib/money/format';
 import { emptySummary } from '@/lib/money/summary';
 import type { MonthSummary } from '@/types';
 
@@ -176,6 +178,15 @@ describe('buildCoachSummary', () => {
         targetMonth: '2027-01',
       })),
       pastMonths: twelveMonths,
+      coming: {
+        bills: Array.from({ length: 10 }, (_, i) => ({
+          name: long(i),
+          date: '2026-12-20',
+          amountCents: 100,
+          late: false,
+        })),
+        paydays: [],
+      },
     };
     const text = buildCoachSummary({ ...big, debtPlan: 'p'.repeat(900) });
     expect(text.length).toBeLessThanOrEqual(COACH_SUMMARY_MAX_CHARS);
@@ -252,5 +263,123 @@ describe('debtPlanLine', () => {
     expect(debtPlanLine('Avalanche', 0, null, '2026-12')).toBe(
       'Avalanche, no extra, payments do not cover the interest yet',
     );
+  });
+});
+
+describe('still to come this month', () => {
+  const coming = {
+    bills: [
+      { name: 'Rent', date: '2026-12-28', amountCents: 125000, late: false },
+      { name: 'Phone', date: '2026-12-15', amountCents: 9000, late: true },
+    ],
+    paydays: ['2026-12-19', '2026-12-31'],
+  };
+
+  it('lists bills not paid yet by date, paydays without amounts, and money left after bills', () => {
+    const text = buildCoachSummary({ ...base, coming });
+    expect(text).toContain(
+      'Paydays still to come this month: Dec 19, Dec 31 (no amount: pay changes).',
+    );
+    // $1,439.00 left - $1,340 of bills.
+    expect(text).toContain(
+      'Money left after the bills not paid yet: $99.00 (paydays to come not counted).',
+    );
+    expect(text).toContain(
+      'Bills not paid yet this month (total $1,340, due date, name, usual amount):\n- Dec 15 (late): Phone $90\n- Dec 28: Rent $1,250',
+    );
+  });
+
+  it('says when nothing is left to come', () => {
+    const text = buildCoachSummary({ ...base, coming: { bills: [], paydays: [] } });
+    expect(text).toContain('Paydays still to come this month: none.');
+    expect(text).toContain('Bills not paid yet this month: none.');
+    expect(text).not.toContain('Money left after the bills');
+  });
+
+  it('gives no money left after bills before anything is logged', () => {
+    const text = buildCoachSummary({ ...base, totals: null, coming });
+    expect(text).toContain('Bills not paid yet this month (total $1,340');
+    expect(text).not.toContain('Money left after the bills');
+  });
+
+  it('says nothing about them when they are not given', () => {
+    expect(buildCoachSummary(base)).not.toContain('Paydays');
+  });
+});
+
+describe('language', () => {
+  afterEach(() => {
+    setMoneyLanguage('en');
+    setDateLanguage('en');
+  });
+
+  it('stays in English when the app is in French, so askCoach can read the amounts', () => {
+    setMoneyLanguage('fr');
+    setDateLanguage('fr');
+    const text = buildCoachSummary({
+      ...base,
+      coming: {
+        bills: [{ name: 'Rent', date: '2026-12-28', amountCents: 125000, late: false }],
+        paydays: [],
+      },
+    });
+    expect(text).toContain('December 2026 has 14 days left');
+    expect(text).toContain('money left $1,439.00.');
+    expect(text).toContain('- Dec 28: Rent $1,250');
+    expect(text).toContain('by Dec 2027');
+    expect(text).not.toMatch(/\u00a0\$|décembre/i);
+  });
+});
+
+describe('patterns from the Calendar and Trends', () => {
+  it('writes no-spend days, the weekday, biggest changes and extra-payday months', () => {
+    const text = buildCoachSummary({
+      ...base,
+      patterns: {
+        noSpend: { days: 8, lastMonthDays: 5 },
+        weekday: { day: 6, share: 0.342 },
+        changes: [
+          { name: 'Gas', month: '2026-11', lastCents: 14000, usualCents: 18000 },
+          { name: 'Food', month: '2026-11', lastCents: 61200, usualCents: 50000 },
+        ],
+        extraPaydays: [
+          { count: 3, months: ['2027-05', '2027-10'] },
+          { count: 5, months: ['2027-01'] },
+        ],
+      },
+    });
+    expect(text).toContain(
+      [
+        "Patterns (from Activity's Calendar and Trends):",
+        '- Days with nothing spent this month so far: 8 (5 in all of Nov 2026).',
+        '- Weekday pattern (everyday spending, this month and the 2 before): Saturdays hold 34%.',
+        '- Biggest changes in Nov 2026 against the usual (average of up to 3 months before): Gas $140 vs usual $180 ($40 less); Food $612 vs usual $500 ($112 more).',
+        '- A paycheck paid every 2 weeks, 3 paydays in: May 2027, Oct 2027 (this month and the next 11).',
+        '- A paycheck paid weekly, 5 paydays in: Jan 2027 (this month and the next 11).',
+      ].join('\n'),
+    );
+  });
+
+  it('says when there is nothing to note', () => {
+    const text = buildCoachSummary({
+      ...base,
+      patterns: {
+        noSpend: { days: 0, lastMonthDays: null },
+        weekday: null,
+        changes: [],
+        extraPaydays: [],
+      },
+    });
+    expect(text).toContain('- Days with nothing spent this month so far: 0.');
+    expect(text).toContain('- Weekday pattern: no weekday stands out (or too few entries yet).');
+    expect(text).toContain('- Biggest changes in the last finished month: none worth noting.');
+    expect(text).toContain(
+      '- Months with an extra payday: none (no paycheck every week or every 2 weeks).',
+    );
+  });
+
+  it('leaves out what is not known', () => {
+    expect(buildCoachSummary({ ...base, patterns: {} })).not.toContain('Patterns');
+    expect(buildCoachSummary(base)).not.toContain('Patterns');
   });
 });

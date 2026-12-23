@@ -93,6 +93,22 @@ const steadyCouple: CoachSummaryInput = {
     },
   ],
   debtPlan: 'Snowball, +$100 a month, debt-free Aug 2028',
+  coming: {
+    bills: [
+      { name: 'Internet', date: '2026-12-27', amountCents: 6500, late: false },
+      { name: 'Phone plan', date: '2026-12-29', amountCents: 8500, late: false },
+    ],
+    paydays: ['2026-12-26'],
+  },
+  patterns: {
+    noSpend: { days: 6, lastMonthDays: 4 },
+    weekday: { day: 6, share: 0.31 },
+    changes: [
+      { name: 'Gas', month: '2026-11', lastCents: 15000, usualCents: 21000 },
+      { name: 'Groceries', month: '2026-11', lastCents: 59000, usualCents: 52000 },
+    ],
+    extraPaydays: [{ count: 3, months: ['2027-05', '2027-10'] }],
+  },
 };
 
 /** Signed up this week: nothing logged, no plan, no history. */
@@ -110,6 +126,7 @@ const brandNew: CoachSummaryInput = {
   goals: [],
   pastMonths: [],
   debtPlan: null,
+  coming: { bills: [], paydays: [] },
 };
 
 /** A single parent with money tight: spending past income, high-rate cards, no payoff plan. */
@@ -144,6 +161,19 @@ const tightMonth: CoachSummaryInput = {
     { month: '2026-10', summary: month(295000, {}, { spentCents: 249000, debtPaidCents: 34000 }) },
   ],
   debtPlan: null,
+  coming: {
+    bills: [
+      { name: 'Car insurance', date: '2026-12-20', amountCents: 14000, late: true },
+      { name: 'Internet', date: '2026-12-27', amountCents: 6000, late: false },
+    ],
+    paydays: ['2026-12-31'],
+  },
+  patterns: {
+    noSpend: { days: 2, lastMonthDays: 3 },
+    weekday: null,
+    changes: [],
+    extraPaydays: [],
+  },
 };
 
 /** No debt, saving for a house, on track. */

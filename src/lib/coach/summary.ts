@@ -1,5 +1,6 @@
-import { formatMoney } from '@/lib/money/format';
-import { formatMonth, monthsBetween } from '@/lib/money/dates';
+import { format } from 'date-fns';
+
+import { addMonthsToKey, monthsBetween, parseDateKey, parseMonthKey } from '@/lib/money/dates';
 import { moneyLeft, spending } from '@/lib/money/summary';
 import type { Cents, DateKey, MonthKey, MonthSummary } from '@/types';
 
@@ -9,7 +10,10 @@ import { COACH_PAST_MONTHS, COACH_SUMMARY_MAX_CHARS } from './constants';
 // Built on the phone from the household's totals and sent to the askCoach Cloud Function only
 // after the person agreed in "Meet Coach". It holds totals and names of categories, debts,
 // savings and goals: never people's names or emails. Single entries go in only as the biggest
-// entries of categories over their plan: amount and note, no names or dates.
+// entries of categories over their plan: amount and note, no names or dates. Bills not paid yet
+// go in with name, amount and due date; paydays to come with their date only (pay changes, and
+// paycheck names hold people's names). Always in English (it is read by Claude, not people, and
+// askCoach finds the chart amounts by their "$1,234" form), whatever the app's language.
 
 export interface CoachCategory {
   name: string;
@@ -45,6 +49,40 @@ export interface CoachEntry {
   note?: string;
 }
 
+/** A bill or repeating payment of this month not paid yet (late ones included). */
+export interface CoachBill {
+  name: string;
+  date: DateKey;
+  amountCents: Cents;
+  late: boolean;
+}
+
+/** Bills and paydays still to come this month. */
+export interface CoachComing {
+  bills: CoachBill[];
+  /** Paydays from today to the month's end (dates only). */
+  paydays: DateKey[];
+}
+
+/** A spending category that moved in the last finished month (Trends' "Biggest changes"). */
+export interface CoachChange {
+  name: string;
+  month: MonthKey;
+  lastCents: Cents;
+  usualCents: Cents;
+}
+
+/** Activity's Calendar and Trends, in a few facts (each left out while it isn't known). */
+export interface CoachPatterns {
+  /** Days with nothing spent this month so far, and in the whole last month (null: not tracked). */
+  noSpend?: { days: number; lastMonthDays: number | null };
+  /** The weekday holding most of the everyday spending (0 = Sunday), or null when none does. */
+  weekday?: { day: number; share: number } | null;
+  changes?: CoachChange[];
+  /** Pay every 2 weeks (3 paydays) or weekly (5): the months ahead with an extra payday. */
+  extraPaydays?: { count: number; months: MonthKey[] }[];
+}
+
 export interface CoachPastMonth {
   month: MonthKey;
   summary: MonthSummary;
@@ -69,10 +107,13 @@ export interface CoachSummaryInput {
    * over-plan categories are used.
    */
   entries?: CoachEntry[];
+  /** Bills not paid yet and paydays to come (left out while they aren't known). */
+  coming?: CoachComing;
+  patterns?: CoachPatterns;
 }
 
 /** Most of each list that goes in before trimming for length. */
-const MAX_ITEMS = { categories: 12, debts: 8, savings: 6, goals: 6, entries: 9 };
+const MAX_ITEMS = { categories: 12, debts: 8, savings: 6, goals: 6, entries: 9, bills: 10 };
 /** With notes on: the biggest entries of each over-plan category. */
 const ENTRIES_PER_CATEGORY = 3;
 /** Notes are typed by people; keep them short. */
@@ -80,7 +121,25 @@ const MAX_NOTE = 40;
 /** Names are typed by people; keep them short so one can't crowd out the numbers. */
 const MAX_NAME = 30;
 
-const money = (cents: Cents) => formatMoney(cents, { whole: true });
+// English always: not the app's formatters, which follow its language.
+const usd = {
+  full: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }),
+  whole: new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }),
+};
+const dollars = (cents: Cents, set: Intl.NumberFormat) => {
+  const shown = Math.round(cents / (set === usd.whole ? 100 : 1));
+  return set.format(shown === 0 ? 0 : cents / 100);
+};
+const money = (cents: Cents) => dollars(cents, usd.whole);
+const exactMoney = (cents: Cents) => dollars(cents, usd.full);
+/** "December 2026", "Dec 2026" (date-fns without a locale is English). */
+const monthName = (month: MonthKey, pattern = 'MMMM yyyy') => format(parseMonthKey(month), pattern);
+const dayName = (date: DateKey) => format(parseDateKey(date), 'MMM d');
 const name = (text: string) => {
   const clean = text.replace(/\s+/g, ' ').trim();
   return clean.length > MAX_NAME ? `${clean.slice(0, MAX_NAME - 1)}…` : clean;
@@ -118,6 +177,85 @@ function notableEntries(categories: CoachCategory[], entries: CoachEntry[]): Coa
   );
 }
 
+function billLine(b: CoachBill): string {
+  return `- ${dayName(b.date)}${b.late ? ' (late)' : ''}: ${name(b.name)} ${money(b.amountCents)}`;
+}
+
+/** What is still to come this month, for the header. */
+function comingLines(coming: CoachComing, totals: MonthSummary | null): string[] {
+  const lines: string[] = [];
+  const paydays = coming.paydays.map(dayName).join(', ');
+  lines.push(
+    paydays
+      ? `Paydays still to come this month: ${paydays} (no amount: pay changes).`
+      : 'Paydays still to come this month: none.',
+  );
+  if (coming.bills.length === 0) {
+    lines.push('Bills not paid yet this month: none.');
+  } else if (totals && totals.entryCount > 0) {
+    const due = coming.bills.reduce((sum, b) => sum + b.amountCents, 0);
+    lines.push(
+      `Money left after the bills not paid yet: ${exactMoney(moneyLeft(totals) - due)} (paydays to come not counted).`,
+    );
+  }
+  return lines;
+}
+
+const WEEKDAYS = [
+  'Sundays',
+  'Mondays',
+  'Tuesdays',
+  'Wednesdays',
+  'Thursdays',
+  'Fridays',
+  'Saturdays',
+];
+
+function patternLines(p: CoachPatterns, month: MonthKey): string[] {
+  const lines: string[] = [];
+  if (p.noSpend) {
+    const last =
+      p.noSpend.lastMonthDays === null
+        ? ''
+        : ` (${p.noSpend.lastMonthDays} in all of ${monthName(addMonthsToKey(month, -1), 'MMM yyyy')})`;
+    lines.push(`- Days with nothing spent this month so far: ${p.noSpend.days}${last}.`);
+  }
+  if (p.weekday !== undefined) {
+    lines.push(
+      p.weekday
+        ? `- Weekday pattern (everyday spending, this month and the 2 before): ${WEEKDAYS[p.weekday.day]} hold ${Math.round(p.weekday.share * 100)}%.`
+        : '- Weekday pattern: no weekday stands out (or too few entries yet).',
+    );
+  }
+  if (p.changes) {
+    if (p.changes.length === 0) {
+      lines.push('- Biggest changes in the last finished month: none worth noting.');
+    } else {
+      const when = monthName(p.changes[0]!.month, 'MMM yyyy');
+      const parts = p.changes.map((c) => {
+        const diff = c.lastCents - c.usualCents;
+        return `${name(c.name)} ${money(c.lastCents)} vs usual ${money(c.usualCents)} (${money(Math.abs(diff))} ${diff < 0 ? 'less' : 'more'})`;
+      });
+      lines.push(
+        `- Biggest changes in ${when} against the usual (average of up to 3 months before): ${parts.join('; ')}.`,
+      );
+    }
+  }
+  if (p.extraPaydays) {
+    if (p.extraPaydays.length === 0) {
+      lines.push('- Months with an extra payday: none (no paycheck every week or every 2 weeks).');
+    } else {
+      for (const e of p.extraPaydays) {
+        const kind = e.count === 3 ? 'every 2 weeks, 3' : 'weekly, 5';
+        lines.push(
+          `- A paycheck paid ${kind} paydays in: ${e.months.map((m) => monthName(m, 'MMM yyyy')).join(', ')} (this month and the next 11).`,
+        );
+      }
+    }
+  }
+  return lines;
+}
+
 function debtLine(d: CoachDebt): string {
   const rate = d.apr ? ` at ${d.apr}%` : '';
   const pays = d.monthlyCents > 0 ? `, pays ${money(d.monthlyCents)}/mo` : '';
@@ -126,12 +264,12 @@ function debtLine(d: CoachDebt): string {
 
 function goalLine(g: CoachGoal): string {
   const verb = g.type === 'save' ? 'saved' : 'paid off';
-  return `- ${name(g.name)}: ${money(g.doneCents)} of ${money(g.targetCents)} ${verb}, by ${formatMonth(g.targetMonth, 'MMM yyyy')}`;
+  return `- ${name(g.name)}: ${money(g.doneCents)} of ${money(g.targetCents)} ${verb}, by ${monthName(g.targetMonth, 'MMM yyyy')}`;
 }
 
 function pastLine({ month, summary }: CoachPastMonth): string {
   const left = summary.incomeCents - spending(summary);
-  return `- ${formatMonth(month, 'MMM yyyy')}: income ${money(summary.incomeCents)}, spending ${money(spending(summary))}, saved ${money(summary.savedCents)}, left over ${money(left)}`;
+  return `- ${monthName(month, 'MMM yyyy')}: income ${money(summary.incomeCents)}, spending ${money(spending(summary))}, saved ${money(summary.savedCents)}, left over ${money(left)}`;
 }
 
 /** Over-plan categories first (most over first), then the biggest spending. */
@@ -164,13 +302,13 @@ function render(header: string[], sections: Section[]): string {
 export function buildCoachSummary(input: CoachSummaryInput): string {
   const { totals } = input;
   const header = [
-    `MonthFin summary in USD. Today is ${input.today}; ${formatMonth(input.month)} has ${daysLeftInMonth(input.today)} days left, today included.`,
+    `MonthFin summary in USD. Today is ${input.today}; ${monthName(input.month)} has ${daysLeftInMonth(input.today)} days left, today included.`,
   ];
   if (!totals || totals.entryCount === 0) {
     header.push('This month: nothing logged yet.');
   } else {
     header.push(
-      `This month: income ${money(totals.incomeCents)}; spending ${money(spending(totals))} (expenses ${money(totals.spentCents)}, debt payments ${money(totals.debtPaidCents)}); saved ${money(totals.savedCents)}; money left ${formatMoney(moneyLeft(totals))}.`,
+      `This month: income ${money(totals.incomeCents)}; spending ${money(spending(totals))} (expenses ${money(totals.spentCents)}, debt payments ${money(totals.debtPaidCents)}); saved ${money(totals.savedCents)}; money left ${exactMoney(moneyLeft(totals))}.`,
     );
     if (totals.newDebtCents > 0)
       header.push(`New debt taken this month: ${money(totals.newDebtCents)}.`);
@@ -181,6 +319,7 @@ export function buildCoachSummary(input: CoachSummaryInput): string {
   if (input.debtPlan) header.push(`Debt payoff plan: ${input.debtPlan}.`);
   if (input.debts.length === 0) header.push('Debts: none.');
   if (input.savings.length === 0) header.push('Savings: none yet.');
+  if (input.coming) header.push(...comingLines(input.coming, totals));
   const categories = orderCategories(input.categories);
   const notable = input.entries ? notableEntries(categories, input.entries) : [];
   if (!input.entries) {
@@ -214,6 +353,19 @@ export function buildCoachSummary(input: CoachSummaryInput): string {
     },
     { title: 'Goals:', ...list(input.goals, MAX_ITEMS.goals, goalLine) },
     {
+      title: `Bills not paid yet this month (total ${money((input.coming?.bills ?? []).reduce((sum, b) => sum + b.amountCents, 0))}, due date, name, usual amount):`,
+      ...list(
+        [...(input.coming?.bills ?? [])].sort((a, b) => a.date.localeCompare(b.date)),
+        MAX_ITEMS.bills,
+        billLine,
+      ),
+    },
+    {
+      title: "Patterns (from Activity's Calendar and Trends):",
+      lines: input.patterns ? patternLines(input.patterns, input.month) : [],
+      hidden: 0,
+    },
+    {
       title: 'Last finished months:',
       lines: input.pastMonths.slice(0, COACH_PAST_MONTHS.pro).map(pastLine),
       hidden: 0,
@@ -225,12 +377,12 @@ export function buildCoachSummary(input: CoachSummaryInput): string {
     },
   ];
 
-  // Too long: drop list items, least useful first (entries, categories, goals, savings,
+  // Too long: drop list items, least useful first (entries, patterns, categories, goals, bills, savings,
   // debts), one at a time, each counted in "and N more".
-  const trimOrder = [5, 0, 3, 2, 1];
+  const trimOrder = [7, 5, 0, 3, 4, 2, 1];
   let text = render(header, sections);
   // Months past the usual 3 go first (oldest first), then the lists.
-  const past = sections[4];
+  const past = sections[6];
   while (text.length > COACH_SUMMARY_MAX_CHARS && past.lines.length > COACH_PAST_MONTHS.free) {
     past.lines.pop();
     text = render(header, sections);
@@ -257,7 +409,7 @@ export function debtPlanLine(
 ): string {
   const extra = extraCents > 0 ? `+${money(extraCents)} a month` : 'no extra';
   const when = debtFreeMonth
-    ? `debt-free ${formatMonth(debtFreeMonth, 'MMM yyyy')} (${monthsBetween(currentMonth, debtFreeMonth)} months)`
+    ? `debt-free ${monthName(debtFreeMonth, 'MMM yyyy')} (${monthsBetween(currentMonth, debtFreeMonth)} months)`
     : 'payments do not cover the interest yet';
   return `${strategyName}, ${extra}, ${when}`;
 }

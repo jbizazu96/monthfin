@@ -33,6 +33,7 @@ import {
   coachModel,
   coachThinking,
   looksGarbled,
+  retryModel,
   COACH_SYSTEM_PROMPT,
   questionsLeft,
   refundQuestion,
@@ -620,11 +621,11 @@ export const askCoach = onCall(
       });
       const model = coachModel(pro);
       // Structured output: the reply is JSON with the answer and an optional chart.
-      const ask = () =>
+      const ask = (askModel: string) =>
         client.messages.parse({
-          model,
+          model: askModel,
           max_tokens: COACH_MAX_TOKENS,
-          thinking: coachThinking(model),
+          thinking: coachThinking(askModel),
           output_config: { effort: 'low', format: zodOutputFormat(coachReply) },
           system: [
             // Same for everyone: cached. The summary changes, so it comes after.
@@ -633,14 +634,18 @@ export const askCoach = onCall(
           ],
           messages: claudeMessages(history, input.question),
         });
-      let response = await ask();
+      let answeredBy = model;
+      let response = await ask(model);
       // Garbled accents (rare): ask once more.
-      if (response.parsed_output && looksGarbled(response.parsed_output.answer)) {
-        logger.info('askCoach: garbled answer, asking again');
-        response = await ask();
+      const garbled = (reply: typeof response.parsed_output) =>
+        !!reply && looksGarbled(`${reply.answer} ${reply.chart?.title ?? ''}`);
+      if (garbled(response.parsed_output)) {
+        answeredBy = retryModel(model);
+        logger.info('askCoach: garbled answer, asking again', { model: answeredBy });
+        response = await ask(answeredBy);
       }
       logger.info('askCoach: answered', {
-        model,
+        model: answeredBy,
         stop: response.stop_reason,
         inputTokens: response.usage.input_tokens,
         cachedTokens: response.usage.cache_read_input_tokens ?? 0,
@@ -648,7 +653,7 @@ export const askCoach = onCall(
         outputTokens: response.usage.output_tokens,
       });
       const reply = response.stop_reason === 'end_turn' ? response.parsed_output : null;
-      if (reply && !looksGarbled(reply.answer)) {
+      if (reply && !garbled(reply)) {
         answer = reply.answer.trim();
         chart = checkChart(reply.chart, input.summary);
         if (reply.chart && !chart) logger.info('askCoach: chart dropped');

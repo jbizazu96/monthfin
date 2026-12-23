@@ -5,6 +5,7 @@ import {
   coachModel,
   coachThinking,
   looksGarbled,
+  retryModel,
   COACH_SUMMARY_MAX_CHARS,
   chatCutoffMs,
   COACH_CHAT_DAYS,
@@ -350,9 +351,17 @@ test('Pro asks Sonnet, free questions ask Haiku', () => {
 test('garbled accents are caught, real French and English are not', () => {
   assert.equal(looksGarbled('Deux catÃĐgories dÃĐpassent'), true);
   assert.equal(looksGarbled('Ã©tÃ©'), true);
+  assert.equal(looksGarbled('Voici vos dĂ©penses de dĂ©cembre'), true);
+  assert.equal(looksGarbled('lâ€™argent'), true);
+  assert.equal(looksGarbled('Vos mois à 3 paies « Tendances » : où, Ça, Élevé, ÂGE, naïf'), false);
   assert.equal(
     looksGarbled('Deux catégories dépassent leur budget : 1 632 $ à côté, déjà, Noël'),
     false,
   );
   assert.equal(looksGarbled("You're $134 over on Eating out."), false);
+});
+
+test('a garbled answer is asked again of Haiku', () => {
+  assert.equal(retryModel('claude-sonnet-5-5'), 'claude-haiku-5-5');
+  assert.equal(retryModel('claude-haiku-5-5'), 'claude-haiku-5-5');
 });

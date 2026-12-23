@@ -1917,7 +1917,7 @@ export const en = {
       'Ask anything about your money. Coach answers in plain words, using your own MonthFin numbers.',
     sees: 'What Coach sees',
     seesBody:
-      'Your household’s totals for this month, plan vs actual per category, debt and savings balances, your goals, and the last 3 months. For categories over their plan, also the biggest entries this month: amount and note (no names or dates). That includes what your partner logs.',
+      'Your household’s totals for this month, plan vs actual per category, debt and savings balances, your goals, the last 3 months, bills still due this month (name, amount, due date), paydays ahead (date only), and a few patterns from Activity (days with nothing spent, a busy weekday, the biggest changes, months with an extra paycheck). For categories over their plan, also the biggest entries this month: amount and note (no names or dates). That includes what your partner logs.',
     notSees: 'What it doesn’t see',
     notSeesBody:
       'People’s names, emails or bank details, or who logged an entry and when. MonthFin has no bank connection.',

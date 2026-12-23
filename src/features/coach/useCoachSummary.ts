@@ -13,9 +13,25 @@ import {
   useRecurring,
 } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
-import { debtBalance, isDebtAccount, monthOfDateKey, savingsBalance } from '@/lib/money';
+import {
+  addMonthsToKey,
+  debtBalance,
+  isDebtAccount,
+  monthOfDateKey,
+  savingsBalance,
+  toDateKey,
+} from '@/lib/money';
+import { useHousehold } from '@/lib/session';
 
+import {
+  calendarWeeks,
+  noSpendCount,
+  spendingPattern,
+  upcomingByDay,
+} from '@/features/activity/calendar';
 import { planForMonth } from '@/features/activity/logic';
+import { biggestChanges, extraPaydayMonths } from '@/features/activity/trends';
+import { billsForMonth } from '@/features/bills/logic';
 import { planDebts, rolloverCents, runStrategy, strategyInfo } from '@/features/debtPlan/logic';
 import { monthlyPayment } from '@/features/debts/logic';
 import { goalStatus } from '@/features/goals/logic';
@@ -26,7 +42,10 @@ import { useProAccess } from '@/features/pro/useProAccess';
 /**
  * The month summary Coach answers from, built from the household's totals on this phone
  * (`buildCoachSummary`). undefined while the data loads. Totals and names; never people's
- * names or emails. Also the biggest entries of over-plan categories (amount and note).
+ * names or emails. Also the biggest entries of over-plan categories (amount and note), bills
+ * not paid yet this month (name, amount, due date), paydays to come (dates only), and a few
+ * facts from Activity's Calendar and Trends (no-spend days, weekday pattern, biggest changes,
+ * months with an extra payday).
  */
 export function useCoachSummary(hid: string): string | undefined {
   const today = useToday();
@@ -45,6 +64,11 @@ export function useCoachSummary(hid: string): string | undefined {
   const pro = access ? hasProFeature(access, SUBSCRIPTIONS_LIVE) : false;
   // This month's entries, for the biggest ones of over-plan categories and their notes.
   const monthEntries = useEntriesInMonth(hid, month);
+  // The two months before, for no-spend days last month and the weekday pattern (like the Calendar).
+  const lastMonth = addMonthsToKey(month, -1);
+  const beforeEntries = useEntriesInMonth(hid, lastMonth);
+  const twoBeforeEntries = useEntriesInMonth(hid, addMonthsToKey(month, -2));
+  const createdAt = useHousehold()?.household.createdAt;
 
   if (
     totals === undefined ||
@@ -56,7 +80,9 @@ export function useCoachSummary(hid: string): string | undefined {
     !recurring ||
     !goals ||
     plan === undefined ||
-    !monthEntries
+    !monthEntries ||
+    !beforeEntries ||
+    !twoBeforeEntries
   ) {
     return undefined;
   }
@@ -72,6 +98,14 @@ export function useCoachSummary(hid: string): string | undefined {
         month,
       )
     : null;
+
+  // The day the budget started: no "nothing spent" days before it (as on the Calendar).
+  const startDate = createdAt ? toDateKey(createdAt) : null;
+  const noSpendIn = (m: typeof month, list: typeof monthEntries) =>
+    noSpendCount(
+      calendarWeeks({ month: m, entries: list, recurring, today, startDate, weekStartsOn: 0 }),
+    );
+  const pattern = spendingPattern([...monthEntries, ...beforeEntries, ...twoBeforeEntries], today);
 
   return buildCoachSummary({
     today,
@@ -117,6 +151,45 @@ export function useCoachSummary(hid: string): string | undefined {
         amountCents: e.amountCents,
         note: e.note,
       })),
+    // Bills not paid yet (late ones too) and paydays to come: the Calendar's rules.
+    coming: {
+      bills: billsForMonth(recurring, monthEntries, month, today)
+        .filter((line) => line.state !== 'paid')
+        .map((line) => ({
+          name: line.item.name,
+          date: line.date,
+          amountCents: line.amountCents,
+          late: line.state === 'late',
+        })),
+      paydays: Object.entries(upcomingByDay(recurring, month, today))
+        .filter(([, list]) => list.some((u) => u.kind === 'payday'))
+        .map(([date]) => date)
+        .sort(),
+    },
+    // Activity's Calendar and Trends in a few facts (no names: paychecks are named after people).
+    patterns: {
+      noSpend: startDate
+        ? {
+            days: noSpendIn(month, monthEntries),
+            lastMonthDays: startDate < `${month}-01` ? noSpendIn(lastMonth, beforeEntries) : null,
+          }
+        : undefined,
+      weekday: pattern ? { day: pattern.weekday, share: pattern.share } : null,
+      changes: biggestChanges(
+        categories,
+        Object.keys(months).filter((key) => key < month),
+        months,
+      ).map((c) => ({
+        name: c.name,
+        month: c.month,
+        lastCents: c.lastCents,
+        usualCents: c.usualCents,
+      })),
+      extraPaydays: extraPaydayMonths(recurring, month).map((e) => ({
+        count: e.count,
+        months: e.months,
+      })),
+    },
     debtPlan: plan
       ? debtPlanLine(
           strategyInfo(plan.strategy).name,
