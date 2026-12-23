@@ -3,22 +3,20 @@ import { differenceInCalendarDays, endOfMonth } from 'date-fns';
 import type { TextColor } from '@/components/AppText';
 import type { ProgressTone } from '@/components/ProgressBar';
 import { COLOR_KEYS, type ColorKey } from '@/components/iconKeys';
+import type { DebtRow } from '@/features/debts/logic';
 
 import {
   addMonthsToKey,
-  type BalanceEntry,
   categoryStatus,
   type CategoryStatus,
-  debtBalance,
   formatDate,
-  isDebtAccount,
   moneyLeft,
   parseDateKey,
   parseMonthKey,
   simulatePayoff,
   spending,
 } from '@/lib/money';
-import type { Account, Budget, Category, Cents, DateKey, MonthKey, MonthSummary } from '@/types';
+import type { Budget, Category, Cents, DateKey, MonthKey, MonthSummary } from '@/types';
 
 /** How many months the income vs spending chart shows. */
 export const CHART_MONTHS = 6;
@@ -133,17 +131,19 @@ export interface DebtSummary {
   debtFreeMonth: MonthKey | null;
 }
 
-/** Debt left across loans and cards, and when it is all paid paying the usual amounts. */
+/**
+ * Debt left across loans and cards, and when it is all paid at what's really paid on each
+ * (`DebtRow.paceCents`); a debt paid off frees its money for the others.
+ */
 export function debtSummary(
-  accounts: Account[],
-  entries: BalanceEntry[],
+  rows: Pick<DebtRow, 'account' | 'leftCents' | 'paceCents'>[],
   currentMonth: MonthKey,
 ): DebtSummary | null {
-  const debts = accounts.filter(isDebtAccount).map((account) => ({
-    id: account.id,
-    balanceCents: Math.max(0, debtBalance(account, entries)),
-    apr: account.interestRate,
-    minPaymentCents: account.minPaymentCents ?? 0,
+  const debts = rows.map((row) => ({
+    id: row.account.id,
+    balanceCents: row.leftCents,
+    apr: row.account.interestRate,
+    minPaymentCents: row.paceCents,
   }));
   if (debts.length === 0) return null;
   const leftCents = debts.reduce((sum, d) => sum + d.balanceCents, 0);

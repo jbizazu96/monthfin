@@ -1,7 +1,7 @@
 import type { Account, Cents, DateKey, Entry, MonthKey } from '@/types';
 
 import { debtBalance, isDebtAccount, savingsBalance, type BalanceEntry } from './balances';
-import { addMonthsToKey } from './dates';
+import { addMonthsToKey, monthOfDateKey } from './dates';
 import { simulatePayoff } from './payoff';
 
 /** A balance-changing entry with its date, for balances over time. */
@@ -135,4 +135,34 @@ export function payoffMonth(
     extraCents,
   );
   return plan ? addMonthsToKey(currentMonth, plan.months) : null;
+}
+
+/** How many finished months the "really paid" average looks back. */
+export const PAID_AVERAGE_MONTHS = 3;
+
+/**
+ * What a debt was really paid a month: the average of its logged payments over the last
+ * `PAID_AVERAGE_MONTHS` finished months (only months since it was added; a month with no
+ * payment counts as $0). null before it has a finished month, so the set payment is used then.
+ * Activity's debt-free dates use this (Josue's rule: what's really paid, not the plan).
+ */
+export function averagePaid(
+  account: Pick<Account, 'id' | 'openedOn'>,
+  entries: DatedBalanceEntry[],
+  currentMonth: MonthKey,
+): Cents | null {
+  const opened = monthOfDateKey(account.openedOn);
+  const months = Array.from({ length: PAID_AVERAGE_MONTHS }, (_, i) =>
+    addMonthsToKey(currentMonth, -1 - i),
+  ).filter((month) => month >= opened);
+  if (months.length === 0) return null;
+  const paid = entries
+    .filter(
+      (e) =>
+        e.accountId === account.id &&
+        e.type === 'debt_payment' &&
+        months.includes(monthOfDateKey(e.date)),
+    )
+    .reduce((sum, e) => sum + e.amountCents, 0);
+  return Math.round(paid / months.length);
 }

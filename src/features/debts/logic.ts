@@ -2,6 +2,7 @@ import { addDays } from 'date-fns';
 
 import {
   addMonthsToKey,
+  averagePaid,
   debtBalance,
   formatDate,
   isDebtAccount,
@@ -104,6 +105,27 @@ export interface DebtRow {
   debtFreeMonth: MonthKey | null;
   /** How much of it is paid off, 0 to 1 (`paidOffShare`): the bar under its name. */
   share: number;
+  /** What the debt-free month assumes it gets each month (`debtPace`). */
+  paceCents: Cents;
+  /** Whether `paceCents` is the real average paid, or the set payment (no finished month yet). */
+  real: boolean;
+}
+
+/**
+ * What a debt really gets each month (Josue's rule: Activity follows what's really paid, not
+ * the plan): the average paid over the last finished months, else, for a debt with no finished
+ * month yet, its set payment (repeating payment or minimum).
+ */
+export function debtPace(
+  account: Account,
+  entries: Entry[],
+  recurring: RecurringItem[],
+  currentMonth: MonthKey,
+): { cents: Cents; real: boolean } {
+  const average = averagePaid(account, entries, currentMonth);
+  return average === null
+    ? { cents: monthlyPayment(account, recurring), real: false }
+    : { cents: average, real: true };
 }
 
 export function debtRows(
@@ -116,16 +138,15 @@ export function debtRows(
     .filter(isDebtAccount)
     .map((account) => {
       const leftCents = Math.max(0, debtBalance(account, entries));
+      const pace = debtPace(account, entries, recurring, currentMonth);
       return {
         account,
         leftCents,
         share: paidOffShare(account, entries),
+        paceCents: pace.cents,
+        real: pace.real,
         debtFreeMonth: payoffMonth(
-          {
-            balanceCents: leftCents,
-            apr: account.interestRate,
-            monthlyCents: monthlyPayment(account, recurring),
-          },
+          { balanceCents: leftCents, apr: account.interestRate, monthlyCents: pace.cents },
           currentMonth,
         ),
       };

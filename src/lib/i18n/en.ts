@@ -650,6 +650,9 @@ export const en = {
     debtLeft: '{name}, {amount} left',
     paidOff: 'Paid off',
     debtFree: 'Debt-free {month}',
+    paceReal: 'You’ve paid about {amount} a month lately',
+    paceSet: 'At {amount} a month (set payment)',
+    paceNone: 'No payments in the last 3 months',
     noPayoff: 'No payoff date yet',
     paidOffShare: '{percent}% paid off',
     debtPaidWhere: 'Where your debt payments went',
@@ -1065,6 +1068,9 @@ export const en = {
     orAlone: 'Or see this debt on its own:',
     aheadPlanLabel:
       '{name} balance: {first} in {from}, {now} now, and $0 in {month} with the {plan} plan',
+    paceNote: 'Based on what you really paid over the last 3 months.',
+    noRecentPayments:
+      'No payments logged in the last 3 months, so there’s no payoff date yet. Log one when you pay.',
     progress: 'Paid off so far',
     paidOfTotal: '{paid} of {total} paid',
     paidOffWell: 'Paid off. Well done!',

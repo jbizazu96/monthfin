@@ -112,9 +112,10 @@ export function ActivityScreen() {
     planForMonth(budgets ?? [], month),
     summaries[month]?.byCategory ?? {},
   );
-  const debts = debtSummary(accounts ?? [], balanceEntries ?? [], currentMonth);
+
   const paidThisMonth = summaries[month]?.debtPaidCents ?? 0;
   const debtList = debtRows(accounts ?? [], balanceEntries ?? [], recurring ?? [], currentMonth);
+  const debts = debtSummary(debtList, currentMonth);
   // "Where your debt payments went": only with 2 or more debts paid in the month shown.
   const paidByDebt = debtPaymentsIn(accounts ?? [], balanceEntries ?? [], month);
   const debtSlices =

@@ -38,14 +38,7 @@ import { useDebtPlanData } from '@/features/debtPlan/useDebtPlanData';
 import type { DebtStrategy } from '@/types';
 
 import { BalanceChart } from './BalanceChart';
-import {
-  balanceMonths,
-  monthlyPayment,
-  paidSinceDate,
-  paymentsFor,
-  shortDate,
-  whatIfs,
-} from './logic';
+import { balanceMonths, debtPace, paidSinceDate, paymentsFor, shortDate, whatIfs } from './logic';
 import { t, useT } from '@/lib/i18n';
 
 /**
@@ -89,7 +82,9 @@ export function DebtScreen() {
   const balance = Math.max(0, history[history.length - 1] ?? 0);
   const since = paidSinceDate(account.openedOn, currentMonth);
   const paid = paidSince(account.id, entries, since);
-  const monthly = monthlyPayment(account, recurring ?? []);
+  // What it really gets a month: the average paid lately, else its set payment (new debt).
+  const pace = debtPace(account, entries, recurring ?? [], currentMonth);
+  const monthly = pace.cents;
   const options = whatIfs(balance, account.interestRate, monthly, currentMonth);
   const chosen = options.find((o) => o.extraCents === (extra ?? 0)) ?? options[0];
 
@@ -299,8 +294,13 @@ export function DebtScreen() {
                       amount: formatMoney(inPlan.nowCents, { whole: true }),
                       name: inPlan.afterName,
                     })
-                : freeText(chosen, options[0].monthlyCents)}
+                : freeText(chosen, options[0].monthlyCents, pace.real)}
             </AppText>
+            {!followPlan && pace.real && monthly > 0 ? (
+              <AppText variant="caption" color="onGreenMuted">
+                {t('debt.paceNote')}
+              </AppText>
+            ) : null}
             {inPlan ? (
               <Pressable
                 accessibilityRole="radio"
@@ -426,8 +426,9 @@ export function DebtScreen() {
 function freeText(
   chosen: { extraCents: number; month: string | null; monthsSooner: number },
   monthlyCents: number,
+  real: boolean,
 ): string {
-  if (monthlyCents <= 0) return t('debt.addPayment');
+  if (monthlyCents <= 0) return real ? t('debt.noRecentPayments') : t('debt.addPayment');
   const amount = formatMoney(monthlyCents, { whole: true });
   if (!chosen.month) return t('debt.noInterestCover', { amount });
   if (chosen.extraCents === 0) return t('debt.tapAmount', { amount });

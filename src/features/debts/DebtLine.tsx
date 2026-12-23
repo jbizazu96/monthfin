@@ -14,7 +14,15 @@ import { useT } from '@/lib/i18n';
 export function DebtLine({ row, divider }: { row: DebtRow; divider: boolean }) {
   const large = useLargeText();
   const t = useT();
-  const { account, leftCents, debtFreeMonth, share } = row;
+  const { account, leftCents, debtFreeMonth, share, paceCents, real } = row;
+  // Where the date comes from: what was really paid lately, or the set payment for a new debt.
+  const pace = real
+    ? paceCents > 0
+      ? t('activity.paceReal', { amount: formatMoney(paceCents, { whole: true }) })
+      : t('activity.paceNone')
+    : paceCents > 0
+      ? t('activity.paceSet', { amount: formatMoney(paceCents, { whole: true }) })
+      : null;
   const percent = Math.floor(share * 100);
   return (
     <Pressable
@@ -45,6 +53,11 @@ export function DebtLine({ row, divider }: { row: DebtRow; divider: boolean }) {
                   : t('activity.noPayoff')
               } · ${t('activity.paidOffShare', { percent })}`}
         </AppText>
+        {leftCents > 0 && pace ? (
+          <AppText variant="caption" color="inkMuted">
+            {pace}
+          </AppText>
+        ) : null}
         {leftCents > 0 ? (
           <ProgressBar
             value={share}

@@ -673,6 +673,9 @@ export const fr: Texts = {
     debtLeft: '{name}, reste {amount}',
     paidOff: 'Remboursée',
     debtFree: 'Soldée en {month}',
+    paceReal: 'Vous payez environ {amount} par mois ces derniers temps',
+    paceSet: 'À {amount} par mois (paiement prévu)',
+    paceNone: 'Aucun paiement ces 3 derniers mois',
     noPayoff: 'Pas encore de date de fin',
     paidOffShare: '{percent} % remboursé',
     debtPaidWhere: 'Où sont allés vos remboursements',
@@ -1102,6 +1105,9 @@ export const fr: Texts = {
     orAlone: 'Ou voir cette dette seule :',
     aheadPlanLabel:
       'Solde de {name} : {first} en {from}, {now} aujourd’hui, et 0 $ en {month} avec le plan {plan}',
+    paceNote: 'D’après ce que vous avez vraiment payé ces 3 derniers mois.',
+    noRecentPayments:
+      'Aucun paiement noté ces 3 derniers mois, donc pas encore de date de fin. Notez-en un quand vous payez.',
     progress: 'Déjà remboursé',
     paidOfTotal: '{paid} remboursés sur {total}',
     paidOffWell: 'Remboursée. Bravo !',

@@ -116,14 +116,14 @@ describe('activity logic', () => {
         openedOn: '2026-12-01',
       },
     ];
-    const entries = [{ type: 'debt_payment' as const, amountCents: 20000, accountId: 'car' }];
-    expect(debtSummary(accounts, entries, '2026-12')).toEqual({
+    const car = { account: accounts[0], leftCents: 100000, paceCents: 10000 };
+    expect(debtSummary([car], '2026-12')).toEqual({
       leftCents: 100000,
       debtFreeMonth: '2027-10',
     });
-    expect(debtSummary([accounts[1]], [], '2026-12')).toBeNull();
-    const stuck = [{ ...accounts[0], interestRate: 99, minPaymentCents: 100 }];
-    expect(debtSummary(stuck, [], '2026-12')?.debtFreeMonth).toBeNull();
+    expect(debtSummary([], '2026-12')).toBeNull();
+    const stuck = { ...car, account: { ...accounts[0], interestRate: 99 }, paceCents: 100 };
+    expect(debtSummary([stuck], '2026-12')?.debtFreeMonth).toBeNull();
   });
 });
 

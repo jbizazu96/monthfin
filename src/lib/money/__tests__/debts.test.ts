@@ -1,4 +1,5 @@
 import {
+  averagePaid,
   debtBalanceHistory,
   nextMilestone,
   originalDebt,
@@ -101,5 +102,34 @@ describe('paying a debt off', () => {
     expect(
       payoffMonth({ balanceCents: 1000000, apr: 30, monthlyCents: 100 }, '2026-12'),
     ).toBeNull();
+  });
+});
+
+describe('averagePaid', () => {
+  const pay = (date: string, amountCents: number, accountId = 'car') => ({
+    type: 'debt_payment' as const,
+    accountId,
+    amountCents,
+    date,
+  });
+
+  it('averages the last 3 finished months, counting a month with no payment as $0', () => {
+    const entries = [
+      pay('2026-08-05', 10000), // too old
+      pay('2026-10-05', 30000),
+      pay('2026-11-05', 15000),
+      pay('2026-11-20', 15000),
+      pay('2026-12-02', 99900), // this month: not finished yet
+      pay('2026-11-05', 50000, 'card'),
+      { type: 'new_debt' as const, accountId: 'car', amountCents: 70000, date: '2026-11-01' },
+    ];
+    // Sep 2026 opening: Oct $300, Nov $300, and Sep with nothing = $600 / 3.
+    expect(averagePaid({ id: 'car', openedOn: '2026-08-01' }, entries, '2026-12')).toBe(20000);
+    // Added in October: only Oct and Nov count.
+    expect(averagePaid({ id: 'car', openedOn: '2026-10-15' }, entries, '2026-12')).toBe(30000);
+  });
+
+  it('is null before the debt has a finished month', () => {
+    expect(averagePaid({ id: 'car', openedOn: '2026-12-01' }, [], '2026-12')).toBeNull();
   });
 });

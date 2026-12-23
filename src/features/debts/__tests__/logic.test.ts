@@ -131,12 +131,31 @@ describe('debt detail', () => {
 
 describe('Activity debt rows', () => {
   it('lists debts, biggest first, with a payoff month', () => {
-    const entries = [entry({ accountId: 'car', amountCents: 60000 })];
+    const entries = [
+      entry({ accountId: 'car', amountCents: 40000, date: '2026-11-10', month: '2026-11' }),
+      entry({ accountId: 'car', amountCents: 20000 }),
+    ];
     expect(debtRows([fund, card, car], entries, [], '2026-12')).toEqual([
-      { account: card, leftCents: 50000, debtFreeMonth: null, share: 0 },
-      // $600 of $1,000 paid.
-      { account: car, leftCents: 40000, debtFreeMonth: '2027-04', share: 0.6 },
+      // Nothing paid in October or November: no payoff date.
+      { account: card, leftCents: 50000, debtFreeMonth: null, share: 0, paceCents: 0, real: true },
+      // $600 of $1,000 paid. Really paid: $0 in October, $400 in November = $200 a month
+      // (December isn't finished), so the $400 left goes in 2 months.
+      {
+        account: car,
+        leftCents: 40000,
+        debtFreeMonth: '2027-02',
+        share: 0.6,
+        paceCents: 20000,
+        real: true,
+      },
     ]);
+    // A debt added this month has no finished month yet: its set payment ($100 minimum).
+    const fresh = { ...car, openedOn: '2026-12-01' };
+    expect(debtRows([fresh], [], [], '2026-12')[0]).toMatchObject({
+      paceCents: 10000,
+      real: false,
+      debtFreeMonth: '2027-10',
+    });
     const tie = { ...card, id: 'b', name: 'B', openingBalanceCents: 50000 };
     expect(debtRows([card, tie], [], [], '2026-12').map((r) => r.account.name)).toEqual([
       'B',
