@@ -6,6 +6,7 @@ import { Icon, type IconName } from './components/icons';
 import { Avatar, ThemeSwitch } from './components/parts';
 import { useIdleLogout } from './components/useIdleLogout';
 import { auth, call, errorText } from './firebase';
+import { useInboxCount } from './inboxCount';
 import { AppPage } from './pages/AppPage';
 import { CoachPage } from './pages/CoachPage';
 import { InboxPage } from './pages/InboxPage';
@@ -122,6 +123,7 @@ function Shell({ me }: { me: Me }) {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === '1');
   const [drawer, setDrawer] = useState(false);
   const idleWarning = useIdleLogout();
+  const inboxCount = useInboxCount();
 
   useEffect(() => {
     localStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '0');
@@ -183,19 +185,28 @@ function Shell({ me }: { me: Me }) {
 
         <nav className="side-nav" aria-label="Pages">
           <span className="side-section side-label">Dashboard</span>
-          {PAGES.map((page) => (
-            <NavLink
-              key={page.to}
-              to={page.to}
-              end={page.to === '/'}
-              className="side-item"
-              data-tip={page.label}
-              aria-label={folded ? page.label : undefined}
-            >
-              <Icon name={page.icon} />
-              <span className="side-label">{page.label}</span>
-            </NavLink>
-          ))}
+          {PAGES.map((page) => {
+            const badge = page.to === '/inbox' && inboxCount ? inboxCount : 0;
+            const label = badge ? `${page.label}, ${badge} new` : page.label;
+            return (
+              <NavLink
+                key={page.to}
+                to={page.to}
+                end={page.to === '/'}
+                className="side-item"
+                data-tip={label}
+                aria-label={folded || badge ? label : undefined}
+              >
+                <Icon name={page.icon} />
+                <span className="side-label">{page.label}</span>
+                {badge ? (
+                  <span className="side-badge" aria-hidden="true">
+                    {badge > 99 ? '99+' : badge}
+                  </span>
+                ) : null}
+              </NavLink>
+            );
+          })}
           <span className="side-section side-label">Coming later</span>
           <span className="side-item soon" data-tip="Subscriptions (after RevenueCat)">
             <Icon name="card" />

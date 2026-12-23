@@ -2235,6 +2235,12 @@ export const adminFeedback = onCall(async (request) => {
 });
 
 /** Marks one message done (or new again). Logged. */
+/** The number of new Inbox messages, for the badge in the dashboard's side menu. */
+export const adminInboxCount = onCall(async (request) => {
+  await requireAdmin(request.auth);
+  return { newCount: await countNewFeedback() };
+});
+
 export const adminFeedbackStatus = onCall(async (request) => {
   const me = await requireAdmin(request.auth);
   const id = String(request.data?.id ?? '');

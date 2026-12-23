@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Icon, type IconName } from '../components/icons';
 import { Badge, Loaded, PageHeader, timeAgo, useToast, type Tone } from '../components/parts';
 import { call, errorText } from '../firebase';
+import { shareInboxCount } from '../inboxCount';
 import type { FeedbackItem, FeedbackKind, Inbox } from '../types';
 
 const KINDS: Record<FeedbackKind, { label: string; icon: IconName; tone: Tone }> = {
@@ -37,6 +38,7 @@ export function InboxPage() {
       .then((answer) => {
         setData(answer);
         setUpdatedAt(new Date());
+        shareInboxCount(answer.newCount);
       })
       .catch((err) => setError(errorText(err)))
       .finally(() => setLoading(false));
