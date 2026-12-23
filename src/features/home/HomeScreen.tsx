@@ -62,6 +62,8 @@ import { BillHintCard } from '@/features/bills/BillHintCard';
 import { PaidSheet } from '@/features/bills/PaidSheet';
 import { AskCoachCard } from '@/features/coach/AskCoachCard';
 import { ProNoticeCard } from '@/features/pro/ProNoticeCard';
+
+import { AppNoticeCard } from './AppNoticeCard';
 import { YearReviewCard } from '@/features/report/YearReviewCard';
 import { nextWin, type NextWin } from '@/features/debtPlan/logic';
 import { checkinMonth, shouldOfferCheckin, snoozeUntil } from '@/features/checkin/logic';
@@ -198,6 +200,7 @@ export function HomeScreen() {
         </View>
       </Card>
 
+      <AppNoticeCard />
       <ProNoticeCard />
       <AskCoachCard />
       {months ? <YearReviewCard months={months} /> : null}

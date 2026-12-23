@@ -28,9 +28,14 @@ import {
 //   households/{hid} and its subcollections
 //   coach/{uid}, coach/{uid}/threads/{id}, coach/{uid}/threads/{id}/messages/{id}
 //   subscriptions/{uid}
+//   config/app, feedback/{id}
 
 export const paths = {
   user: (uid: string) => `users/${uid}`,
+  /** Settings set on the admin dashboard (minimum version, Home's notice); everyone reads them. */
+  appConfig: () => 'config/app',
+  /** Send feedback messages (create only). */
+  feedback: () => 'feedback',
   userPrivate: (
     uid: string,
     docId: 'streak' | 'reminders' | 'checkin' | 'alerts' | 'wins' | 'review' | 'billHints',

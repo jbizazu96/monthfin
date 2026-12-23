@@ -45,6 +45,38 @@ export interface Overview {
   emailsFailed: Count[];
   unsubscribed: Count[];
   health: JobHealth[];
+  /** Firestore's daily backups; null when they couldn't be checked. */
+  backup: { on: boolean; lastAt: string | null } | null;
+  /** Unexpected server errors over the last 7 days, by function. */
+  serverErrors: Count[];
+  bounced: number;
+  complained: number;
+  /** Reminder emails not sent because the address bounced or marked us as spam. */
+  blocked: Count[];
+  newFeedback: number;
+}
+
+export type FeedbackKind = 'problem' | 'idea' | 'other';
+
+export interface FeedbackItem {
+  id: string;
+  kind: FeedbackKind;
+  text: string;
+  status: 'new' | 'done';
+  createdAt: string | null;
+  email: string;
+  language: string;
+  device: { app: string; phone: string } | null;
+}
+
+export interface Inbox {
+  items: FeedbackItem[];
+  newCount: number;
+}
+
+export interface AppConfig {
+  minVersion: string | null;
+  notice: { en: string; fr: string; tone: 'info' | 'warning' } | null;
 }
 
 export interface FunnelWeek {
@@ -109,6 +141,8 @@ export type FoundUser =
         todayCount: number;
       };
       joinLocked: boolean;
+      emailBlock: { reason: 'bounced' | 'complained'; at: string | null } | null;
+      feedback: number;
     };
 
 export type Action =
@@ -118,7 +152,8 @@ export type Action =
   | 'disable'
   | 'enable'
   | 'deleteAccount'
-  | 'resetTwoStep';
+  | 'resetTwoStep'
+  | 'clearEmailBlock';
 
 export interface Team {
   team: {
@@ -131,7 +166,7 @@ export interface Team {
   log: {
     at: string | null;
     byEmail: string;
-    action: Action | 'costLimit';
+    action: Action | 'costLimit' | 'feedback' | 'appConfig';
     email: string;
     result: string;
   }[];

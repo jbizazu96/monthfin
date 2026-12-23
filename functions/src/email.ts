@@ -3,6 +3,8 @@
 // Privacy: emails never include amounts, balances or categories, like the phone's reminders.
 // Words in English and French: words.ts.
 
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+
 import { fill, monthWord, shortDate, whose, words, type Lang } from './words';
 
 /** The app's colors (src/theme/tokens.ts), for emails. */
@@ -772,6 +774,13 @@ export interface DigestNumbers {
   emailsSent: number;
   emailsFailed: number;
   unsubscribed: number;
+  /** Unexpected server errors that day, all functions. */
+  serverErrors: number;
+  /** Emails that bounced or were marked as spam that day. */
+  bounced: number;
+  complained: number;
+  /** Messages sent from the app's Send feedback, still marked new. */
+  newFeedback: number;
   /** Late or failed scheduled jobs, and alerts sent that day. */
   problems: string[];
 }
@@ -797,8 +806,10 @@ export function adminDigestEmail(d: DigestNumbers, year: number): Email {
           ],
           [
             'Emails',
-            `${count(d.emailsSent)} sent, ${count(d.emailsFailed)} failed, ${count(d.unsubscribed)} unsubscribed`,
+            `${count(d.emailsSent)} sent, ${count(d.emailsFailed)} failed, ${count(d.unsubscribed)} unsubscribed, ${count(d.bounced)} bounced, ${count(d.complained)} marked as spam`,
           ],
+          ['Server errors', count(d.serverErrors)],
+          ['Feedback waiting', count(d.newFeedback)],
         ]),
         ...(d.problems.length
           ? ['Needs a look:', bullets(d.problems)]
@@ -827,4 +838,66 @@ export function adminAlertEmail(alerts: string[], year: number): Email {
     year,
     'en',
   );
+}
+
+// ---------- Bounces and spam reports (Resend webhooks) ----------
+
+/**
+ * Reminder emails a person can live without: not sent to an address that bounced or marked us
+ * as spam (keeps MonthFin's sender reputation). Account emails (confirm, reset, password
+ * changed, account deleted) are always tried.
+ */
+export const BLOCKABLE_KINDS = ['payday', 'checkin', 'wins', 'welcome', 'member-joined'];
+
+/** The `emailBlocks` document id of an address: a hash, so the id isn't the address itself. */
+export function emailBlockKey(email: string): string {
+  return createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
+}
+
+/**
+ * Resend signs each webhook like Svix: an HMAC-SHA256 of "id.timestamp.body" with the secret
+ * (after "whsec_", base64), sent as "v1,<base64>" (several, space separated, when the secret
+ * changes). Refused when more than 5 minutes old, so an old message can't be sent again.
+ */
+export function webhookSignatureValid(input: {
+  secret: string;
+  id: string;
+  timestamp: string;
+  body: string;
+  signatures: string;
+  nowMs: number;
+}): boolean {
+  const seconds = Number(input.timestamp);
+  if (!input.id || !Number.isFinite(seconds)) return false;
+  if (Math.abs(input.nowMs / 1000 - seconds) > 5 * 60) return false;
+  const key = Buffer.from(input.secret.replace(/^whsec_/, ''), 'base64');
+  const expected = createHmac('sha256', key)
+    .update(`${input.id}.${input.timestamp}.${input.body}`)
+    .digest();
+  return input.signatures.split(' ').some((part) => {
+    const [version, value] = part.split(',');
+    if (version !== 'v1' || !value) return false;
+    const given = Buffer.from(value, 'base64');
+    return given.length === expected.length && timingSafeEqual(given, expected);
+  });
+}
+
+/** What a Resend webhook means for MonthFin: which addresses to stop, and why; or nothing. */
+export function webhookBlock(
+  payload: unknown,
+): { reason: 'bounced' | 'complained'; emails: string[] } | null {
+  const p = payload as {
+    type?: unknown;
+    data?: { to?: unknown; bounce?: { type?: unknown } };
+  };
+  const emails = (Array.isArray(p?.data?.to) ? p.data.to : [])
+    .filter((e): e is string => typeof e === 'string' && e.includes('@'))
+    .map((e) => e.trim().toLowerCase());
+  if (emails.length === 0) return null;
+  if (p.type === 'email.complained') return { reason: 'complained', emails };
+  // Only a permanent bounce (the address doesn't exist); a full mailbox may work tomorrow.
+  if (p.type === 'email.bounced' && p.data?.bounce?.type !== 'Transient') {
+    return { reason: 'bounced', emails };
+  }
+  return null;
 }

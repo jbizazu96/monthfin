@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+
 import { FunnelPanel } from '../components/FunnelPanel';
 import { Icon } from '../components/icons';
 import {
@@ -39,6 +41,19 @@ const STATUS: Record<
   failed: { label: 'Failed', tone: 'red' },
   waiting: { label: 'No run yet', tone: 'ink' },
 };
+
+/** Firestore's daily backup, as a health row. */
+function backupRow(backup: Overview['backup']): JobHealth {
+  const hours = backup?.lastAt ? (Date.now() - Date.parse(backup.lastAt)) / 3_600_000 : null;
+  return {
+    name: 'backup',
+    label: 'Firestore backup',
+    schedule: backup ? (backup.on ? 'Every day, kept 7 days' : 'Not turned on') : 'Couldn’t check',
+    status:
+      !backup || !backup.on ? 'late' : hours === null ? 'waiting' : hours > 36 ? 'late' : 'ok',
+    lastRunAt: backup?.lastAt ?? null,
+  };
+}
 
 /** Each scheduled job: when it last ran and whether it's on time. */
 function HealthPanel({ jobs }: { jobs: JobHealth[] }) {
@@ -139,6 +154,15 @@ export function OverviewPage() {
                   note={o.waitingEmail ? 'Support can resend the link' : 'Nobody is stuck'}
                 />
                 <Stat icon="home" label="Budgets shared by 2" value={n(o.sharedHouseholds)} />
+                <Link to="/inbox" className="stat-link">
+                  <Stat
+                    icon="inbox"
+                    tone={o.newFeedback ? 'harvest' : 'mint'}
+                    label="Feedback waiting"
+                    value={n(o.newFeedback)}
+                    note={o.newFeedback ? 'Open the Inbox' : 'All answered'}
+                  />
+                </Link>
               </div>
 
               <DayChart icon="userPlus" title="Sign-ups per day" data={o.signups} dataKey="count" />
@@ -161,7 +185,23 @@ export function OverviewPage() {
                 <CountList icon="cpu" title="App version" items={o.appVersions} tone="mint" />
               </div>
 
-              <HealthPanel jobs={o.health} />
+              <HealthPanel jobs={[...o.health, backupRow(o.backup)]} />
+              <div className="grid lists">
+                <CountList
+                  icon="alert"
+                  title="Server errors, last 7 days"
+                  items={o.serverErrors}
+                  empty="No errors"
+                  tone="red"
+                />
+                <CountList
+                  icon="bellOff"
+                  title="Reminder emails held back"
+                  items={named(o.blocked)}
+                  empty="None: no address bounced"
+                  tone="ink"
+                />
+              </div>
 
               <h2 className="section-title">
                 Emails <span>last 30 days</span>
@@ -180,6 +220,19 @@ export function OverviewPage() {
                   tone="ink"
                   label="Unsubscribed"
                   value={n(sum(o.unsubscribed))}
+                />
+                <Stat
+                  icon="mail"
+                  tone={o.bounced ? 'amber' : 'mint'}
+                  label="Bounced"
+                  value={n(o.bounced)}
+                  note="Address doesn’t exist"
+                />
+                <Stat
+                  icon="alert"
+                  tone={o.complained ? 'red' : 'mint'}
+                  label="Marked as spam"
+                  value={n(o.complained)}
                 />
               </div>
               <div className="grid lists">

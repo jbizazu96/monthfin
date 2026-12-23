@@ -6,7 +6,9 @@ import { Icon, type IconName } from './components/icons';
 import { Avatar, ThemeSwitch } from './components/parts';
 import { useIdleLogout } from './components/useIdleLogout';
 import { auth, call, errorText } from './firebase';
+import { AppPage } from './pages/AppPage';
 import { CoachPage } from './pages/CoachPage';
+import { InboxPage } from './pages/InboxPage';
 import { LoginPage } from './pages/LoginPage';
 import { OverviewPage } from './pages/OverviewPage';
 import { SupportPage } from './pages/SupportPage';
@@ -32,6 +34,8 @@ const PAGES: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Overview', icon: 'dashboard' },
   { to: '/coach', label: 'Coach', icon: 'coach' },
   { to: '/support', label: 'Support', icon: 'support' },
+  { to: '/inbox', label: 'Inbox', icon: 'inbox' },
+  { to: '/app', label: 'App', icon: 'phone' },
   { to: '/team', label: 'Team', icon: 'users' },
 ];
 
@@ -252,6 +256,8 @@ function Shell({ me }: { me: Me }) {
             <Route path="/" element={<OverviewPage />} />
             <Route path="/coach" element={<CoachPage />} />
             <Route path="/support" element={<SupportPage role={me.role} />} />
+            <Route path="/inbox" element={<InboxPage />} />
+            <Route path="/app" element={<AppPage role={me.role} />} />
             <Route path="/team" element={<TeamPage me={me} />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

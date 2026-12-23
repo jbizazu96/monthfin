@@ -16,8 +16,29 @@ const functions = getFunctions(app, 'us-central1');
 
 /** Calls one of the admin Cloud Functions (they check the `admins` list first). */
 export async function call<T>(name: string, data: Record<string, unknown> = {}): Promise<T> {
-  const result = await httpsCallable(functions, name, { timeout: 120_000 })(data);
-  return result.data as T;
+  try {
+    const result = await httpsCallable(functions, name, { timeout: 120_000 })(data);
+    return result.data as T;
+  } catch (error) {
+    needsTwoStep(error, name);
+    throw error;
+  }
+}
+
+const RELOAD_KEY = 'monthfin-admin.two-step-reload';
+
+/**
+ * The server wants a login with the authenticator code (a login from before two-step, or an
+ * old copy of the dashboard): reload, so the login check shows the setup or code screen
+ * instead of empty pages. At most once a minute, so it can never loop.
+ */
+function needsTwoStep(error: unknown, name: string) {
+  const reason = (error as { details?: { reason?: unknown } }).details?.reason;
+  if (reason !== 'two-step' || name === 'adminMe') return;
+  const last = Number(sessionStorage.getItem(RELOAD_KEY)) || 0;
+  if (Date.now() - last < 60_000) return;
+  sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+  window.location.reload();
 }
 
 /** A Firebase error as a plain sentence for the dashboard. */

@@ -755,6 +755,7 @@ export const fr: Texts = {
     exportLabel: 'Exporter les données en fichier CSV',
     help: 'Aide',
     contact: 'Nous contacter',
+    feedback: 'Donner mon avis',
     email: 'E-mail',
     rate: 'Noter MonthFin',
     privacy: 'Politique de confidentialité',
@@ -2123,5 +2124,35 @@ export const fr: Texts = {
       'MonthFin Gratuit affiche vos 12 derniers mois. Avec MonthFin Pro, vous retrouvez tout votre historique. Rien n’est supprimé.',
     seePlans: 'Voir les formules',
     goTo: 'Aller à {month}',
+  },
+  feedback: {
+    title: 'Donner mon avis',
+    intro:
+      'Dites à l’équipe MonthFin ce qui ne va pas ou ce qui vous aiderait. Nous lisons chaque message.',
+    kindLabel: 'De quoi s’agit-il ?',
+    problem: 'Quelque chose ne va pas',
+    idea: 'Une idée',
+    other: 'Autre chose',
+    message: 'Votre message',
+    placeholder: 'Que s’est-il passé, ou qu’est-ce qui vous aiderait ?',
+    privacy:
+      'Nous recevons votre message, votre e-mail (pour vous répondre), la version de MonthFin et le modèle de votre téléphone. Jamais votre budget.',
+    send: 'Envoyer',
+    kindMissing: 'Choisissez de quoi il s’agit.',
+    textMissing: 'Écrivez votre message.',
+    sentTitle: 'Merci, c’est envoyé',
+    sentBody: 'Nous lisons chaque message. Si vous avez besoin d’une réponse, nous vous écrirons.',
+    askTitle: 'Envoyer votre message ?',
+    askBody: 'Votre message n’est pas encore envoyé.',
+  },
+  update: {
+    title: 'Mettez MonthFin à jour',
+    body: 'Cette version de MonthFin est trop ancienne pour continuer à fonctionner. Installez la dernière version pour continuer. Votre budget est en sécurité et vous attend.',
+    button: 'Mettre à jour MonthFin',
+    noStoreIos: 'Ouvrez l’App Store et mettez MonthFin à jour.',
+    noStoreAndroid: 'Ouvrez le Play Store et mettez MonthFin à jour.',
+  },
+  notice: {
+    label: 'Message de l’équipe MonthFin',
   },
 };

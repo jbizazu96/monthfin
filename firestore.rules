@@ -36,6 +36,15 @@ service cloud.firestore {
     function isDateKey(v) { return v is string && v.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'); }
     function isMonthKey(v) { return v is string && v.matches('^[0-9]{4}-(0[1-9]|1[0-2])$'); }
     function optional(field, ok) { return !(field in data()) || ok; }
+    // The app version and phone: { app, platform, os, model }, short text only.
+    function validDevice(d) {
+      return d is map
+        && d.keys().hasOnly(['app', 'platform', 'os', 'model'])
+        && isText(d.app, 1, 40)
+        && d.platform in ['ios', 'android']
+        && isText(d.os, 0, 40)
+        && isText(d.model, 0, 40);
+    }
     function unchanged(fields) { return !data().diff(resource.data).affectedKeys().hasAny(fields); }
 
     // ---------- users ----------
@@ -57,12 +66,7 @@ service cloud.firestore {
           // The phone's language, kept by the app, so emails and pushes sent later are in it.
           && optional('phoneLanguage', data().phoneLanguage in ['en', 'fr'])
           // The app version and phone model, for support: { app, platform, os, model }.
-          && optional('device', data().device is map
-            && data().device.keys().hasOnly(['app', 'platform', 'os', 'model'])
-            && isText(data().device.app, 1, 40)
-            && data().device.platform in ['ios', 'android']
-            && isText(data().device.os, 0, 40)
-            && isText(data().device.model, 0, 40))
+          && optional('device', validDevice(data().device))
           && optional('lastName', isText(data().lastName, 0, 60))
           && data().email is string && data().email.size() <= 254
           // A profile can only point at a household this person belongs to.
@@ -310,6 +314,29 @@ service cloud.firestore {
       allow read, write: if false;
     }
     match /adminLog/{id} {
+      allow read, write: if false;
+    }
+    // App settings set on the admin dashboard (minimum version, Home's notice): every phone
+    // reads them, even before logging in (the "Please update" screen). Written by functions only.
+    match /config/{name} {
+      allow read: if true;
+      allow write: if false;
+    }
+    // Send feedback (Profile -> Help): a person can send a message, never read or change one.
+    match /feedback/{id} {
+      allow create: if signedIn()
+        && data().keys().hasOnly(['uid', 'kind', 'text', 'status', 'createdAt', 'language', 'device'])
+        && data().uid == me()
+        && data().kind in ['problem', 'idea', 'other']
+        && isText(data().text, 1, 1000)
+        && data().status == 'new'
+        && data().createdAt == request.time
+        && data().language in ['en', 'fr']
+        && optional('device', validDevice(data().device));
+      allow read, update, delete: if false;
+    }
+    // Addresses that bounced or marked us as spam (Resend webhook): functions only.
+    match /emailBlocks/{key} {
       allow read, write: if false;
     }
     // Scheduled jobs' last runs, the alert settings and the dashboard's login log.

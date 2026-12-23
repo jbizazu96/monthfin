@@ -25,6 +25,9 @@ const ACTIONS: Record<string, { text: string; icon: IconName }> = {
   deleteAccount: { text: 'deleted the account of', icon: 'trash' },
   resetTwoStep: { text: 'reset the two-step login of', icon: 'shield' },
   costLimit: { text: 'changed Coach’s daily cost alert', icon: 'dollar' },
+  clearEmailBlock: { text: 'cleared the email block of', icon: 'mail' },
+  feedback: { text: 'answered the feedback of', icon: 'inbox' },
+  appConfig: { text: 'changed the app settings', icon: 'phone' },
 };
 
 const DANGER = new Set(['deleteAccount', 'disable', 'resetTwoStep']);

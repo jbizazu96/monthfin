@@ -5,6 +5,7 @@
 import { langOf, userLang, words, type Lang } from './words';
 import {
   ADMIN_TWO_STEP_REQUIRED,
+  cleanAppConfig,
   alertsFor,
   asAdmin,
   browserName,
@@ -36,12 +37,18 @@ import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 
-import { initializeApp } from 'firebase-admin/app';
+import { applicationDefault, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { onDocumentCreated, onDocumentWritten } from 'firebase-functions/v2/firestore';
-import { HttpsError, onCall, onRequest } from 'firebase-functions/v2/https';
+import {
+  HttpsError,
+  onCall as onCallRaw,
+  onRequest,
+  type CallableOptions,
+  type CallableRequest,
+} from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { logger } from 'firebase-functions';
@@ -76,6 +83,10 @@ import {
 import {
   accountDeletedEmail,
   adminAlertEmail,
+  BLOCKABLE_KINDS,
+  emailBlockKey,
+  webhookBlock,
+  webhookSignatureValid,
   adminDigestEmail,
   actionLink,
   checkinEmail,
@@ -148,6 +159,37 @@ setGlobalOptions({ region: 'us-central1', maxInstances: 5 });
 const db = getFirestore();
 
 /**
+ * Counts an unexpected error (a bug or an outage, not a refusal like "Log in first") for the
+ * admin dashboard's System health, by function. Never the request or the person.
+ */
+async function countServerError(error: unknown): Promise<void> {
+  const name = process.env.FUNCTION_TARGET ?? process.env.K_SERVICE ?? 'unknown';
+  logger.error('unexpected error', {
+    name,
+    code: String((error as { code?: unknown }).code ?? 'none'),
+  });
+  await bumpStats({ errors: { [name]: FieldValue.increment(1) } });
+}
+
+type CallHandler<T> = (request: CallableRequest) => Promise<T> | T;
+
+/** Firebase's onCall, except that unexpected errors are counted; every callable here uses it. */
+function onCall<T>(handler: CallHandler<T>): ReturnType<typeof onCallRaw>;
+function onCall<T>(options: CallableOptions, handler: CallHandler<T>): ReturnType<typeof onCallRaw>;
+function onCall<T>(a: CallableOptions | CallHandler<T>, b?: CallHandler<T>) {
+  const options = typeof a === 'function' ? {} : a;
+  const handler = (typeof a === 'function' ? a : b) as CallHandler<T>;
+  return onCallRaw(options, async (request: CallableRequest) => {
+    try {
+      return await handler(request);
+    } catch (error) {
+      if (!(error instanceof HttpsError)) await countServerError(error);
+      throw error;
+    }
+  });
+}
+
+/**
  * Counts for the admin dashboard, one document per UTC day (`adminStats/{day}`): Coach questions
  * and tokens, emails sent and failed, unsubscribes. Only numbers: never text, amounts or who.
  * A failure here never breaks the feature that counted.
@@ -182,6 +224,7 @@ function trackJob(name: JobName, run: () => Promise<void>): () => Promise<void> 
     } catch (error) {
       const code = (error as { code?: unknown }).code;
       await record({ lastOk: false, lastError: typeof code === 'string' ? code : 'error' });
+      await countServerError(error);
       throw error;
     }
   };
@@ -554,6 +597,9 @@ async function deleteEverythingOf(uid: string, lang: Lang): Promise<void> {
   await db.doc(`subscriptions/${uid}`).delete();
   await db.doc(`joinAttempts/${uid}`).delete();
   await db.doc(`emailLog/${uid}`).delete();
+  const feedback = await db.collection('feedback').where('uid', '==', uid).select().get();
+  await Promise.all(feedback.docs.map((d) => d.ref.delete()));
+  if (record?.email) await db.doc(`emailBlocks/${emailBlockKey(record.email)}`).delete();
   await db.recursiveDelete(userRef);
   await getAuth().deleteUser(uid);
   if (record?.email && record.emailVerified) {
@@ -874,6 +920,15 @@ async function sendEmail(
   kind: string,
   headers?: Record<string, string>,
 ): Promise<void> {
+  // An address that bounced or marked us as spam gets no more reminder emails.
+  if (
+    BLOCKABLE_KINDS.includes(kind) &&
+    (await db.doc(`emailBlocks/${emailBlockKey(to)}`).get()).exists
+  ) {
+    logger.info('email skipped: address blocked', { kind });
+    await bumpStats({ emailBlocked: { [kind]: FieldValue.increment(1) } });
+    return;
+  }
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
@@ -1641,6 +1696,7 @@ export const adminOverview = onCall({ timeoutSeconds: 120 }, async (request) => 
   const weekAgo = statsDay(now - 6 * 24 * 60 * 60 * 1000);
   const active = (await lastLoggedDays(ids, weekAgo)).size;
   const stats = await statsFor(days);
+  const [backup, newFeedback] = await Promise.all([backupStatus(), countNewFeedback()]);
 
   return {
     people: people.length,
@@ -1682,6 +1738,12 @@ export const adminOverview = onCall({ timeoutSeconds: 120 }, async (request) => 
     emailsFailed: sumMaps(stats.map((s) => s.emailFailed)),
     unsubscribed: sumMaps(stats.map((s) => s.unsubscribed)),
     health: await jobHealth(now),
+    backup,
+    serverErrors: sumMaps(stats.slice(-7).map((s) => s.errors)),
+    bounced: stats.reduce((sum, s) => sum + (Number(s.bounced) || 0), 0),
+    complained: stats.reduce((sum, s) => sum + (Number(s.complained) || 0), 0),
+    blocked: sumMaps(stats.map((s) => s.emailBlocked)),
+    newFeedback,
   };
 });
 
@@ -1775,6 +1837,9 @@ export const adminFindUser = onCall(async (request) => {
   const hid = profile.get('householdId');
   const household = typeof hid === 'string' ? await db.doc(`households/${hid}`).get() : null;
   const language = profile.get('language') ?? profile.get('phoneLanguage');
+  const blockSnap = user.email
+    ? await db.doc(`emailBlocks/${emailBlockKey(user.email)}`).get()
+    : null;
   return {
     found: true,
     uid,
@@ -1817,6 +1882,13 @@ export const adminFindUser = onCall(async (request) => {
       todayCount: coach.get('dayCount') ?? 0,
     },
     joinLocked: Number(lock.get('lockedUntilMs') ?? 0) > Date.now(),
+    emailBlock: blockSnap?.exists
+      ? {
+          reason: blockSnap.get('reason') === 'complained' ? 'complained' : 'bounced',
+          at: (blockSnap.get('at') as Timestamp | undefined)?.toDate().toISOString() ?? null,
+        }
+      : null,
+    feedback: (await db.collection('feedback').where('uid', '==', uid).count().get()).data().count,
   };
 });
 
@@ -1851,6 +1923,9 @@ export const adminAction = onCall({ secrets: [resendKey] }, async (request) => {
   } else if (action === 'clearJoinLock') {
     await db.doc(`joinAttempts/${uid}`).delete();
     result = 'cleared';
+  } else if (action === 'clearEmailBlock') {
+    if (user.email) await db.doc(`emailBlocks/${emailBlockKey(user.email)}`).delete();
+    result = 'email block cleared';
   } else if (action === 'resetTwoStep') {
     if (!isAdmin) throw new HttpsError('failed-precondition', 'Only for admin logins.');
     if (uid === me.uid) {
@@ -1986,6 +2061,7 @@ export const adminAlerts = onSchedule(
       models?: Record<string, Partial<ModelTokens>>;
     };
     const health = await jobHealth(now);
+    const backup = await backupStatus();
     const alerts = alertsFor({
       coachCost: coachCost(coach.models ?? {}),
       coachCostLimit: await coachCostLimit(),
@@ -1995,6 +2071,9 @@ export const adminAlerts = onSchedule(
       emailsFailed: total(sumMaps([stats.emailFailed])),
       // Its own run is the one going on now.
       jobs: health.filter((job) => job.name !== 'adminAlerts'),
+      serverErrors: sumMaps([stats.errors]),
+      backupsOn: backup?.on ?? false,
+      backupAgeHours: backup?.lastAt ? (now - Date.parse(backup.lastAt)) / 3_600_000 : null,
     });
     const sentBefore = (stats.alertsSent ?? {}) as Record<string, string>;
     const fresh = alerts.filter((alert) => !(alert.key in sentBefore));
@@ -2066,6 +2145,10 @@ export const adminDigest = onSchedule(
           emailsSent: total(sumMaps([stats.emailSent])),
           emailsFailed: total(sumMaps([stats.emailFailed])),
           unsubscribed: total(sumMaps([stats.unsubscribed])),
+          serverErrors: total(sumMaps([stats.errors])),
+          bounced: Number(stats.bounced) || 0,
+          complained: Number(stats.complained) || 0,
+          newFeedback: await countNewFeedback(),
           problems: [...new Set(problems)],
         },
         new Date(now).getFullYear(),
@@ -2075,3 +2158,190 @@ export const adminDigest = onSchedule(
     logger.info('adminDigest', { sent });
   }),
 );
+
+// ---------- Backups, feedback, app settings, bounces ----------
+
+/**
+ * Firestore's own daily backups: whether the schedule is on, and when the newest finished
+ * backup was taken. Null when it can't be checked (the dashboard says so).
+ */
+async function backupStatus(): Promise<{ on: boolean; lastAt: string | null } | null> {
+  try {
+    const project = process.env.GCLOUD_PROJECT ?? 'monthfin';
+    const { access_token: token } = await applicationDefault().getAccessToken();
+    const get = async (path: string) => {
+      const response = await fetch(
+        `https://firestore.googleapis.com/v1/projects/${project}/${path}`,
+        {
+          headers: { authorization: `Bearer ${token}` },
+        },
+      );
+      if (!response.ok) throw new Error(`backups ${response.status}`);
+      return (await response.json()) as Record<string, unknown>;
+    };
+    const schedules = (await get('databases/(default)/backupSchedules')).backupSchedules;
+    const backups = ((await get('locations/-/backups')).backups ?? []) as {
+      snapshotTime?: string;
+      state?: string;
+      database?: string;
+    }[];
+    const ready = backups
+      .filter((b) => b.state === 'READY' && b.database?.endsWith('/databases/(default)'))
+      .map((b) => b.snapshotTime ?? '')
+      .filter(Boolean)
+      .sort();
+    return { on: Array.isArray(schedules) && schedules.length > 0, lastAt: ready.at(-1) ?? null };
+  } catch (error) {
+    logger.warn('backupStatus failed', { message: (error as Error).message });
+    return null;
+  }
+}
+
+async function countNewFeedback(): Promise<number> {
+  return (await db.collection('feedback').where('status', '==', 'new').count().get()).data().count;
+}
+
+/**
+ * Inbox: what people sent from the app (Profile, then Send feedback), newest first, with
+ * their email (to reply), app version and phone. Only what they chose to write; never budgets.
+ */
+export const adminFeedback = onCall(async (request) => {
+  await requireAdmin(request.auth);
+  const show =
+    request.data?.status === 'done' ? 'done' : request.data?.status === 'all' ? 'all' : 'new';
+  const docs = (await db.collection('feedback').orderBy('createdAt', 'desc').limit(300).get()).docs
+    .filter((d) => show === 'all' || d.get('status') === show)
+    .slice(0, 100);
+  const emails = new Map<string, string>();
+  for (const uid of new Set(docs.map((d) => String(d.get('uid'))))) {
+    const user = await getAuth()
+      .getUser(uid)
+      .catch(() => null);
+    emails.set(uid, user?.email ?? '');
+  }
+  return {
+    items: docs.map((d) => ({
+      id: d.id,
+      kind: d.get('kind') ?? 'other',
+      text: d.get('text') ?? '',
+      status: d.get('status') === 'done' ? 'done' : 'new',
+      createdAt: (d.get('createdAt') as Timestamp | undefined)?.toDate().toISOString() ?? null,
+      email: emails.get(String(d.get('uid'))) ?? '',
+      language: d.get('language') === 'fr' ? 'French' : 'English',
+      device: deviceLabel(d.get('device')),
+    })),
+    newCount: await countNewFeedback(),
+  };
+});
+
+/** Marks one message done (or new again). Logged. */
+export const adminFeedbackStatus = onCall(async (request) => {
+  const me = await requireAdmin(request.auth);
+  const id = String(request.data?.id ?? '');
+  const status = request.data?.status === 'new' ? 'new' : 'done';
+  if (!/^[A-Za-z0-9]{1,64}$/.test(id)) throw new HttpsError('invalid-argument', 'Unknown message.');
+  const ref = db.doc(`feedback/${id}`);
+  const doc = await ref.get();
+  if (!doc.exists) throw new HttpsError('not-found', 'This message no longer exists.');
+  await ref.update({ status });
+  const user = await getAuth()
+    .getUser(String(doc.get('uid')))
+    .catch(() => null);
+  await db.collection('adminLog').add({
+    at: FieldValue.serverTimestamp(),
+    by: me.uid,
+    byEmail: me.email,
+    action: 'feedback',
+    uid: String(doc.get('uid')),
+    email: user?.email ?? '',
+    result: status === 'done' ? 'marked done' : 'marked new',
+  });
+  return { status };
+});
+
+/** The app settings every phone reads (`config/app`): minimum version and Home's notice. */
+export const adminAppConfig = onCall(async (request) => {
+  await requireAdmin(request.auth);
+  const data = (await db.doc('config/app').get()).data() ?? {};
+  const clean = cleanAppConfig({
+    minVersion: data.minVersion ?? null,
+    notice: data.notice ?? null,
+  });
+  return typeof clean === 'string' ? { minVersion: null, notice: null } : clean;
+});
+
+/**
+ * Saves the app settings. The minimum version is owner only: set too high, it would stop
+ * everyone. Logged.
+ */
+export const adminSaveAppConfig = onCall(async (request) => {
+  const me = await requireAdmin(request.auth);
+  const clean = cleanAppConfig(request.data);
+  if (typeof clean === 'string') throw new HttpsError('invalid-argument', clean);
+  const before = (await db.doc('config/app').get()).data() ?? {};
+  const beforeMin = typeof before.minVersion === 'string' ? before.minVersion : null;
+  if (clean.minVersion !== beforeMin && me.admin.role !== 'owner') {
+    throw new HttpsError('permission-denied', 'Only the owner can change the minimum version.');
+  }
+  await db.doc('config/app').set({ ...clean, updatedAt: FieldValue.serverTimestamp() });
+  await db.collection('adminLog').add({
+    at: FieldValue.serverTimestamp(),
+    by: me.uid,
+    byEmail: me.email,
+    action: 'appConfig',
+    uid: '',
+    email: '',
+    result: [
+      clean.minVersion ? `minimum ${clean.minVersion}` : 'no minimum',
+      clean.notice ? 'notice on' : 'notice off',
+    ].join(', '),
+  });
+  return clean;
+});
+
+// Resend's webhook signing secret (Resend dashboard -> Webhooks), for bounces and spam reports.
+const resendWebhookSecret = defineSecret('RESEND_WEBHOOK_SECRET');
+
+/**
+ * Resend tells us when an email bounced for good or was marked as spam. The address is kept in
+ * `emailBlocks/{hash}` (reason and date) and gets no more reminder emails; Support shows it and
+ * can clear it. Only signed messages from Resend are read.
+ */
+export const resendWebhook = onRequest({ secrets: [resendWebhookSecret] }, async (req, res) => {
+  if (req.method !== 'POST') {
+    res.status(405).send('');
+    return;
+  }
+  const header = (name: string) => String(req.get(name) ?? '');
+  const body = req.rawBody?.toString('utf8') ?? '';
+  const valid = webhookSignatureValid({
+    secret: resendWebhookSecret.value(),
+    id: header('svix-id'),
+    timestamp: header('svix-timestamp'),
+    signatures: header('svix-signature'),
+    body,
+    nowMs: Date.now(),
+  });
+  if (!valid) {
+    logger.warn('resendWebhook: bad signature');
+    res.status(401).send('');
+    return;
+  }
+  let payload: unknown = null;
+  try {
+    payload = JSON.parse(body);
+  } catch {
+    payload = null;
+  }
+  const block = webhookBlock(payload);
+  if (block) {
+    for (const email of block.emails) {
+      await db
+        .doc(`emailBlocks/${emailBlockKey(email)}`)
+        .set({ reason: block.reason, at: FieldValue.serverTimestamp() });
+    }
+    await bumpStats({ [block.reason]: FieldValue.increment(block.emails.length) });
+    logger.info('resendWebhook', { reason: block.reason, count: block.emails.length });
+  }
+  res.status(200).send('');
+});

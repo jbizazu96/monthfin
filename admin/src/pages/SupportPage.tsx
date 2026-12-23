@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 
 import { Icon, type IconName } from '../components/icons';
 import {
@@ -30,6 +30,10 @@ const RESULTS: Record<string, { text: string; tone: 'done' | 'info' }> = {
   deleted: { text: 'The account and its data are deleted.', tone: 'done' },
   paused: { text: 'Account paused. They’re logged out within the hour.', tone: 'done' },
   'turned back on': { text: 'Account turned back on. They can log in again.', tone: 'done' },
+  'email block cleared': {
+    text: 'Email block cleared. Reminder emails go to them again.',
+    tone: 'done',
+  },
 };
 
 const dateTime = (iso: string | null) =>
@@ -286,6 +290,23 @@ function Person({
     });
   }
 
+  if (user.emailBlock) {
+    actions.push({
+      action: 'clearEmailBlock',
+      icon: 'mail',
+      title: 'Clear the email block',
+      text:
+        user.emailBlock.reason === 'complained'
+          ? 'They marked a MonthFin email as spam, so reminder emails stopped. Clear it only if they ask.'
+          : 'Emails to this address bounced, so reminder emails stopped. Clear it once their address works.',
+      button: 'Clear',
+      ask: {
+        title: 'Clear the email block?',
+        message: 'Payday, check-in, wins and welcome emails go to them again.',
+        confirmLabel: 'Clear block',
+      },
+    });
+  }
   if (role === 'owner' && !user.isAdmin) {
     actions.push(
       user.disabled
@@ -349,6 +370,11 @@ function Person({
                 Invite codes locked
               </Badge>
             ) : null}
+            {user.emailBlock ? (
+              <Badge tone="red" icon="mail">
+                {user.emailBlock.reason === 'complained' ? 'Marked us as spam' : 'Emails bounce'}
+              </Badge>
+            ) : null}
             {user.disabled ? (
               <Badge tone="red" icon="xCircle">
                 Paused
@@ -371,6 +397,13 @@ function Person({
             <Fact label="Language">{user.language}</Fact>
             <Fact label="App">{user.device ? `Version ${user.device.app}` : 'Not known yet'}</Fact>
             <Fact label="Phone">{user.device?.phone ?? 'Not known yet'}</Fact>
+            <Fact label="Feedback sent">
+              {user.feedback ? (
+                <Link to="/inbox">{`${user.feedback} message${user.feedback === 1 ? '' : 's'}`}</Link>
+              ) : (
+                'None'
+              )}
+            </Fact>
           </dl>
         </Panel>
         <Panel icon="home" title="Household">

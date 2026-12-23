@@ -46,6 +46,7 @@ export const ADMIN_ACTIONS = [
   'enable',
   'deleteAccount',
   'resetTwoStep',
+  'clearEmailBlock',
 ] as const;
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 
@@ -303,6 +304,11 @@ export function funnel(people: FunnelPerson[], nowMs: number, weeks = 8) {
 // ---------- Alerts ----------
 
 export interface AlertInput {
+  /** Unexpected server errors today, by function. */
+  serverErrors?: { name: string; count: number }[];
+  /** Hours since the newest Firestore backup; null when there is none (only checked when on). */
+  backupAgeHours?: number | null;
+  backupsOn?: boolean;
   coachCost: number;
   coachCostLimit: number;
   coachQuestions: number;
@@ -317,6 +323,11 @@ export interface Alert {
   key: string;
   text: string;
 }
+
+/** Unexpected server errors in a day (all functions) before an alert. */
+export const SERVER_ERROR_ALERT = 10;
+/** Backups run daily; a newest backup older than this is late. */
+export const BACKUP_LATE_HOURS = 36;
 
 /** Coach's daily cost alert starts at this many dollars until the owner sets another. */
 export const DEFAULT_COACH_COST_LIMIT = 5;
@@ -342,6 +353,27 @@ export function alertsFor(input: AlertInput): Alert[] {
     alerts.push({
       key: 'email-failures',
       text: `${input.emailsFailed} of ${emails} emails failed to send today.`,
+    });
+  }
+  const errors = input.serverErrors ?? [];
+  const errorCount = errors.reduce((sum, e) => sum + e.count, 0);
+  if (errorCount >= SERVER_ERROR_ALERT) {
+    const top = [...errors].sort((a, b) => b.count - a.count)[0];
+    alerts.push({
+      key: 'server-errors',
+      text: `${errorCount} server errors today, most in ${top.name} (${top.count}).`,
+    });
+  }
+  if (
+    input.backupsOn &&
+    (input.backupAgeHours == null || input.backupAgeHours > BACKUP_LATE_HOURS)
+  ) {
+    alerts.push({
+      key: 'backup-late',
+      text:
+        input.backupAgeHours == null
+          ? 'There is no Firestore backup yet.'
+          : `The newest Firestore backup is ${Math.round(input.backupAgeHours)} hours old.`,
     });
   }
   for (const job of input.jobs) {
@@ -393,3 +425,54 @@ export function deviceLabel(device: unknown): { app: string; phone: string } | n
   const model = typeof d.model === 'string' ? d.model : '';
   return { app: d.app, phone: [model, os && `(${os})`].filter(Boolean).join(' ') || 'Unknown' };
 }
+
+// ---------- App settings from the dashboard: minimum version, notice ----------
+
+/** "1.2.0", "1.2" or "2": numbers and dots only, as app.json's version. */
+export function isVersion(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{1,4}(\.\d{1,4}){0,2}$/.test(value);
+}
+
+export type NoticeTone = 'info' | 'warning';
+
+export interface AppNotice {
+  en: string;
+  fr: string;
+  tone: NoticeTone;
+}
+
+/** `config/app`, read by every phone: the oldest version allowed, and a notice on Home. */
+export interface AppConfig {
+  minVersion: string | null;
+  notice: AppNotice | null;
+}
+
+export const NOTICE_MAX = 200;
+
+/** The settings typed on the dashboard, checked; or what's wrong, as a sentence. */
+export function cleanAppConfig(input: unknown): AppConfig | string {
+  const d = (input ?? {}) as { minVersion?: unknown; notice?: unknown };
+  const minVersion =
+    d.minVersion === null || d.minVersion === '' || d.minVersion === undefined
+      ? null
+      : isVersion(d.minVersion)
+        ? d.minVersion
+        : undefined;
+  if (minVersion === undefined) return 'Type a version like 1.2.0, or leave it empty.';
+  if (d.notice === null || d.notice === undefined) return { minVersion, notice: null };
+  const n = d.notice as { en?: unknown; fr?: unknown; tone?: unknown };
+  const en = typeof n.en === 'string' ? n.en.trim() : '';
+  const fr = typeof n.fr === 'string' ? n.fr.trim() : '';
+  if (!en || !fr) return 'Type the notice in English and in French.';
+  if (en.length > NOTICE_MAX || fr.length > NOTICE_MAX) {
+    return `Keep the notice under ${NOTICE_MAX} characters.`;
+  }
+  const tone: NoticeTone = n.tone === 'warning' ? 'warning' : 'info';
+  return { minVersion, notice: { en, fr, tone } };
+}
+
+// ---------- Feedback from the app ----------
+
+export const FEEDBACK_KINDS = ['problem', 'idea', 'other'] as const;
+export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
+export const FEEDBACK_MAX = 1000;

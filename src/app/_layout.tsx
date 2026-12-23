@@ -3,13 +3,16 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import type { ErrorBoundaryProps } from 'expo-router';
 
 import { DialogHost, ErrorScreen } from '@/components';
 
 import { clearScheduledReminders, configureNotifications } from '@/lib/notifications';
+import { UpdateRequiredScreen } from '@/features/update/UpdateRequiredScreen';
+import { isOlder, useAppConfig } from '@/lib/appConfig';
+import { appVersion } from '@/lib/device/current';
 import { DeviceSync } from '@/lib/device/DeviceSync';
 import { LanguageSync } from '@/lib/i18n/LanguageSync';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -34,11 +37,23 @@ export default function RootLayout() {
         <LanguageSync />
         <DeviceSync />
         <StatusBar style="dark" />
-        <RootNavigator ready={fontsLoaded || !!fontError} />
+        <UpdateGate ready={fontsLoaded || !!fontError}>
+          <RootNavigator ready={fontsLoaded || !!fontError} />
+        </UpdateGate>
         <DialogHost fallback />
       </SessionProvider>
     </GestureHandlerRootView>
   );
+}
+
+/**
+ * A version older than the minimum set on the admin dashboard opens only "Time to update
+ * MonthFin" (before logging in too). Until the setting loads, the app opens as usual.
+ */
+function UpdateGate({ ready, children }: { ready: boolean; children: ReactNode }) {
+  const config = useAppConfig();
+  if (ready && config && isOlder(appVersion(), config.minVersion)) return <UpdateRequiredScreen />;
+  return children;
 }
 
 /**
@@ -80,6 +95,7 @@ function RootNavigator({ ready }: { ready: boolean }) {
         />
         <Stack.Screen name="debts/[id]/edit" options={{ presentation: 'modal' }} />
         <Stack.Screen name="entries" />
+        <Stack.Screen name="feedback" options={{ presentation: 'modal' }} />
         <Stack.Screen name="coach/history" />
         <Stack.Screen name="goals/index" />
         <Stack.Screen name="goals/new" options={{ presentation: 'modal' }} />

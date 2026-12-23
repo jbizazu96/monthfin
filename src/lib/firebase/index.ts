@@ -133,3 +133,4 @@ export {
   useWinsRecord,
 } from './hooks';
 export type { WinsRecord } from './converters';
+export { sendFeedback, type FeedbackKind } from './feedback';

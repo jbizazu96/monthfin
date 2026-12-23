@@ -1,12 +1,10 @@
-import Constants from 'expo-constants';
-import * as Device from 'expo-device';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
 
 import { updateDevice } from '@/lib/firebase';
 import { useSession } from '@/lib/session';
 
-import { deviceInfo, sameDevice } from './logic';
+import { currentDevice } from './current';
+import { sameDevice } from './logic';
 
 /**
  * Keeps the app version and phone model on the profile (users/{uid}.device), so support can
@@ -21,12 +19,7 @@ export function DeviceSync() {
 
   useEffect(() => {
     if (!uid || !hasProfile) return;
-    const now = deviceInfo({
-      version: Constants.expoConfig?.version,
-      platform: Platform.OS,
-      osVersion: Device.osVersion,
-      model: Device.modelName,
-    });
+    const now = currentDevice();
     if (now && !sameDevice(saved, now)) updateDevice(uid, now);
   }, [uid, hasProfile, saved]);
 

@@ -6,12 +6,14 @@ import {
   asAdmin,
   browserName,
   canDo,
+  cleanAppConfig,
   coachCost,
   countByDay,
   dayKey,
   deviceLabel,
   funnel,
   isAdminAction,
+  isVersion,
   JOBS,
   jobStatus,
   lastDays,
@@ -65,8 +67,14 @@ test('a job is late after 1.5 times its interval plus 15 minutes, and failed whe
   const payday = job('paydayEmails');
   const now = at('2026-12-23T12:00:00Z');
   assert.equal(jobStatus(payday, null, now), 'waiting');
-  assert.equal(jobStatus(payday, { lastRunMs: at('2026-12-23T11:00:00Z'), lastOk: true }, now), 'ok');
-  assert.equal(jobStatus(payday, { lastRunMs: at('2026-12-23T10:14:00Z'), lastOk: true }, now), 'late');
+  assert.equal(
+    jobStatus(payday, { lastRunMs: at('2026-12-23T11:00:00Z'), lastOk: true }, now),
+    'ok',
+  );
+  assert.equal(
+    jobStatus(payday, { lastRunMs: at('2026-12-23T10:14:00Z'), lastOk: true }, now),
+    'late',
+  );
   assert.equal(jobStatus(payday, { lastRunMs: now, lastOk: false }, now), 'failed');
 });
 
@@ -79,7 +87,11 @@ test('check-in emails are only watched on the 28th and 29th', () => {
   assert.equal(jobStatus(checkin, lastMonth, at('2026-12-28T00:30:00Z')), 'ok');
   assert.equal(jobStatus(checkin, lastMonth, at('2026-12-28T03:00:00Z')), 'late');
   assert.equal(
-    jobStatus(checkin, { lastRunMs: at('2026-12-29T09:00:00Z'), lastOk: true }, at('2026-12-29T09:50:00Z')),
+    jobStatus(
+      checkin,
+      { lastRunMs: at('2026-12-29T09:00:00Z'), lastOk: true },
+      at('2026-12-29T09:50:00Z'),
+    ),
     'ok',
   );
 });
@@ -92,7 +104,12 @@ test('weeks start on Monday (UTC)', () => {
 
 test('the funnel counts each step and each sign-up week', () => {
   const now = at('2026-12-23T12:00:00Z');
-  const person = (created: string, confirmed: boolean, onboarded: boolean, last: string | null) => ({
+  const person = (
+    created: string,
+    confirmed: boolean,
+    onboarded: boolean,
+    last: string | null,
+  ) => ({
     createdMs: at(created),
     confirmed,
     onboarded,
@@ -170,11 +187,16 @@ test('browser names for the login log', () => {
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
   assert.equal(browserName(chromeMac), 'Chrome on macOS');
   assert.equal(
-    browserName('Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1'),
+    browserName(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1',
+    ),
     'Safari on iPhone or iPad',
   );
   assert.equal(browserName(`${chromeMac} Edg/131.0`), 'Edge on macOS');
-  assert.equal(browserName('Mozilla/5.0 (Windows NT 10.0; rv:133.0) Gecko/20100101 Firefox/133.0'), 'Firefox on Windows');
+  assert.equal(
+    browserName('Mozilla/5.0 (Windows NT 10.0; rv:133.0) Gecko/20100101 Firefox/133.0'),
+    'Firefox on Windows',
+  );
   assert.equal(browserName(undefined), 'A browser');
 });
 
@@ -241,4 +263,57 @@ test('login methods and the search email read plainly', () => {
   assert.equal(searchEmail('  Alex@Example.com '), 'alex@example.com');
   assert.equal(searchEmail('not an email'), null);
   assert.equal(searchEmail(42), null);
+});
+
+test('alerts on many server errors and a late backup', () => {
+  const quiet = {
+    coachCost: 0,
+    coachCostLimit: 5,
+    coachQuestions: 0,
+    coachFailures: 0,
+    emailsSent: 0,
+    emailsFailed: 0,
+    jobs: [],
+  };
+  assert.deepEqual(alertsFor({ ...quiet, serverErrors: [{ name: 'askCoach', count: 9 }] }), []);
+  const errors = alertsFor({
+    ...quiet,
+    serverErrors: [
+      { name: 'adminMe', count: 3 },
+      { name: 'askCoach', count: 8 },
+    ],
+  });
+  assert.equal(errors[0].key, 'server-errors');
+  assert.match(errors[0].text, /11 server errors today, most in askCoach \(8\)/);
+  assert.deepEqual(alertsFor({ ...quiet, backupsOn: false, backupAgeHours: null }), []);
+  assert.deepEqual(alertsFor({ ...quiet, backupsOn: true, backupAgeHours: 30 }), []);
+  assert.match(alertsFor({ ...quiet, backupsOn: true, backupAgeHours: 40 })[0].text, /40 hours/);
+  assert.match(
+    alertsFor({ ...quiet, backupsOn: true, backupAgeHours: null })[0].text,
+    /no Firestore backup/,
+  );
+});
+
+test('checks the app settings typed on the dashboard', () => {
+  assert.equal(isVersion('1.2.0'), true);
+  assert.equal(isVersion('2'), true);
+  assert.equal(isVersion('1.2.0.1'), false);
+  assert.equal(isVersion('v1'), false);
+  assert.deepEqual(cleanAppConfig({ minVersion: '', notice: null }), {
+    minVersion: null,
+    notice: null,
+  });
+  assert.deepEqual(cleanAppConfig({ minVersion: '1.1.0' }), { minVersion: '1.1.0', notice: null });
+  assert.match(String(cleanAppConfig({ minVersion: 'abc' })), /like 1\.2\.0/);
+  assert.match(String(cleanAppConfig({ notice: { en: 'Hi', fr: '' } })), /English and in French/);
+  assert.match(String(cleanAppConfig({ notice: { en: 'x'.repeat(201), fr: 'y' } })), /under 200/);
+  assert.deepEqual(cleanAppConfig({ notice: { en: ' Hi ', fr: 'Salut', tone: 'warning' } }), {
+    minVersion: null,
+    notice: { en: 'Hi', fr: 'Salut', tone: 'warning' },
+  });
+  assert.equal(
+    (cleanAppConfig({ notice: { en: 'a', fr: 'b', tone: 'loud' } }) as { notice: { tone: string } })
+      .notice.tone,
+    'info',
+  );
 });

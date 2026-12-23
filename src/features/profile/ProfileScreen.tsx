@@ -347,6 +347,12 @@ export function ProfileScreen() {
 
       <Group title={t('profile.help')}>
         <ListRow
+          title={t('profile.feedback')}
+          showChevron
+          onPress={() => router.push('/feedback')}
+        />
+        <ListRow
+          divider
           title={t('profile.contact')}
           value={t('profile.email')}
           showChevron

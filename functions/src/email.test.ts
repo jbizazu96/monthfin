@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { test } from 'node:test';
 
 import {
@@ -6,6 +7,9 @@ import {
   adminAlertEmail,
   adminDigestEmail,
   ADMIN_URL,
+  emailBlockKey,
+  webhookBlock,
+  webhookSignatureValid,
   newWinIds,
   winsEmail,
   winWords,
@@ -256,6 +260,10 @@ test('sums up yesterday for the admins, with what needs a look', () => {
     emailsSent: 1234,
     emailsFailed: 1,
     unsubscribed: 0,
+    serverErrors: 2,
+    bounced: 1,
+    complained: 0,
+    newFeedback: 3,
     problems: [] as string[],
   };
   const calm = adminDigestEmail(numbers, 2026);
@@ -278,4 +286,52 @@ test('sends admin alerts as one email', () => {
   const many = adminAlertEmail(['One.', 'Two.'], 2026);
   assert.equal(many.subject, 'MonthFin: 2 alerts');
   assert.match(many.text, /- One\.\n- Two\./);
+});
+
+test('reads Resend webhooks: signature, bounces and spam reports', () => {
+  const secret = 'whsec_' + Buffer.from('a test secret').toString('base64');
+  const body = '{"type":"email.bounced"}';
+  const now = 1_800_000_000_000;
+  const timestamp = String(now / 1000);
+  const signature = createHmac('sha256', Buffer.from('a test secret'))
+    .update(`msg_1.${timestamp}.${body}`)
+    .digest('base64');
+  const input = { secret, id: 'msg_1', timestamp, body, nowMs: now };
+  assert.equal(webhookSignatureValid({ ...input, signatures: `v1,${signature}` }), true);
+  assert.equal(webhookSignatureValid({ ...input, signatures: `v1,abc v1,${signature}` }), true);
+  assert.equal(webhookSignatureValid({ ...input, signatures: 'v1,abc' }), false);
+  assert.equal(webhookSignatureValid({ ...input, signatures: `v2,${signature}` }), false);
+  assert.equal(
+    webhookSignatureValid({ ...input, body: '{}', signatures: `v1,${signature}` }),
+    false,
+  );
+  assert.equal(
+    webhookSignatureValid({ ...input, nowMs: now + 6 * 60 * 1000, signatures: `v1,${signature}` }),
+    false,
+  );
+  assert.equal(webhookSignatureValid({ ...input, id: '', signatures: `v1,${signature}` }), false);
+
+  assert.deepEqual(
+    webhookBlock({
+      type: 'email.bounced',
+      data: { to: [' Sam@Example.com '], bounce: { type: 'Permanent' } },
+    }),
+    { reason: 'bounced', emails: ['sam@example.com'] },
+  );
+  assert.equal(
+    webhookBlock({
+      type: 'email.bounced',
+      data: { to: ['a@b.co'], bounce: { type: 'Transient' } },
+    }),
+    null,
+  );
+  assert.deepEqual(webhookBlock({ type: 'email.complained', data: { to: ['a@b.co'] } }), {
+    reason: 'complained',
+    emails: ['a@b.co'],
+  });
+  assert.equal(webhookBlock({ type: 'email.delivered', data: { to: ['a@b.co'] } }), null);
+  assert.equal(webhookBlock({ type: 'email.complained', data: { to: [] } }), null);
+  assert.equal(webhookBlock(null), null);
+  assert.equal(emailBlockKey(' A@B.co'), emailBlockKey('a@b.co'));
+  assert.equal(emailBlockKey('a@b.co').length, 64);
 });

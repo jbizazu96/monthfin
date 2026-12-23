@@ -14,6 +14,8 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'ref'> {
   hint?: string;
   /** Show a "$" before the text; use with keyboardType="decimal-pad". */
   money?: boolean;
+  /** A taller box for a few lines of text (with multiline). */
+  tall?: boolean;
 }
 
 export function TextField({
@@ -22,6 +24,7 @@ export function TextField({
   error,
   hint,
   money,
+  tall,
   onFocus,
   onBlur,
   ...rest
@@ -51,7 +54,7 @@ export function TextField({
             onBlur?.(event);
           }}
           {...rest}
-          style={styles.input}
+          style={[styles.input, tall && styles.tall]}
         />
       </View>
       {typeof error === 'string' && error ? (
@@ -89,4 +92,5 @@ const styles = StyleSheet.create({
     color: colors.ink,
     paddingVertical: space.md,
   },
+  tall: { minHeight: 140, textAlignVertical: 'top' },
 });
