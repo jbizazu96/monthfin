@@ -743,7 +743,7 @@ export const en = {
     deleting: 'Deleting…',
     deleteAccount: 'Delete account',
     privacyNote:
-      'No bank connection. Your data is only what you type, and it is never sold. Coach sends your household’s totals, the notes of your biggest entries over plan and your question to Anthropic, only after you agree in Meet Coach.',
+      'No bank connection. Your data is only what you type, and it is never sold. Coach AI, powered by Claude, gets your totals only after you agree in Meet Coach.',
     remindersDaily: 'Daily, {time}',
     on: 'On',
     off: 'Off',
@@ -1974,7 +1974,7 @@ export const en = {
     notSeesBody:
       'People’s names, emails or bank details, or who logged an entry and when. MonthFin has no bank connection.',
     claude:
-      'To answer, your question and these totals are sent to Claude, an AI model made by Anthropic. MonthFin never sells your data.',
+      'Coach AI is powered by Claude. Your question and these totals are sent to it to get an answer. MonthFin never sells your data.',
     advice: 'Coach gives general guidance, not financial, tax or legal advice.',
     deleteTitle: 'Delete this chat?',
     deleteBody: 'It goes away from Past chats. This can’t be undone.',

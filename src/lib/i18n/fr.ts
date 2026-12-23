@@ -766,7 +766,7 @@ export const fr: Texts = {
     deleting: 'Suppression…',
     deleteAccount: 'Supprimer le compte',
     privacyNote:
-      'Aucune connexion bancaire. Vos données sont uniquement ce que vous saisissez, et elles ne sont jamais vendues. Coach envoie les totaux de votre foyer, les notes de vos plus grosses dépenses au-delà du budget et votre question à Anthropic, seulement après votre accord dans « Découvrir Coach ».',
+      'Aucune connexion bancaire. Vos données sont uniquement ce que vous saisissez, et elles ne sont jamais vendues. Coach IA, propulsé par Claude, ne reçoit vos totaux qu’après votre accord dans « Découvrir Coach ».',
     remindersDaily: 'Chaque jour, {time}',
     on: 'Activés',
     off: 'Désactivés',
@@ -2032,7 +2032,7 @@ export const fr: Texts = {
     notSeesBody:
       'Les noms, les e-mails ou les coordonnées bancaires, ni qui a saisi une opération ou quand. MonthFin n’est relié à aucune banque.',
     claude:
-      'Pour répondre, votre question et ces totaux sont envoyés à Claude, un modèle d’IA créé par Anthropic. MonthFin ne vend jamais vos données.',
+      'Coach IA est propulsé par Claude. Votre question et ces totaux lui sont envoyés pour obtenir une réponse. MonthFin ne vend jamais vos données.',
     advice:
       'Coach donne des conseils généraux, pas des conseils financiers, fiscaux ou juridiques.',
     deleteTitle: 'Supprimer cette conversation ?',
