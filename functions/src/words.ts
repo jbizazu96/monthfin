@@ -139,13 +139,24 @@ const en = {
     body3: 'Didn’t delete your account? Write to info@monthfin.com right away.',
     footer: 'This is the last email we send to this address.',
   },
+  feedbackReply: {
+    subject: 'Re: your message to MonthFin',
+    preview: 'A reply from the MonthFin team.',
+    title: 'A reply from MonthFin',
+    youWrote: 'You wrote on {date}:',
+    youWroteNoDate: 'You wrote:',
+    signoff: 'The MonthFin team',
+    footer:
+      'You get this because you sent us a message from the MonthFin app. Just reply to this email to write back.',
+  },
   memberJoined: {
     subject: '{member} joined your MonthFin budget',
     preview: '{member} used your invite code.',
     title: '{member} joined your budget',
     body1:
       '{hi} {member} used your invite code and now shares “{household}” with you. You’ll both see the same budget and entries.',
-    body2: 'Don’t know who this is? Open MonthFin, then Profile, then Household members, and tap Remove.',
+    body2:
+      'Don’t know who this is? Open MonthFin, then Profile, then Household members, and tap Remove.',
     footer: 'You got this because you own this budget in MonthFin.',
   },
   coupleEndedPartner: {
@@ -370,6 +381,16 @@ const fr: Words = {
     body2: 'Merci d’avoir utilisé MonthFin. Vous pouvez revenir à tout moment.',
     body3: 'Vous n’avez pas supprimé votre compte ? Écrivez tout de suite à info@monthfin.com.',
     footer: 'C’est le dernier e-mail que nous envoyons à cette adresse.',
+  },
+  feedbackReply: {
+    subject: 'Re : votre message à MonthFin',
+    preview: 'Une réponse de l’équipe MonthFin.',
+    title: 'Une réponse de MonthFin',
+    youWrote: 'Vous avez écrit le {date} :',
+    youWroteNoDate: 'Vous avez écrit :',
+    signoff: 'L’équipe MonthFin',
+    footer:
+      'Vous recevez cet e-mail parce que vous nous avez écrit depuis l’application MonthFin. Répondez simplement à cet e-mail pour nous écrire.',
   },
   memberJoined: {
     subject: '{member} a rejoint votre budget MonthFin',

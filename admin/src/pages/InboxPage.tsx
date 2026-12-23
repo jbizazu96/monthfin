@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { Icon, type IconName } from '../components/icons';
+import { ReplyDialog } from '../components/ReplyDialog';
 import { Badge, Loaded, PageHeader, timeAgo, useToast, type Tone } from '../components/parts';
 import { call, errorText } from '../firebase';
 import { shareInboxCount } from '../inboxCount';
@@ -21,7 +22,7 @@ const TABS: { show: Show; label: string }[] = [
   { show: 'all', label: 'All' },
 ];
 
-/** Messages sent from the app (Profile, then Send feedback). Reply by email, then mark done. */
+/** Messages sent from the app (Profile, then Send feedback). Reply from info@, or mark done. */
 export function InboxPage() {
   const [show, setShow] = useState<Show>('new');
   const [data, setData] = useState<Inbox>();
@@ -29,6 +30,8 @@ export function InboxPage() {
   const [loading, setLoading] = useState(true);
   const [updatedAt, setUpdatedAt] = useState<Date>();
   const [busy, setBusy] = useState('');
+  const [replying, setReplying] = useState<FeedbackItem | null>(null);
+  const drafts = useRef(new Map<string, string>()).current;
   const toast = useToast();
 
   const load = useCallback(() => {
@@ -63,7 +66,7 @@ export function InboxPage() {
       <PageHeader
         icon="inbox"
         title="Inbox"
-        subtitle="What people sent from the app. Reply by email, then mark it done."
+        subtitle="What people sent from the app. Reply from info@monthfin.com, or mark it done."
         onReload={load}
         loading={loading}
         updatedAt={updatedAt}
@@ -129,6 +132,20 @@ export function InboxPage() {
                       </time>
                     </div>
                     <p className="message-text">{item.text}</p>
+                    {item.replies.map((reply, index) => (
+                      <div key={index} className="message-reply">
+                        <span className="message-reply-head">
+                          <Icon name="mail" size={14} /> Replied by {reply.byEmail || 'an admin'}{' '}
+                          <time
+                            dateTime={reply.at ?? undefined}
+                            title={reply.at ? new Date(reply.at).toLocaleString('en-US') : ''}
+                          >
+                            {timeAgo(reply.at)}
+                          </time>
+                        </span>
+                        <p className="message-text">{reply.text}</p>
+                      </div>
+                    ))}
                     <div className="message-foot">
                       <span className="message-meta">
                         {item.email ? (
@@ -147,16 +164,13 @@ export function InboxPage() {
                       </span>
                       <span className="message-actions">
                         {item.email ? (
-                          <a
-                            className="btn secondary small"
-                            href={`mailto:${item.email}?subject=${encodeURIComponent(
-                              item.language === 'French'
-                                ? 'Votre message à MonthFin'
-                                : 'Your message to MonthFin',
-                            )}`}
+                          <button
+                            type="button"
+                            className="btn primary small"
+                            onClick={() => setReplying(item)}
                           >
                             <Icon name="mail" size={16} /> Reply
-                          </a>
+                          </button>
                         ) : null}
                         <button
                           type="button"
@@ -180,6 +194,16 @@ export function InboxPage() {
         <Icon name="lock" size={16} /> Only what people chose to write, with their app version and
         phone. Never their budget.
       </p>
+      <ReplyDialog
+        item={replying}
+        drafts={drafts}
+        onClose={() => setReplying(null)}
+        onSent={(item) => {
+          setReplying(null);
+          toast.show(`Reply sent to ${item.email}. Marked done.`);
+          load();
+        }}
+      />
       {toast.view}
     </>
   );

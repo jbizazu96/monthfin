@@ -2104,6 +2104,99 @@ code {
   display: flex;
   gap: 8px;
 }
+.message-reply {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 12px 12px 0;
+  background: var(--mint-wash);
+}
+.message-reply-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.message-reply-head time {
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.message-reply .message-text {
+  font-size: 14px;
+}
+
+/* Reply popup (Inbox): wider, left-aligned */
+.dialog.wide {
+  width: min(600px, calc(100vw - 32px));
+}
+.dialog-body.reply {
+  align-items: stretch;
+  text-align: left;
+  gap: 14px;
+}
+.reply-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.dialog-icon.small {
+  width: 44px;
+  height: 44px;
+}
+.reply-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--track);
+  font-size: 14px;
+}
+.reply-meta dt {
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.reply-meta dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.reply-quote {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  max-height: 160px;
+  overflow: auto;
+  padding: 4px 0 4px 14px;
+  border-left: 3px solid var(--border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+.reply-quote strong {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+.dialog-body p.reply-note {
+  margin: 0;
+  font-size: 13px;
+}
+.dialog-buttons .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
 a.btn {
   text-decoration: none;
 }

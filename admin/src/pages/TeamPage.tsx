@@ -26,7 +26,8 @@ const ACTIONS: Record<string, { text: string; icon: IconName }> = {
   resetTwoStep: { text: 'reset the two-step login of', icon: 'shield' },
   costLimit: { text: 'changed Coach’s daily cost alert', icon: 'dollar' },
   clearEmailBlock: { text: 'cleared the email block of', icon: 'mail' },
-  feedback: { text: 'answered the feedback of', icon: 'inbox' },
+  feedback: { text: 'updated the feedback of', icon: 'inbox' },
+  feedbackReply: { text: 'replied by email to', icon: 'mail' },
   appConfig: { text: 'changed the app settings', icon: 'phone' },
 };
 

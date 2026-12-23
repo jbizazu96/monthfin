@@ -84,6 +84,8 @@ import {
   accountDeletedEmail,
   adminAlertEmail,
   BLOCKABLE_KINDS,
+  cleanReply,
+  feedbackReplyEmail,
   emailBlockKey,
   webhookBlock,
   webhookSignatureValid,
@@ -2229,18 +2231,82 @@ export const adminFeedback = onCall(async (request) => {
       email: emails.get(String(d.get('uid'))) ?? '',
       language: d.get('language') === 'fr' ? 'French' : 'English',
       device: deviceLabel(d.get('device')),
+      replies: (Array.isArray(d.get('replies')) ? (d.get('replies') as unknown[]) : []).map((r) => {
+        const one = r as { text?: unknown; at?: Timestamp; byEmail?: unknown };
+        return {
+          text: String(one.text ?? ''),
+          at: one.at?.toDate().toISOString() ?? null,
+          byEmail: String(one.byEmail ?? ''),
+        };
+      }),
     })),
     newCount: await countNewFeedback(),
   };
 });
 
-/** Marks one message done (or new again). Logged. */
 /** The number of new Inbox messages, for the badge in the dashboard's side menu. */
 export const adminInboxCount = onCall(async (request) => {
   await requireAdmin(request.auth);
   return { newCount: await countNewFeedback() };
 });
 
+/**
+ * Answers a message from Inbox: emails the reply from info@ (in the person's language, their
+ * message quoted), keeps the reply on the message and marks it done. Logged (not the text).
+ */
+export const adminReplyFeedback = onCall({ secrets: [resendKey] }, async (request) => {
+  const me = await requireAdmin(request.auth);
+  const id = String(request.data?.id ?? '');
+  if (!/^[A-Za-z0-9]{1,64}$/.test(id)) throw new HttpsError('invalid-argument', 'Unknown message.');
+  const reply = cleanReply(request.data?.text);
+  if (!reply)
+    throw new HttpsError('invalid-argument', 'Write your reply (up to 4,000 characters).');
+  const ref = db.doc(`feedback/${id}`);
+  const doc = await ref.get();
+  if (!doc.exists) throw new HttpsError('not-found', 'This message no longer exists.');
+  const uid = String(doc.get('uid'));
+  const user = await getAuth()
+    .getUser(uid)
+    .catch(() => null);
+  if (!user?.email) throw new HttpsError('not-found', 'This person’s account no longer exists.');
+  const profile = (await db.doc(`users/${uid}`).get()).data();
+  const lang: Lang = doc.get('language') === 'fr' ? 'fr' : 'en';
+  const sentOn = (doc.get('createdAt') as Timestamp | undefined)
+    ?.toDate()
+    .toISOString()
+    .slice(0, 10);
+  const email = feedbackReplyEmail(
+    {
+      name: typeof profile?.name === 'string' ? profile.name : '',
+      reply,
+      original: String(doc.get('text') ?? ''),
+      sentOn: sentOn ?? null,
+    },
+    new Date().getUTCFullYear(),
+    lang,
+  );
+  try {
+    await sendEmail(SENDERS.info, user.email, email, 'feedback-reply');
+  } catch {
+    throw new HttpsError('unavailable', 'The email couldn’t be sent. Try again in a minute.');
+  }
+  await ref.update({
+    status: 'done',
+    replies: FieldValue.arrayUnion({ text: reply, at: Timestamp.now(), byEmail: me.email }),
+  });
+  await db.collection('adminLog').add({
+    at: FieldValue.serverTimestamp(),
+    by: me.uid,
+    byEmail: me.email,
+    action: 'feedbackReply',
+    uid,
+    email: user.email,
+    result: 'reply sent',
+  });
+  return { ok: true };
+});
+
+/** Marks one message done (or new again). Logged. */
 export const adminFeedbackStatus = onCall(async (request) => {
   const me = await requireAdmin(request.auth);
   const id = String(request.data?.id ?? '');

@@ -392,6 +392,64 @@ export function accountDeletedEmail(name: string, year: number, lang: Lang = 'en
   );
 }
 
+/** The longest answer the dashboard sends to a person's feedback. */
+export const FEEDBACK_REPLY_MAX = 4000;
+
+/** A typed reply, trimmed, or null when it is empty or too long. */
+export function cleanReply(typed: unknown): string | null {
+  if (typeof typed !== 'string') return null;
+  const text = typed.replace(/\r\n?/g, '\n').trim();
+  return text && text.length <= FEEDBACK_REPLY_MAX ? text : null;
+}
+
+/** Typed text as email paragraphs: a blank line starts a new one, a single line break stays. */
+function typedParagraphs(text: string): Paragraph[] {
+  return text
+    .split(/\n\s*\n/)
+    .map((block) => block.trim())
+    .filter(Boolean)
+    .map((block) => ({ html: escapeHtml(block).replace(/\n/g, '<br>'), text: block }));
+}
+
+/**
+ * The MonthFin team's answer to something a person sent from the app (Send feedback), from
+ * info@ (replies come back there). Their own message is quoted under the answer.
+ */
+export function feedbackReplyEmail(
+  input: { name: string; reply: string; original: string; sentOn: string | null },
+  year: number,
+  lang: Lang = 'en',
+): Email {
+  const w = words(lang).feedbackReply;
+  const wrote = input.sentOn
+    ? fill(w.youWrote, { date: shortDate(input.sentOn, lang) }, lang)
+    : fill(w.youWroteNoDate, {}, lang);
+  const original = input.original.trim();
+  const quote: Paragraph = {
+    html: `<span style="display:block;margin-top:8px;padding:4px 0 4px 14px;border-left:3px solid ${C.border};font-size:14px;color:${C.inkMuted};"><strong>${escapeHtml(wrote)}</strong><br>${escapeHtml(original).replace(/\n/g, '<br>')}</span>`,
+    text: `${wrote}\n${original
+      .split('\n')
+      .map((line) => `> ${line}`)
+      .join('\n')}`,
+  };
+  return build(
+    {
+      subject: w.subject,
+      preview: w.preview,
+      title: w.title,
+      paragraphs: [
+        hi(input.name, lang),
+        ...typedParagraphs(input.reply),
+        w.signoff,
+        ...(original ? [quote] : []),
+      ],
+      footer: w.footer,
+    },
+    year,
+    lang,
+  );
+}
+
 /** To the owner when someone joins with their invite code (info@). */
 export function memberJoinedEmail(
   ownerName: string,

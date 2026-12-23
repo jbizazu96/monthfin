@@ -3,6 +3,8 @@ import { createHmac } from 'node:crypto';
 import { test } from 'node:test';
 
 import {
+  cleanReply,
+  feedbackReplyEmail,
   accountDeletedEmail,
   adminAlertEmail,
   adminDigestEmail,
@@ -334,4 +336,42 @@ test('reads Resend webhooks: signature, bounces and spam reports', () => {
   assert.equal(webhookBlock(null), null);
   assert.equal(emailBlockKey(' A@B.co'), emailBlockKey('a@b.co'));
   assert.equal(emailBlockKey('a@b.co').length, 64);
+});
+
+test('feedback reply: cleans the typed text', () => {
+  assert.equal(cleanReply('  Thanks!\r\n '), 'Thanks!');
+  assert.equal(cleanReply('   '), null);
+  assert.equal(cleanReply(42), null);
+  assert.equal(cleanReply('x'.repeat(4001)), null);
+  assert.equal(cleanReply('x'.repeat(4000))?.length, 4000);
+});
+
+test('feedback reply: paragraphs, escaped text and the quoted message', () => {
+  const email = feedbackReplyEmail(
+    {
+      name: 'Ana',
+      reply: 'Thanks <b>a lot</b>!\nFixed.\n\nSee you',
+      original: 'Chart is wrong',
+      sentOn: '2026-12-23',
+    },
+    2026,
+  );
+  assert.equal(email.subject, 'Re: your message to MonthFin');
+  assert.match(email.html, /Hi Ana,/);
+  assert.match(email.html, /Thanks &lt;b&gt;a lot&lt;\/b&gt;!<br>Fixed\./);
+  assert.match(email.html, /You wrote on Dec 23:/);
+  assert.match(email.html, /The MonthFin team/);
+  assert.match(email.text, /> Chart is wrong/);
+  assert.doesNotMatch(email.html, /<b>a lot/);
+});
+
+test('feedback reply: French, and without a date or name', () => {
+  const email = feedbackReplyEmail(
+    { name: '', reply: 'Merci', original: 'Bug', sentOn: null },
+    2026,
+    'fr',
+  );
+  assert.equal(email.subject, 'Re\u00a0: votre message à MonthFin');
+  assert.match(email.text, /Vous avez écrit\u00a0:/);
+  assert.match(email.text, /L’équipe MonthFin/);
 });

@@ -67,6 +67,8 @@ export interface FeedbackItem {
   email: string;
   language: string;
   device: { app: string; phone: string } | null;
+  /** Answers sent from the dashboard (adminReplyFeedback), oldest first. */
+  replies: { text: string; at: string | null; byEmail: string }[];
 }
 
 export interface Inbox {
@@ -166,7 +168,7 @@ export interface Team {
   log: {
     at: string | null;
     byEmail: string;
-    action: Action | 'costLimit' | 'feedback' | 'appConfig';
+    action: Action | 'costLimit' | 'feedback' | 'feedbackReply' | 'appConfig';
     email: string;
     result: string;
   }[];
