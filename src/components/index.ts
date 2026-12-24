@@ -25,7 +25,7 @@ export { MissingBox } from './MissingBox';
 export { OptionField, OptionModal, type Option } from './OptionField';
 export { RowIcon, type RowIconTint } from './RowIcon';
 export { ProgressBar } from './ProgressBar';
-export { Screen, usePageTop } from './Screen';
+export { Screen, useFooterRoom, usePageTop } from './Screen';
 export { SegmentedControl } from './SegmentedControl';
 export { StepHeader } from './StepHeader';
 export { TextField } from './TextField';

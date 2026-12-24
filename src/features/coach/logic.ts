@@ -58,6 +58,27 @@ export function questionsLeft(
   };
 }
 
+/**
+ * The Coach counters with the plan the person has now. The server decides Pro from their live
+ * subscription at each question; the stored `plan` only changes then, so right after buying
+ * (or once a plan ends) it would still say the old one.
+ */
+export function withPlan(state: CoachState | null, pro: boolean): CoachState | null {
+  const plan = pro ? 'pro' : 'free';
+  if (state) return state.plan === plan ? state : { ...state, plan };
+  return pro ? { plan, freeUsed: 0, freeMonth: '', dayKey: '', dayCount: 0 } : null;
+}
+
+/** When the free questions come back: "Friday, January 1", the 1st of next month. */
+export function freeBackDate(today: DateKey): string {
+  return formatDate(parseISO(`${addMonthsToKey(monthOfDateKey(today), 1)}-01`), t('dates.dayLong'));
+}
+
+/** "Your 3 free questions come back on Friday, January 1." */
+export function freeBackText(today: DateKey): string {
+  return t('coach.freeBack', { count: COACH_FREE_QUESTIONS, date: freeBackDate(today) });
+}
+
 /** Whether the next question is stopped, by the limits that are on (the function checks too). */
 export function coachLimit(
   state: CoachState | null,

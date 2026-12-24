@@ -2032,6 +2032,11 @@ export const en = {
     terms: 'Terms of Use',
     privacy: 'Privacy Policy',
     twoPeople: '2 people',
+    brand: 'MonthFin Pro',
+    whatYouGet: 'What you get',
+    choosePlan: 'Choose your plan',
+    yourPlanChoice: 'Your plan',
+    savePercent: 'Save {percent}%',
     yourPlan: 'Your plan',
     yourPlanEyebrow: 'YOUR PLAN',
     whatsIncluded: 'What’s included',
@@ -2196,6 +2201,13 @@ export const en = {
     pausedBody:
       'Coach will be back soon. Your chats are saved, and the rest of MonthFin works as usual.',
     paused: 'Coach is taking a short break. Your entries still save. Try again a little later.',
+    freeBack: {
+      one: 'Your free question comes back on {date}.',
+      other: 'Your {count} free questions come back on {date}.',
+    },
+    seePlans: 'See plans',
+    freeUsedTitle: 'No free questions left this month',
+    freeUsedBody: 'Pick a plan to keep asking, or come back on {date}.',
     capBody:
       'Coach is back at midnight. Your chats are saved, and the rest of MonthFin works as usual.',
     tryAgain: 'Try again',

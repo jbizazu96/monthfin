@@ -532,6 +532,33 @@ export function DailyCapCard({ limit }: { limit: number }) {
   );
 }
 
+/**
+ * The month's free questions are used: shown instead of the question box until the 1st of next
+ * month. The plans are on the page above it; in a past chat, "See plans" opens them.
+ */
+export function FreeUsedCard({ date, onPlans }: { date: string; onPlans?: () => void }) {
+  // It floats over the page (Screen floatFooter): see-through amber, so the plans show under it.
+  return (
+    <View style={[styles.cap, styles.capGlass]} accessibilityLiveRegion="polite">
+      <Moon size={sizes.iconSmall} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
+      <View style={styles.capText}>
+        <AppText variant="bodyStrong">{t('coach.freeUsedTitle')}</AppText>
+        <AppText variant="caption" color="inkMuted">
+          {t('coach.freeUsedBody', { date })}
+        </AppText>
+        {onPlans ? (
+          <Button
+            variant="text"
+            label={t('coach.seePlans')}
+            onPress={onPlans}
+            style={styles.retry}
+          />
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 /** Coach put to rest on the admin dashboard: shown instead of the question box. */
 export function PausedCard() {
   return (
@@ -734,6 +761,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     padding: space.lg,
   },
+  capGlass: { backgroundColor: colors.amberGlass, borderWidth: 1, borderColor: colors.glassEdge },
   capText: { flex: 1, gap: space.xs },
   problem: { backgroundColor: colors.amberWash, borderRadius: radius.lg, padding: space.md },
   retry: { alignSelf: 'flex-start', paddingHorizontal: space.lg },

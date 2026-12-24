@@ -5,6 +5,7 @@ export const colors = {
   evergreenDark: '#174A39',
   evergreenGlass: 'rgba(31, 95, 74, 0.86)', // primary button floating over a page (Screen floatFooter)
   harvestGlass: 'rgba(242, 181, 68, 0.88)', // celebration button floating over a page
+  amberGlass: 'rgba(255, 243, 214, 0.86)', // amber note floating over a page (Coach's free questions used)
   cardGlass: 'rgba(255, 255, 255, 0.82)', // text buttons: a see-through white pill (glass)
   glassEdge: 'rgba(28, 36, 33, 0.08)', // thin edge of a glass text button, seen on white too
   onGreenGlass: 'rgba(255, 255, 255, 0.14)', // text button on a green page

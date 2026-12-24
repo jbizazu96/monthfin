@@ -2093,6 +2093,11 @@ export const fr: Texts = {
     terms: 'Conditions d’utilisation',
     privacy: 'Politique de confidentialité',
     twoPeople: '2 personnes',
+    brand: 'MonthFin Pro',
+    whatYouGet: 'Ce que vous obtenez',
+    choosePlan: 'Choisissez votre formule',
+    yourPlanChoice: 'Votre formule',
+    savePercent: 'Économisez {percent} %',
     yourPlan: 'Ma formule',
     yourPlanEyebrow: 'MA FORMULE',
     whatsIncluded: 'Ce qui est inclus',
@@ -2263,6 +2268,13 @@ export const fr: Texts = {
       'Coach revient bientôt. Vos conversations sont enregistrées, et le reste de MonthFin fonctionne normalement.',
     paused:
       'Coach fait une courte pause. Vos opérations sont bien enregistrées. Réessayez un peu plus tard.',
+    freeBack: {
+      one: 'Votre question gratuite revient le {date}.',
+      other: 'Vos {count} questions gratuites reviennent le {date}.',
+    },
+    seePlans: 'Voir les formules',
+    freeUsedTitle: 'Plus de questions gratuites ce mois-ci',
+    freeUsedBody: 'Choisissez une formule pour continuer, ou revenez le {date}.',
     capBody:
       'Coach revient à minuit. Vos conversations sont enregistrées, et le reste de MonthFin fonctionne normalement.',
     tryAgain: 'Réessayer',

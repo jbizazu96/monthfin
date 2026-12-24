@@ -9,6 +9,8 @@ import {
   coachLimit,
   coachProblem,
   coachSubtitle,
+  freeBackText,
+  withPlan,
   donutPath,
   mostOverCategory,
   pieSlices,
@@ -365,5 +367,39 @@ describe('a lower daily limit from the admin dashboard', () => {
     expect(coachLimit(pro(10), today, CAP_ONLY, 10)).toBe('daily-cap');
     expect(coachLimit(pro(10), today, CAP_ONLY)).toBeNull();
     expect(pillText(pro(8), today, CAP_ONLY, 10)).toBe('2 questions left today');
+  });
+});
+
+describe('withPlan', () => {
+  it('uses the plan the person has now', () => {
+    expect(withPlan(free(3), true)).toEqual({ ...free(3), plan: 'pro' });
+    expect(withPlan(pro(4), false)).toEqual({ ...pro(4), plan: 'free' });
+    const same = free(1);
+    expect(withPlan(same, false)).toBe(same);
+  });
+
+  it('gives Pro counters before the first question', () => {
+    expect(withPlan(null, false)).toBeNull();
+    expect(withPlan(null, true)).toEqual({
+      plan: 'pro',
+      freeUsed: 0,
+      freeMonth: '',
+      dayKey: '',
+      dayCount: 0,
+    });
+    expect(coachLimit(withPlan(free(3), true), today, { paywall: true, dailyCap: true })).toBe(
+      null,
+    );
+  });
+});
+
+describe('freeBackText', () => {
+  it('names the first day of next month', () => {
+    expect(freeBackText('2026-12-17')).toBe(
+      'Your 3 free questions come back on Friday, January 1.',
+    );
+    expect(freeBackText('2027-01-31')).toBe(
+      'Your 3 free questions come back on Monday, February 1.',
+    );
   });
 });

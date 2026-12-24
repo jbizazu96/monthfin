@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
 import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
-import { AppText, IconButton, LoadingScreen, Screen } from '@/components';
+import { AppText, IconButton, LoadingScreen, Screen, useFooterRoom } from '@/components';
 import { useAppConfig } from '@/lib/appConfig';
 import { COACH_DAILY_LIMIT, COACH_LIMITS } from '@/lib/coach';
 import {
@@ -19,7 +19,9 @@ import {
   useCoachState,
   useMonth,
 } from '@/lib/firebase';
-import { ProSheet } from '@/features/pro/ProSheet';
+import { ProPlans, ProSheet } from '@/features/pro/ProSheet';
+import { useProAccess } from '@/features/pro/useProAccess';
+import { hasProFeature, SUBSCRIPTIONS_LIVE } from '@/lib/plans';
 import { useToday } from '@/lib/hooks/useToday';
 import {
   emptySummary,
@@ -42,6 +44,7 @@ import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import {
   Bubble,
   DailyCapCard,
+  FreeUsedCard,
   PausedCard,
   InputBar,
   ProblemCard,
@@ -54,10 +57,13 @@ import {
   coachLimit,
   coachProblem,
   coachSubtitle,
+  freeBackDate,
+  freeBackText,
   mostOverCategory,
   pillText,
   problemText,
   suggestions,
+  withPlan,
   type CoachProblem,
 } from './logic';
 import { MeetCoach } from './MeetCoach';
@@ -158,7 +164,12 @@ function CoachChat({
   const today = useToday();
   const month = monthOfDateKey(today);
   const summary = useCoachSummary(hid);
-  const coachState = useCoachState(uid);
+  const storedState = useCoachState(uid);
+  // The plan comes from the live subscription, so a purchase opens Coach at once (the stored
+  // counters only learn it at the next question).
+  const access = useProAccess();
+  const proNow = access ? hasProFeature(access, SUBSCRIPTIONS_LIVE) : storedState?.plan === 'pro';
+  const coachState = storedState === undefined ? undefined : withPlan(storedState, proNow);
   const totals = useMonth(hid, month);
   const accounts = useAccounts(hid);
   const entries = useBalanceEntries(hid);
@@ -189,6 +200,8 @@ function CoachChat({
   const paused = coachSwitch?.on === false;
   const dailyLimit = coachSwitch?.dailyLimit;
   const limit = coachLimit(coachState ?? null, today, COACH_LIMITS, dailyLimit);
+  // Free questions used up this month: the plans stay on screen until the 1st (Josue's rule).
+  const outOfFree = limit === 'paywall' && !paused;
 
   // The welcome plays (dots, typing, sliding in) only when the Coach tab button opens Coach
   // (Josue's rule): back from Past chats or a new chat shows it at once, without repeating it.
@@ -321,6 +334,7 @@ function CoachChat({
   const showEcho =
     echo && echo.threadId === threadId && saved.length < echo.before + 2 ? echo : null;
   const empty = saved.length === 0 && !showEcho && !busy;
+  const showPlans = empty && outOfFree;
   const lastCoach = showEcho?.answer
     ? null
     : [...saved].reverse().find((m) => m.role === 'coach')?.id;
@@ -348,10 +362,17 @@ function CoachChat({
       edges={inSheet ? ['top', 'bottom'] : ['top']}
       scroll={false}
       contentStyle={styles.page}
+      // The free-questions card floats over the plans, see-through (Josue's request).
+      floatFooter={outOfFree}
       backdrop={<WashBackdrop color={colors.mintWash} />}
       footer={
         paused ? (
           <PausedCard />
+        ) : outOfFree ? (
+          <FreeUsedCard
+            date={freeBackDate(today)}
+            onPlans={showPlans ? undefined : () => setSheet(true)}
+          />
         ) : limit === 'daily-cap' ? (
           <DailyCapCard limit={dailyLimit ?? COACH_DAILY_LIMIT} />
         ) : (
@@ -420,12 +441,16 @@ function CoachChat({
       <ScrollView
         ref={scroll}
         style={styles.list}
-        contentContainerStyle={[styles.listContent, empty && styles.listEmpty]}
+        contentContainerStyle={[styles.listContent, empty && !showPlans && styles.listEmpty]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
-        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
+        onContentSizeChange={() => {
+          if (!showPlans) scroll.current?.scrollToEnd({ animated: true });
+        }}
       >
-        {empty ? (
+        {showPlans ? (
+          <ProPlans reason={{ kind: 'coach', month }} note={freeBackText(today)} />
+        ) : empty ? (
           <>
             <CoachWelcome
               // A new key each time Coach is left, opened from its tab or a new chat starts; it plays
@@ -489,11 +514,18 @@ function CoachChat({
             onRetry={problem.kind === 'deleted' ? undefined : () => void send(problem.question)}
           />
         ) : null}
+        <FooterSpacer />
       </ScrollView>
 
       <ProSheet visible={sheet} reason={{ kind: 'coach', month }} onClose={() => setSheet(false)} />
     </Screen>
   );
+}
+
+/** Room at the end of the chat for the card floating over it (only while one floats). */
+function FooterSpacer() {
+  const room = useFooterRoom();
+  return room ? <View style={{ height: room }} /> : null;
 }
 
 const styles = StyleSheet.create({

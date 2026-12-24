@@ -1,5 +1,17 @@
 import { router } from 'expo-router';
-import { Check, Sparkles, X } from 'lucide-react-native';
+import {
+  CalendarClock,
+  CalendarRange,
+  ChartNoAxesColumn,
+  Check,
+  FileText,
+  History,
+  MessageCircle,
+  Sparkles,
+  Users,
+  X,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,11 +19,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AppText,
   Button,
+  Card,
   DialogHost,
   IconButton,
+  RowIcon,
   SegmentedControl,
   usePageTop,
+  type RowIconTint,
 } from '@/components';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
+import type { TextKey } from '@/lib/i18n';
 import { showNotice } from '@/lib/dialog';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { openPage, privacyUrl, termsUrl } from '@/lib/links';
@@ -19,6 +37,7 @@ import {
   bestYearlySaving,
   billingNote,
   planPrice,
+  yearlySavingPercent,
   type Billing,
   type ProPlan,
   type ProPlanId,
@@ -62,6 +81,82 @@ export function ProSheet({
 }) {
   useT();
   const insets = useSafeAreaInsets();
+  // A page of its own: however it closes, the page under it comes back at the top (Josue's
+  // rule, like going back to any page).
+  const pageTop = usePageTop();
+  useEffect(() => {
+    if (!visible) return;
+    return pageTop;
+  }, [visible, pageTop]);
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View style={styles.scrim}>
+        <View
+          // Starts under the status bar (the island on iPhone) and scrolls to the screen's very
+          // bottom, with the room for the home bar inside the list, so nothing looks cut off.
+          style={[styles.sheet, { marginTop: insets.top + space.sm }]}
+          accessibilityViewIsModal
+        >
+          <ScrollView
+            contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={styles.top}>
+              <IconButton
+                bordered
+                accessibilityLabel={t('components.close')}
+                onPress={onClose}
+                icon={
+                  <X size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
+                }
+              />
+            </View>
+            <ProPlans reason={reason} onClose={onClose} onBought={onBought} />
+          </ScrollView>
+        </View>
+      </View>
+      {/* "Coming soon" and other notices open over this sheet. */}
+      <DialogHost active={visible} />
+    </Modal>
+  );
+}
+
+/** The Pro features in "What you get", each with its round icon. */
+const PRO_FEATURES: readonly { key: TextKey; icon: LucideIcon; tint: RowIconTint }[] = [
+  { key: 'pro.fCoachDay', icon: MessageCircle, tint: 'green' },
+  { key: 'pro.fCharts', icon: ChartNoAxesColumn, tint: 'blue' },
+  { key: 'pro.fLookBack', icon: History, tint: 'purple' },
+  { key: 'pro.fAllHistory', icon: CalendarRange, tint: 'teal' },
+  { key: 'pro.fReport', icon: FileText, tint: 'clay' },
+];
+
+/**
+ * What the sheet holds, from the title to Terms and Privacy. Also shown right on a page (Coach,
+ * once the free questions of the month are used): then there is no Not now (`onClose` left out).
+ * Look (Josue's request): a green gradient card with why it opened, "What you get" once with
+ * round icons, then short plan cards with a radio circle and the yearly saving, and the button
+ * right under them.
+ */
+export function ProPlans({
+  reason,
+  onClose,
+  onBought,
+  note,
+}: {
+  reason: ProSheetReason;
+  onClose?: () => void;
+  onBought?: () => void;
+  /** A line under the message (Coach: when the free questions come back). */
+  note?: string;
+}) {
+  useT();
   const plans = sheetPlans(reason);
   const [picked, setPicked] = useState<ProPlanId | null>(null);
   const [billing, setBilling] = useState<Billing>('yearly');
@@ -71,13 +166,6 @@ export function ProSheet({
   const plan = plans.find((p) => p.id === planId) ?? plans[0];
   const text = proSheetText(reason);
   const store = (p: ProPlan) => prices[`${p.id}-${billing}`];
-  // A page of its own: however it closes, the page under it comes back at the top (Josue's
-  // rule, like going back to any page).
-  const pageTop = usePageTop();
-  useEffect(() => {
-    if (!visible) return;
-    return pageTop;
-  }, [visible, pageTop]);
 
   async function buy() {
     if (busy) return;
@@ -87,7 +175,7 @@ export function ProSheet({
     if (result === 'coming-soon') comingSoon();
     else if (result === 'failed') somethingWentWrong();
     else if (result === 'bought') {
-      onClose();
+      onClose?.();
       if (onBought) onBought();
       else router.push({ pathname: '/pro/welcome', params: { plan: plan.id } });
     }
@@ -100,104 +188,111 @@ export function ProSheet({
     else if (result === 'nothing')
       showNotice({ title: t('pro.nothing'), message: t('pro.nothingBody') });
     else {
-      onClose();
+      onClose?.();
       showNotice({ title: t('pro.restored'), message: t('pro.restoredBody') });
     }
   }
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      statusBarTranslucent
-      onRequestClose={onClose}
-    >
-      <View style={styles.scrim}>
-        <View
-          style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}
-          accessibilityViewIsModal
-        >
-          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-            <View style={styles.top}>
-              <View style={styles.mark}>
-                <Sparkles size={sizes.icon} color={colors.harvest} strokeWidth={sizes.iconStroke} />
-              </View>
-              <IconButton
-                bordered
-                accessibilityLabel={t('components.close')}
-                onPress={onClose}
-                icon={
-                  <X size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
-                }
+    <View style={styles.plansBlock}>
+      <Rise order={0}>
+        <Card tone="green" style={styles.hero}>
+          <HeroGradient />
+          <View style={styles.heroTop}>
+            <View style={styles.heroMark}>
+              <Sparkles
+                size={sizes.iconSmall}
+                color={colors.evergreen}
+                strokeWidth={sizes.iconStroke}
               />
             </View>
-            <AppText variant="h1" accessibilityRole="header">
-              {text.title}
+            <AppText variant="label" color="harvest">
+              {t('pro.brand')}
             </AppText>
-            <AppText color="inkMuted">{text.message}</AppText>
+          </View>
+          <AppText variant="h1" color="white" accessibilityRole="header">
+            {text.title}
+          </AppText>
+          <AppText color="onGreenMuted">{text.message}</AppText>
+          {note ? (
+            <View style={styles.heroChip}>
+              <CalendarClock size={14} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+              <AppText variant="label" color="evergreen" style={styles.flexShrink}>
+                {note}
+              </AppText>
+            </View>
+          ) : null}
+        </Card>
+      </Rise>
 
-            <SegmentedControl
-              accessibilityLabel={t('pro.billing')}
-              value={billing}
-              onChange={setBilling}
-              options={[
-                { value: 'yearly', label: t('pro.yearly', { percent: bestYearlySaving(plans) }) },
-                { value: 'monthly', label: t('pro.monthly') },
-              ]}
+      <Rise order={1} style={styles.section}>
+        <AppText variant="h2" accessibilityRole="header">
+          {t('pro.whatYouGet')}
+        </AppText>
+        <Card style={styles.featureCard}>
+          {PRO_FEATURES.map((feature) => (
+            <View key={feature.key} style={styles.featureRow}>
+              <RowIcon icon={feature.icon} tint={feature.tint} />
+              <AppText style={styles.flex}>{t(feature.key)}</AppText>
+            </View>
+          ))}
+        </Card>
+      </Rise>
+
+      <Rise order={2} style={styles.section}>
+        <AppText variant="h2" accessibilityRole="header">
+          {plans.length > 1 ? t('pro.choosePlan') : t('pro.yourPlanChoice')}
+        </AppText>
+        <SegmentedControl
+          accessibilityLabel={t('pro.billing')}
+          value={billing}
+          onChange={setBilling}
+          options={[
+            { value: 'yearly', label: t('pro.yearly', { percent: bestYearlySaving(plans) }) },
+            { value: 'monthly', label: t('pro.monthly') },
+          ]}
+        />
+        <View style={styles.plans} accessibilityRole="radiogroup">
+          {plans.map((p) => (
+            <PlanCard
+              key={p.id}
+              plan={p}
+              billing={billing}
+              store={store(p)}
+              selected={p.id === plan.id}
+              onPress={() => setPicked(p.id)}
             />
-
-            <View style={styles.plans} accessibilityRole="radiogroup">
-              {plans.map((p) => (
-                <PlanCard
-                  key={p.id}
-                  plan={p}
-                  billing={billing}
-                  store={store(p)}
-                  selected={p.id === plan.id}
-                  onPress={() => setPicked(p.id)}
-                />
-              ))}
-            </View>
-
-            <Button label={buyLabel(plan)} onPress={buy} loading={busy} />
-            <View style={styles.links}>
-              <Button
-                variant="text"
-                label={t('pro.restore')}
-                onPress={restore}
-                style={styles.link}
-              />
-              <Button
-                variant="text"
-                label={t('pro.notNow')}
-                onPress={onClose}
-                style={styles.link}
-              />
-            </View>
-            <AppText variant="caption" color="inkMuted" align="center">
-              {billingNote(plan, billing, store(plan))}
-            </AppText>
-            <View style={styles.legal}>
-              <Button
-                variant="text"
-                label={t('pro.terms')}
-                onPress={() => openPage(termsUrl())}
-                style={styles.link}
-              />
-              <Button
-                variant="text"
-                label={t('pro.privacy')}
-                onPress={() => openPage(privacyUrl())}
-                style={styles.link}
-              />
-            </View>
-          </ScrollView>
+          ))}
         </View>
-      </View>
-      {/* "Coming soon" and other notices open over this sheet. */}
-      <DialogHost active={visible} />
-    </Modal>
+      </Rise>
+
+      <Rise order={3} style={styles.section}>
+        <Button label={buyLabel(plan)} onPress={buy} loading={busy} />
+        <AppText variant="caption" color="inkMuted" align="center">
+          {billingNote(plan, billing, store(plan))}
+        </AppText>
+        <View style={onClose ? styles.links : styles.linksCentered}>
+          <Button variant="text" label={t('pro.restore')} onPress={restore} style={styles.link} />
+          {onClose ? (
+            <Button variant="text" label={t('pro.notNow')} onPress={onClose} style={styles.link} />
+          ) : null}
+        </View>
+        <View style={styles.legal}>
+          <Button
+            variant="text"
+            label={t('pro.terms')}
+            onPress={() => openPage(termsUrl())}
+            style={styles.link}
+          />
+          <Button
+            variant="text"
+            label={t('pro.privacy')}
+            onPress={() => openPage(privacyUrl())}
+            style={styles.link}
+          />
+        </View>
+      </Rise>
+    </View>
   );
 }
 
@@ -216,6 +311,10 @@ function PlanCard({
 }) {
   const large = useLargeText();
   const price = planPrice(plan, billing, store);
+  const saving =
+    billing === 'yearly' ? yearlySavingPercent(plan.monthlyCents, plan.yearlyCents) : 0;
+  // Single's features are "What you get" above; Couple adds its own lines.
+  const extras = plan.people > 1 ? plan.features : [];
   const label = [
     plan.name,
     plan.people === 2 ? t('pro.twoPeople') : null,
@@ -224,6 +323,7 @@ function PlanCard({
       ? t('pro.aYear', { amount: price.price })
       : t('pro.aMonth', { amount: price.price }),
     price.perMonth,
+    saving ? t('pro.savePercent', { percent: saving }) : null,
     ...plan.features.map((feature) => t(feature)),
   ]
     .filter(Boolean)
@@ -238,37 +338,63 @@ function PlanCard({
       style={[styles.card, selected && styles.cardSelected]}
     >
       <View style={[styles.cardTop, large && styles.cardTopLarge]}>
-        <View style={styles.flex}>
-          <View style={styles.nameRow}>
-            <AppText variant="h2">{plan.name}</AppText>
-            {plan.people === 2 ? (
-              <View style={styles.pill}>
-                <AppText variant="label">{t('pro.twoPeople')}</AppText>
-              </View>
-            ) : null}
+        <View style={styles.nameSide}>
+          <View style={[styles.radio, selected && styles.radioOn]}>
+            {selected ? <Check size={14} color={colors.white} strokeWidth={3} /> : null}
           </View>
-          <AppText color="inkMuted">{t(plan.blurb)}</AppText>
+          <View style={styles.flex}>
+            <View style={styles.nameRow}>
+              <AppText variant="h2">{plan.name}</AppText>
+              {plan.people === 2 ? (
+                <View style={styles.peoplePill}>
+                  <Users size={12} color={colors.ink} strokeWidth={sizes.iconStroke} />
+                  <AppText variant="small">{t('pro.twoPeople')}</AppText>
+                </View>
+              ) : null}
+            </View>
+            <AppText variant="caption" color="inkMuted">
+              {t(plan.blurb)}
+            </AppText>
+          </View>
         </View>
-        <View style={large ? undefined : styles.priceBox}>
+        <View style={large ? styles.priceLarge : styles.priceBox}>
           <AppText>
             <AppText variant="money">{price.price}</AppText>
-            <AppText color="inkMuted"> {price.per}</AppText>
+            <AppText variant="caption" color="inkMuted">
+              {' '}
+              {price.per}
+            </AppText>
           </AppText>
           {price.perMonth ? (
             <AppText variant="caption" color="inkMuted">
               {price.perMonth}
             </AppText>
           ) : null}
+          {saving ? (
+            <View style={styles.saveTag}>
+              <AppText variant="small" color="amberInk">
+                {t('pro.savePercent', { percent: saving })}
+              </AppText>
+            </View>
+          ) : null}
         </View>
       </View>
-      <View style={styles.features}>
-        {plan.features.map((feature) => (
-          <View key={feature} style={styles.feature}>
-            <Check size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-            <AppText style={styles.flex}>{t(feature)}</AppText>
-          </View>
-        ))}
-      </View>
+      {extras.length ? (
+        <View style={styles.features}>
+          {extras.map((feature) => (
+            <View key={feature} style={styles.feature}>
+              <Check
+                size={sizes.iconSmall}
+                color={colors.evergreen}
+                strokeWidth={sizes.iconStroke}
+              />
+              <AppText variant="caption" style={styles.flex}>
+                {t(feature)}
+              </AppText>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -276,21 +402,39 @@ function PlanCard({
 const styles = StyleSheet.create({
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim },
   sheet: {
-    maxHeight: '94%',
+    flexShrink: 1,
     backgroundColor: colors.linen,
     borderTopLeftRadius: radius.xxl,
     borderTopRightRadius: radius.xxl,
   },
   content: { padding: screenPadding, gap: space.md },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  mark: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    backgroundColor: colors.evergreen,
+  top: { flexDirection: 'row', justifyContent: 'flex-end' },
+  plansBlock: { gap: space.xl },
+  section: { gap: space.md },
+  hero: { gap: space.sm, overflow: 'hidden' },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  heroMark: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.pill,
+    backgroundColor: colors.harvest,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  heroChip: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    marginTop: space.xs,
+    backgroundColor: colors.mintWash,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+  },
+  flexShrink: { flexShrink: 1 },
+  featureCard: { gap: space.md },
+  featureRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   plans: { gap: space.md },
   card: {
     backgroundColor: colors.card,
@@ -306,19 +450,48 @@ const styles = StyleSheet.create({
     backgroundColor: colors.mintWash,
   },
   cardTop: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
-  cardTopLarge: { flexDirection: 'column', gap: space.xs },
+  cardTopLarge: { flexDirection: 'column', gap: space.sm },
+  nameSide: { flex: 1, flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
+  radio: {
+    width: 24,
+    height: 24,
+    marginTop: 2,
+    borderRadius: radius.pill,
+    borderWidth: 2,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioOn: { borderColor: colors.evergreen, backgroundColor: colors.evergreen },
   flex: { flex: 1 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
-  pill: {
+  peoplePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     backgroundColor: colors.harvest,
     borderRadius: radius.pill,
     paddingHorizontal: space.sm,
     paddingVertical: 2,
   },
-  priceBox: { alignItems: 'flex-end' },
-  features: { gap: space.sm },
+  priceBox: { alignItems: 'flex-end', gap: 2 },
+  priceLarge: { gap: 2, paddingLeft: 24 + space.md },
+  saveTag: {
+    marginTop: space.xs,
+    alignSelf: 'flex-end',
+    backgroundColor: colors.amberWash,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.sm,
+    paddingVertical: 2,
+  },
+  features: {
+    gap: space.sm,
+    paddingLeft: 24 + space.md,
+  },
   feature: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   links: { flexDirection: 'row', justifyContent: 'space-between' },
+  linksCentered: { flexDirection: 'row', justifyContent: 'center' },
   legal: { flexDirection: 'row', justifyContent: 'center', gap: space.lg },
   link: { paddingHorizontal: space.lg },
 });

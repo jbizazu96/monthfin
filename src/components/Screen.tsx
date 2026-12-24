@@ -87,6 +87,17 @@ export function usePageTop(): () => void {
   return useContext(PageTopContext);
 }
 
+/** Height of a floating footer, for a page with its own scroll view (`scroll={false}`). */
+const FooterRoomContext = createContext(0);
+
+/**
+ * On a `scroll={false}` page with `floatFooter`: the height of the footer floating over it, so
+ * the page's own scroll view can leave that much room at its end (Coach's chat).
+ */
+export function useFooterRoom(): number {
+  return useContext(FooterRoomContext);
+}
+
 /** Room left at the end of a page for its floating button. */
 const FLOATING_ROOM = 72;
 
@@ -155,6 +166,8 @@ export function Screen({
     : null;
   const endRoom =
     (room && !footer ? room : 0) + (floating ? FLOATING_ROOM : 0) + (overlaid ? footerHeight : 0);
+  // A page with its own scroll view runs under a floating footer and leaves the room itself.
+  const viewRoom = endRoom - (overlaid ? footerHeight : 0);
   const background = tone === 'green' ? colors.evergreen : colors.linen;
   const body = scroll ? (
     <ScrollView
@@ -179,10 +192,12 @@ export function Screen({
         styles.content,
         styles.fill,
         contentStyle,
-        endRoom ? { paddingBottom: space.xxl + endRoom } : null,
+        viewRoom ? { paddingBottom: space.xxl + viewRoom } : null,
       ]}
     >
-      {children}
+      <FooterRoomContext.Provider value={overlaid ? footerHeight : 0}>
+        {children}
+      </FooterRoomContext.Provider>
     </View>
   );
 
