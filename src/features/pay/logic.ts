@@ -5,7 +5,9 @@ import {
   type PayBasis,
   type PayBreakdown,
   type PayFrequency,
+  payBreakdown,
   type PayInput,
+  type TakeHome,
   WEEKS_A_YEAR,
 } from '@/lib/money';
 import type { Cents, RecurringItem } from '@/types';
@@ -192,4 +194,41 @@ export function paycheckFrequency(items: RecurringItem[], uid: string): PayFrequ
 
 export function readFrequency(value: string | undefined): PayFrequency {
   return FREQUENCIES.find((f) => f === value) ?? 'biweekly';
+}
+
+/**
+ * Questions for the floating "Ask Coach" button on the Pay calculator. Nothing here is saved, so
+ * the questions carry the pay worked out on screen (Coach's summary doesn't hold it). Step 1 asks
+ * general questions; "What you keep" asks about the share kept.
+ */
+export function payQuestions(
+  page:
+    | { kind: 'start' }
+    | { kind: 'result'; input: PayInput }
+    | { kind: 'compare' }
+    | { kind: 'keep'; kept: TakeHome },
+): string[] {
+  const whole = (cents: Cents) => formatMoney(cents, { whole: true });
+  if (page.kind === 'start') {
+    return [t('pay.qSplit'), t('pay.qTaxes'), t('pay.qHourlyOrSalary')];
+  }
+  if (page.kind === 'result') {
+    const pay = payBreakdown(page.input);
+    return [
+      t('pay.qBudget', { monthly: whole(pay.monthly) }),
+      t('pay.qSaveOf', { monthly: whole(pay.monthly) }),
+      t('pay.qTakeHomeOf', { yearly: whole(pay.yearly) }),
+    ];
+  }
+  if (page.kind === 'compare') {
+    return [t('pay.qTaxes'), t('pay.qDeductions'), t('pay.qKeepMore')];
+  }
+  const percent = Math.round(page.kept.keptShare * 100);
+  return [
+    t('pay.qKept', { percent, monthly: whole(page.kept.monthlyCents) }),
+    page.kept.moreThanGross
+      ? t('pay.qMoreThanGross')
+      : t('pay.qWhereGoes', { percent: 100 - percent }),
+    t('pay.qKeepMore'),
+  ];
 }

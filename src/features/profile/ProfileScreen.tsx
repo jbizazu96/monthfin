@@ -395,7 +395,7 @@ export function ProfileScreen() {
       </AppText>
       <Button variant="secondary" label={t('common.logOut')} onPress={() => signOutUser()} />
       <Button
-        variant="text"
+        variant="dangerText"
         label={deleting ? t('profile.deleting') : t('profile.deleteAccount')}
         disabled={deleting}
         onPress={confirmDelete}

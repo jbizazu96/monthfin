@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -8,12 +8,26 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { GlassView } from 'expo-glass-effect';
+
 import { colors, radius, sizes, space } from '@/theme';
 
 import { AppText, type TextColor } from './AppText';
+import { useGlass } from './TabBar';
+
+/** True inside a footer that floats over the page (Screen's floatFooter): primary buttons go see-through a little. */
+export const FloatingFooterContext = createContext(false);
 
 export type ButtonVariant =
-  'primary' | 'secondary' | 'celebration' | 'text' | 'textOnGreen' | 'dark' | 'danger';
+  | 'primary'
+  | 'secondary'
+  | 'celebration'
+  | 'text'
+  | 'textOnGreen'
+  | 'dark'
+  | 'danger'
+  | 'dangerText'
+  | 'dangerSecondary';
 
 export interface ButtonProps {
   label: string;
@@ -35,6 +49,8 @@ const textColor: Record<ButtonVariant, TextColor> = {
   textOnGreen: 'white',
   dark: 'white',
   danger: 'white',
+  dangerText: 'overInk',
+  dangerSecondary: 'overInk',
 };
 
 /**
@@ -54,6 +70,12 @@ export function Button({
   style,
 }: ButtonProps) {
   const inactive = disabled || loading;
+  // Floating over a page: a see-through fill, so the page shows under it (green for primary,
+  // yellow for celebration). Text buttons get Apple's clear glass on iOS 26. Josue's choice: the
+  // same see-through green on iPhone as on Android (tinted glass came out almost solid).
+  const floatStyle = useContext(FloatingFooterContext) ? floatStyles[variant] : undefined;
+  const floating = floatStyle !== undefined;
+  const glass = useGlass() && floating && (variant === 'text' || variant === 'dangerText');
   return (
     <Pressable
       accessibilityRole="button"
@@ -65,11 +87,19 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         styles[variant],
+        floatStyle && (glass ? styles.clear : floatStyle),
         pressed && styles.pressed,
         inactive && styles.disabled,
         style,
       ]}
     >
+      {glass ? (
+        <GlassView
+          glassEffectStyle="regular"
+          isInteractive
+          style={[StyleSheet.absoluteFill, styles.glass]}
+        />
+      ) : null}
       {loading ? (
         <ActivityIndicator color={colors[textColor[variant]]} />
       ) : (
@@ -84,6 +114,14 @@ export function Button({
   );
 }
 
+/** Fills of the button variants that can float over a page (Screen's floatFooter). */
+const floatStyles: Partial<Record<ButtonVariant, ViewStyle>> = {
+  primary: { backgroundColor: colors.evergreenGlass },
+  celebration: { backgroundColor: colors.harvestGlass },
+  text: { backgroundColor: colors.cardGlass },
+  dangerText: { backgroundColor: colors.cardGlass },
+};
+
 const styles = StyleSheet.create({
   base: {
     minHeight: sizes.buttonHeight,
@@ -95,12 +133,17 @@ const styles = StyleSheet.create({
   },
   content: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   primary: { backgroundColor: colors.evergreen },
+  clear: { backgroundColor: 'transparent' },
+  glass: { borderRadius: radius.button },
   secondary: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.evergreen },
+  // Cancel beside Save (Josue's rule: Cancel is red, like delete).
+  dangerSecondary: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.overInk },
   celebration: { backgroundColor: colors.harvest },
   dark: { backgroundColor: colors.ink },
   // Delete and other things that can't be undone (white on overInk is 6.5:1).
   danger: { backgroundColor: colors.overInk },
   text: { minHeight: sizes.touchTarget, backgroundColor: 'transparent' },
+  dangerText: { minHeight: sizes.touchTarget, backgroundColor: 'transparent' },
   textOnGreen: { minHeight: sizes.touchTarget, backgroundColor: 'transparent' },
   pressed: { opacity: 0.85 },
   disabled: { opacity: 0.5 },

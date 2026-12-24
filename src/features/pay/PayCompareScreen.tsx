@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Chip, MoneyInput, NavHeader, Screen } from '@/components';
 import { useRecurring } from '@/lib/firebase';
+import { AskCoachButton } from '@/features/coach/AskCoachButton';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import type { PayFrequency } from '@/lib/money';
 import { goBack } from '@/lib/navigation';
@@ -17,6 +18,7 @@ import {
   fromPayParams,
   paycheckFrequency,
   toPayParams,
+  payQuestions,
 } from './logic';
 import { t, useT } from '@/lib/i18n';
 
@@ -52,6 +54,10 @@ export function PayCompareScreen() {
 
   return (
     <Screen
+      floatFooter
+      floating={
+        <AskCoachButton title={t('pay.askCoach')} questions={payQuestions({ kind: 'compare' })} />
+      }
       footer={
         <>
           <Button
@@ -68,7 +74,7 @@ export function PayCompareScreen() {
             }}
           />
           <Button
-            variant="text"
+            variant="dangerText"
             label={t('pay.cancel')}
             accessibilityHint={t('pay.goesHome')}
             onPress={() => router.dismissTo('/')}

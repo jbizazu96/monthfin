@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { useLargeText } from '@/lib/hooks/useLargeText';
+import { t } from '@/lib/i18n';
 import { sizes } from '@/theme';
 
 import { AppText } from './AppText';
@@ -38,7 +39,8 @@ export function NavHeader({ title, left, right }: NavHeaderProps) {
         <View style={styles.side}>
           {left ? (
             <Button
-              variant="text"
+              // Cancel is red, like delete (Josue's rule).
+              variant={left.label === t('common.cancel') ? 'dangerText' : 'text'}
               label={left.label}
               onPress={left.onPress}
               style={styles.action}
@@ -49,7 +51,7 @@ export function NavHeader({ title, left, right }: NavHeaderProps) {
         <View style={[styles.side, styles.right]}>
           {right ? (
             <Button
-              variant="text"
+              variant={right.label === t('common.cancel') ? 'dangerText' : 'text'}
               label={right.label}
               onPress={right.onPress}
               style={styles.action}

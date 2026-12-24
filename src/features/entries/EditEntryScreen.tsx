@@ -191,7 +191,7 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
             onPress={confirmDelete}
             style={({ pressed }) => [styles.delete, pressed && styles.deletePressed]}
           >
-            <AppText variant="bodyStrong" color="amberInk">
+            <AppText variant="bodyStrong" color="overInk">
               {t('entries.delete')}
             </AppText>
           </Pressable>

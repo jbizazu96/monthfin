@@ -7,6 +7,7 @@ import { deleteDebtPlan, reportWriteError, saveDebtPlan } from '@/lib/firebase';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { decimalMark, formatMoney, formatMonth } from '@/lib/money';
 import { goBack } from '@/lib/navigation';
+import { AskCoachButton } from '@/features/coach/AskCoachButton';
 import { useHousehold } from '@/lib/session';
 import { showToast } from '@/lib/toast';
 import { colors, radius, space } from '@/theme';
@@ -22,6 +23,7 @@ import {
   runStrategy,
   strategyInfo,
   type OrderedDebt,
+  payoffQuestions,
 } from './logic';
 import { useDebtPlanData } from './useDebtPlanData';
 import { t, useT } from '@/lib/i18n';
@@ -117,7 +119,7 @@ export function PayoffOrderScreen() {
           onPress={() => router.dismissTo('/debt-plan/compare')}
         />
         {saved ? (
-          <Button variant="text" label={t('debtPlan.deletePlan')} onPress={confirmDelete} />
+          <Button variant="dangerText" label={t('debtPlan.deletePlan')} onPress={confirmDelete} />
         ) : null}
       </Screen>
     );
@@ -134,6 +136,19 @@ export function PayoffOrderScreen() {
 
   return (
     <Screen
+      floatFooter
+      floating={
+        <AskCoachButton
+          title={t('debtPlan.askCoach')}
+          questions={payoffQuestions({
+            kind: 'order',
+            strategy: shown.strategy,
+            extraCents: shown.extraCents,
+            debtFreeMonth: result.debtFreeMonth,
+            focusName: focus.account.name,
+          })}
+        />
+      }
       footer={
         saved ? (
           <View style={styles.footer}>
@@ -148,7 +163,7 @@ export function PayoffOrderScreen() {
               }
             />
             <Button
-              variant="text"
+              variant="dangerText"
               label={t('debtPlan.deletePlan')}
               accessibilityHint={t('debtPlan.deleteHint')}
               onPress={confirmDelete}

@@ -61,7 +61,7 @@ export function useTabBarSpace(): number {
 }
 
 /** iOS 26's Liquid Glass, unless "Reduce Transparency" is on (then the white pill). */
-function useGlass(): boolean {
+export function useGlass(): boolean {
   const available = Platform.OS === 'ios' && isLiquidGlassAvailable();
   const [reduce, setReduce] = useState(false);
   useEffect(() => {

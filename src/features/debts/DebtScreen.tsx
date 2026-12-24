@@ -30,10 +30,11 @@ import {
   parseDateKey,
   toMonthKey,
 } from '@/lib/money';
+import { AskCoachButton } from '@/features/coach/AskCoachButton';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, space } from '@/theme';
 
-import { debtInPlan, runStrategy, strategyInfo } from '@/features/debtPlan/logic';
+import { debtInPlan, payoffQuestions, runStrategy, strategyInfo } from '@/features/debtPlan/logic';
 import { useDebtPlanData } from '@/features/debtPlan/useDebtPlanData';
 import type { DebtStrategy } from '@/types';
 
@@ -126,6 +127,21 @@ export function DebtScreen() {
 
   return (
     <Screen
+      floatFooter
+      floating={
+        <AskCoachButton
+          title={t('debtPlan.askCoachDebt')}
+          questions={payoffQuestions({
+            kind: 'debt',
+            name: account.name,
+            balanceCents: balance,
+            ratePercent: account.interestRate ?? null,
+            monthlyCents: monthly,
+            payoffMonth: endMonth ?? null,
+            planName: followPlan ? planName : null,
+          })}
+        />
+      }
       footer={
         <Button
           label={t('debt.logPayment')}
@@ -404,7 +420,7 @@ export function DebtScreen() {
             </AppText>
           </View>
           <Button
-            variant="text"
+            variant="dangerText"
             label={t('debt.deleteGoal')}
             accessibilityHint={t('debt.deleteGoalHint')}
             onPress={() =>

@@ -168,7 +168,7 @@ function GoalCard({
           accessibilityLabel={t('goals.deleteName', { name: goal.name })}
           onPress={onDelete}
           icon={
-            <Trash2 size={sizes.iconSmall} color={colors.inkMuted} strokeWidth={sizes.iconStroke} />
+            <Trash2 size={sizes.iconSmall} color={colors.overInk} strokeWidth={sizes.iconStroke} />
           }
         />
       </View>

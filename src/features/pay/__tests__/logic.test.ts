@@ -1,10 +1,11 @@
-import { payBreakdown } from '@/lib/money';
+import { compareTakeHome, payBreakdown } from '@/lib/money';
 import type { RecurringItem } from '@/types';
 
 import {
   frequencyLabel,
   fromPayParams,
   payHeadline,
+  payQuestions,
   payRows,
   paycheckFrequency,
   readFrequency,
@@ -181,5 +182,47 @@ describe('paycheckFrequency', () => {
     expect(paycheckFrequency([paycheck('u2', 'monthly')], 'u1')).toBe('monthly');
     expect(paycheckFrequency([rent], 'u1')).toBe('biweekly');
     expect(paycheckFrequency([paycheck('u1', 'yearly')], 'u1')).toBe('biweekly');
+  });
+});
+
+describe('payQuestions', () => {
+  const input = {
+    basis: 'hourly' as const,
+    amountCents: 2_500,
+    hoursPerWeek: 40,
+    weeksPerYear: 52,
+    overtimeHours: 0,
+  };
+
+  it('asks general questions on step 1 and on compare', () => {
+    expect(payQuestions({ kind: 'start' })).toEqual([
+      'How much of my pay should go to bills, spending and savings?',
+      'How much do taxes usually take from a paycheck?',
+      'Is an hourly job or a yearly salary better for budgeting?',
+    ]);
+    expect(payQuestions({ kind: 'compare' })[1]).toBe(
+      'What can be taken out of a paycheck besides taxes?',
+    );
+  });
+
+  it('carries the pay worked out', () => {
+    expect(payQuestions({ kind: 'result', input })).toEqual([
+      'I make about $4,333 a month before taxes. How should I budget it?',
+      'How much of $4,333 a month should I save?',
+      'How much of $52,000 a year will I really take home?',
+    ]);
+  });
+
+  it('asks about the share kept', () => {
+    const kept = compareTakeHome(payBreakdown(input), 'biweekly', 160_000);
+    expect(payQuestions({ kind: 'keep', kept })).toEqual([
+      'I take home 80% of my pay, about $3,467 a month. How should I budget it?',
+      'Where does the other 20% of my pay go?',
+      'How can I keep more of my paycheck?',
+    ]);
+    const odd = compareTakeHome(payBreakdown(input), 'biweekly', 300_000);
+    expect(payQuestions({ kind: 'keep', kept: odd })[1]).toBe(
+      'My take-home looks higher than my pay. What did I get wrong?',
+    );
   });
 });

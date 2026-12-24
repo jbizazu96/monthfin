@@ -146,7 +146,7 @@ function Sheet({ title, onSave, onCancel, startCents, hint, leaveRef }: SheetPro
         <View style={styles.buttons}>
           <Button
             label={t('common.cancel')}
-            variant="secondary"
+            variant="dangerSecondary"
             onPress={leave}
             style={styles.button}
           />

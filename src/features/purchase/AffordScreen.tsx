@@ -31,9 +31,11 @@ import {
   draftToParams,
   purchaseKind,
   purchaseNumbers,
+  purchaseQuestions,
   verdictText,
   type PurchaseParams,
 } from './logic';
+import { AskCoachButton } from '@/features/coach/AskCoachButton';
 import { usePurchaseMoney } from './usePurchaseMoney';
 import { t, useT } from '@/lib/i18n';
 
@@ -109,6 +111,18 @@ export function AffordScreen() {
 
   return (
     <Screen
+      floatFooter
+      floating={
+        <AskCoachButton
+          title={t('purchase.askCoach')}
+          questions={purchaseQuestions('check', {
+            name: draft.name,
+            priceCents: plan.priceCents,
+            month,
+            pay: plan.pay,
+          })}
+        />
+      }
       footer={
         saving ? (
           <Button label={t('purchase.makeItHappen')} onPress={makeItHappen} />

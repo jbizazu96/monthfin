@@ -29,8 +29,9 @@ import {
   toMonthKey,
 } from '@/lib/money';
 import { goBack } from '@/lib/navigation';
+import { AskCoachButton } from '@/features/coach/AskCoachButton';
 import { useHousehold } from '@/lib/session';
-import { colors, sizes, space } from '@/theme';
+import { colors, radius, sizes, space } from '@/theme';
 import type { Cents, PurchaseKind, PurchasePay, PurchasePlan } from '@/types';
 
 import {
@@ -42,6 +43,7 @@ import {
   purchaseNumbers,
   termChoices,
   type PurchaseDraft,
+  purchaseQuestions,
 } from './logic';
 import { t, useT } from '@/lib/i18n';
 
@@ -80,7 +82,8 @@ export function NewPurchaseScreen() {
   const [month, setMonth] = useState(addMonthsToKey(currentMonth, FIRST_MONTHS));
   const [pay, setPay] = useState<PurchasePay>('cash');
   const [down, setDown] = useState<Cents | null>(null);
-  const [rate, setRate] = useState(rateText(loanDefaults('car').apr));
+  // Empty until typed (Josue's rule); the box shows a usual rate for the kind as an example.
+  const [rate, setRate] = useState('');
   const [term, setTerm] = useState(loanDefaults('car').termMonths);
   const [running, setRunning] = useState<Cents | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -113,6 +116,7 @@ export function NewPurchaseScreen() {
     if (!price || price <= 0) return fail(t('purchase.noPrice'));
     if (pay === 'mix' && (!down || down <= 0)) return fail(t('purchase.noDown'));
     if (pay === 'mix' && (down ?? 0) >= price) return fail(t('purchase.downAll'));
+    if (borrowing && !rate.trim()) return fail(t('purchase.noRate'));
     if (borrowing && (!Number.isFinite(rateNumber) || rateNumber < 0 || rateNumber > 100)) {
       return fail(t('purchase.badRate'));
     }
@@ -158,9 +162,7 @@ export function NewPurchaseScreen() {
     // Keep a name they typed; replace one we filled in.
     const isDefault = purchaseKinds().some((k) => k.defaultName === name) || !name.trim();
     if (isDefault) setName(purchaseKind(next).defaultName);
-    const loan = loanDefaults(next);
-    setRate(rateText(loan.apr));
-    setTerm(loan.termMonths);
+    setTerm(loanDefaults(next).termMonths);
     setKind(next);
     setError(null);
   }
@@ -169,10 +171,22 @@ export function NewPurchaseScreen() {
 
   return (
     <Screen
+      floatFooter
+      floating={
+        <AskCoachButton
+          title={t('purchase.askCoach')}
+          questions={purchaseQuestions('new', { name, priceCents: price, month, pay })}
+        />
+      }
       footer={
         <>
           {error ? (
-            <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
+            <AppText
+              color="overInk"
+              align="center"
+              accessibilityLiveRegion="polite"
+              style={styles.footerNote}
+            >
               {error}
             </AppText>
           ) : null}
@@ -292,7 +306,10 @@ export function NewPurchaseScreen() {
           <TextField
             label={t('purchase.rate')}
             value={rate}
-            error={error === t('purchase.badRate')}
+            placeholder={t('purchase.rateExample', {
+              rate: rateText(loanDefaults(kind ?? 'car').apr),
+            })}
+            error={error === t('purchase.badRate') || error === t('purchase.noRate')}
             keyboardType="decimal-pad"
             maxLength={6}
             onChangeText={(text) => {
@@ -355,6 +372,15 @@ export function NewPurchaseScreen() {
 }
 
 const styles = StyleSheet.create({
+  // A message by the floating button: on its own white card, so the page under it doesn't show through.
+  footerNote: {
+    alignSelf: 'center',
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+    overflow: 'hidden',
+  },
   intro: { gap: space.xs },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   field: { gap: space.sm },

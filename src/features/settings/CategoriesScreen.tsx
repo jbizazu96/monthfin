@@ -314,7 +314,7 @@ function CategoriesForm({
                     </AppText>
                   </View>
                   <Button
-                    variant="text"
+                    variant="dangerText"
                     label={t('categoriesScreen.deleteShort')}
                     accessibilityHint={t('categoriesScreen.deleteShortHint', { name: row.name })}
                     onPress={() => setEditing({ row, mode: 'delete' })}
@@ -634,7 +634,7 @@ function RenameBody({
                 ))}
               </Card>
             </ScrollView>
-            <Button variant="text" label={t('common.cancel')} onPress={backFromDelete} />
+            <Button variant="dangerText" label={t('common.cancel')} onPress={backFromDelete} />
           </>
         ) : (
           <>
@@ -660,7 +660,7 @@ function RenameBody({
             <View style={styles.buttons}>
               <Button
                 label={t('common.cancel')}
-                variant="secondary"
+                variant="dangerSecondary"
                 onPress={leave}
                 style={styles.flex}
               />
@@ -677,7 +677,7 @@ function RenameBody({
               onPress={() => onArchive(row)}
             />
             <Button
-              variant="text"
+              variant="dangerText"
               label={t('categoriesScreen.delete')}
               accessibilityHint={t('categoriesScreen.deleteHint')}
               onPress={() => void startDelete()}

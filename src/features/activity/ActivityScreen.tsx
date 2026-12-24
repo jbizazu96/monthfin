@@ -13,8 +13,9 @@ import {
   Money,
   ProgressBar,
   Screen,
-  SegmentedControl,
 } from '@/components';
+// Its own import: the animation library would load in every test that uses the components.
+import { GlassSwitch } from '@/components/GlassSwitch';
 import { HistoryGateCard, useHistoryLimits } from '@/features/pro';
 import { canGoBack, firstOpenMonth, historyGate, oldestFreeMonth } from '@/lib/plans';
 import { colorKeyFor } from '@/components/iconKeys';
@@ -153,7 +154,7 @@ export function ActivityScreen() {
 
   return (
     <Screen startOnTop underTabBar edges={['top']} contentStyle={styles.content}>
-      <SegmentedControl
+      <GlassSwitch
         accessibilityLabel={t('activity.viewSwitch')}
         options={[
           { value: 'month', label: t('activity.viewMonth') },

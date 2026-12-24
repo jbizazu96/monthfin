@@ -266,3 +266,33 @@ export function extraLine(result: LoanResult): string | null {
     saved: whole(extra.interestSavedCents),
   });
 }
+
+/**
+ * Questions for the floating "Ask Coach" button on the Loan calculator. Nothing here is saved,
+ * so Coach's summary doesn't hold the loan: once it's calculated, each question carries it
+ * (kind, amount, rate, length, monthly payment). Before that, general questions.
+ */
+export function loanQuestions(kind: LoanKind | null, result: LoanResult | null): string[] {
+  const whole = (cents: Cents) => formatMoney(cents, { whole: true });
+  const loan = t(`loan.qA.${kind ?? 'other'}`);
+  if (!result) {
+    return [
+      t('loan.qAfford'),
+      kind ? t('loan.qGoodRate', { loan }) : t('loan.qHowInterest'),
+      t('loan.qSaveOrBorrow', { loan }),
+    ];
+  }
+  const { input } = result;
+  const amount = whole(input.principalCents);
+  return [
+    t('loan.qThis', {
+      loan,
+      amount,
+      rate: String(input.apr).replace('.', decimalMark()),
+      months: input.months,
+      monthly: whole(result.monthlyTotalCents),
+    }),
+    t('loan.qPayExtra', { loan, amount }),
+    t('loan.qShorter', { loan, months: input.months }),
+  ];
+}

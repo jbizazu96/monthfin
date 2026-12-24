@@ -8,6 +8,7 @@ import {
   orderDebts,
   originalDebt,
   simulatePayoff,
+  decimalMark,
 } from '@/lib/money';
 import type {
   Account,
@@ -438,4 +439,84 @@ export function nextWin(
       month: monthInText(result.debtFreeMonth, 'MMM yyyy'),
     }),
   };
+}
+
+/**
+ * Questions for the floating "Ask Coach" button on the Debt payoff pages. A plan being
+ * previewed isn't in Coach's summary yet, so each question carries what's on screen: the
+ * strategy, the extra amount, the debt-free month and the debt first in line.
+ */
+export function payoffQuestions(
+  page:
+    | { kind: 'compare'; extraCents: Cents | null }
+    | {
+        kind: 'order';
+        strategy: DebtStrategy;
+        extraCents: Cents;
+        debtFreeMonth: MonthKey;
+        focusName: string;
+      }
+    | { kind: 'gone'; name: string; freedCents: Cents; debtsLeft: number }
+    | {
+        kind: 'debt';
+        name: string;
+        balanceCents: Cents;
+        ratePercent: number | null;
+        monthlyCents: Cents;
+        payoffMonth: MonthKey | null;
+        planName: string | null;
+      },
+): string[] {
+  if (page.kind === 'debt') {
+    const balance = whole(page.balanceCents);
+    const owe =
+      page.ratePercent !== null && page.ratePercent > 0
+        ? t('debtPlan.qOweRate', {
+            debt: page.name,
+            balance,
+            rate: String(page.ratePercent).replace('.', decimalMark()),
+          })
+        : t('debtPlan.qOwe', { debt: page.name, balance });
+    return [
+      page.payoffMonth
+        ? t('debtPlan.qDebtSooner', { owe, month: monthInText(page.payoffMonth, 'MMMM yyyy') })
+        : t('debtPlan.qDebtStuck', { owe }),
+      page.monthlyCents > 0
+        ? t('debtPlan.qDebtMore', { debt: page.name, amount: whole(page.monthlyCents) })
+        : t('debtPlan.qDebtHowMuch', { debt: page.name }),
+      page.planName
+        ? t('debtPlan.qDebtInPlan', { debt: page.name, name: page.planName })
+        : t('debtPlan.qDebtFirst', { debt: page.name }),
+    ];
+  }
+  if (page.kind === 'compare') {
+    return [
+      t('debtPlan.qWhich'),
+      page.extraCents === null || page.extraCents === 0
+        ? t('debtPlan.qHowMuchExtra')
+        : t('debtPlan.qExtra', { amount: whole(page.extraCents) }),
+      t('debtPlan.qFirst'),
+    ];
+  }
+  if (page.kind === 'order') {
+    const name = strategyInfo(page.strategy).name;
+    const month = monthInText(page.debtFreeMonth, 'MMMM yyyy');
+    return [
+      page.extraCents > 0
+        ? t('debtPlan.qSoonerExtra', { name, amount: whole(page.extraCents), month })
+        : t('debtPlan.qSooner', { name, month }),
+      t('debtPlan.qWhyFirst', { debt: page.focusName, name }),
+      t('debtPlan.qStayOnTrack', { name }),
+    ];
+  }
+  if (page.debtsLeft === 0) {
+    return [t('debtPlan.qAfterFree'), t('debtPlan.qStayFree'), t('debtPlan.qSaveNext')];
+  }
+  return [
+    page.freedCents > 0
+      ? t('debtPlan.qFreed', { debt: page.name, amount: whole(page.freedCents) })
+      : t('debtPlan.qNextDebt', { debt: page.name }),
+    t('debtPlan.qHowLong'),
+    t('debtPlan.qSaveOrPay'),
+  ];
 }

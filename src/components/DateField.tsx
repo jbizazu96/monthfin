@@ -201,7 +201,7 @@ function CalendarSheet({ title, value, min, max, onPick, onClose }: SheetProps) 
             })}
           </View>
         ))}
-        <Button variant="text" label={t('common.cancel')} onPress={onClose} />
+        <Button variant="dangerText" label={t('common.cancel')} onPress={onClose} />
       </View>
     </View>
   );

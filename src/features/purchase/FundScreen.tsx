@@ -18,6 +18,7 @@ import {
   savingMilestones,
 } from '@/lib/money';
 import { goBack } from '@/lib/navigation';
+import { AskCoachButton } from '@/features/coach/AskCoachButton';
 import { useHousehold } from '@/lib/session';
 import { showToast } from '@/lib/toast';
 import { colors, radius, space } from '@/theme';
@@ -30,6 +31,7 @@ import {
   suggestTrims,
   trimmedPlan,
   type PurchaseParams,
+  purchaseQuestions,
 } from './logic';
 import { usePurchaseMoney } from './usePurchaseMoney';
 import { t, useT } from '@/lib/i18n';
@@ -139,10 +141,30 @@ export function FundScreen() {
 
   return (
     <Screen
+      floatFooter
+      floating={
+        draft ? (
+          <AskCoachButton
+            title={t('purchase.askCoach')}
+            questions={purchaseQuestions('plan', {
+              name: draft.name,
+              priceCents: draft.plan.priceCents,
+              month: draft.month,
+              pay: draft.plan.pay,
+              monthlyCents: monthly,
+            })}
+          />
+        ) : null
+      }
       footer={
         <>
           {monthly <= 0 ? (
-            <AppText color="amberInk" align="center" accessibilityLiveRegion="polite">
+            <AppText
+              color="amberInk"
+              align="center"
+              accessibilityLiveRegion="polite"
+              style={styles.footerNote}
+            >
               {t('purchase.nothingYet')}
             </AppText>
           ) : null}
@@ -250,6 +272,15 @@ export function FundScreen() {
 }
 
 const styles = StyleSheet.create({
+  // A message by the floating button: on its own white card, so the page under it doesn't show through.
+  footerNote: {
+    alignSelf: 'center',
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+    overflow: 'hidden',
+  },
   intro: { gap: space.xs },
   flex: { flex: 1 },
   row: {

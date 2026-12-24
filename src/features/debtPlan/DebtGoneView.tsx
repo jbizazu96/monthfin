@@ -4,12 +4,13 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, LoadingScreen, Money, Screen } from '@/components';
 import { formatMoney, monthInText } from '@/lib/money';
+import { AskCoachButton } from '@/features/coach/AskCoachButton';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Account, Cents } from '@/types';
 
 import { DebtSegments } from './DebtSegments';
-import { debtGone, downToGo } from './logic';
+import { debtGone, downToGo, payoffQuestions } from './logic';
 import { useDebtPlanData } from './useDebtPlanData';
 import { t, useT } from '@/lib/i18n';
 
@@ -44,6 +45,18 @@ export function DebtGoneView({ account, beforeCents }: { account: Account; befor
 
   return (
     <Screen
+      floatFooter
+      floating={
+        <AskCoachButton
+          title={t('debtPlan.askCoach')}
+          questions={payoffQuestions({
+            kind: 'gone',
+            name: account.name,
+            freedCents: freed,
+            debtsLeft: gone.left,
+          })}
+        />
+      }
       footer={
         <>
           {gone.left > 0 ? (

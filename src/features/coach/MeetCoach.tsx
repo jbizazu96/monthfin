@@ -12,12 +12,21 @@ import { t, useT } from '@/lib/i18n';
  * choice) and never sees, who answers, and that it isn't advice. Agreeing saves
  * users/{uid}.coachConsentAt; nothing goes to Coach before.
  */
-export function MeetCoach({ onAgree, onNotNow }: { onAgree: () => void; onNotNow: () => void }) {
+export function MeetCoach({
+  onAgree,
+  onNotNow,
+  inSheet = false,
+}: {
+  onAgree: () => void;
+  onNotNow: () => void;
+  /** Opened over another page (Ask Coach button), not in the tab. */
+  inSheet?: boolean;
+}) {
   useT();
   return (
     <Screen
-      underTabBar
-      edges={['top']}
+      underTabBar={!inSheet}
+      edges={inSheet ? ['top', 'bottom'] : ['top']}
       footer={
         <>
           <Button

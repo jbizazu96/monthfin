@@ -11,9 +11,10 @@ import {
   DayPicker,
   NavHeader,
   Screen,
-  SegmentedControl,
   TextField,
 } from '@/components';
+// Its own import: the animation library would load in every test that uses the components.
+import { GlassSwitch } from '@/components/GlassSwitch';
 import {
   createPayment,
   createEntry,
@@ -338,7 +339,7 @@ export function AddScreen() {
         title={isPayment ? t('entryTypes.debt_payment') : t('add.newEntry')}
         left={{ label: t('common.cancel'), onPress: () => goBack('/') }}
       />
-      <SegmentedControl
+      <GlassSwitch
         options={KINDS.map((option) => ({ ...option, label: t(option.label) }))}
         value={kind}
         onChange={changeKind}

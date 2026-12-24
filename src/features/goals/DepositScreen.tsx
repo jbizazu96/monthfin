@@ -156,7 +156,7 @@ function DepositForm({ hid, uid, myName, goal, goals, accounts, entries, recurri
             onPress={save}
           />
           <Button
-            variant="text"
+            variant="dangerText"
             label={t('goals.deleteGoal')}
             accessibilityHint={t('goals.deleteHint')}
             onPress={() =>

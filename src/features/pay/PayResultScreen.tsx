@@ -2,12 +2,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, Money, NavHeader, Screen } from '@/components';
+import { AskCoachButton } from '@/features/coach/AskCoachButton';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { formatMoney, payBreakdown } from '@/lib/money';
 import { goBack } from '@/lib/navigation';
 import { colors, radius, space } from '@/theme';
 
-import { fromPayParams, payHeadline, payRows, toPayParams } from './logic';
+import { fromPayParams, payHeadline, payRows, toPayParams, payQuestions } from './logic';
 import { t, useT } from '@/lib/i18n';
 
 /**
@@ -36,7 +37,14 @@ export function PayResultScreen() {
   const rows = payRows(input, pay);
 
   return (
-    <Screen>
+    <Screen
+      floating={
+        <AskCoachButton
+          title={t('pay.askCoach')}
+          questions={payQuestions({ kind: 'result', input })}
+        />
+      }
+    >
       <NavHeader
         title={t('pay.yourPay')}
         left={{ label: t('common.back'), onPress: () => goBack('/pay') }}
@@ -106,7 +114,7 @@ export function PayResultScreen() {
       </Card>
       {/* Right under "Compare with my paycheck", so both are seen together. */}
       <Button
-        variant="text"
+        variant="dangerText"
         label={t('pay.cancel')}
         accessibilityHint={t('pay.goesHome')}
         onPress={() => router.dismissTo('/')}

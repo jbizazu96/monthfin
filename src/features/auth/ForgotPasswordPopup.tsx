@@ -111,7 +111,7 @@ function ResetForm({ initialEmail, onClose }: { initialEmail: string; onClose: (
               />
               <View style={styles.buttons}>
                 <Button label={t('auth.send')} onPress={send} loading={busy} />
-                <Button label={t('common.cancel')} variant="secondary" onPress={onClose} />
+                <Button label={t('common.cancel')} variant="dangerSecondary" onPress={onClose} />
               </View>
             </>
           )}

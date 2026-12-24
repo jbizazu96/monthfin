@@ -1,6 +1,7 @@
 import {
   calculateLoan,
   extraLine,
+  loanQuestions,
   loanType,
   mathLines,
   percentText,
@@ -142,5 +143,34 @@ describe('percentText', () => {
   it('trims to 4 decimals', () => {
     expect(percentText(0.541666)).toBe('0.5417%');
     expect(percentText(0.5)).toBe('0.5%');
+  });
+});
+
+describe('loanQuestions', () => {
+  it('asks general questions until a loan is calculated', () => {
+    expect(loanQuestions(null, null)).toEqual([
+      'How big a monthly loan payment can I afford?',
+      'How does interest on a loan work?',
+      'Should I save up first or take a loan?',
+    ]);
+    expect(loanQuestions('car', null)[1]).toBe('What’s a good interest rate for a car loan?');
+  });
+
+  it('carries the loan once it is calculated', () => {
+    const result = calculateLoan({
+      kind: 'car',
+      priceCents: 3_000_000,
+      downCents: 500_000,
+      principalCents: 2_500_000,
+      apr: 7,
+      months: 60,
+      taxCents: 0,
+      extraCents: 0,
+    });
+    expect(loanQuestions('car', result)).toEqual([
+      'I’m looking at a car loan of $25,000 at 7% for 60 months: $495 a month. Can I afford it?',
+      'How much would I save by paying extra on a car loan of $25,000?',
+      'Is a shorter loan better than 60 months for a car loan?',
+    ]);
   });
 });

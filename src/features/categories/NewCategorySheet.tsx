@@ -134,7 +134,7 @@ function Sheet({
         <View style={styles.buttons}>
           <Button
             label={t('common.cancel')}
-            variant="secondary"
+            variant="dangerSecondary"
             onPress={leave}
             style={styles.button}
           />

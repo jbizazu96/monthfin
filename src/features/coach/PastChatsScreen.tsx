@@ -106,7 +106,7 @@ export function PastChatsScreen() {
       <AppText variant="caption" color="inkMuted">
         {t('coach.privateNote', { days: COACH_CHAT_DAYS })}
       </AppText>
-      <Button variant="text" label={t('coach.stop')} onPress={confirmStop} />
+      <Button variant="dangerText" label={t('coach.stop')} onPress={confirmStop} />
     </Screen>
   );
 }

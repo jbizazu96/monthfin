@@ -20,6 +20,7 @@ import { useLargeText } from '@/lib/hooks/useLargeText';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { formatMoney, formatMonth, monthInText } from '@/lib/money';
 import { goBack } from '@/lib/navigation';
+import { AskCoachButton } from '@/features/coach/AskCoachButton';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Cents, DebtStrategy } from '@/types';
@@ -32,6 +33,7 @@ import {
   strategies,
   strategyInfo,
   type StrategyResult,
+  payoffQuestions,
 } from './logic';
 import { useDebtPlanData } from './useDebtPlanData';
 import { t, useT } from '@/lib/i18n';
@@ -54,9 +56,9 @@ export function CompareScreen() {
   const [missingExtra, setMissingExtra] = useState(false);
 
   const strategy = picked.strategy ?? data?.plan?.strategy ?? 'snowball';
-  // Nothing is picked for them (Josue's rule): empty until they choose, unless a plan is saved.
-  const extraCents: Cents | null =
-    picked.extraCents !== undefined ? picked.extraCents : (data?.plan?.extraCents ?? null);
+  // Nothing is picked for them (Josue's rule): empty until they choose, even with a plan saved
+  // (the saved plan shows in its own card at the bottom).
+  const extraCents: Cents | null = picked.extraCents !== undefined ? picked.extraCents : null;
   // Only while this page is on screen: with the plan's preview on top, saving there goes Home
   // and must not be stopped by this page's question.
   const focused = useIsFocused();
@@ -134,6 +136,13 @@ export function CompareScreen() {
 
   return (
     <Screen
+      floatFooter
+      floating={
+        <AskCoachButton
+          title={t('debtPlan.askCoach')}
+          questions={payoffQuestions({ kind: 'compare', extraCents })}
+        />
+      }
       footer={<Button label={t('debtPlan.use', { name })} disabled={!chosen} onPress={use} />}
     >
       <NavHeader

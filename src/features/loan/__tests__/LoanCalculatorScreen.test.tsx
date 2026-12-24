@@ -23,6 +23,9 @@ const pickType = async (from: string, to: string) => {
   await fireEvent.press(screen.getByLabelText(to));
 };
 
+// The floating Ask Coach button reads the app settings from Firestore; not part of these tests.
+jest.mock('@/features/coach/AskCoachButton', () => ({ AskCoachButton: () => null }));
+
 jest.mock('expo-router', () => ({ router: { back: jest.fn() }, useIsFocused: () => true }));
 
 describe('Loan calculator', () => {
@@ -32,6 +35,10 @@ describe('Loan calculator', () => {
     await fireEvent.changeText(screen.getByLabelText('Car price'), '30000');
     await fireEvent.changeText(screen.getByLabelText('Down payment'), '5000');
     await fireEvent.changeText(screen.getByLabelText('Interest rate (APR %)'), '7');
+    // No length is picked for them.
+    await fireEvent.press(screen.getByText('Calculate'));
+    expect(screen.getByText('Add how many monthly payments, from 1 to 600.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('5 years'));
     await fireEvent.press(screen.getByText('Calculate'));
     expect(screen.getByText('$495.03')).toBeTruthy();
     expect(screen.getByText('$30,000.00 − $5,000.00 down = $25,000.00')).toBeTruthy();
@@ -64,7 +71,8 @@ describe('Loan calculator', () => {
   it('home loans ask for tax and insurance and add it to the payment', async () => {
     await open();
     await pickType('none picked', 'Home');
-    expect(screen.getByLabelText('Number of monthly payments').props.value).toBe('360');
+    expect(screen.getByLabelText('Number of monthly payments').props.value).toBe('');
+    await fireEvent.press(screen.getByText('30 years'));
     await fireEvent.changeText(screen.getByLabelText('Home price'), '300000');
     await fireEvent.changeText(screen.getByLabelText('Interest rate (APR %)'), '6.5');
     await fireEvent.changeText(
@@ -84,6 +92,7 @@ describe('Loan calculator', () => {
     await fireEvent.changeText(screen.getByLabelText('Down payment'), '5000');
     await fireEvent.changeText(screen.getByLabelText('Interest rate (APR %)'), '7');
     await fireEvent.changeText(screen.getByLabelText('Extra each month'), '100');
+    await fireEvent.press(screen.getByText('5 years'));
     await fireEvent.press(screen.getByText('Calculate'));
     await fireEvent.press(screen.getByText('Done'));
     await pickType('Car', 'Home');
@@ -91,6 +100,6 @@ describe('Loan calculator', () => {
     expect(screen.getByLabelText('Down payment').props.value).toBe('');
     expect(screen.getByLabelText('Interest rate (APR %)').props.value).toBe('');
     expect(screen.getByLabelText('Extra each month').props.value).toBe('');
-    expect(screen.getByLabelText('Number of monthly payments').props.value).toBe('360');
+    expect(screen.getByLabelText('Number of monthly payments').props.value).toBe('');
   });
 });

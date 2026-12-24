@@ -97,6 +97,7 @@ function RootNavigator({ ready }: { ready: boolean }) {
         <Stack.Screen name="entries" />
         <Stack.Screen name="feedback" options={{ presentation: 'modal' }} />
         <Stack.Screen name="coach/history" />
+        <Stack.Screen name="coach/ask" options={{ presentation: 'modal' }} />
         <Stack.Screen name="goals/index" />
         <Stack.Screen name="goals/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="goals/[id]/deposit" options={{ presentation: 'modal' }} />

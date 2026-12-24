@@ -425,7 +425,7 @@ function BillForm({
           onPress={confirmDelete}
           style={({ pressed }) => [styles.delete, pressed && styles.deletePressed]}
         >
-          <AppText variant="bodyStrong" color="amberInk">
+          <AppText variant="bodyStrong" color="overInk">
             {kind === 'income'
               ? t('bills.form.stopIncome')
               : kind === 'debt'

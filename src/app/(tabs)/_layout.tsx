@@ -1,14 +1,60 @@
 import { router, Tabs } from 'expo-router';
+import { NativeTabs } from 'expo-router/native-tabs';
+import { Platform } from 'react-native';
 
 import { TabBar, Toast } from '@/components';
 import { AlertsWatcher } from '@/features/alerts/useAlerts';
 import { WinsWatcher } from '@/features/wins/WinsWatcher';
 import { PaydayPrompt } from '@/features/paydays';
 import { useNotificationLinks } from '@/lib/notifications/useNotificationLinks';
+import { useT } from '@/lib/i18n';
 import { useHousehold } from '@/lib/session';
+import { colors } from '@/theme';
+
+/** Opens Quick add (the + item and button). */
+const openQuickAdd = () => router.push('/add');
 
 /**
- * Home, Activity, Coach, Profile with the custom tab bar and the + button (not on Coach).
+ * iPhone: Apple's own tab bar (Liquid Glass on iOS 26 and later, with its sliding bubble and
+ * the bar shrinking while scrolling), and the + as a round item on its own beside it. It is a
+ * disabled tab: tapping it never switches tabs, it opens Quick add.
+ */
+function AppleTabs() {
+  const t = useT();
+  return (
+    <NativeTabs tintColor={colors.evergreen} minimizeBehavior="onScrollDown">
+      <NativeTabs.Trigger name="index">
+        <NativeTabs.Trigger.Label>{t('components.tabHome')}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="activity">
+        <NativeTabs.Trigger.Label>{t('components.tabActivity')}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'chart.bar', selected: 'chart.bar.fill' }} />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="coach">
+        <NativeTabs.Trigger.Label>{t('components.tabCoach')}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left', selected: 'bubble.left.fill' }} />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="profile">
+        <NativeTabs.Trigger.Label>{t('components.tabProfile')}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'person', selected: 'person.fill' }} />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger
+        name="quick-add"
+        role="search"
+        disabled
+        accessibilityLabel={t('components.addEntry')}
+        listeners={{ tabPress: openQuickAdd }}
+      >
+        <NativeTabs.Trigger.Icon sf="plus" />
+      </NativeTabs.Trigger>
+    </NativeTabs>
+  );
+}
+
+/**
+ * Home, Activity, Coach, Profile. iPhone: Apple's tab bar (AppleTabs). Android: our floating
+ * pill and the + button (not on Coach).
  * The payday popup sits over all tabs, so it shows whichever tab is open on payday.
  * Tapping a reminder (like the monthly check-in) opens its screen from here, and the
  * over-budget heads-up and partner push are set up here (AlertsWatcher).
@@ -18,15 +64,20 @@ export default function TabsLayout() {
   useNotificationLinks();
   return (
     <>
-      <Tabs
-        screenOptions={{ headerShown: false }}
-        tabBar={(props) => <TabBar {...props} onAdd={() => router.push('/add')} />}
-      >
-        <Tabs.Screen name="index" options={{ title: 'Home' }} />
-        <Tabs.Screen name="activity" options={{ title: 'Activity' }} />
-        <Tabs.Screen name="coach" options={{ title: 'Coach' }} />
-        <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
-      </Tabs>
+      {Platform.OS === 'ios' ? (
+        <AppleTabs />
+      ) : (
+        <Tabs
+          screenOptions={{ headerShown: false }}
+          tabBar={(props) => <TabBar {...props} onAdd={openQuickAdd} />}
+        >
+          <Tabs.Screen name="index" options={{ title: 'Home' }} />
+          <Tabs.Screen name="activity" options={{ title: 'Activity' }} />
+          <Tabs.Screen name="coach" options={{ title: 'Coach' }} />
+          <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
+          <Tabs.Screen name="quick-add" options={{ href: null }} />
+        </Tabs>
+      )}
       {session ? (
         <>
           <PaydayPrompt householdId={session.household.id} uid={session.user.uid} />

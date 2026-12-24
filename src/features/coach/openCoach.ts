@@ -31,3 +31,16 @@ export function isAppQuestion(at: string | undefined, question: string): boolean
 export function linkDraft(question: string): string {
   return question.trim().slice(0, COACH_QUESTION_MAX_CHARS);
 }
+
+/**
+ * Open Coach over the page the person is on (the floating "Ask Coach" button), so closing it
+ * goes back to that page as it was. With a question, Coach sends it in a new chat.
+ */
+export function askCoachHere(question?: string): void {
+  const at = String(Date.now());
+  fromApp = question ? { at, question } : null;
+  router.push({
+    pathname: '/coach/ask',
+    params: question ? { q: question, at } : { thread: 'new', at },
+  });
+}

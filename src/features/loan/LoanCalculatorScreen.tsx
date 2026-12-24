@@ -24,6 +24,7 @@ import {
   Screen,
   TextField,
 } from '@/components';
+import { AskCoachButton } from '@/features/coach/AskCoachButton';
 import { decimalMark, formatMoney } from '@/lib/money';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 
@@ -39,6 +40,7 @@ import {
   type LoanForm,
   type LoanKind,
   type LoanResult,
+  loanQuestions,
 } from './logic';
 import { t, useT } from '@/lib/i18n';
 
@@ -56,7 +58,8 @@ function startForm(kind: LoanKind): LoanForm {
     amountCents: null,
     downCents: null,
     rate: '',
-    months: String(loanType(kind).terms[0]),
+    // No length picked for them (Josue's rule): they type it or tap a chip.
+    months: '',
     taxCents: null,
     extraCents: null,
   };
@@ -71,6 +74,8 @@ export function LoanCalculatorScreen() {
   // Before a type is picked the form shows with general labels (Other) and no length chosen.
   const [form, setForm] = useState<LoanForm>(() => ({ ...startForm('other'), months: '' }));
   const [result, setResult] = useState<LoanResult | null>(null);
+  // The last answer, kept after its popup closes for the Ask Coach questions; cleared by changes.
+  const [lastResult, setLastResult] = useState<LoanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   // The box the message is about ('type' for the type of loan): outlined in red.
   const [missing, setMissing] = useState<LoanField | 'type' | null>(null);
@@ -82,6 +87,7 @@ export function LoanCalculatorScreen() {
   function change(changes: Partial<LoanForm>) {
     setForm({ ...form, ...changes });
     setResult(null);
+    setLastResult(null);
     setError(null);
     setMissing(null);
   }
@@ -100,11 +106,22 @@ export function LoanCalculatorScreen() {
       return;
     }
     setError(null);
-    setResult(calculateLoan(read.input));
+    const answer = calculateLoan(read.input);
+    setResult(answer);
+    setLastResult(answer);
   }
 
   return (
-    <Screen footer={<Button label={t('loan.calculate')} onPress={calculate} />}>
+    <Screen
+      floatFooter
+      floating={
+        <AskCoachButton
+          title={t('loan.askCoach')}
+          questions={loanQuestions(typePicked ? form.kind : null, lastResult)}
+        />
+      }
+      footer={<Button label={t('loan.calculate')} onPress={calculate} />}
+    >
       <NavHeader
         title={t('loan.title')}
         left={{ label: t('loan.close'), onPress: () => router.back() }}
@@ -121,12 +138,11 @@ export function LoanCalculatorScreen() {
           icon: LOAN_ICONS[option.kind],
         }))}
         onChange={(kind) => {
-          // A new type starts empty (only the usual length for it is filled in).
+          // A new type starts empty.
           if (!typePicked) {
-            // The first pick keeps what they typed and fills in the usual length for the type.
+            // The first pick keeps what they typed.
             setTypePicked(true);
-            const fresh = startForm(kind);
-            setForm({ ...form, kind, months: fresh.months, downCents: null, taxCents: null });
+            setForm({ ...form, kind, downCents: null, taxCents: null });
             setError(null);
             setMissing(null);
             return;
@@ -134,6 +150,7 @@ export function LoanCalculatorScreen() {
           if (kind === form.kind) return;
           setForm(startForm(kind));
           setResult(null);
+          setLastResult(null);
           setError(null);
           setMissing(null);
         }}
@@ -179,6 +196,7 @@ export function LoanCalculatorScreen() {
         <TextField
           label={t('loan.count')}
           value={form.months}
+          placeholder={t('loan.monthsExample', { count: type.terms[type.terms.length - 1] })}
           onChangeText={(months) => change({ months: months.replace(/[^0-9]/g, '') })}
           error={missing === 'months'}
           keyboardType="number-pad"

@@ -1,8 +1,8 @@
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
-import { History, SquarePen } from 'lucide-react-native';
+import { History, SquarePen, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
-import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { AppText, IconButton, LoadingScreen, Screen } from '@/components';
 import { useAppConfig } from '@/lib/appConfig';
@@ -30,11 +30,13 @@ import {
   spending,
   totalDebt,
 } from '@/lib/money';
+import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 import type { CoachChart, CoachLink } from '@/types';
 
 import { planForMonth } from '@/features/activity/logic';
+import { greeting } from '@/features/home/HomeScreen';
 
 import {
   Bubble,
@@ -42,7 +44,7 @@ import {
   PausedCard,
   InputBar,
   ProblemCard,
-  SnapshotCard,
+  CoachWelcome,
   TypingDots,
   type Typing,
 } from './ChatParts';
@@ -73,8 +75,13 @@ export type CoachParams = { q?: string; thread?: string; at?: string };
 /** How long the first question waits for the consent to reach the server. */
 const CONSENT_WAIT_MS = 8000;
 
+/** Coach opened over another page (its floating "Ask Coach" button): closing goes back there. */
+export function CoachSheetScreen() {
+  return <CoachScreen inSheet />;
+}
+
 /** The Coach tab: Meet Coach the first time, then the chat. */
-export function CoachScreen() {
+export function CoachScreen({ inSheet = false }: { inSheet?: boolean }) {
   const session = useHousehold();
   const [agreed, setAgreed] = useState(false);
   const consentSaved = useRef<Promise<void> | null>(null);
@@ -92,11 +99,16 @@ export function CoachScreen() {
   if (!session.profile.coachConsentAt && !agreed) {
     return (
       <MeetCoach
+        inSheet={inSheet}
         onAgree={() => {
           consentSaved.current = saveCoachConsent(uid);
           setAgreed(true);
         }}
         onNotNow={() => {
+          if (inSheet) {
+            goBack('/');
+            return;
+          }
           // Drop a question carried from a chip, so it isn't sent later.
           router.setParams({ q: '' });
           router.navigate('/');
@@ -104,7 +116,15 @@ export function CoachScreen() {
       />
     );
   }
-  return <CoachChat uid={uid} hid={session.household.id} consentSaved={consentSaved} />;
+  return (
+    <CoachChat
+      uid={uid}
+      hid={session.household.id}
+      firstName={session.profile.name.trim()}
+      inSheet={inSheet}
+      consentSaved={consentSaved}
+    />
+  );
 }
 
 /** The question on its way: shown at once, with typing dots, until it is saved in the chat. */
@@ -121,10 +141,14 @@ interface Echo {
 function CoachChat({
   uid,
   hid,
+  firstName,
+  inSheet,
   consentSaved,
 }: {
+  inSheet: boolean;
   uid: string;
   hid: string;
+  firstName: string;
   consentSaved: RefObject<Promise<void> | null>;
 }) {
   useT();
@@ -145,6 +169,7 @@ function CoachChat({
   const [echo, setEcho] = useState<Echo | null>(null);
   const [problem, setProblem] = useState<{ kind: CoachProblem; question: string } | null>(null);
   const [sheet, setSheet] = useState(false);
+  const [chatCount, setChatCount] = useState(0);
   const busy = echo !== null && echo.answer === null;
   const scroll = useRef<ScrollViewInstance>(null);
   // The newest answer types itself out (not past ones, and not with "Reduce motion" on). It is
@@ -293,6 +318,7 @@ function CoachChat({
   );
 
   function newChat() {
+    setChatCount((n) => n + 1);
     setThreadId(null);
     setEcho(null);
     setProblem(null);
@@ -300,8 +326,8 @@ function CoachChat({
 
   return (
     <Screen
-      underTabBar
-      edges={['top']}
+      underTabBar={!inSheet}
+      edges={inSheet ? ['top', 'bottom'] : ['top']}
       scroll={false}
       contentStyle={styles.page}
       footer={
@@ -338,22 +364,37 @@ function CoachChat({
             </View>
           ) : null}
         </View>
-        <IconButton
-          bordered
-          accessibilityLabel={t('coach.pastChats')}
-          onPress={() => router.push('/coach/history')}
-          icon={
-            <History size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
-          }
-        />
-        <IconButton
-          bordered
-          accessibilityLabel={t('coach.newChat')}
-          onPress={newChat}
-          icon={
-            <SquarePen size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
-          }
-        />
+        {inSheet ? (
+          <IconButton
+            bordered
+            accessibilityLabel={t('coach.close')}
+            onPress={() => goBack('/')}
+            icon={<X size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />}
+          />
+        ) : (
+          <>
+            <IconButton
+              bordered
+              accessibilityLabel={t('coach.pastChats')}
+              onPress={() => router.push('/coach/history')}
+              icon={
+                <History size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
+              }
+            />
+            <IconButton
+              bordered
+              accessibilityLabel={t('coach.newChat')}
+              onPress={newChat}
+              icon={
+                <SquarePen
+                  size={sizes.iconSmall}
+                  color={colors.ink}
+                  strokeWidth={sizes.iconStroke}
+                />
+              }
+            />
+          </>
+        )}
       </View>
 
       <ScrollView
@@ -366,25 +407,29 @@ function CoachChat({
       >
         {empty ? (
           <>
-            <SnapshotCard
-              monthName={formatMonth(month, 'MMMM')}
-              leftCents={moneyLeft(totalsNow)}
-              spentCents={spending(totalsNow)}
-              debtCents={debts.length ? totalDebt(accounts ?? [], entries ?? []) : null}
+            <CoachWelcome
+              // A new key each time Coach opens or a new chat starts, so the welcome plays again.
+              key={`${visit}:${chatCount}:${focused}`}
+              greeting={
+                firstName
+                  ? t('coach.welcomeName', {
+                      greeting: greeting(new Date().getHours()),
+                      name: firstName,
+                    })
+                  : t('coach.welcome', { greeting: greeting(new Date().getHours()) })
+              }
+              animate={!reduceMotion}
+              snapshot={{
+                monthName: formatMonth(month, 'MMMM'),
+                leftCents: moneyLeft(totalsNow),
+                spentCents: spending(totalsNow),
+                debtCents: debts.length ? totalDebt(accounts ?? [], entries ?? []) : null,
+              }}
+              title={t('coach.tryAsking')}
+              questions={suggestions(overCategory, debts.length > 0)}
+              disabled={busy || summary === undefined}
+              onAsk={(question) => void send(question)}
             />
-            <AppText variant="h2">{t('coach.tryAsking')}</AppText>
-            {suggestions(overCategory, debts.length > 0).map((question) => (
-              <Pressable
-                key={question}
-                accessibilityRole="button"
-                accessibilityLabel={question}
-                disabled={busy || summary === undefined}
-                onPress={() => void send(question)}
-                style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}
-              >
-                <AppText variant="bodyStrong">{question}</AppText>
-              </Pressable>
-            ))}
           </>
         ) : null}
 
@@ -454,15 +499,4 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   listContent: { paddingHorizontal: screenPadding, paddingVertical: space.md, gap: space.md },
   listEmpty: { flexGrow: 1, justifyContent: 'flex-end' },
-  suggestion: {
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    minHeight: sizes.touchTarget,
-    justifyContent: 'center',
-  },
-  pressed: { opacity: 0.7 },
 });

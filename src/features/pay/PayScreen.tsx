@@ -12,10 +12,11 @@ import {
   TextField,
 } from '@/components';
 import { PAY_LIMITS, type PayBasis } from '@/lib/money';
+import { AskCoachButton } from '@/features/coach/AskCoachButton';
 import { goBack } from '@/lib/navigation';
-import { space } from '@/theme';
+import { colors, radius, space } from '@/theme';
 
-import { readPayForm, startPayForm, toPayParams, type PayForm } from './logic';
+import { readPayForm, startPayForm, toPayParams, type PayForm, payQuestions } from './logic';
 import { t, useT } from '@/lib/i18n';
 
 function bases(): { value: PayBasis; label: string }[] {
@@ -58,10 +59,14 @@ export function PayScreen() {
 
   return (
     <Screen
+      floatFooter
+      floating={
+        <AskCoachButton title={t('pay.askCoach')} questions={payQuestions({ kind: 'start' })} />
+      }
       footer={
         <>
           <Button label={t('pay.seeMyPay')} onPress={seeMyPay} />
-          <AppText variant="caption" color="inkMuted" align="center">
+          <AppText variant="caption" color="inkMuted" align="center" style={styles.footerNote}>
             {t('pay.onlyCalculator')}
           </AppText>
         </>
@@ -117,7 +122,7 @@ export function PayScreen() {
       {hourly ? (
         <TextField
           label={t('pay.overtime')}
-          placeholder="0"
+          placeholder={t('pay.overtimeExample')}
           value={form.overtime}
           onChangeText={(overtime) => change({ overtime: digits(overtime) })}
           keyboardType="decimal-pad"
@@ -138,5 +143,14 @@ export function PayScreen() {
 }
 
 const styles = StyleSheet.create({
+  // The note by the floating button: on its own white card, so the page under it doesn't show through.
+  footerNote: {
+    alignSelf: 'center',
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+    overflow: 'hidden',
+  },
   field: { gap: space.xs + 2 },
 });

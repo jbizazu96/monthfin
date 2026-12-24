@@ -8,8 +8,9 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Animated, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import Reanimated, { FadeInDown } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
 import { AppText, Button, Money } from '@/components';
@@ -357,18 +358,88 @@ export function TypingDots() {
   );
 }
 
-/** "December so far": money left, spent and debt left, on an empty chat. */
-export function SnapshotCard({
-  monthName,
-  leftCents,
-  spentCents,
-  debtCents,
+/** How long Coach "writes" before its greeting starts typing, and the gap between the parts after it. */
+const WELCOME_DOTS_MS = 700;
+const WELCOME_STAGGER_MS = 140;
+
+/**
+ * A new chat: Coach says hello (typing dots, then the greeting typing itself out), then the
+ * month's snapshot and the suggested questions slide in one after another. With `animate` off
+ * (Reduce motion) everything shows at once. Nothing here is sent or saved.
+ */
+export function CoachWelcome({
+  greeting,
+  animate,
+  snapshot,
+  title,
+  questions,
+  disabled,
+  onAsk,
 }: {
+  greeting: string;
+  animate: boolean;
+  snapshot: SnapshotProps;
+  title: string;
+  questions: string[];
+  disabled: boolean;
+  onAsk: (question: string) => void;
+}) {
+  const [phase, setPhase] = useState<'dots' | 'typing' | 'done'>(animate ? 'dots' : 'done');
+  const [startedAt, setStartedAt] = useState(0);
+  useEffect(() => {
+    if (phase !== 'dots') return;
+    const timer = setTimeout(() => {
+      setStartedAt(Date.now());
+      setPhase('typing');
+    }, WELCOME_DOTS_MS);
+    return () => clearTimeout(timer);
+  }, [phase]);
+  const typing = useMemo<Typing | undefined>(
+    () => (phase === 'typing' ? { startedAt, onDone: () => setPhase('done') } : undefined),
+    [phase, startedAt],
+  );
+  const enter = (place: number) =>
+    animate ? FadeInDown.duration(380).delay(place * WELCOME_STAGGER_MS) : undefined;
+
+  return (
+    <>
+      {phase === 'dots' ? <TypingDots /> : <Bubble role="coach" text={greeting} typing={typing} />}
+      {phase === 'done' ? (
+        <>
+          <Reanimated.View entering={enter(0)}>
+            <SnapshotCard {...snapshot} />
+          </Reanimated.View>
+          <Reanimated.View entering={enter(1)}>
+            <AppText variant="h2">{title}</AppText>
+          </Reanimated.View>
+          {questions.map((question, i) => (
+            <Reanimated.View key={question} entering={enter(i + 2)}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={question}
+                disabled={disabled}
+                onPress={() => onAsk(question)}
+                style={({ pressed }) => [styles.suggestion, pressed && styles.suggestionPressed]}
+              >
+                <AppText variant="bodyStrong">{question}</AppText>
+              </Pressable>
+            </Reanimated.View>
+          ))}
+        </>
+      ) : null}
+    </>
+  );
+}
+
+interface SnapshotProps {
   monthName: string;
   leftCents: Cents;
   spentCents: Cents;
   debtCents: Cents | null;
-}) {
+}
+
+/** "December so far": money left, spent and debt left, on an empty chat. */
+export function SnapshotCard({ monthName, leftCents, spentCents, debtCents }: SnapshotProps) {
   return (
     <View style={styles.snapshot}>
       <AppText variant="caption" color="onGreenMuted">
@@ -570,6 +641,17 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
+  suggestion: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    minHeight: sizes.touchTarget,
+    justifyContent: 'center',
+  },
+  suggestionPressed: { opacity: 0.7 },
   stat: { gap: 2 },
   cap: {
     flexDirection: 'row',

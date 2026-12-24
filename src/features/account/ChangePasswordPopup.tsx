@@ -130,7 +130,7 @@ function PasswordForm({ onClose }: { onClose: () => void }) {
               ) : null}
               <View style={styles.buttons}>
                 <Button label={t('account.saveNew')} onPress={() => void save()} loading={busy} />
-                <Button label={t('common.cancel')} variant="secondary" onPress={cancel} />
+                <Button label={t('common.cancel')} variant="dangerSecondary" onPress={cancel} />
               </View>
             </ScrollView>
           </View>

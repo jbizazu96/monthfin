@@ -199,7 +199,7 @@ function OptionSheet<T extends string>({
             );
           })}
         </ScrollView>
-        <Button variant="text" label={t('common.cancel')} onPress={onClose} />
+        <Button variant="dangerText" label={t('common.cancel')} onPress={onClose} />
       </View>
     </View>
   );

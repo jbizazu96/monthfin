@@ -3,12 +3,13 @@ import { Info } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, Money, NavHeader, Screen } from '@/components';
+import { AskCoachButton } from '@/features/coach/AskCoachButton';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { compareTakeHome, formatMoney, payBreakdown } from '@/lib/money';
 import { goBack } from '@/lib/navigation';
 import { colors, radius, sizes, space } from '@/theme';
 
-import { frequencyLabel, fromPayParams, readFrequency } from './logic';
+import { frequencyLabel, fromPayParams, readFrequency, payQuestions } from './logic';
 import { t, useT } from '@/lib/i18n';
 
 /**
@@ -40,7 +41,16 @@ export function PayKeepScreen() {
   const share = Math.min(1, kept.keptShare);
 
   return (
-    <Screen footer={<Button label={t('pay.done')} onPress={() => router.dismissTo('/')} />}>
+    <Screen
+      floatFooter
+      floating={
+        <AskCoachButton
+          title={t('pay.askCoach')}
+          questions={payQuestions({ kind: 'keep', kept })}
+        />
+      }
+      footer={<Button label={t('pay.done')} onPress={() => router.dismissTo('/')} />}
+    >
       <NavHeader
         title={t('pay.keepTitle')}
         left={{ label: t('common.back'), onPress: () => goBack('/pay') }}

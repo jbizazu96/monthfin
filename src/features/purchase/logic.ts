@@ -330,3 +330,44 @@ export function draftFromParams(params: Partial<PurchaseParams>): PurchaseDraft 
     },
   };
 }
+
+/** Which Big purchase page asks Coach: step 1, "Can we afford it?" or step 2. */
+export type PurchaseStage = 'new' | 'check' | 'plan';
+
+/**
+ * Questions for the floating "Ask Coach" button on the Big purchase pages. Coach's summary
+ * doesn't hold the purchase being planned, so each question carries it: name, price, month,
+ * how it's paid and the monthly saving. Step 1 asks general questions until a price is typed.
+ */
+export function purchaseQuestions(
+  stage: PurchaseStage,
+  info: {
+    name?: string;
+    priceCents?: Cents | null;
+    month?: MonthKey;
+    pay?: PurchasePay;
+    monthlyCents?: Cents;
+  },
+): string[] {
+  const whole = (cents: Cents) => formatMoney(cents, { whole: true });
+  const name = info.name?.trim() || t('purchase.qThis');
+  const price = info.priceCents ? whole(info.priceCents) : null;
+  const month = info.month ? monthInText(info.month, 'MMMM yyyy') : null;
+  if (!price || !month) {
+    return [t('purchase.qHowPlan'), t('purchase.qCashOrLoan'), t('purchase.qHowMuchSave')];
+  }
+  const afford = t('purchase.qAfford', { name, price, month });
+  const sooner = t('purchase.qSooner', { name, price });
+  const loan =
+    info.pay === 'cash'
+      ? t('purchase.qCutBack', { name })
+      : t('purchase.qLoanOrSave', { name, price });
+  if (stage === 'new') return [afford, t('purchase.qCashOrLoan'), t('purchase.qHowMuchSave')];
+  if (stage === 'check' || !info.monthlyCents) return [afford, sooner, loan];
+  const monthly = whole(info.monthlyCents);
+  return [
+    t('purchase.qStick', { name, monthly }),
+    t('purchase.qCutMonthly', { monthly }),
+    t('purchase.qBudgetAfter', { monthly }),
+  ];
+}

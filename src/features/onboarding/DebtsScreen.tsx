@@ -182,7 +182,7 @@ export function DebtsScreen() {
           ) : null}
           <View style={styles.fieldRow}>
             <Button
-              variant="secondary"
+              variant="dangerSecondary"
               label={t('common.cancel')}
               onPress={() =>
                 typedForm
