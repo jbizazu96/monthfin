@@ -6,6 +6,7 @@ export const colors = {
   evergreenGlass: 'rgba(31, 95, 74, 0.86)', // primary button floating over a page (Screen floatFooter)
   harvestGlass: 'rgba(242, 181, 68, 0.88)', // celebration button floating over a page
   cardGlass: 'rgba(255, 255, 255, 0.82)', // text button floating over a page
+  tabBarGlass: 'rgba(255, 255, 255, 0.92)', // Android's floating tab bar: the page shows faintly under it
   evergreen700: '#2A6E57', // chips on green backgrounds
   harvest: '#F2B544', // progress, highlights, celebration CTA
   amberInk: '#A35F00', // over-budget TEXT (passes contrast)
@@ -114,7 +115,7 @@ export const sizes = {
   iconStroke: 2,
   icon: 22,
   iconSmall: 18,
-  amountKeyHeight: 56,
+  amountKeyHeight: 52,
 } as const;
 
 /** Fixed money amounts line up better with tabular figures. */

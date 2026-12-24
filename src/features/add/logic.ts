@@ -1,7 +1,15 @@
 import { addDays } from 'date-fns';
 
-import { formatDate, parseDateKey, toDateKey } from '@/lib/money';
-import type { DateKey, EntryType } from '@/types';
+import {
+  debtBalance,
+  formatDate,
+  paidOffShare,
+  parseDateKey,
+  savingsBalance,
+  toDateKey,
+  type BalanceEntry,
+} from '@/lib/money';
+import type { Account, Cents, DateKey, EntryType } from '@/types';
 import { t } from '@/lib/i18n';
 
 /** The four tabs of Quick add. */
@@ -41,13 +49,28 @@ export function visibleChoices(
   choices: Choice[],
   selectedId: string | undefined,
   showAll: boolean,
+  perRow = PER_ROW,
 ): { shown: Choice[]; hasMore: boolean } {
-  if (showAll || choices.length <= PER_ROW) return { shown: choices, hasMore: false };
+  if (showAll || choices.length <= perRow) return { shown: choices, hasMore: false };
+  return { shown: firstChoices(choices, selectedId, perRow - 1), hasMore: true };
+}
+
+/** The first `count` choices, quick ones first, the selected one always among them. */
+function firstChoices(choices: Choice[], selectedId: string | undefined, count: number): Choice[] {
   const ordered = [...choices.filter((c) => c.quick), ...choices.filter((c) => !c.quick)];
-  const first = ordered.slice(0, PER_ROW - 1);
+  const first = ordered.slice(0, count);
   const selected = ordered.find((c) => c.id === selectedId);
   if (selected && !first.includes(selected)) first[first.length - 1] = selected;
-  return { shown: first, hasMore: true };
+  return first;
+}
+
+/**
+ * Quick add's category tiles: up to 7 (quick ones first, the picked one always shown), since
+ * the last tile is always "More" (the full list, where a new category can be added).
+ */
+export function categoryTiles(choices: Choice[], selectedId: string | undefined): Choice[] {
+  if (choices.length < TILE_COUNT) return choices;
+  return firstChoices(choices, selectedId, TILE_COUNT - 1);
 }
 
 /** "Today", "Yesterday" or "Mon Dec 14". */
@@ -55,4 +78,61 @@ export function dateChipLabel(date: DateKey, today: DateKey): string {
   if (date === today) return t('dates.today');
   if (date === toDateKey(addDays(parseDateKey(today), -1))) return t('dates.yesterday');
   return formatDate(parseDateKey(date), t('dates.dayShort'));
+}
+
+/** Quick add's tiles: two rows of four, the last one "More". */
+export const TILE_COUNT = 8;
+
+/** What an expense does to its category this month, for the line under the amount. */
+export interface BudgetImpact {
+  /** Spent in that category that month, with this amount. */
+  afterCents: Cents;
+  /** The plan for it that month; null when it has none. */
+  planCents: Cents | null;
+  /** Plan minus spent (below zero: over). Null without a plan. */
+  leftCents: Cents | null;
+  /** Spent with this amount as a share of the plan (can pass 1). Null without a plan. */
+  share: number | null;
+}
+
+export function budgetImpact(
+  spentCents: Cents,
+  planCents: Cents,
+  amountCents: Cents,
+): BudgetImpact {
+  const afterCents = spentCents + amountCents;
+  if (planCents <= 0) return { afterCents, planCents: null, leftCents: null, share: null };
+  return {
+    afterCents,
+    planCents,
+    leftCents: planCents - afterCents,
+    share: afterCents / planCents,
+  };
+}
+
+/** A debt after this payment (or new borrowing): what's left and the share paid off. */
+export function debtImpact(
+  account: Pick<Account, 'id' | 'type' | 'openingBalanceCents'>,
+  entries: BalanceEntry[],
+  type: EntryType,
+  amountCents: Cents,
+): { leftCents: Cents; share: number } {
+  const all =
+    amountCents > 0 ? [...entries, { type, amountCents, accountId: account.id }] : entries;
+  return {
+    leftCents: Math.max(0, debtBalance(account, all)),
+    share: paidOffShare(account, all),
+  };
+}
+
+/** A savings account's balance after this deposit or withdrawal (0 for a goal with none yet). */
+export function savingsImpact(
+  account: Pick<Account, 'id' | 'type' | 'openingBalanceCents'> | undefined,
+  entries: BalanceEntry[],
+  type: EntryType,
+  amountCents: Cents,
+): Cents {
+  const before = account ? savingsBalance(account, entries) : 0;
+  const after = type === 'savings_withdrawal' ? before - amountCents : before + amountCents;
+  return Math.max(0, after);
 }

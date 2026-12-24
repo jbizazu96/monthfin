@@ -1,6 +1,8 @@
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { CalendarDays, UserRound } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import {
   AmountPad,
@@ -22,12 +24,17 @@ import {
   reportWriteError,
   useAccounts,
   useBalanceEntries,
+  useBudgets,
   useCategories,
   useGoals,
+  useMonth,
   useRecurring,
   useReminderSettings,
+  useStreak,
 } from '@/lib/firebase';
 import { askYesNo } from '@/lib/dialog';
+import { successHaptic, warningHaptic } from '@/lib/haptics';
+import { EMPTY_STREAK, logDay } from '@/lib/streak';
 import { useToday } from '@/lib/hooks/useToday';
 import { showToast } from '@/lib/toast';
 import {
@@ -36,18 +43,37 @@ import {
   formatMoney,
   isDebtAccount,
   isValidDateKey,
+  monthInText,
+  monthOfDateKey,
 } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { goBack } from '@/lib/navigation';
-import { colors, radius, sizes, space } from '@/theme';
-import type { DateKey, EntryType } from '@/types';
+import { colors, radius, screenPadding, sizes, space } from '@/theme';
+import type { Cents, DateKey, EntryType } from '@/types';
 
+import { budgetColors, planForMonth } from '@/features/activity/logic';
 import { billForPayment } from '@/features/bills/logic';
 import { billName, matchingBill } from '@/features/bills/suggest';
 import { CategoryField } from '@/features/categories/CategoryField';
 import { paymentCoversBill, repeatFrom, repeatingPayment, shortDate } from '@/features/debts/logic';
 
-import { dateChipLabel, entryTypeFor, visibleChoices, type Choice, type Kind } from './logic';
+import { ImpactCard, type Impact } from './ImpactCard';
+import { KindBackdrop } from './KindBackdrop';
+import { LiveAmount } from './LiveAmount';
+import { PickTiles, type PickTile } from './PickTiles';
+import { SavedBadge } from './SavedBadge';
+import {
+  budgetImpact,
+  categoryTiles,
+  dateChipLabel,
+  debtImpact,
+  entryTypeFor,
+  savingsImpact,
+  TILE_COUNT,
+  visibleChoices,
+  type Choice,
+  type Kind,
+} from './logic';
 import { useT, type TextKey } from '@/lib/i18n';
 
 const KINDS: { value: Kind; label: TextKey }[] = [
@@ -100,7 +126,10 @@ export function AddScreen() {
   const balanceEntries = useBalanceEntries(hid) ?? [];
   const recurring = useRecurring(hid) ?? [];
   const reminders = useReminderSettings(uid);
+  const budgets = useBudgets(hid) ?? [];
+  const streak = useStreak(uid);
   const today = useToday();
+  const reduceMotion = useReducedMotion();
 
   const [kind, setKind] = useState<Kind>(startKind);
   const [direction, setDirection] = useState<EntryType | null>(null);
@@ -120,6 +149,18 @@ export function AddScreen() {
   const [pickingDate, setPickingDate] = useState(false);
   const [note, setNote] = useState('');
   const [error, setError] = useState<TextKey | null>(null);
+  // Each Save with something missing shakes the amount once more.
+  const [shake, setShake] = useState(0);
+  // Where the note box is in the middle list, to scroll to it when it's missing.
+  const [noteY, setNoteY] = useState(0);
+  const middleRef = useRef<ScrollViewInstance>(null);
+  // Just saved: "Saved" (and the streak) shows a moment, then Quick add closes.
+  const [done, setDone] = useState<{ cents: Cents; streak: number } | null>(null);
+  useEffect(() => {
+    if (!done) return;
+    const timer = setTimeout(() => goBack('/'), reduceMotion ? 500 : 950);
+    return () => clearTimeout(timer);
+  }, [done, reduceMotion]);
 
   const amountCents = amountTextToCents(amount);
   const unsaved = amountCents > 0;
@@ -156,17 +197,16 @@ export function AddScreen() {
             : []),
         ];
   const usesCategory = kind === 'expense' || kind === 'income';
-  // A category is always picked by hand (Josue's rule); a debt or savings starts on the first.
+  // Nothing is picked for the person (Josue's rule): a category, debt or savings is tapped by
+  // hand (a debt page's "Log a payment" opens with its debt picked).
   const selectedId =
-    picked[kind] && choices.some((c) => c.id === picked[kind])
-      ? picked[kind]
-      : usesCategory
-        ? undefined
-        : choices[0]?.id;
-  const { shown, hasMore } = visibleChoices(choices, selectedId, showAll);
+    picked[kind] && choices.some((c) => c.id === picked[kind]) ? picked[kind] : undefined;
+  const { shown, hasMore } = visibleChoices(choices, selectedId, showAll, TILE_COUNT);
   const directions = DIRECTIONS[kind];
   const type = entryTypeFor(kind, direction);
   const day = date ?? today;
+  const month = monthOfDateKey(day);
+  const monthSummary = useMonth(hid, month);
   const myName = session?.household.members[uid]?.name ?? session?.profile.name ?? '';
   const kindLabel = t(KINDS.find((k) => k.value === kind)?.label ?? 'add.expense').toLowerCase();
   const isPayment = type === 'debt_payment';
@@ -193,8 +233,9 @@ export function AddScreen() {
     if (amountCents <= 0) return AMOUNT_MISSING;
     if (usesCategory && !selectedId) return 'add.pickCategory';
     if (kind === 'debt' && !selectedId) {
-      return 'add.addDebtFirst';
+      return choices.length > 0 ? 'add.pickDebt' : 'add.addDebtFirst';
     }
+    if (kind === 'savings' && !selectedId && choices.length > 0) return 'add.pickSavings';
     // Only expenses need a note (Josue's rule), so it's clear later what the money went on.
     if (kind === 'expense' && !note.trim()) return NOTE_MISSING;
     return null;
@@ -301,7 +342,15 @@ export function AddScreen() {
   }
 
   function save() {
-    if (!write()) return;
+    if (!write()) {
+      warningHaptic();
+      if (problem() === NOTE_MISSING) {
+        middleRef.current?.scrollTo({ y: Math.max(0, noteY - space.md), animated: true });
+      } else setShake((n) => n + 1);
+      return;
+    }
+    successHaptic();
+    const savedCents = amountCents;
     const paid = debtAccount
       ? {
           id: debtAccount.id,
@@ -312,27 +361,158 @@ export function AddScreen() {
     clear();
     allowLeaving();
     // A debt payment is a win: show what it did (mockup 20). Anything else just closes.
-    if (paid) router.replace({ pathname: '/debts/[id]/paid', params: paid });
-    else goBack('/');
+    if (paid) {
+      router.replace({ pathname: '/debts/[id]/paid', params: paid });
+      return;
+    }
+    // A small reward before closing; the streak counts the day they log (src/lib/streak).
+    setDone({ cents: savedCents, streak: logDay(streak ?? EMPTY_STREAK, today).current });
+  }
+
+  /** Money as typed: cents only when there are some ("$372 left", "$12.50 over"). */
+  const money = (cents: Cents) => formatMoney(cents, { whole: cents % 100 === 0 });
+  const monthWord = monthInText(month, 'MMMM');
+
+  /** The live line under the amount: what this entry does, once something is picked. */
+  function impactFor(): Impact | null {
+    if (!selectedId) return null;
+    const cents = done?.cents ?? amountCents;
+    if (kind === 'expense') {
+      const category = categories.find((c) => c.id === selectedId);
+      if (!category || monthSummary === undefined) return null;
+      const spent = monthSummary?.byCategory?.[selectedId] ?? 0;
+      const plan = planForMonth(budgets, month)[selectedId] ?? 0;
+      const b = budgetImpact(spent, plan, cents);
+      if (b.planCents === null || b.leftCents === null) {
+        return {
+          title: category.name,
+          value: money(b.afterCents),
+          caption: t('add.impactNoPlan', { month: monthWord }),
+          share: null,
+        };
+      }
+      const look = budgetColors({ plannedCents: b.planCents, actualCents: b.afterCents });
+      return {
+        title: category.name,
+        value:
+          b.leftCents > 0
+            ? t('add.impactLeft', { amount: money(b.leftCents) })
+            : b.leftCents === 0
+              ? t('add.impactOnPlan')
+              : t('add.impactOver', { amount: money(-b.leftCents) }),
+        valueColor: look.text,
+        caption: t('add.impactOfPlan', {
+          spent: money(b.afterCents),
+          plan: money(b.planCents),
+          month: monthWord,
+        }),
+        share: b.share,
+        tone: look.bar,
+      };
+    }
+    if (kind === 'income') {
+      if (monthSummary === undefined) return null;
+      const before = monthSummary?.incomeCents ?? 0;
+      return {
+        title: t('add.impactIncome', { month: monthWord }),
+        value: money(before + cents),
+        valueColor: 'evergreen',
+        caption: t('add.impactSoFar', { amount: money(before) }),
+        share: null,
+      };
+    }
+    if (kind === 'debt') {
+      const account = accounts.find((a) => a.id === selectedId);
+      if (!account) return null;
+      const d = debtImpact(account, balanceEntries, type, cents);
+      return {
+        title: account.name,
+        value: t('add.impactLeft', { amount: money(d.leftCents) }),
+        caption: t('add.impactPaidOff', { percent: Math.round(d.share * 100) }),
+        share: d.share,
+        tone: 'evergreen',
+      };
+    }
+    const account = accounts.find((a) => a.id === selectedId);
+    const goal = selectedId.startsWith(GOAL_PREFIX)
+      ? goals.find((g) => `${GOAL_PREFIX}${g.id}` === selectedId)
+      : goals.find((g) => g.type === 'save' && !!account && g.accountId === account.id);
+    const saved = savingsImpact(account, balanceEntries, type, cents);
+    const title = account?.name ?? goal?.name ?? '';
+    if (goal && goal.targetCents > 0) {
+      const share = saved / goal.targetCents;
+      return {
+        title,
+        value: t('add.impactOfGoal', { saved: money(saved), target: money(goal.targetCents) }),
+        valueColor: 'evergreen',
+        // "6% of the way there" when the account has the goal's name already.
+        caption:
+          goal.name === title
+            ? t('add.impactGoalThere', { percent: Math.min(100, Math.round(share * 100)) })
+            : t('add.impactGoalShare', {
+                percent: Math.min(100, Math.round(share * 100)),
+                goal: goal.name,
+              }),
+        share,
+        tone: 'evergreen',
+      };
+    }
+    return {
+      title,
+      value: t('add.impactSaved', { amount: money(saved) }),
+      valueColor: 'evergreen',
+      caption: t('add.impactBalance'),
+      share: null,
+    };
+  }
+
+  /** The round icon for each choice: the category's own, or the kind of account. */
+  function tileFor(choice: Choice): PickTile {
+    const category = categories.find((c) => c.id === choice.id);
+    const account = accounts.find((a) => a.id === choice.id);
+    const icon = category
+      ? {
+          type: kind === 'income' ? ('income' as const) : ('expense' as const),
+          icon: category.icon,
+          name: category.name,
+        }
+      : {
+          type: kind === 'debt' ? ('debt_payment' as const) : ('savings_deposit' as const),
+          accountType: account?.type ?? 'savings',
+          name: choice.label,
+        };
+    // What's left on a debt shows in the live line once it's picked, not under each tile.
+    return { id: choice.id, label: choice.label, icon };
+  }
+
+  function pick(id: string) {
+    setPicked({ ...picked, [kind]: id });
+    setError(null);
   }
 
   if (!session) return null;
 
+  const impact = impactFor();
   const emptyText =
     kind === 'debt' ? t('add.noDebts') : kind === 'savings' ? t('add.savingsNoGoal') : null;
 
   return (
     <Screen
       scroll={false}
+      backdrop={<KindBackdrop kind={kind} />}
       footer={
-        <>
-          {error ? (
-            <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
-              {t(error)}
-            </AppText>
-          ) : null}
-          <Button label={isPayment ? t('add.savePayment') : t('common.save')} onPress={save} />
-        </>
+        done ? (
+          <SavedBadge streak={done.streak} />
+        ) : (
+          <>
+            {error ? (
+              <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
+                {t(error)}
+              </AppText>
+            ) : null}
+            <Button label={isPayment ? t('add.savePayment') : t('common.save')} onPress={save} />
+          </>
+        )
       }
     >
       <NavHeader
@@ -345,18 +525,15 @@ export function AddScreen() {
         onChange={changeKind}
         accessibilityLabel={t('add.entryType')}
       />
-      <AppText
-        variant="display"
-        align="center"
-        style={[styles.amount, error === AMOUNT_MISSING && styles.missing]}
-        accessibilityLiveRegion="polite"
-        adjustsFontSizeToFit
-        numberOfLines={1}
-      >
-        {formatMoney(amountCents)}
-      </AppText>
+      <LiveAmount
+        cents={done?.cents ?? amountCents}
+        type={type}
+        missing={error === AMOUNT_MISSING}
+        shake={shake}
+      />
 
       <ScrollView
+        ref={middleRef}
         style={styles.middle}
         contentContainerStyle={styles.middleContent}
         keyboardShouldPersistTaps="handled"
@@ -375,17 +552,30 @@ export function AddScreen() {
           </View>
         ) : null}
 
+        {impact ? <ImpactCard impact={impact} /> : null}
+
         {usesCategory ? (
           <CategoryField
             hideLabel
             kind={kind}
             categories={categories}
             value={selectedId}
-            error={error === 'add.pickCategory'}
-            onChange={(id) => {
-              setPicked({ ...picked, [kind]: id });
-              setError(null);
-            }}
+            onChange={pick}
+            renderTrigger={(open) => (
+              <PickTiles
+                key={kind}
+                tiles={categoryTiles(choices, selectedId).map(tileFor)}
+                selectedId={selectedId}
+                onPick={pick}
+                missing={error === 'add.pickCategory'}
+                accessibilityLabel={t('categories2.category')}
+                more={{
+                  label: t('add.more'),
+                  accessibilityLabel: t('add.moreCategories'),
+                  onPress: open,
+                }}
+              />
+            )}
           />
         ) : (
           <View style={styles.section}>
@@ -397,40 +587,54 @@ export function AddScreen() {
                 {emptyText}
               </AppText>
             ) : (
-              // Debts get tiles as wide as their name, with what's left on them underneath;
-              // all of them show. Savings show a few, then "More".
-              <View style={styles.tiles} accessibilityRole="radiogroup">
-                {(kind === 'debt' ? choices : shown).map((choice) => (
-                  <View key={choice.id} style={styles.tile}>
-                    <Chip
-                      shape="tile"
-                      label={choice.label}
-                      subtitle={choice.subtitle}
-                      selected={choice.id === selectedId}
-                      onPress={() => {
-                        setPicked({ ...picked, [kind]: choice.id });
-                        setError(null);
-                      }}
-                    />
-                  </View>
-                ))}
-                {kind !== 'debt' && (hasMore || showAll) ? (
-                  <View style={styles.tile}>
-                    <Chip
-                      shape="tile"
-                      label={t(showAll ? 'add.less' : 'add.more')}
-                      accessibilityLabel={t(showAll ? 'add.showFewer' : 'add.showAll')}
-                      onPress={() => setShowAll(!showAll)}
-                    />
-                  </View>
-                ) : null}
-              </View>
+              // Debts all show, with what's left on them; savings show 7, then "More".
+              <PickTiles
+                key={kind}
+                tiles={(kind === 'debt' ? choices : shown).map(tileFor)}
+                selectedId={selectedId}
+                onPick={pick}
+                missing={error === 'add.pickDebt' || error === 'add.pickSavings'}
+                accessibilityLabel={t(kind === 'debt' ? 'add.whichDebt' : 'add.whichSavings')}
+                more={
+                  kind !== 'debt' && (hasMore || showAll)
+                    ? {
+                        label: t(showAll ? 'add.less' : 'add.more'),
+                        accessibilityLabel: t(showAll ? 'add.showFewer' : 'add.showAll'),
+                        onPress: () => setShowAll(!showAll),
+                      }
+                    : undefined
+                }
+              />
             )}
           </View>
         )}
 
+        {/* Right under the choices, so the note (needed for an expense) is in view. */}
+        <View onLayout={(e) => setNoteY(e.nativeEvent.layout.y)}>
+          <TextField
+            label={t('add.note')}
+            hideLabel
+            placeholder={t(kind === 'expense' ? 'add.noteExpense' : 'add.noteOptional')}
+            value={note}
+            error={error === NOTE_MISSING}
+            maxLength={120}
+            returnKeyType="done"
+            onChangeText={(text) => {
+              setNote(text);
+              setError(null);
+            }}
+          />
+        </View>
+
         <View style={styles.row}>
           <Chip
+            icon={
+              <CalendarDays
+                size={sizes.iconSmall}
+                color={pickingDate ? colors.white : colors.ink}
+                strokeWidth={sizes.iconStroke}
+              />
+            }
             label={dateChipLabel(day, today)}
             accessibilityLabel={t('add.dateLabel', { date: dateChipLabel(day, today) })}
             selected={pickingDate}
@@ -442,6 +646,7 @@ export function AddScreen() {
             accessible
             accessibilityLabel={t('add.loggedBy', { name: myName })}
           >
+            <UserRound size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
             <AppText variant="label">{t('add.by', { name: myName })}</AppText>
           </View>
         </View>
@@ -458,19 +663,6 @@ export function AddScreen() {
             }}
           />
         ) : null}
-        <TextField
-          label={t('add.note')}
-          hideLabel
-          placeholder={t(kind === 'expense' ? 'add.noteExpense' : 'add.noteOptional')}
-          value={note}
-          error={error === NOTE_MISSING}
-          maxLength={120}
-          returnKeyType="done"
-          onChangeText={(text) => {
-            setNote(text);
-            setError(null);
-          }}
-        />
         {isPayment && debtAccount ? (
           existingRepeat ? (
             <AppText variant="caption" color="inkMuted">
@@ -539,20 +731,10 @@ const AMOUNT_MISSING: TextKey = 'add.amountMissing';
 const NOTE_MISSING: TextKey = 'add.noteMissing';
 
 const styles = StyleSheet.create({
-  missing: {
-    borderWidth: sizes.errorBorder,
-    borderColor: colors.overBar,
-    borderRadius: radius.md,
-    paddingHorizontal: space.md,
-  },
-  // Never shrinks: the typed amount must always be visible.
-  amount: { fontSize: 52, lineHeight: 60, marginVertical: space.xs, flexShrink: 0 },
-  middle: { flex: 1 },
-  middleContent: { gap: space.md, paddingBottom: space.sm },
+  // Runs to the screen's edges, so the tile row scrolls out at the side; the rest keeps the margins.
+  middle: { flex: 1, marginHorizontal: -screenPadding },
+  middleContent: { gap: space.md, paddingBottom: space.sm, paddingHorizontal: screenPadding },
   section: { gap: space.sm },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  // Short names still get a comfortable tile; long ones get as much room as they need.
-  tile: { minWidth: 72, maxWidth: '100%' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   pad: { flexShrink: 0 },
   repeat: {
@@ -563,6 +745,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   byPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
     minHeight: 32,
     paddingHorizontal: space.md,
     borderRadius: radius.pill,

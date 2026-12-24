@@ -2,7 +2,8 @@ import { router, Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { Platform } from 'react-native';
 
-import { TabBar, Toast } from '@/components';
+import { Toast } from '@/components';
+import { TabBar } from '@/components/TabBar';
 import { AlertsWatcher } from '@/features/alerts/useAlerts';
 import { WinsWatcher } from '@/features/wins/WinsWatcher';
 import { PaydayPrompt } from '@/features/paydays';

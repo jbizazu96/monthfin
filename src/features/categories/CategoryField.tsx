@@ -1,5 +1,5 @@
 import { Check, ChevronDown, Plus } from 'lucide-react-native';
-import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -21,6 +21,11 @@ interface Props {
   hideLabel?: boolean;
   /** True while the form says "Pick a category.": the box gets an amber border. */
   error?: boolean;
+  /**
+   * Draw something else in place of the box (Quick add's category tiles); it gets a function
+   * that opens the list.
+   */
+  renderTrigger?: (open: () => void) => ReactNode;
 }
 
 /**
@@ -36,6 +41,7 @@ export function CategoryField({
   onChange,
   error,
   hideLabel,
+  renderTrigger,
 }: Props) {
   useT();
   const shown = label ?? t('categories2.category');
@@ -46,36 +52,39 @@ export function CategoryField({
   const chosen = options.find((c) => c.id === value);
   return (
     <View style={styles.container}>
-      {hideLabel ? null : (
+      {renderTrigger ? renderTrigger(() => setOpen(true)) : null}
+      {hideLabel || renderTrigger ? null : (
         <AppText variant="label" color="inkMuted">
           {shown}
         </AppText>
       )}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${shown}: ${chosen ? chosen.name : t('components.nonePicked')}`}
-        accessibilityHint={t('categories2.opensList')}
-        onPress={() => setOpen(true)}
-        style={({ pressed }) => [
-          styles.box,
-          error && !chosen && styles.boxError,
-          pressed && styles.pressed,
-        ]}
-      >
-        {chosen ? <CategoryIcon type={kind} icon={chosen.icon} name={chosen.name} /> : null}
-        <AppText
-          variant={chosen ? 'bodyStrong' : 'body'}
-          color={chosen ? 'ink' : 'inkMuted'}
-          style={styles.flex}
+      {renderTrigger ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${shown}: ${chosen ? chosen.name : t('components.nonePicked')}`}
+          accessibilityHint={t('categories2.opensList')}
+          onPress={() => setOpen(true)}
+          style={({ pressed }) => [
+            styles.box,
+            error && !chosen && styles.boxError,
+            pressed && styles.pressed,
+          ]}
         >
-          {chosen ? chosen.name : t('categories2.pick')}
-        </AppText>
-        <ChevronDown
-          size={sizes.iconSmall}
-          color={colors.evergreen}
-          strokeWidth={sizes.iconStroke}
-        />
-      </Pressable>
+          {chosen ? <CategoryIcon type={kind} icon={chosen.icon} name={chosen.name} /> : null}
+          <AppText
+            variant={chosen ? 'bodyStrong' : 'body'}
+            color={chosen ? 'ink' : 'inkMuted'}
+            style={styles.flex}
+          >
+            {chosen ? chosen.name : t('categories2.pick')}
+          </AppText>
+          <ChevronDown
+            size={sizes.iconSmall}
+            color={colors.evergreen}
+            strokeWidth={sizes.iconStroke}
+          />
+        </Pressable>
+      )}
       <Modal
         visible={open}
         transparent

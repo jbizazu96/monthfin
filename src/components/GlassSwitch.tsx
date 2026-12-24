@@ -15,7 +15,7 @@ import { colors, radius, sizes, space } from '@/theme';
 
 import { AppText } from './AppText';
 import { SegmentedControl, type SegmentedControlProps } from './SegmentedControl';
-import { useGlass } from './TabBar';
+import { useGlass } from './glass';
 
 /** Room around the bubble inside the track. */
 const INSET = space.xs;

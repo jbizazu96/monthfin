@@ -13,7 +13,7 @@ import { GlassView } from 'expo-glass-effect';
 import { colors, radius, sizes, space } from '@/theme';
 
 import { AppText, type TextColor } from './AppText';
-import { useGlass } from './TabBar';
+import { useGlass } from './glass';
 
 /** True inside a footer that floats over the page (Screen's floatFooter): primary buttons go see-through a little. */
 export const FloatingFooterContext = createContext(false);

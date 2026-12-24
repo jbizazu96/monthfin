@@ -1,8 +1,7 @@
 import { ChartNoAxesColumn, House, MessageCircle, User } from 'lucide-react-native';
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { GlassView } from 'expo-glass-effect';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  AccessibilityInfo,
   Keyboard,
   Platform,
   Pressable,
@@ -10,14 +9,24 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 
 import { useT } from '@/lib/i18n';
-import { colors, radius, screenPadding, sizes, space } from '@/theme';
+import { colors, fonts, radius, screenPadding, sizes, space } from '@/theme';
 
 import { AppText } from './AppText';
 import { Fab } from './Fab';
+import { useGlass } from './glass';
+import { setBarHeight } from './tabBarSpace';
 
 const ICONS = {
   index: House,
@@ -35,45 +44,14 @@ type TabName = keyof typeof ICONS;
 
 const isTabName = (name: string): name is TabName => name in ICONS;
 
+/** The same soft spring as GlassSwitch: it overshoots a little and settles. */
+const SPRING = { damping: 16, stiffness: 190, mass: 0.9 };
+
 interface Props extends BottomTabBarProps {
   onAdd: () => void;
 }
 
-// The bar floats over the tab pages, which scroll under it (so iOS's glass has something to
-// show). Its height (with the + button) is shared here, so pages leave that much room at
-// the bottom: useTabBarSpace().
-let barHeight = 0;
-const listeners = new Set<() => void>();
-function setBarHeight(height: number) {
-  const rounded = Math.round(height);
-  if (rounded === barHeight) return;
-  barHeight = rounded;
-  listeners.forEach((listener) => listener());
-}
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-/** The room the floating tab bar takes at the bottom of a tab page (0 outside the tabs). */
-export function useTabBarSpace(): number {
-  return useSyncExternalStore(subscribe, () => barHeight);
-}
-
-/** iOS 26's Liquid Glass, unless "Reduce Transparency" is on (then the white pill). */
-export function useGlass(): boolean {
-  const available = Platform.OS === 'ios' && isLiquidGlassAvailable();
-  const [reduce, setReduce] = useState(false);
-  useEffect(() => {
-    if (!available) return;
-    AccessibilityInfo.isReduceTransparencyEnabled().then(setReduce, () => undefined);
-    const sub = AccessibilityInfo.addEventListener('reduceTransparencyChanged', setReduce);
-    return () => sub.remove();
-  }, [available]);
-  return available && !reduce;
-}
-
-/** The pill: glass on iOS 26, white elsewhere. */
+/** The pill: glass on iOS 26, see-through white elsewhere. */
 function Pill({ glass, children }: { glass: boolean; children: ReactNode }) {
   if (glass) {
     return (
@@ -89,7 +67,7 @@ function Pill({ glass, children }: { glass: boolean; children: ReactNode }) {
     );
   }
   return (
-    <View style={[styles.bar, styles.barWhite]} accessibilityRole="tablist">
+    <View style={[styles.bar, styles.barPlain]} accessibilityRole="tablist">
       {children}
     </View>
   );
@@ -111,17 +89,54 @@ function useKeyboardOpen(): boolean {
 }
 
 /**
- * Home / Activity / Coach / Profile, as a floating pill above the bottom edge (glass on
- * iOS 26, white elsewhere; the selected tab has a light green pill), with the + button above
- * it on every tab except Coach (its question box sits there). It floats over the pages, which
- * scroll under it and leave room for it at the bottom (useTabBarSpace).
+ * The light green bubble behind the selected tab: it springs to the tab tapped and stretches
+ * a little on the way, like liquid (Josue's request, the same movement as GlassSwitch).
+ * Reduce motion makes it jump.
+ */
+function useBubble(index: number, segment: number) {
+  const reduceMotion = useReducedMotion();
+  const x = useSharedValue(0);
+  const stretch = useSharedValue(1);
+  const placed = useRef(false);
+  useEffect(() => {
+    if (segment === 0 || index < 0) return;
+    const target = index * segment;
+    if (!placed.current || reduceMotion) {
+      x.value = target;
+      placed.current = true;
+      return;
+    }
+    x.value = withSpring(target, SPRING);
+    stretch.value = withSequence(
+      withTiming(1.12, { duration: 110 }),
+      withSpring(1, { damping: 10, stiffness: 220 }),
+    );
+    // Only the tab and the size move it; the shared values are refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index, segment, reduceMotion]);
+  return useAnimatedStyle(() => ({
+    transform: [{ translateX: x.value }, { scaleX: stretch.value }, { scaleY: 2 - stretch.value }],
+  }));
+}
+
+/**
+ * Home / Activity / Coach / Profile, as a floating see-through pill above the bottom edge
+ * (Android; iPhone uses Apple's own tab bar), with the + button above it on every tab except
+ * Coach (its question box sits there). A green bubble slides to the selected tab. It floats
+ * over the pages, which scroll under it and leave room for it (useTabBarSpace).
  */
 export function TabBar({ state, emitter, navigateToTab, onAdd }: Props) {
   const t = useT();
   const insets = useSafeAreaInsets();
   const keyboardOpen = useKeyboardOpen();
   const glass = useGlass();
-  const onCoach = state.routes[state.index]?.name === 'coach';
+  const [width, setWidth] = useState(0);
+  const tabs = state.routes.filter((route) => isTabName(route.name));
+  const current = state.routes[state.index];
+  const selected = tabs.findIndex((route) => route.key === current?.key);
+  const segment = width > 0 && tabs.length > 0 ? width / tabs.length : 0;
+  const bubble = useBubble(selected, segment);
+  const onCoach = current?.name === 'coach';
   const hidden = onCoach && keyboardOpen;
   useEffect(() => {
     if (hidden) setBarHeight(0);
@@ -139,35 +154,47 @@ export function TabBar({ state, emitter, navigateToTab, onAdd }: Props) {
         </View>
       )}
       <Pill glass={glass}>
-        {state.routes.map((route, index) => {
-          if (!isTabName(route.name)) return null;
-          const focused = state.index === index;
-          const Icon = ICONS[route.name];
-          const label = t(LABELS[route.name]);
-          const color = focused ? colors.evergreen : colors.inkMuted;
-          return (
-            <Pressable
-              key={route.key}
-              accessibilityRole="tab"
-              accessibilityLabel={label}
-              accessibilityState={{ selected: focused }}
-              onPress={() => {
-                const event = emitter.emit({
-                  type: 'tabPress',
-                  target: route.key,
-                  canPreventDefault: true,
-                });
-                if (!focused && !event.defaultPrevented) navigateToTab(route.key);
-              }}
-              style={[styles.tab, focused && styles.tabFocused]}
-            >
-              <Icon size={sizes.icon} color={color} strokeWidth={sizes.iconStroke} />
-              <AppText variant="small" style={{ color }} maxFontSizeMultiplier={1.3}>
-                {label}
-              </AppText>
-            </Pressable>
-          );
-        })}
+        <View style={styles.row} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+          {segment > 0 && selected >= 0 ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.bubble, { width: segment }, bubble]}
+            />
+          ) : null}
+          {tabs.map((route) => {
+            if (!isTabName(route.name)) return null;
+            const focused = route.key === current?.key;
+            const Icon = ICONS[route.name];
+            const label = t(LABELS[route.name]);
+            const color = focused ? colors.evergreen : colors.inkMuted;
+            return (
+              <Pressable
+                key={route.key}
+                accessibilityRole="tab"
+                accessibilityLabel={label}
+                accessibilityState={{ selected: focused }}
+                onPress={() => {
+                  const event = emitter.emit({
+                    type: 'tabPress',
+                    target: route.key,
+                    canPreventDefault: true,
+                  });
+                  if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+                }}
+                style={styles.tab}
+              >
+                <Icon size={sizes.icon} color={color} strokeWidth={sizes.iconStroke} />
+                <AppText
+                  variant="small"
+                  style={[{ color }, focused && styles.labelFocused]}
+                  maxFontSizeMultiplier={1.3}
+                >
+                  {label}
+                </AppText>
+              </Pressable>
+            );
+          })}
+        </View>
       </Pill>
     </View>
   );
@@ -186,21 +213,30 @@ const styles = StyleSheet.create({
   },
   fab: { alignSelf: 'flex-end', marginBottom: space.md },
   bar: {
-    flexDirection: 'row',
     borderRadius: radius.pill,
     padding: space.xs + 2,
+    // The bubble's bounce at either end stays inside the pill.
+    overflow: 'hidden',
   },
-  barWhite: {
-    backgroundColor: colors.card,
+  // See-through white, so the page shows faintly under it. No shadow: under a see-through
+  // view Android draws it as a grey block.
+  barPlain: {
+    backgroundColor: colors.tabBarGlass,
     borderWidth: 1,
     borderColor: colors.border,
-    shadowColor: colors.black,
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
   },
-  barGlass: { overflow: 'hidden' },
+  barGlass: {},
+  row: { flexDirection: 'row' },
+  bubble: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: radius.pill,
+    backgroundColor: colors.mintWash,
+    borderWidth: 1,
+    borderColor: colors.onGreenMuted,
+  },
   tab: {
     flex: 1,
     alignItems: 'center',
@@ -209,5 +245,5 @@ const styles = StyleSheet.create({
     minHeight: sizes.touchTarget + space.sm,
     borderRadius: radius.pill,
   },
-  tabFocused: { backgroundColor: colors.mintWash },
+  labelFocused: { fontFamily: fonts.semiBold },
 });

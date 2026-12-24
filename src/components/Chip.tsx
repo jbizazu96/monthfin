@@ -35,6 +35,7 @@ export function Chip({
       hitSlop={isTile ? undefined : 6}
       style={({ pressed }) => [
         isTile ? styles.tile : styles.pill,
+        !isTile && icon ? styles.pillIcon : null,
         selected && (isTile ? styles.tileSelected : styles.pillSelected),
         pressed && styles.pressed,
       ]}
@@ -69,6 +70,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pillSelected: { backgroundColor: colors.evergreen },
+  // A pill with an icon: the icon sits before the words.
+  pillIcon: { flexDirection: 'row', gap: space.xs },
   tile: {
     minHeight: sizes.touchTarget + 12,
     paddingHorizontal: space.lg,

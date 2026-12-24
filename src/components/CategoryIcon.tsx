@@ -92,7 +92,10 @@ const ICONS: Record<IconKey, LucideIcon> = {
   wallet: Wallet,
 };
 
-export type CategoryIconProps = IconInput;
+export type CategoryIconProps = IconInput & {
+  /** 'large': the round icon of Quick add's tiles. */
+  size?: 'small' | 'large';
+};
 
 /**
  * The small rounded box with a category's icon, at the start of an entry row. Decorative.
@@ -103,11 +106,15 @@ export function CategoryIcon(input: CategoryIconProps) {
   const color = categoryColors[colorKeyFor(input)];
   return (
     <View
-      style={[styles.box, { backgroundColor: color.bg }]}
+      style={[styles.box, input.size === 'large' && styles.large, { backgroundColor: color.bg }]}
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
     >
-      <Icon size={sizes.iconSmall} color={color.fg} strokeWidth={sizes.iconStroke} />
+      <Icon
+        size={input.size === 'large' ? sizes.icon : sizes.iconSmall}
+        color={color.fg}
+        strokeWidth={sizes.iconStroke}
+      />
     </View>
   );
 }
@@ -120,4 +127,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  large: { width: 52, height: 52, borderRadius: radius.pill },
 });

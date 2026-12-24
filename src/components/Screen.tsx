@@ -18,7 +18,7 @@ import { colors, screenPadding, space } from '@/theme';
 
 import { FloatingFooterContext } from './Button';
 import { ScreenDialogHost } from './DialogHost';
-import { useTabBarSpace } from './TabBar';
+import { useTabBarSpace } from './tabBarSpace';
 
 export interface ScreenProps {
   children: ReactNode;
@@ -54,6 +54,8 @@ export interface ScreenProps {
    * see-through bar, and its primary button is a little see-through too.
    */
   floatFooter?: boolean;
+  /** Drawn behind the top of the page, under the safe area too (Quick add's soft color). */
+  backdrop?: ReactNode;
 }
 
 /** Room left at the end of a page for its floating button. */
@@ -87,6 +89,7 @@ export function Screen({
   underTabBar = false,
   floating,
   floatFooter = false,
+  backdrop,
 }: ScreenProps) {
   const [footerHeight, setFooterHeight] = useState(0);
   const overlaid = floatFooter && !!footer;
@@ -138,6 +141,7 @@ export function Screen({
 
   return (
     <SafeAreaView edges={safeEdges} style={[styles.fill, { backgroundColor: background }]}>
+      {backdrop}
       {/* Popups (src/lib/dialog) open from the screen on top; first, so sheets win over it. */}
       {popups ? <ScreenDialogHost /> : null}
       {startOnTop ? <TopOnTabPress scrollRef={scrollRef} /> : null}

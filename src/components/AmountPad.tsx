@@ -1,6 +1,7 @@
 import { Delete } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { tapHaptic } from '@/lib/haptics';
 import { useT } from '@/lib/i18n';
 import { decimalMark, pressAmountKey, type AmountKey } from '@/lib/money';
 import { colors, radius, sizes, space } from '@/theme';
@@ -20,7 +21,11 @@ const ROWS: AmountKey[][] = [
   ['.', '0', 'back'],
 ];
 
-/** Number pad for entering money. The parent shows the amount; this only edits the text. */
+/**
+ * Number pad for entering money. The parent shows the amount; this only edits the text.
+ * Soft keys (Josue's request): the digits sit on the page, and a light green pill shows under
+ * the finger while it presses, with a small tap buzz.
+ */
 export function AmountPad({ value, onChange }: AmountPadProps) {
   const t = useT();
   return (
@@ -38,6 +43,7 @@ export function AmountPad({ value, onChange }: AmountPadProps) {
                     ? t('components.decimalKey')
                     : key
               }
+              onPressIn={tapHaptic}
               onPress={() => onChange(pressAmountKey(value, key))}
               style={({ pressed }) => [styles.key, pressed && styles.pressed]}
             >
@@ -62,11 +68,10 @@ const styles = StyleSheet.create({
   key: {
     flex: 1,
     height: sizes.amountKeyHeight,
-    borderRadius: radius.md,
-    backgroundColor: colors.card,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  keyText: { fontSize: 24 },
-  pressed: { backgroundColor: colors.track },
+  keyText: { fontSize: 28 },
+  pressed: { backgroundColor: colors.mintWash, transform: [{ scale: 0.94 }] },
 });
