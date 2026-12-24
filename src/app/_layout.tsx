@@ -131,6 +131,8 @@ function RootNavigator({ ready }: { ready: boolean }) {
         <Stack.Screen name="settings/reminders" />
         <Stack.Screen name="settings/account" />
         <Stack.Screen name="settings/invite" />
+        <Stack.Screen name="settings/language" />
+        <Stack.Screen name="settings/export" />
         <Stack.Screen
           name="checkin"
           options={{ presentation: 'fullScreenModal', gestureEnabled: false }}

@@ -2,14 +2,9 @@ import { router, useFocusEffect } from 'expo-router';
 import {
   Banknote,
   Calculator,
-  Car,
   Flame,
-  Hammer,
-  PiggyBank,
-  Plane,
   Plus,
   ShoppingBag,
-  Sofa,
   TrendingDown,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -63,7 +58,7 @@ import { useT } from '@/lib/i18n';
 import { useHousehold } from '@/lib/session';
 import { liveStreak, loggedToday } from '@/lib/streak';
 import { categoryColors, colors, radius, sizes, space } from '@/theme';
-import type { Goal, PurchaseKind, RecurringItem } from '@/types';
+import type { Goal, RecurringItem } from '@/types';
 
 import { BillHintCard } from '@/features/bills/BillHintCard';
 import { PaidSheet } from '@/features/bills/PaidSheet';
@@ -76,6 +71,7 @@ import { ProNoticeCard } from '@/features/pro/ProNoticeCard';
 import { AppNoticeCard } from './AppNoticeCard';
 import { CountUpMoney } from './CountUpMoney';
 import { GoalRing } from './GoalRing';
+import { GoalIcon } from '@/features/goals/GoalIcon';
 import { HeroGradient } from './HeroGradient';
 import { Rise } from './Rise';
 import { YearReviewCard } from '@/features/report/YearReviewCard';
@@ -561,23 +557,6 @@ function SectionHeader({
       </Pressable>
     </View>
   );
-}
-
-/** The icon in a goal's ring: what a Big purchase goal is for, a piggy bank, or a debt going down. */
-const PURCHASE_ICONS: Record<PurchaseKind, LucideIcon> = {
-  car: Car,
-  home_repair: Hammer,
-  trip: Plane,
-  furniture: Sofa,
-  other: ShoppingBag,
-};
-
-function GoalIcon({ goal }: { goal: Goal }) {
-  const props = { size: sizes.iconSmall, color: colors.evergreen, strokeWidth: sizes.iconStroke };
-  if (goal.type === 'pay_off') return <TrendingDown {...props} />;
-  if (!goal.purchase) return <PiggyBank {...props} />;
-  const Icon = PURCHASE_ICONS[goal.purchase.kind];
-  return <Icon {...props} />;
 }
 
 function GoalCard({ goal, status }: { goal: Goal; status: GoalStatus }) {

@@ -349,12 +349,14 @@ export function cleanPlan(plan: Record<string, Cents | null>): Record<string, Ce
 }
 
 export interface PlanTotals {
-  /** Category plans, debt payments due in the month, and money planned for savings goals. */
+  /** The spending categories' plans only (what "Planned spending" shows). */
+  categoriesCents: Cents;
+  /** All money going out: category plans, debt payments due in the month, and savings goals. */
   plannedCents: Cents;
   debtCents: Cents;
   goalCents: Cents;
   incomeCents: Cents;
-  /** Income minus planned spending. Can be negative. */
+  /** Income minus all money going out (plannedCents). Can be negative. */
   leftCents: Cents;
 }
 
@@ -390,7 +392,14 @@ export function planTotals(input: {
   );
   const incomeCents = paychecks > 0 ? paychecks : fallbackIncomeCents;
   const plannedCents = categoriesCents + debtCents + goalCents;
-  return { plannedCents, debtCents, goalCents, incomeCents, leftCents: incomeCents - plannedCents };
+  return {
+    categoriesCents,
+    plannedCents,
+    debtCents,
+    goalCents,
+    incomeCents,
+    leftCents: incomeCents - plannedCents,
+  };
 }
 
 /**

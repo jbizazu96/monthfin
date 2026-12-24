@@ -1,7 +1,35 @@
-import { useState } from 'react';
+import {
+  Bell,
+  BellOff,
+  CalendarCheck,
+  Clock,
+  Gauge,
+  Mail,
+  Moon,
+  Receipt,
+  ShieldCheck,
+  Trophy,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Card, CheckRow, Chip, LoadingScreen, NavHeader, Screen } from '@/components';
+import {
+  AppText,
+  Card,
+  CheckRow,
+  Chip,
+  LoadingScreen,
+  NavHeader,
+  RowIcon,
+  Screen,
+} from '@/components';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import {
   reportWriteError,
   resetAlertRecord,
@@ -20,7 +48,7 @@ import {
 } from '@/lib/notifications';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
-import { space } from '@/theme';
+import { colors, radius, sizes, space } from '@/theme';
 import type { ReminderSettings } from '@/types';
 
 import { CHECKIN_REMINDER_DAY, nextCheckinLabel } from '@/features/checkin/logic';
@@ -40,6 +68,19 @@ type Toggle =
   | 'partner'
   | 'quiet';
 
+/** What the green card counts: every reminder and email that can be on (not quiet hours). */
+const COUNTED: Toggle[] = [
+  'daily',
+  'bills',
+  'paydays',
+  'checkin',
+  'budgetAlerts',
+  'partner',
+  'paydayEmail',
+  'checkinEmail',
+  'winsEmail',
+];
+
 const PARTNER_AMOUNTS = [5000, 10000, 25000, 50000];
 const QUIET_STARTS = [21, 22, 23];
 const QUIET_ENDS = [6, 7, 8, 9];
@@ -50,6 +91,7 @@ const QUIET_ENDS = [6, 7, 8, 9];
  */
 export function RemindersSettingsScreen() {
   useT();
+  const large = useLargeText();
   const session = useHousehold();
   const uid = session?.user.uid ?? '';
   const saved = useReminderSettings(uid);
@@ -83,205 +125,306 @@ export function RemindersSettingsScreen() {
   const reminderMonth =
     Number(today.slice(8, 10)) < CHECKIN_REMINDER_DAY ? thisMonth : addMonthsToKey(thisMonth, 1);
   const dailyWaits = inQuietHours(settings.dailyHour, settings);
+  const onCount = COUNTED.filter((key) => settings[key]).length;
 
   return (
-    <Screen>
+    <Screen backdrop={<WashBackdrop color={colors.mintWash} />}>
       <NavHeader
         title={t('remindersScreen.title')}
         left={{ label: t('remindersScreen.profile'), onPress: () => goBack() }}
       />
-      <Card flush>
-        <CheckRow
-          title={t('remindersScreen.daily')}
-          subtitle={
-            dailyWaits
-              ? t('remindersScreen.dailyQuiet', {
-                  time: timeLabel(settings.dailyHour, settings.dailyMinute),
-                  end: hourLabel(settings.quietEndHour),
-                })
-              : t('remindersScreen.dailySub', {
-                  time: timeLabel(settings.dailyHour, settings.dailyMinute),
-                })
-          }
-          checked={settings.daily}
-          onToggle={() => toggle('daily')}
-        />
-        {settings.daily ? (
-          <View
-            style={styles.times}
-            accessibilityRole="radiogroup"
-            accessibilityLabel={t('remindersScreen.dailyTime')}
-          >
-            {DAILY_TIMES.map((time) => (
-              <Chip
-                key={`${time.hour}:${time.minute}`}
-                label={timeLabel(time.hour, time.minute)}
-                selected={time.hour === settings.dailyHour && time.minute === settings.dailyMinute}
-                onPress={() =>
-                  save({ ...settings, dailyHour: time.hour, dailyMinute: time.minute })
-                }
-              />
-            ))}
-          </View>
-        ) : null}
-        <CheckRow
-          divider
-          title={t('remindersScreen.bills')}
-          subtitle={t('remindersScreen.billsSub', { count: settings.billDaysBefore })}
-          checked={settings.bills}
-          onToggle={() => toggle('bills')}
-        />
-        {settings.bills ? (
-          <View
-            style={styles.times}
-            accessibilityRole="radiogroup"
-            accessibilityLabel={t('remindersScreen.daysBefore')}
-          >
-            {BILL_DAYS_CHOICES.map((days) => (
-              <Chip
-                key={days}
-                label={t('remindersScreen.days', { count: days })}
-                selected={settings.billDaysBefore === days}
-                onPress={() => save({ ...settings, billDaysBefore: days })}
-              />
-            ))}
-          </View>
-        ) : null}
-        <CheckRow
-          divider
-          title={t('remindersScreen.paydays')}
-          subtitle={t('remindersScreen.paydaysSub')}
-          checked={settings.paydays}
-          onToggle={() => toggle('paydays')}
-        />
-        <CheckRow
-          divider
-          title={t('remindersScreen.paydayEmail')}
-          subtitle={t('remindersScreen.paydayEmailSub')}
-          checked={settings.paydayEmail}
-          onToggle={() => toggle('paydayEmail')}
-        />
-        <CheckRow
-          divider
-          title={t('remindersScreen.checkin')}
-          subtitle={t('remindersScreen.checkinSub', {
-            date: nextCheckinLabel(reminderMonth),
-            time: timeLabel(19, 0),
-          })}
-          checked={settings.checkin}
-          onToggle={() => toggle('checkin')}
-        />
-        <CheckRow
-          divider
-          title={t('remindersScreen.checkinEmail')}
-          subtitle={t('remindersScreen.checkinEmailSub')}
-          checked={settings.checkinEmail}
-          onToggle={() => toggle('checkinEmail')}
-        />
-        <CheckRow
-          divider
-          title={t('remindersScreen.winsEmail')}
-          subtitle={t('remindersScreen.winsEmailSub')}
-          checked={settings.winsEmail}
-          onToggle={() => toggle('winsEmail')}
-        />
-        <CheckRow
-          divider
-          title={t('remindersScreen.budget')}
-          subtitle={t('remindersScreen.budgetSub')}
-          checked={settings.budgetAlerts}
-          onToggle={() => toggle('budgetAlerts')}
-        />
-        <CheckRow
-          divider
-          title={t('remindersScreen.partner')}
-          subtitle={t('remindersScreen.partnerSub', {
-            amount: formatMoney(settings.partnerMinCents, { whole: true }),
-          })}
-          checked={settings.partner}
-          onToggle={() => toggle('partner')}
-        />
-        {settings.partner ? (
-          <View
-            style={styles.times}
-            accessibilityRole="radiogroup"
-            accessibilityLabel={t('remindersScreen.bigExpense')}
-          >
-            {PARTNER_AMOUNTS.map((cents) => (
-              <Chip
-                key={cents}
-                label={formatMoney(cents, { whole: true })}
-                selected={settings.partnerMinCents === cents}
-                onPress={() => save({ ...settings, partnerMinCents: cents })}
-              />
-            ))}
-          </View>
-        ) : null}
-      </Card>
 
-      <Card flush>
-        <CheckRow
-          title={t('remindersScreen.quiet')}
-          subtitle={
-            settings.quiet
-              ? t('remindersScreen.quietSub', { range: quietLabel(settings) })
-              : t('remindersScreen.off')
-          }
-          checked={settings.quiet}
-          onToggle={() => toggle('quiet')}
-        />
-        {settings.quiet ? (
-          <>
-            <AppText variant="label" color="inkMuted" style={styles.chipsLabel}>
-              {t('remindersScreen.starts')}
+      <Rise order={0}>
+        <Card tone="green" style={[styles.hero, !large && styles.heroRow]}>
+          <HeroGradient />
+          <View style={styles.heroIcon} importantForAccessibility="no-hide-descendants">
+            <Bell size={sizes.icon} color={colors.ink} strokeWidth={sizes.iconStroke} />
+          </View>
+          <View style={styles.flex}>
+            <AppText variant="label" color="onGreenMuted">
+              {t('remindersScreen.heroLabel')}
             </AppText>
-            <View
-              style={styles.times}
-              accessibilityRole="radiogroup"
-              accessibilityLabel={t('remindersScreen.starts')}
-            >
-              {QUIET_STARTS.map((hour) => (
-                <Chip
-                  key={hour}
-                  label={hourLabel(hour)}
-                  selected={settings.quietStartHour === hour}
-                  onPress={() => save({ ...settings, quietStartHour: hour })}
-                />
-              ))}
-            </View>
-            <AppText variant="label" color="inkMuted" style={styles.chipsLabel}>
-              {t('remindersScreen.ends')}
+            <AppText variant="h1" color="white">
+              {t('remindersScreen.heroCount', { on: onCount, total: COUNTED.length })}
             </AppText>
-            <View
-              style={styles.times}
-              accessibilityRole="radiogroup"
-              accessibilityLabel={t('remindersScreen.ends')}
-            >
-              {QUIET_ENDS.map((hour) => (
-                <Chip
-                  key={hour}
-                  label={hourLabel(hour)}
-                  selected={settings.quietEndHour === hour}
-                  onPress={() => save({ ...settings, quietEndHour: hour })}
-                />
-              ))}
-            </View>
-          </>
-        ) : null}
-      </Card>
+            <AppText variant="caption" color="onGreenMuted">
+              {settings.quiet
+                ? t('remindersScreen.heroQuiet', { range: quietLabel(settings) })
+                : t('remindersScreen.heroNoQuiet')}
+            </AppText>
+          </View>
+        </Card>
+      </Rise>
+
       {blocked ? (
-        <AppText color="amberInk" accessibilityLiveRegion="polite">
-          {t('remindersScreen.blocked')}
-        </AppText>
+        <Card tone="amber" style={styles.note}>
+          <BellOff size={sizes.iconSmall} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
+          <AppText color="amberInk" accessibilityLiveRegion="polite" style={styles.flex}>
+            {t('remindersScreen.blocked')}
+          </AppText>
+        </Card>
       ) : null}
-      <AppText variant="caption" color="inkMuted">
-        {t('remindersScreen.note')}
-      </AppText>
+
+      <Rise order={1}>
+        <Section icon={Bell} tint="green" title={t('remindersScreen.onPhone')}>
+          <Card flush>
+            <CheckRow
+              left={<RowIcon icon={Clock} tint="green" />}
+              title={t('remindersScreen.daily')}
+              subtitle={
+                dailyWaits
+                  ? t('remindersScreen.dailyQuiet', {
+                      time: timeLabel(settings.dailyHour, settings.dailyMinute),
+                      end: hourLabel(settings.quietEndHour),
+                    })
+                  : t('remindersScreen.dailySub', {
+                      time: timeLabel(settings.dailyHour, settings.dailyMinute),
+                    })
+              }
+              checked={settings.daily}
+              onToggle={() => toggle('daily')}
+            />
+            {settings.daily ? (
+              <View
+                style={styles.times}
+                accessibilityRole="radiogroup"
+                accessibilityLabel={t('remindersScreen.dailyTime')}
+              >
+                {DAILY_TIMES.map((time) => (
+                  <Chip
+                    key={`${time.hour}:${time.minute}`}
+                    label={timeLabel(time.hour, time.minute)}
+                    selected={
+                      time.hour === settings.dailyHour && time.minute === settings.dailyMinute
+                    }
+                    onPress={() =>
+                      save({ ...settings, dailyHour: time.hour, dailyMinute: time.minute })
+                    }
+                  />
+                ))}
+              </View>
+            ) : null}
+            <CheckRow
+              divider
+              left={<RowIcon icon={Receipt} tint="amber" />}
+              title={t('remindersScreen.bills')}
+              subtitle={t('remindersScreen.billsSub', { count: settings.billDaysBefore })}
+              checked={settings.bills}
+              onToggle={() => toggle('bills')}
+            />
+            {settings.bills ? (
+              <View
+                style={styles.times}
+                accessibilityRole="radiogroup"
+                accessibilityLabel={t('remindersScreen.daysBefore')}
+              >
+                {BILL_DAYS_CHOICES.map((days) => (
+                  <Chip
+                    key={days}
+                    label={t('remindersScreen.days', { count: days })}
+                    selected={settings.billDaysBefore === days}
+                    onPress={() => save({ ...settings, billDaysBefore: days })}
+                  />
+                ))}
+              </View>
+            ) : null}
+            <CheckRow
+              divider
+              left={<RowIcon icon={Wallet} tint="teal" />}
+              title={t('remindersScreen.paydays')}
+              subtitle={t('remindersScreen.paydaysSub')}
+              checked={settings.paydays}
+              onToggle={() => toggle('paydays')}
+            />
+            <CheckRow
+              divider
+              left={<RowIcon icon={CalendarCheck} tint="olive" />}
+              title={t('remindersScreen.checkin')}
+              subtitle={t('remindersScreen.checkinSub', {
+                date: nextCheckinLabel(reminderMonth),
+                time: timeLabel(19, 0),
+              })}
+              checked={settings.checkin}
+              onToggle={() => toggle('checkin')}
+            />
+            <CheckRow
+              divider
+              left={<RowIcon icon={Gauge} tint="clay" />}
+              title={t('remindersScreen.budget')}
+              subtitle={t('remindersScreen.budgetSub')}
+              checked={settings.budgetAlerts}
+              onToggle={() => toggle('budgetAlerts')}
+            />
+            <CheckRow
+              divider
+              left={<RowIcon icon={Users} tint="pink" />}
+              title={t('remindersScreen.partner')}
+              subtitle={t('remindersScreen.partnerSub', {
+                amount: formatMoney(settings.partnerMinCents, { whole: true }),
+              })}
+              checked={settings.partner}
+              onToggle={() => toggle('partner')}
+            />
+            {settings.partner ? (
+              <View
+                style={styles.times}
+                accessibilityRole="radiogroup"
+                accessibilityLabel={t('remindersScreen.bigExpense')}
+              >
+                {PARTNER_AMOUNTS.map((cents) => (
+                  <Chip
+                    key={cents}
+                    label={formatMoney(cents, { whole: true })}
+                    selected={settings.partnerMinCents === cents}
+                    onPress={() => save({ ...settings, partnerMinCents: cents })}
+                  />
+                ))}
+              </View>
+            ) : null}
+          </Card>
+        </Section>
+      </Rise>
+
+      <Rise order={2}>
+        <Section icon={Mail} tint="blue" title={t('remindersScreen.byEmail')}>
+          <Card flush>
+            <CheckRow
+              left={<RowIcon icon={Wallet} tint="teal" />}
+              title={t('remindersScreen.paydayEmail')}
+              subtitle={t('remindersScreen.paydayEmailSub')}
+              checked={settings.paydayEmail}
+              onToggle={() => toggle('paydayEmail')}
+            />
+            <CheckRow
+              divider
+              left={<RowIcon icon={CalendarCheck} tint="olive" />}
+              title={t('remindersScreen.checkinEmail')}
+              subtitle={t('remindersScreen.checkinEmailSub')}
+              checked={settings.checkinEmail}
+              onToggle={() => toggle('checkinEmail')}
+            />
+            <CheckRow
+              divider
+              left={<RowIcon icon={Trophy} tint="amber" />}
+              title={t('remindersScreen.winsEmail')}
+              subtitle={t('remindersScreen.winsEmailSub')}
+              checked={settings.winsEmail}
+              onToggle={() => toggle('winsEmail')}
+            />
+          </Card>
+        </Section>
+      </Rise>
+
+      <Rise order={3}>
+        <Card flush>
+          <CheckRow
+            left={<RowIcon icon={Moon} tint="purple" />}
+            title={t('remindersScreen.quiet')}
+            subtitle={
+              settings.quiet
+                ? t('remindersScreen.quietSub', { range: quietLabel(settings) })
+                : t('remindersScreen.off')
+            }
+            checked={settings.quiet}
+            onToggle={() => toggle('quiet')}
+          />
+          {settings.quiet ? (
+            <>
+              <AppText variant="label" color="inkMuted" style={styles.chipsLabel}>
+                {t('remindersScreen.starts')}
+              </AppText>
+              <View
+                style={styles.times}
+                accessibilityRole="radiogroup"
+                accessibilityLabel={t('remindersScreen.starts')}
+              >
+                {QUIET_STARTS.map((hour) => (
+                  <Chip
+                    key={hour}
+                    label={hourLabel(hour)}
+                    selected={settings.quietStartHour === hour}
+                    onPress={() => save({ ...settings, quietStartHour: hour })}
+                  />
+                ))}
+              </View>
+              <AppText variant="label" color="inkMuted" style={styles.chipsLabel}>
+                {t('remindersScreen.ends')}
+              </AppText>
+              <View
+                style={styles.times}
+                accessibilityRole="radiogroup"
+                accessibilityLabel={t('remindersScreen.ends')}
+              >
+                {QUIET_ENDS.map((hour) => (
+                  <Chip
+                    key={hour}
+                    label={hourLabel(hour)}
+                    selected={settings.quietEndHour === hour}
+                    onPress={() => save({ ...settings, quietEndHour: hour })}
+                  />
+                ))}
+              </View>
+            </>
+          ) : null}
+        </Card>
+      </Rise>
+
+      <Rise order={4}>
+        <Card tone="mint" style={styles.note}>
+          <ShieldCheck
+            size={sizes.iconSmall}
+            color={colors.evergreen}
+            strokeWidth={sizes.iconStroke}
+          />
+          <AppText variant="caption" color="inkMuted" style={styles.flex}>
+            {t('remindersScreen.note')}
+          </AppText>
+        </Card>
+      </Rise>
     </Screen>
   );
 }
 
+/** A group of rows with a title and a round icon. */
+function Section({
+  icon,
+  tint,
+  title,
+  children,
+}: {
+  icon: LucideIcon;
+  tint: 'green' | 'blue';
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionTitle}>
+        <RowIcon icon={icon} tint={tint} />
+        <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
+          {title}
+        </AppText>
+      </View>
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  flex: { flex: 1, gap: 2 },
+  hero: { gap: space.md },
+  heroRow: { flexDirection: 'row', alignItems: 'center' },
+  heroIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.pill,
+    backgroundColor: colors.harvest,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  section: { gap: space.md },
+  sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  note: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   chipsLabel: { paddingHorizontal: space.lg },
   times: {
     flexDirection: 'row',

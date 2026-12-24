@@ -14,6 +14,8 @@ export interface CheckRowProps {
   /** Checkbox on the left (budget list) or right (reminders list). */
   checkboxSide?: 'left' | 'right';
   right?: ReactNode;
+  /** Something before the title, like a round icon (Reminders). */
+  left?: ReactNode;
   divider?: boolean;
 }
 
@@ -25,6 +27,7 @@ export function CheckRow({
   onToggle,
   checkboxSide = 'right',
   right,
+  left,
   divider,
 }: CheckRowProps) {
   return (
@@ -36,6 +39,7 @@ export function CheckRow({
       style={({ pressed }) => [styles.row, divider && styles.divider, pressed && styles.pressed]}
     >
       {checkboxSide === 'left' ? <Checkbox checked={checked} /> : null}
+      {left}
       <View style={styles.text}>
         <AppText variant="bodyStrong">{title}</AppText>
         {subtitle ? (

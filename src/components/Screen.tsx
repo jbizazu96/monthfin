@@ -50,6 +50,12 @@ export interface ScreenProps {
    */
   startOnTop?: boolean;
   /**
+   * Profile only (Josue's rule): coming back from a page opened from it (Back, a swipe, closing
+   * the MonthFin Pro plans) shows it where the person left it, not at the top. Tapping the tab
+   * button still opens it at the top (`startOnTop`).
+   */
+  keepPlace?: boolean;
+  /**
    * Tab pages (Home, Activity, Coach, Profile): the tab bar floats over the bottom, so the
    * page scrolls under it and leaves that much room at the end (and under the footer).
    */
@@ -109,6 +115,7 @@ export function Screen({
   contentStyle,
   popups = true,
   startOnTop = false,
+  keepPlace = false,
   underTabBar = false,
   floating,
   floatFooter = false,
@@ -180,14 +187,14 @@ export function Screen({
   );
 
   return (
-    <PageTopContext.Provider value={toTop}>
+    <PageTopContext.Provider value={keepPlace ? stayPut : toTop}>
       <SafeAreaView edges={safeEdges} style={[styles.fill, { backgroundColor: background }]}>
         {backdropInScroll ? null : backdrop}
         {/* Popups (src/lib/dialog) open from the screen on top; first, so sheets win over it. */}
         {popups ? <ScreenDialogHost /> : null}
         {startOnTop ? <TopOnTabPress scrollRef={scrollRef} /> : null}
         {/* Pages outside navigation (the crash page, popups off) have no Back to come back by. */}
-        {scroll && popups ? <TopOnReturn scrollRef={scrollRef} /> : null}
+        {scroll && popups && !keepPlace ? <TopOnReturn scrollRef={scrollRef} /> : null}
         <KeyboardAvoidingView
           style={styles.fill}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -223,6 +230,9 @@ export function Screen({
     </PageTopContext.Provider>
   );
 }
+
+/** What `usePageTop` gives on a `keepPlace` page: nothing moves. */
+const stayPut = () => undefined;
 
 /** Scrolls the page to the top each time its tab button is tapped (only inside the tabs). */
 function TopOnTabPress({ scrollRef }: { scrollRef: RefObject<ScrollViewInstance | null> }) {

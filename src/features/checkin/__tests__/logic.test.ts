@@ -314,6 +314,7 @@ describe('planTotals', () => {
         fallbackIncomeCents: 1,
       }),
     ).toEqual({
+      categoriesCents: 50000,
       plannedCents: 80000,
       debtCents: 30000,
       // Dec 4 and Dec 18 (Jan 1 is next month).
@@ -332,6 +333,7 @@ describe('planTotals', () => {
         fallbackIncomeCents: 40000,
       }),
     ).toEqual({
+      categoriesCents: 50000,
       plannedCents: 50000,
       debtCents: 0,
       goalCents: 0,

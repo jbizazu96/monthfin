@@ -43,7 +43,7 @@ export {
   type DebtChanges,
   type NewDebt,
 } from './debts';
-export { categoryUsage, createCategory, deleteCategory } from './categories';
+export { archiveCategory, categoryUsage, createCategory, deleteCategory } from './categories';
 export {
   askCoach,
   createInvite,

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { Stack, router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
@@ -6,7 +7,7 @@ import { Text } from 'react-native';
 
 import { pressDialogButton, resetDialogs, shownDialogs } from '@/lib/dialog';
 
-import { saveCheckin } from '@/lib/firebase';
+import { archiveCategory, saveCheckin } from '@/lib/firebase';
 
 import { PlanScreen } from '../PlanScreen';
 
@@ -19,6 +20,11 @@ jest.mock('@/lib/session', () => ({
   }),
 }));
 jest.mock('@/lib/hooks/useToday', () => ({ useToday: () => '2026-12-03' }));
+jest.mock('@/features/home/Rise', () => ({
+  Rise: ({ children }: { children: ReactNode }) => children,
+}));
+jest.mock('@/features/home/HeroGradient', () => ({ HeroGradient: () => null }));
+jest.mock('@/features/purchase/WashBackdrop', () => ({ WashBackdrop: () => null }));
 
 const mockSummary = (byCategory: Record<string, number>) => ({
   incomeCents: 400000,
@@ -73,6 +79,7 @@ jest.mock('@/lib/firebase', () => ({
   }),
   useCheckins: () => mockCheckins,
   saveCheckin: jest.fn(() => Promise.resolve()),
+  archiveCategory: jest.fn(() => Promise.resolve()),
   reportWriteError: () => () => undefined,
 }));
 
@@ -113,9 +120,15 @@ describe('Plan next month', () => {
     expect(screen.getByLabelText('Misc plan for December').props.value).toBe('$925');
     // The suggestion is done, so it goes away.
     expect(screen.queryByText('Raise to $925')).toBeNull();
-    // Planned: $925 + $500 + $100 for the Trip goal; left to save: $4,000 - $1,525.
+    // Planned spending in all: $925 + $500 of categories and $100 for the Trip goal. With
+    // $4,000 in, left over: $4,000 - $1,525.
     expect(screen.getByText('$1,525')).toBeTruthy();
-    expect(screen.getByText('incl. $100 for goals')).toBeTruthy();
+    expect(screen.getByText('Spending categories')).toBeTruthy();
+    expect(screen.getByText('$1,425')).toBeTruthy();
+    expect(screen.getByText('Savings goals')).toBeTruthy();
+    expect(screen.getByText('$100')).toBeTruthy();
+    expect(screen.getByText('$4,000')).toBeTruthy();
+    expect(screen.getByText('Left over')).toBeTruthy();
     expect(screen.getByText('$2,475')).toBeTruthy();
 
     await fireEvent.press(screen.getByText('Save December plan'));
@@ -157,6 +170,30 @@ describe('Plan next month', () => {
     await fireEvent.changeText(names[names.length - 1], 'Pets');
     await fireEvent.press(screen.getByText('Add category'));
     expect(screen.getByLabelText('Pets plan for December')).toBeTruthy();
+  });
+
+  it('removes a category with the trash button after asking', async () => {
+    await openPlan();
+    await fireEvent.press(screen.getByLabelText('Remove Food'));
+    expect(shownDialogs().at(-1)?.title).toBe('Remove Food?');
+    await act(async () => pressDialogButton('Remove'));
+    expect(archiveCategory).toHaveBeenCalledWith('h1', 'food');
+    expect(screen.queryByLabelText('Food plan for December')).toBeNull();
+    // The last category left has no trash button.
+    expect(screen.queryByLabelText('Remove Misc')).toBeNull();
+    await fireEvent.press(screen.getByText('Save December plan'));
+    expect(saveCheckin).toHaveBeenCalledWith(
+      'h1',
+      expect.objectContaining({ plannedCents: { misc: 80000 } }),
+    );
+  });
+
+  it('keeps the category when Cancel is tapped', async () => {
+    await openPlan();
+    await fireEvent.press(screen.getByLabelText('Remove Food'));
+    await act(async () => pressDialogButton('Cancel'));
+    expect(archiveCategory).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Food plan for December')).toBeTruthy();
   });
 
   it('goes back without asking when nothing changed', async () => {

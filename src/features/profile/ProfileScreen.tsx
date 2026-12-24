@@ -29,14 +29,12 @@ import {
 import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, ListRow, Screen } from '@/components';
+import { AppText, Button, Card, ListRow, RowIcon, Screen } from '@/components';
 import {
   deleteAccount,
-  fetchAllEntries,
   FunctionError,
   signOutUser,
   useAccounts,
-  useAllCategories,
   useCategories,
   useGoals,
   useRecurring,
@@ -50,12 +48,11 @@ import { rateMonthFin } from '@/lib/review';
 import { DEFAULT_REMINDERS } from '@/lib/notifications';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { useHousehold } from '@/lib/session';
-import { categoryColors, colors, fonts, radius, sizes, space } from '@/theme';
+import { colors, fonts, radius, sizes, space } from '@/theme';
 import { HeroGradient } from '@/features/home/HeroGradient';
 import { Rise } from '@/features/home/Rise';
 import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 
-import { shareEntriesCsv } from '@/features/settings/exportCsv';
 import { soonestPayday } from '@/features/paydays/logic';
 import { LanguageRow } from '@/features/account/LanguageRow';
 import { remindersSummary } from '@/features/settings/logic';
@@ -65,10 +62,6 @@ import { useWins } from '@/features/wins/useWins';
 import { WinTile } from '@/features/wins/WinTile';
 import { t, useT } from '@/lib/i18n';
 import { shortDate } from '@/features/debts/logic';
-
-function byId<T extends { id: string; name: string }>(list: T[] | undefined) {
-  return Object.fromEntries((list ?? []).map((item) => [item.id, { name: item.name }]));
-}
 
 /** A titled group of Profile rows (Josue's choice: every group has a title; Wins stays on top). */
 function Group({ title, order, children }: { title: string; order: number; children: ReactNode }) {
@@ -81,22 +74,6 @@ function Group({ title, order, children }: { title: string; order: number; child
         <Card flush>{children}</Card>
       </View>
     </Rise>
-  );
-}
-
-type Tint = keyof typeof categoryColors;
-
-/** The small round colored icon at the start of a Profile row (decorative). */
-function RowIcon({ icon: Icon, tint }: { icon: LucideIcon; tint: Tint }) {
-  const color = categoryColors[tint];
-  return (
-    <View
-      style={[styles.rowIcon, { backgroundColor: color.bg }]}
-      importantForAccessibility="no-hide-descendants"
-      accessibilityElementsHidden
-    >
-      <Icon size={sizes.iconSmall} color={color.fg} strokeWidth={sizes.iconStroke} />
-    </View>
   );
 }
 
@@ -158,13 +135,11 @@ export function ProfileScreen() {
   const hid = session?.household.id ?? '';
   const uid = session?.user.uid ?? '';
   const categories = useCategories(hid);
-  const allCategories = useAllCategories(hid);
   const accounts = useAccounts(hid);
   const goals = useGoals(hid);
   const recurring = useRecurring(hid);
   const reminders = useReminderSettings(uid) ?? DEFAULT_REMINDERS;
   const today = useToday();
-  const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const access = useProAccess();
   const [proSheet, setProSheet] = useState<ProSheetReason | null>(null);
@@ -184,30 +159,6 @@ export function ProfileScreen() {
     ...(wins?.earned ?? []).map((win) => ({ win, locked: false })),
     ...(wins?.locked ?? []).map((win) => ({ win, locked: true })),
   ].slice(0, 4);
-
-  async function exportData() {
-    setExporting(true);
-    try {
-      const entries = await fetchAllEntries(hid);
-      await shareEntriesCsv(
-        entries,
-        {
-          categories: byId(allCategories),
-          accounts: byId(accounts),
-          members: household.members,
-        },
-        today,
-      );
-    } catch {
-      showNotice({
-        tone: 'warning',
-        title: t('profile.exportFailed'),
-        message: t('activity.reportTryAgain'),
-      });
-    } finally {
-      setExporting(false);
-    }
-  }
 
   async function rate() {
     if (!(await rateMonthFin())) {
@@ -262,6 +213,7 @@ export function ProfileScreen() {
   return (
     <Screen
       startOnTop
+      keepPlace
       underTabBar
       edges={['top']}
       backdrop={<WashBackdrop color={colors.mintWash} />}
@@ -475,10 +427,10 @@ export function ProfileScreen() {
           divider
           left={<RowIcon icon={Download} tint="purple" />}
           title={t('profile.exportData')}
-          value={exporting ? t('profile.preparing') : 'CSV'}
+          value="CSV"
           showChevron
           accessibilityLabel={t('profile.exportLabel')}
-          onPress={exporting ? undefined : exportData}
+          onPress={() => router.push('/settings/export')}
         />
       </Group>
 
@@ -613,13 +565,6 @@ const styles = StyleSheet.create({
   statValue: { fontFamily: fonts.displaySemiBold, fontSize: 18 },
   section: { gap: space.sm },
   privacy: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
-  rowIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   initial: { fontFamily: fonts.displaySemiBold, fontSize: 22 },
   flex: { flex: 1 },
   group: { gap: space.sm },

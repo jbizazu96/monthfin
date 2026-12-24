@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Bell, Check, Star } from 'lucide-react-native';
+import { Bell, CalendarCheck, Star } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -17,7 +17,12 @@ import { DEFAULT_REMINDERS } from '@/lib/notifications';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
+
 import { checkinBadge, checkinMonth, checkinStreak, nextCheckinLabel } from './logic';
+import { DoneMark } from './DoneMark';
 import { StepDots } from './StepDots';
 import { t, useT } from '@/lib/i18n';
 
@@ -51,6 +56,7 @@ export function DoneScreen() {
 
   return (
     <Screen
+      backdrop={<WashBackdrop color={colors.mintWash} />}
       footer={
         <>
           <StepDots step={3} />
@@ -58,41 +64,64 @@ export function DoneScreen() {
         </>
       }
     >
-      <View style={styles.center}>
-        <View style={styles.halo} importantForAccessibility="no-hide-descendants">
-          <View style={[styles.spark, styles.sparkA]} />
-          <View style={[styles.spark, styles.sparkB]} />
-          <View style={[styles.spark, styles.sparkC]} />
-          <View style={styles.circle}>
-            <Check size={sizes.icon * 2.2} color={colors.harvest} strokeWidth={3} />
-          </View>
+      <Rise order={0}>
+        <View style={styles.center}>
+          <DoneMark />
+          <AppText variant="h1" align="center" accessibilityRole="header">
+            {t('checkin.isPlanned', { month: formatMonth(plannedMonth, 'MMMM') })}
+          </AppText>
+          <AppText color="inkMuted" align="center">
+            {body}
+          </AppText>
         </View>
-        <AppText variant="h1" align="center" accessibilityRole="header">
-          {t('checkin.isPlanned', { month: formatMonth(plannedMonth, 'MMMM') })}
-        </AppText>
-        <AppText color="inkMuted" align="center">
-          {body}
-        </AppText>
-      </View>
+      </Rise>
+
+      {/* Months checked in without a gap, this one included. */}
+      <Rise order={1}>
+        <Card tone="green">
+          <HeroGradient />
+          <View
+            style={styles.streak}
+            accessible
+            accessibilityLabel={`${t('checkin.streakLabel')}: ${t('checkin.streakMonths', { count: streak })}`}
+          >
+            <View style={styles.streakIcon}>
+              <CalendarCheck size={sizes.icon} color={colors.ink} strokeWidth={sizes.iconStroke} />
+            </View>
+            <View style={styles.flex}>
+              <AppText variant="label" color="onGreenMuted">
+                {t('checkin.streakLabel')}
+              </AppText>
+              <AppText variant="h1" color="white">
+                {t('checkin.streakMonths', { count: streak })}
+              </AppText>
+            </View>
+          </View>
+        </Card>
+      </Rise>
 
       {badge ? (
+        <Rise order={2}>
+          <InfoCard
+            icon={
+              <Star size={sizes.iconSmall} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
+            }
+            iconTone="amber"
+            title={t('checkin.newBadge', { title: badge.title })}
+            body={badge.body}
+          />
+        </Rise>
+      ) : null}
+      <Rise order={badge ? 3 : 2}>
         <InfoCard
           icon={
-            <Star size={sizes.iconSmall} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
+            <Bell size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
           }
-          iconTone="amber"
-          title={t('checkin.newBadge', { title: badge.title })}
-          body={badge.body}
+          iconTone="mint"
+          title={t('checkin.nextCheckin', { date: nextCheckinLabel(plannedMonth) })}
+          body={remindOn ? t('checkin.willRemind') : t('checkin.remindersOff')}
         />
-      ) : null}
-      <InfoCard
-        icon={
-          <Bell size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-        }
-        iconTone="mint"
-        title={t('checkin.nextCheckin', { date: nextCheckinLabel(plannedMonth) })}
-        body={remindOn ? t('checkin.willRemind') : t('checkin.remindersOff')}
-      />
+      </Rise>
     </Screen>
   );
 }
@@ -130,35 +159,23 @@ const styles = StyleSheet.create({
   center: {
     alignItems: 'center',
     gap: space.md,
-    paddingTop: space.xxl * 2,
+    paddingTop: space.xxl,
     paddingBottom: space.lg,
   },
-  halo: {
-    width: 152,
-    height: 152,
-    borderRadius: 76,
-    backgroundColor: colors.mintWash,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: space.md,
-  },
-  circle: {
-    width: 104,
-    height: 104,
-    borderRadius: 52,
-    backgroundColor: colors.evergreen,
+  streak: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  streakIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.pill,
+    backgroundColor: colors.harvest,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  spark: { position: 'absolute', borderRadius: radius.pill },
-  sparkA: { width: 12, height: 12, top: 18, left: 4, backgroundColor: colors.harvest },
-  sparkB: { width: 9, height: 9, top: 30, right: 2, backgroundColor: colors.evergreen },
-  sparkC: { width: 13, height: 13, bottom: 18, right: 6, backgroundColor: colors.harvest },
   card: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   icon: {
     width: 44,
     height: 44,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },

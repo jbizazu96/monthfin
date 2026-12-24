@@ -32,6 +32,11 @@ export function currentLanguage(): Language {
   return picked ?? start ?? remembered ?? phone;
 }
 
+/** The phone's own language, whatever the person picked (Language page: "Same as my phone"). */
+export function phoneLanguage(): Language {
+  return phone;
+}
+
 /** The phone's language, as MonthFin supports it: French for any French, otherwise English. */
 export function languageOf(code: string | null | undefined): Language {
   return code?.toLowerCase().startsWith('fr') ? 'fr' : 'en';

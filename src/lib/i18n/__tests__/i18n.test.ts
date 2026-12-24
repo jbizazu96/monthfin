@@ -5,6 +5,7 @@ import { formatMoney, formatMonth } from '@/lib/money';
 import {
   currentLanguage,
   languageOf,
+  phoneLanguage,
   setPhoneLanguage,
   possessive,
   setPickedLanguage,
@@ -22,6 +23,13 @@ afterEach(() => {
   setPickedLanguage(null);
   setStartLanguage(null);
   setPhoneLanguage('en');
+});
+
+it('keeps the phone language apart from the pick', () => {
+  setPhoneLanguage('fr-FR');
+  setPickedLanguage('en');
+  expect(phoneLanguage()).toBe('fr');
+  expect(currentLanguage()).toBe('en');
 });
 
 it('reads the phone language: any French is French, anything else English', () => {

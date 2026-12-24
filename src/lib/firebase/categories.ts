@@ -7,6 +7,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  updateDoc,
   where,
   writeBatch,
 } from '@react-native-firebase/firestore';
@@ -16,6 +17,14 @@ import type { Category } from '@/types';
 
 import { db } from './app';
 import { paths, refs } from './paths';
+
+/**
+ * Archive a category (the check-in plan's trash button): it leaves the lists and forms, its
+ * entries stay, and it can be restored in Categories and budgets. Not awaited by screens.
+ */
+export function archiveCategory(hid: string, id: string): Promise<void> {
+  return updateDoc(doc(db, paths.sub(hid, 'categories'), id), { archived: true, quick: false });
+}
 
 /**
  * Add a category from a form ("+ Add category"). Returns its id right away, so the form can

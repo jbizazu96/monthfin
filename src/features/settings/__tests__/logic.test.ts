@@ -1,5 +1,5 @@
 import { setPickedLanguage } from '@/lib/i18n';
-import type { Entry } from '@/types';
+import type { Entry, MonthSummary } from '@/types';
 
 import {
   planChoices,
@@ -14,6 +14,7 @@ import {
   csvCell,
   csvFileName,
   entriesCsv,
+  exportSummary,
   inviteMessage,
   inviteTimeLeft,
   move,
@@ -202,5 +203,13 @@ describe('CSV', () => {
 
   it('names the file by date', () => {
     expect(csvFileName('2026-12-17')).toBe('monthfin-entries-2026-12-17.csv');
+  });
+
+  it('counts the entries and the first and last month with any', () => {
+    const month = (entryCount: number) => ({ entryCount }) as MonthSummary;
+    expect(exportSummary({})).toEqual({ count: 0, first: null, last: null });
+    expect(
+      exportSummary({ '2026-12': month(4), '2026-09': month(3), '2026-10': month(0) }),
+    ).toEqual({ count: 7, first: '2026-09', last: '2026-12' });
   });
 });

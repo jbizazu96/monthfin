@@ -1,4 +1,4 @@
-import type { Cents, Entry, ReminderSettings } from '@/types';
+import type { Cents, Entry, MonthKey, MonthSummary, ReminderSettings } from '@/types';
 import { currentLanguage, t, type TextKey } from '@/lib/i18n';
 
 // Pure helpers for Profile and its settings screens (Milestone 12).
@@ -231,4 +231,17 @@ export function entriesCsv(entries: Entry[], names: CsvNames): string {
 /** "monthfin-entries-2026-12-17.csv" */
 export function csvFileName(today: string): string {
   return `monthfin-entries-${today}.csv`;
+}
+
+/** How many entries there are and the first and last month with any, from the month totals. */
+export function exportSummary(months: Record<MonthKey, MonthSummary>): {
+  count: number;
+  first: MonthKey | null;
+  last: MonthKey | null;
+} {
+  const used = Object.keys(months)
+    .filter((key) => (months[key]?.entryCount ?? 0) > 0)
+    .sort();
+  const count = used.reduce((sum, key) => sum + (months[key]?.entryCount ?? 0), 0);
+  return { count, first: used[0] ?? null, last: used[used.length - 1] ?? null };
 }

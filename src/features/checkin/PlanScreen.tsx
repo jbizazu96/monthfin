@@ -1,10 +1,23 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Lightbulb } from 'lucide-react-native';
+import { Lightbulb, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, LoadingScreen, MoneyInput, NavHeader, Screen } from '@/components';
 import {
+  AppText,
+  Button,
+  Card,
+  CategoryIcon,
+  IconButton,
+  LoadingScreen,
+  Money,
+  MoneyInput,
+  NavHeader,
+  Screen,
+} from '@/components';
+import { confirmDanger } from '@/lib/dialog';
+import {
+  archiveCategory,
   reportWriteError,
   saveCheckin,
   useAccounts,
@@ -16,6 +29,7 @@ import {
   useMonths,
   useRecurring,
 } from '@/lib/firebase';
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { useToday } from '@/lib/hooks/useToday';
 import {
@@ -27,10 +41,13 @@ import {
   monthInText,
 } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
-import { colors, sizes, space } from '@/theme';
+import { colors, radius, sizes, space } from '@/theme';
 import type { Budget, Category, Cents, MonthKey, MonthSummary, RecurringItem } from '@/types';
 
 import { planForMonth } from '@/features/activity/logic';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import { NewCategorySheet } from '@/features/categories/NewCategorySheet';
 
 import {
@@ -107,6 +124,7 @@ function PlanForm({
 }) {
   const plannedMonth = addMonthsToKey(month, 1);
   useT();
+  const large = useLargeText();
   const name = monthInText(month, 'MMMM');
   const nextName = monthInText(plannedMonth, 'MMMM');
   const summary = months[month] ?? emptySummary();
@@ -122,6 +140,8 @@ function PlanForm({
   // Categories made with "+ Add category" here, shown under the list.
   const [addedIds, setAddedIds] = useState<string[]>([]);
   const [addingCategory, setAddingCategory] = useState(false);
+  // Categories removed with the trash button (archived right away), hidden from the list.
+  const [removedIds, setRemovedIds] = useState<string[]>([]);
 
   // Once saved, leaving (Back to Home closes this screen too) asks nothing.
   const [finished, setFinished] = useState(false);
@@ -166,8 +186,27 @@ function PlanForm({
     message: t('checkin.changedAmounts'),
   });
 
+  /** The trash button: asks, then archives the category and takes it out of this plan. */
+  function removeCategory(category: Category) {
+    confirmDanger({
+      title: t('checkin.removeTitle', { name: category.name }),
+      message: t('checkin.removeBody', { month: nextName }),
+      confirmLabel: t('checkin.removeConfirm'),
+      onConfirm: () => {
+        archiveCategory(hid, category.id).catch(reportWriteError('archiveCategory'));
+        setRemovedIds((ids) => [...ids, category.id]);
+        setPlan((current) => {
+          const next = { ...current };
+          delete next[category.id];
+          return next;
+        });
+      },
+    });
+  }
+
   function addCategory(id: string) {
     setAddingCategory(false);
+    setRemovedIds((ids) => ids.filter((removed) => removed !== id));
     if (rows.some((c) => c.id === id)) {
       // An existing category with that name: make sure it's on screen.
       setShowAll(true);
@@ -184,10 +223,18 @@ function PlanForm({
   const added = addedIds
     .map((id) => categories.find((c) => c.id === id))
     .filter((c): c is Category => c !== undefined);
-  const visible = [...(showAll ? rows : rows.slice(0, PLAN_ROWS_SHOWN)), ...added];
+  const kept = rows.filter((c) => !removedIds.includes(c.id));
+  const visible = [...(showAll ? kept : kept.slice(0, PLAN_ROWS_SHOWN)), ...added].filter(
+    (c) => !removedIds.includes(c.id),
+  );
+  // The last spending category stays (a plan needs one); it gets no trash button.
+  const canRemove = kept.length + added.length > 1;
+
+  const over = totals.leftCents < 0;
 
   return (
     <Screen
+      backdrop={<WashBackdrop color={colors.mintWash} />}
       footer={
         <>
           <StepDots step={2} />
@@ -199,88 +246,164 @@ function PlanForm({
         title={t('checkin.stepTwo')}
         left={{ label: t('common.back'), onPress: () => router.back() }}
       />
-      <View style={styles.intro}>
-        <AppText variant="h1" accessibilityRole="header">
-          {t('checkin.planMonth', { month: nextName })}
-        </AppText>
-        <AppText color="inkMuted">{intro}</AppText>
-      </View>
+      <Rise order={0}>
+        <View style={styles.intro}>
+          <AppText variant="h1" accessibilityRole="header">
+            {t('checkin.planMonth', { month: nextName })}
+          </AppText>
+          <AppText color="inkMuted">{intro}</AppText>
+        </View>
+      </Rise>
 
-      {suggestions.map((suggestion) => (
-        <Card key={suggestion.categoryId} tone="amber" style={styles.tip}>
-          <Lightbulb
-            size={sizes.iconSmall}
-            color={colors.amberInk}
-            strokeWidth={sizes.iconStroke}
-          />
-          <View style={styles.tipBody}>
-            <AppText>
-              {suggestionText(suggestion, name, money, plan[suggestion.categoryId] ?? 0)}
+      {/* The plan's totals, live while typing: planned spending against what comes in. */}
+      <Rise order={1}>
+        <Card tone="green" style={styles.hero}>
+          <HeroGradient />
+          <AppText variant="label" color="onGreenMuted">
+            {t('checkin.plannedSpending')}
+          </AppText>
+          <Money cents={totals.plannedCents} whole color="white" variant="display" />
+          {/* What the total is made of, and what comes in, so the numbers add up on screen. */}
+          <View style={styles.lines}>
+            <HeroLine
+              label={t('checkin.planCategories')}
+              cents={totals.categoriesCents}
+              large={large}
+            />
+            {totals.debtCents > 0 ? (
+              <HeroLine label={t('checkin.planDebt')} cents={totals.debtCents} large={large} />
+            ) : null}
+            {totals.goalCents > 0 ? (
+              <HeroLine label={t('checkin.planGoals')} cents={totals.goalCents} large={large} />
+            ) : null}
+            <HeroLine label={t('checkin.planIncome')} cents={totals.incomeCents} large={large} />
+          </View>
+          {totals.incomeCents > 0 || totals.plannedCents > 0 ? (
+            <View
+              style={styles.bar}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              {over ? (
+                <View style={[styles.flex, styles.barOver]} />
+              ) : (
+                <>
+                  <View style={[styles.barPlanned, { flex: totals.plannedCents }]} />
+                  <View style={[styles.barLeft, { flex: totals.leftCents }]} />
+                </>
+              )}
+            </View>
+          ) : null}
+          <View style={[styles.leftRow, large && styles.leftStacked]}>
+            <View style={[styles.dot, over ? styles.barOver : styles.barLeft]} />
+            <AppText color="onGreenMuted" style={large ? undefined : styles.flex}>
+              {over ? t('checkin.moreThanIncome') : t('checkin.leftToSave')}
             </AppText>
-            <Button
-              variant="dark"
-              label={suggestionButton(suggestion, money)}
-              accessibilityHint={t('checkin.setsTo', { name: suggestion.name, month: nextName })}
-              onPress={() =>
-                setPlan((current) => ({
-                  ...current,
-                  [suggestion.categoryId]: suggestion.toCents,
-                }))
-              }
-              style={styles.tipButton}
+            <Money
+              cents={Math.abs(totals.leftCents)}
+              whole
+              color={over ? 'overRed' : 'harvest'}
+              variant="money"
             />
           </View>
         </Card>
-      ))}
+      </Rise>
 
-      {visible.length === 0 ? (
-        <Card>
-          <AppText color="inkMuted">{t('checkin.noCategories')}</AppText>
-        </Card>
-      ) : (
-        <Card flush>
-          {visible.map((category, index) => {
-            const actual = summary.byCategory[category.id] ?? 0;
-            const before = lastPlan[category.id] ?? 0;
-            const over = before > 0 && actual > before;
-            return (
-              <View key={category.id} style={[styles.row, index > 0 && styles.divider]}>
-                <View style={styles.flex}>
-                  <AppText variant="bodyStrong" numberOfLines={2}>
-                    {category.name}
-                  </AppText>
-                  <AppText variant="caption" color={over ? 'overInk' : 'inkMuted'}>
-                    {t('checkin.actual', {
-                      month: formatMonth(month, 'MMMM'),
-                      amount: formatMoney(actual),
-                    })}
-                    {over ? t('checkin.planWas', { amount: money(before) }) : ''}
-                  </AppText>
-                </View>
-                <MoneyInput
-                  cents={plan[category.id] ?? null}
-                  onChange={(cents) => setPlan((current) => ({ ...current, [category.id]: cents }))}
-                  accessibilityLabel={t('checkin.planFor', {
-                    name: category.name,
-                    month: nextName,
-                  })}
-                />
-              </View>
-            );
-          })}
-          {rows.length > PLAN_ROWS_SHOWN ? (
-            <View style={styles.divider}>
+      {suggestions.map((suggestion, index) => (
+        <Rise key={suggestion.categoryId} order={2 + index}>
+          <Card tone="amber" style={styles.tip}>
+            <View style={styles.tipIcon}>
+              <Lightbulb size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
+            </View>
+            <View style={styles.tipBody}>
+              <AppText>
+                {suggestionText(suggestion, name, money, plan[suggestion.categoryId] ?? 0)}
+              </AppText>
               <Button
-                variant="text"
-                label={
-                  showAll ? t('checkin.showFewer') : t('checkin.showAll', { count: rows.length })
+                variant="dark"
+                label={suggestionButton(suggestion, money)}
+                accessibilityHint={t('checkin.setsTo', { name: suggestion.name, month: nextName })}
+                onPress={() =>
+                  setPlan((current) => ({
+                    ...current,
+                    [suggestion.categoryId]: suggestion.toCents,
+                  }))
                 }
-                onPress={() => setShowAll(!showAll)}
+                style={styles.tipButton}
               />
             </View>
-          ) : null}
-        </Card>
-      )}
+          </Card>
+        </Rise>
+      ))}
+
+      <Rise order={2 + suggestions.length}>
+        {visible.length === 0 ? (
+          <Card>
+            <AppText color="inkMuted">{t('checkin.noCategories')}</AppText>
+          </Card>
+        ) : (
+          <Card flush>
+            {visible.map((category, index) => {
+              const actual = summary.byCategory[category.id] ?? 0;
+              const before = lastPlan[category.id] ?? 0;
+              const over = before > 0 && actual > before;
+              return (
+                <View key={category.id} style={[styles.row, index > 0 && styles.divider]}>
+                  {large ? null : (
+                    <CategoryIcon icon={category.icon} name={category.name} type="expense" />
+                  )}
+                  <View style={styles.flex}>
+                    <AppText variant="bodyStrong" numberOfLines={2}>
+                      {category.name}
+                    </AppText>
+                    <AppText variant="caption" color={over ? 'overInk' : 'inkMuted'}>
+                      {t('checkin.actual', {
+                        month: formatMonth(month, 'MMMM'),
+                        amount: money(actual),
+                      })}
+                      {over ? t('checkin.planWas', { amount: money(before) }) : ''}
+                    </AppText>
+                  </View>
+                  <MoneyInput
+                    cents={plan[category.id] ?? null}
+                    onChange={(cents) =>
+                      setPlan((current) => ({ ...current, [category.id]: cents }))
+                    }
+                    accessibilityLabel={t('checkin.planFor', {
+                      name: category.name,
+                      month: nextName,
+                    })}
+                  />
+                  {canRemove ? (
+                    <IconButton
+                      icon={
+                        <Trash2
+                          size={sizes.iconSmall}
+                          color={colors.overInk}
+                          strokeWidth={sizes.iconStroke}
+                        />
+                      }
+                      accessibilityLabel={t('checkin.removeCategory', { name: category.name })}
+                      onPress={() => removeCategory(category)}
+                    />
+                  ) : null}
+                </View>
+              );
+            })}
+            {kept.length > PLAN_ROWS_SHOWN ? (
+              <View style={styles.divider}>
+                <Button
+                  variant="text"
+                  label={
+                    showAll ? t('checkin.showFewer') : t('checkin.showAll', { count: kept.length })
+                  }
+                  onPress={() => setShowAll(!showAll)}
+                />
+              </View>
+            ) : null}
+          </Card>
+        )}
+      </Rise>
       <Button
         variant="secondary"
         label={t('checkin.addCategory')}
@@ -292,47 +415,53 @@ function PlanForm({
         onCancel={() => setAddingCategory(false)}
         onDone={addCategory}
       />
-
-      <View style={styles.totals}>
-        <View style={styles.flex}>
-          <AppText variant="caption" color="inkMuted">
-            {t('checkin.plannedSpending')}
-          </AppText>
-          <AppText variant="money">{money(totals.plannedCents)}</AppText>
-          {totals.debtCents > 0 || totals.goalCents > 0 ? (
-            <AppText variant="caption" color="inkMuted">
-              {t('checkin.incl', {
-                items: [
-                  totals.debtCents > 0
-                    ? t('checkin.debtPayments', { amount: money(totals.debtCents) })
-                    : '',
-                  totals.goalCents > 0
-                    ? t('checkin.forGoals', { amount: money(totals.goalCents) })
-                    : '',
-                ]
-                  .filter(Boolean)
-                  .join(', '),
-              })}
-            </AppText>
-          ) : null}
-        </View>
-        <View style={styles.right}>
-          <AppText variant="caption" color="inkMuted">
-            {totals.leftCents >= 0 ? t('checkin.leftToSave') : t('checkin.moreThanIncome')}
-          </AppText>
-          <AppText variant="money" color={totals.leftCents >= 0 ? 'evergreen' : 'overInk'}>
-            {money(Math.abs(totals.leftCents))}
-          </AppText>
-        </View>
-      </View>
     </Screen>
   );
 }
 
+/** One line under the planned spending: a label and its amount (stacked with large text). */
+function HeroLine({ label, cents, large }: { label: string; cents: Cents; large: boolean }) {
+  return (
+    <View style={[styles.line, large && styles.lineStacked]}>
+      <AppText color="onGreenMuted" style={large ? undefined : styles.flex}>
+        {label}
+      </AppText>
+      <Money cents={cents} whole color="white" variant="bodyStrong" />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  lines: { gap: space.xs },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  lineStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
   intro: { gap: space.sm },
   flex: { flex: 1, gap: 2 },
+  hero: { gap: space.sm },
+  bar: {
+    flexDirection: 'row',
+    height: 10,
+    gap: 2,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+    backgroundColor: colors.evergreen700,
+    marginVertical: space.xs,
+  },
+  barPlanned: { backgroundColor: colors.onGreenMuted },
+  barLeft: { backgroundColor: colors.harvest },
+  barOver: { backgroundColor: colors.overRed },
+  leftRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  leftStacked: { flexWrap: 'wrap' },
+  dot: { width: 10, height: 10, borderRadius: radius.pill },
   tip: { flexDirection: 'row', gap: space.md },
+  tipIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    backgroundColor: colors.harvest,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   tipBody: { flex: 1, gap: space.md, alignItems: 'flex-start' },
   tipButton: { minHeight: sizes.touchTarget, paddingHorizontal: space.lg },
   row: {
@@ -343,6 +472,4 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
   },
   divider: { borderTopWidth: 1, borderTopColor: colors.divider },
-  totals: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
-  right: { alignItems: 'flex-end', gap: 2 },
 });
