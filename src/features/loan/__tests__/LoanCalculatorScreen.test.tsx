@@ -17,11 +17,38 @@ const open = () =>
   );
 
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
-/** Nothing is picked at first: open the type box and pick one from its list. */
-const pickType = async (from: string, to: string) => {
-  await fireEvent.press(screen.getByLabelText(`Type of loan: ${from}`));
+/** Nothing is picked at first: tap one of the type tiles. */
+const pickType = async (_from: string, to: string) => {
   await fireEvent.press(screen.getByLabelText(to));
 };
+
+// The animated parts (tiles, gradient, count-up, slide-ins) need the animation library, which
+// can't run in tests: plain stand-ins that behave the same.
+jest.mock('@/features/add/PickTiles', () => {
+  const { Pressable, Text } = jest.requireActual('react-native');
+  return {
+    PickTiles: ({
+      tiles,
+      onPick,
+    }: {
+      tiles: { id: string; label: string }[];
+      onPick: (id: string) => void;
+    }) =>
+      tiles.map((tile) => (
+        <Pressable key={tile.id} accessibilityLabel={tile.label} onPress={() => onPick(tile.id)}>
+          <Text>{tile.label}</Text>
+        </Pressable>
+      )),
+  };
+});
+jest.mock('@/features/home/Rise', () => ({
+  Rise: ({ children }: { children: unknown }) => children,
+}));
+jest.mock('@/features/home/HeroGradient', () => ({ HeroGradient: () => null }));
+jest.mock('@/features/purchase/WashBackdrop', () => ({ WashBackdrop: () => null }));
+jest.mock('@/features/home/CountUpMoney', () => ({
+  CountUpMoney: jest.requireActual('@/components/Money').Money,
+}));
 
 // The floating Ask Coach button reads the app settings from Firestore; not part of these tests.
 jest.mock('@/features/coach/AskCoachButton', () => ({ AskCoachButton: () => null }));
@@ -30,7 +57,12 @@ jest.mock('@/components/GlassSwitch', () => ({
   GlassSwitch: jest.requireActual('@/components/SegmentedControl').SegmentedControl,
 }));
 
-jest.mock('expo-router', () => ({ router: { back: jest.fn() }, useIsFocused: () => true }));
+jest.mock('expo-router', () => ({
+  router: { back: jest.fn() },
+  useIsFocused: () => true,
+  // Screen listens for coming back (to show the page from the top); nothing to hear here.
+  useNavigation: () => ({ addListener: () => () => {}, getParent: () => undefined }),
+}));
 
 describe('Loan calculator', () => {
   it('works out a car loan and shows the math', async () => {

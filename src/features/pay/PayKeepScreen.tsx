@@ -1,9 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Info } from 'lucide-react-native';
+import { CalendarDays, Clock, Info, type LucideIcon } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, Money, NavHeader, Screen } from '@/components';
 import { AskCoachButton } from '@/features/coach/AskCoachButton';
+import { CountUpMoney } from '@/features/home/CountUpMoney';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { compareTakeHome, formatMoney, payBreakdown } from '@/lib/money';
 import { goBack } from '@/lib/navigation';
@@ -43,6 +47,7 @@ export function PayKeepScreen() {
   return (
     <Screen
       floatFooter
+      backdrop={<WashBackdrop color={colors.mintWash} />}
       floating={
         <AskCoachButton
           title={t('pay.askCoach')}
@@ -56,32 +61,35 @@ export function PayKeepScreen() {
         left={{ label: t('common.back'), onPress: () => goBack('/pay') }}
       />
 
-      <Card style={styles.gap}>
-        <AppText variant="caption" color="inkMuted">
-          {t('pay.keepAbout')}
-        </AppText>
-        <AppText variant="display" color="evergreen">
-          {t('pay.percent', { percent })}
-        </AppText>
-        <AppText variant="caption" color="inkMuted">
-          {t('pay.ofGross')}
-        </AppText>
-        <View
-          style={styles.bar}
-          accessible
-          accessibilityLabel={t('pay.barLabel', {
-            kept: percent,
-            taxes: Math.max(0, 100 - percent),
-          })}
-        >
-          <View style={[styles.takeHome, { flex: share }]} />
-          <View style={[styles.taxes, { flex: 1 - share }]} />
-        </View>
-        <View style={styles.legend} importantForAccessibility="no-hide-descendants">
-          <Legend color={colors.evergreen} label={t('pay.takeHome')} />
-          <Legend color={colors.harvest} label={t('pay.taxes')} />
-        </View>
-      </Card>
+      <Rise order={0}>
+        <Card tone="green" style={styles.gap}>
+          <HeroGradient />
+          <AppText variant="caption" color="onGreenMuted">
+            {t('pay.keepAbout')}
+          </AppText>
+          <AppText variant="display" color="white">
+            {t('pay.percent', { percent })}
+          </AppText>
+          <AppText variant="caption" color="onGreenMuted">
+            {t('pay.ofGross')}
+          </AppText>
+          <View
+            style={styles.bar}
+            accessible
+            accessibilityLabel={t('pay.barLabel', {
+              kept: percent,
+              taxes: Math.max(0, 100 - percent),
+            })}
+          >
+            <View style={[styles.takeHome, { flex: share }]} />
+            <View style={[styles.taxes, { flex: 1 - share }]} />
+          </View>
+          <View style={styles.legend} importantForAccessibility="no-hide-descendants">
+            <Legend color={colors.onGreenMuted} label={t('pay.takeHome')} />
+            <Legend color={colors.harvest} label={t('pay.taxes')} />
+          </View>
+        </Card>
+      </Rise>
 
       {kept.moreThanGross ? (
         <Card tone="amber">
@@ -91,46 +99,64 @@ export function PayKeepScreen() {
         </Card>
       ) : null}
 
-      <Card flush>
-        <View style={styles.row}>
-          <AppText variant="h2" accessibilityRole="header">
-            {t('pay.perPaycheck', { often: frequencyLabel(frequency).toLowerCase() })}
-          </AppText>
+      <Rise order={1}>
+        <Card flush>
+          <View style={styles.row}>
+            <AppText variant="h2" accessibilityRole="header">
+              {t('pay.perPaycheck', { often: frequencyLabel(frequency).toLowerCase() })}
+            </AppText>
+          </View>
+          <Line label={t('pay.gross')} cents={kept.grossCents} large={large} />
+          <Line
+            label={t('pay.taxes')}
+            cents={-kept.deductionsCents}
+            color="amberInk"
+            large={large}
+          />
+          <Line
+            label={t('pay.takeHome')}
+            extra={t('pay.youTyped')}
+            cents={kept.takeHomeCents}
+            color="evergreen"
+            strong
+            large={large}
+          />
+        </Card>
+      </Rise>
+
+      <Rise order={2}>
+        <View style={large ? styles.stack : styles.pair}>
+          <Tile icon={CalendarDays} label={t('pay.aMonth')} cents={kept.monthlyCents} />
+          <Tile icon={Clock} label={t('pay.anHourKept')} cents={kept.hourlyCents} />
         </View>
-        <Line label={t('pay.gross')} cents={kept.grossCents} large={large} />
-        <Line label={t('pay.taxes')} cents={-kept.deductionsCents} color="amberInk" large={large} />
-        <Line
-          label={t('pay.takeHome')}
-          extra={t('pay.youTyped')}
-          cents={kept.takeHomeCents}
-          color="evergreen"
-          strong
-          large={large}
-        />
-      </Card>
+      </Rise>
 
-      <View style={large ? styles.stack : styles.pair}>
-        <Card style={[styles.tile, styles.gapSmall]}>
-          <AppText variant="caption" color="inkMuted">
-            {t('pay.aMonth')}
+      <Rise order={3}>
+        <Card tone="mint" style={styles.note}>
+          <View style={styles.noteIcon}>
+            <Info size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+          </View>
+          <AppText variant="caption" style={styles.flex}>
+            {t('pay.logNote')}
           </AppText>
-          <Money cents={kept.monthlyCents} variant="money" />
         </Card>
-        <Card style={[styles.tile, styles.gapSmall]}>
-          <AppText variant="caption" color="inkMuted">
-            {t('pay.anHourKept')}
-          </AppText>
-          <Money cents={kept.hourlyCents} variant="money" />
-        </Card>
-      </View>
-
-      <Card tone="mint" style={styles.note}>
-        <Info size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-        <AppText variant="caption" style={styles.flex}>
-          {t('pay.logNote')}
-        </AppText>
-      </Card>
+      </Rise>
     </Screen>
+  );
+}
+
+/** Take-home a month or an hour: a round icon, the label and the amount counting up. */
+function Tile({ icon: Icon, label, cents }: { icon: LucideIcon; label: string; cents: number }) {
+  return (
+    <Card style={[styles.tile, styles.gapSmall]}>
+      <View style={styles.tileIcon} importantForAccessibility="no-hide-descendants">
+        <Icon size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+      </View>
+      <AppText variant="caption" color="inkMuted">
+        {label}
+      </AppText>
+      <CountUpMoney cents={cents} variant="money" />
+    </Card>
   );
 }
 
@@ -138,7 +164,7 @@ function Legend({ color, label }: { color: string; label: string }) {
   return (
     <View style={styles.legendItem}>
       <View style={[styles.dot, { backgroundColor: color }]} />
-      <AppText variant="small" color="inkMuted">
+      <AppText variant="small" color="onGreenMuted">
         {label}
       </AppText>
     </View>
@@ -188,10 +214,10 @@ const styles = StyleSheet.create({
     height: 12,
     borderRadius: radius.pill,
     overflow: 'hidden',
-    backgroundColor: colors.track,
+    backgroundColor: colors.evergreen700,
     marginTop: space.sm,
   },
-  takeHome: { backgroundColor: colors.evergreen },
+  takeHome: { backgroundColor: colors.onGreenMuted },
   taxes: { backgroundColor: colors.harvest },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md, marginTop: space.xs },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
@@ -209,5 +235,22 @@ const styles = StyleSheet.create({
   pair: { flexDirection: 'row', gap: space.md },
   stack: { gap: space.md },
   tile: { flex: 1 },
-  note: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
+  note: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
+  noteIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.mintWash,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: space.xs,
+  },
 });

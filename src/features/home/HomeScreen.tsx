@@ -221,7 +221,13 @@ export function HomeScreen() {
           <AppText variant="caption" color="onGreenMuted">
             {t('home.moneyLeft')}
           </AppText>
-          <CountUpMoney cents={left} variant="display" color={left >= 0 ? 'white' : 'overRed'} />
+          <CountUpMoney
+            // Counts up from $0 each time Home comes into view, like Activity's month card.
+            key={visits}
+            cents={left}
+            variant="display"
+            color={left >= 0 ? 'white' : 'overRed'}
+          />
           <ProgressBar
             value={bar.share}
             tone={bar.over ? 'overOnGreen' : 'harvest'}
@@ -234,12 +240,12 @@ export function HomeScreen() {
             </AppText>
           ) : null}
           <View style={large ? styles.statsStacked : styles.stats}>
-            <Stat label={t('home.spent')} cents={spent} />
-            <Stat label={t('home.saved')} cents={totals.savedCents} />
+            <Stat label={t('home.spent')} cents={spent} replay={visits} />
+            <Stat label={t('home.saved')} cents={totals.savedCents} replay={visits} />
             {hasDebts ? (
-              <Stat label={t('home.debtLeft')} cents={debtLeft} />
+              <Stat label={t('home.debtLeft')} cents={debtLeft} replay={visits} />
             ) : (
-              <Stat label={t('home.debtPaid')} cents={totals.debtPaidCents} />
+              <Stat label={t('home.debtPaid')} cents={totals.debtPaidCents} replay={visits} />
             )}
           </View>
         </Card>
@@ -631,7 +637,8 @@ function GoalCard({ goal, status }: { goal: Goal; status: GoalStatus }) {
   );
 }
 
-function Stat({ label, cents }: { label: string; cents: number }) {
+/** One of the small numbers on the green card; counts up with the big one (same `replay`). */
+function Stat({ label, cents, replay }: { label: string; cents: number; replay: number }) {
   // With large text the three numbers stack, each on its own line.
   const large = useLargeText();
   return (
@@ -639,7 +646,7 @@ function Stat({ label, cents }: { label: string; cents: number }) {
       <AppText variant="small" color="onGreenMuted">
         {label}
       </AppText>
-      <Money cents={cents} whole color="white" variant="bodyStrong" />
+      <CountUpMoney key={replay} cents={cents} whole color="white" variant="bodyStrong" />
     </View>
   );
 }

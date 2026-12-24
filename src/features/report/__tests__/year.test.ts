@@ -1,7 +1,7 @@
 import type { Win } from '@/features/wins/logic';
 import type { MonthSummary } from '@/types';
 
-import { reviewYearFor, yearReview, type YearReviewInput } from '../year';
+import { incomeUse, reviewYearFor, yearQuestions, yearReview, type YearReviewInput } from '../year';
 
 const month = (over: Partial<MonthSummary> = {}): MonthSummary => ({
   incomeCents: 400000,
@@ -90,6 +90,68 @@ describe('yearReview', () => {
       input({ months: { '2026-01': month(), '2026-02': month() }, budgets: [] }),
     );
     expect(review.bestMonth?.month).toBe('2026-01');
+  });
+});
+
+describe('yearReview extras', () => {
+  it('adds the year by category, the share kept, the lightest month and all twelve months', () => {
+    const review = yearReview(input());
+    expect(review.byCategory).toEqual({ food: 100000, rent: 300000, pay: 400000, fun: 20000 });
+    expect(review.expensesCents).toBe(500000);
+    expect(review.keptShare).toBeCloseTo((900000 - 560000) / 900000);
+    expect(review.lightestMonth).toEqual({ month: '2026-01', spentCents: 280000 });
+    expect(review.months).toHaveLength(12);
+    expect(review.months[0]).toEqual({
+      month: '2026-01',
+      logged: true,
+      leftCents: 100000,
+      withinPlan: false,
+    });
+    expect(review.months[1]).toMatchObject({ month: '2026-02', withinPlan: true });
+    expect(review.months[2]).toEqual({
+      month: '2026-03',
+      logged: false,
+      leftCents: 0,
+      withinPlan: null,
+    });
+  });
+
+  it('has no share kept without income, and no lightest month with one month', () => {
+    const review = yearReview(
+      input({ months: { '2026-05': month({ incomeCents: 0 }) }, budgets: [] }),
+    );
+    expect(review.keptShare).toBeNull();
+    expect(review.lightestMonth).toBeNull();
+    expect(review.months[4].withinPlan).toBeNull();
+  });
+});
+
+describe('incomeUse', () => {
+  it('splits the income and leaves out empty parts', () => {
+    expect(
+      incomeUse({ expensesCents: 500, debtPaidCents: 0, savedCents: 100, leftCents: 50 }),
+    ).toEqual([
+      { id: 'expenses', cents: 500 },
+      { id: 'saved', cents: 100 },
+      { id: 'left', cents: 50 },
+    ]);
+    expect(
+      incomeUse({ expensesCents: 500, debtPaidCents: 20, savedCents: 0, leftCents: -50 }),
+    ).toEqual([
+      { id: 'expenses', cents: 500 },
+      { id: 'debt', cents: 20 },
+    ]);
+  });
+});
+
+describe('yearQuestions', () => {
+  it('asks about the year, the top category and next year', () => {
+    expect(yearQuestions(2026, 'Rent')).toEqual([
+      'How did my 2026 go?',
+      'How can I spend less on Rent next year?',
+      'What should I change in 2027?',
+    ]);
+    expect(yearQuestions(2026, null)[1]).toBe('Where did most of my money go this year?');
   });
 });
 

@@ -10,19 +10,23 @@ import {
   type TakeHome,
   WEEKS_A_YEAR,
 } from '@/lib/money';
-import type { Cents, RecurringItem } from '@/types';
+import type { Cents } from '@/types';
 import { currentLanguage, t } from '@/lib/i18n';
 
 /** What the Pay calculator form holds while it's being filled in. */
 export interface PayForm {
-  basis: PayBasis;
+  /** null until they pick By the hour or Yearly salary (nothing is picked for them). */
+  basis: PayBasis | null;
   amountCents: Cents | null;
   hours: string;
   overtime: string;
 }
 
-/** Hourly first and an empty hours box (Josue's choice): people type their own hours. */
-export function startPayForm(basis: PayBasis = 'hourly'): PayForm {
+/**
+ * Everything empty (Josue's rule): no way of being paid picked and no hours guessed; people
+ * pick and type their own.
+ */
+export function startPayForm(basis: PayBasis | null = null): PayForm {
   return { basis, amountCents: null, hours: '', overtime: '' };
 }
 
@@ -32,6 +36,25 @@ function readNumber(text: string): number {
   const cleaned = text.trim().replace(',', '.');
   if (cleaned === '') return 0;
   return /^\d+(\.\d+)?$/.test(cleaned) ? Number(cleaned) : NaN;
+}
+
+/**
+ * What is still missing, all at once, so "See my pay" outlines every empty part in red; the
+ * message is about the first one. Empty when nothing is missing.
+ */
+export function payMissing(form: PayForm): ('basis' | 'amount' | 'hours')[] {
+  const missing: ('basis' | 'amount' | 'hours')[] = [];
+  if (form.basis === null) missing.push('basis');
+  if (!form.amountCents) missing.push('amount');
+  if (form.hours.trim() === '' || readNumber(form.hours) === 0) missing.push('hours');
+  return missing;
+}
+
+/** The red message for the first missing part. */
+export function payMissingText(form: PayForm, first: 'basis' | 'amount' | 'hours'): string {
+  if (first === 'basis') return t('pay.pickBasis');
+  if (first === 'hours') return t('pay.typeHours');
+  return form.basis === 'yearly' ? t('pay.typeSalary') : t('pay.typeHourly');
 }
 
 /**
@@ -58,9 +81,9 @@ export function readPayForm(form: PayForm): {
     problem = t('pay.overtimeMax', { max: PAY_LIMITS.overtime });
     problemField = 'overtime';
   }
-  const filled = (form.amountCents ?? 0) > 0 && hours > 0;
+  const filled = form.basis !== null && (form.amountCents ?? 0) > 0 && hours > 0;
   const input: PayInput | null =
-    filled && !problem
+    filled && !problem && form.basis
       ? {
           basis: form.basis,
           amountCents: form.amountCents ?? 0,
@@ -180,16 +203,6 @@ export const FREQUENCIES: PayFrequency[] = ['weekly', 'biweekly', 'semimonthly',
 
 export function frequencyLabel(frequency: PayFrequency): string {
   return t(`pay.${frequency}`);
-}
-
-/**
- * Step 3 starts on how often the person's own paycheck comes (from onboarding or Bills), else
- * any paycheck in the household's, else every 2 weeks. A yearly paycheck has no chip.
- */
-export function paycheckFrequency(items: RecurringItem[], uid: string): PayFrequency {
-  const paychecks = items.filter((item) => item.template?.type === 'income');
-  const mine = paychecks.find((item) => item.template.memberId === uid) ?? paychecks[0];
-  return readFrequency(mine?.frequency);
 }
 
 export function readFrequency(value: string | undefined): PayFrequency {

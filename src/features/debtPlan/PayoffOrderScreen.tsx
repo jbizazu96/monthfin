@@ -8,12 +8,16 @@ import { useLargeText } from '@/lib/hooks/useLargeText';
 import { decimalMark, formatMoney, formatMonth } from '@/lib/money';
 import { goBack } from '@/lib/navigation';
 import { AskCoachButton } from '@/features/coach/AskCoachButton';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import { useHousehold } from '@/lib/session';
 import { showToast } from '@/lib/toast';
-import { colors, radius, space } from '@/theme';
+import { colors, radius, sizes, space } from '@/theme';
 import type { DebtStrategy } from '@/types';
 
 import { DebtSegments } from './DebtSegments';
+import { PLAN_ICONS } from './planIcons';
 import { PlanStepsCard } from './PlanStepsCard';
 import {
   debtSegments,
@@ -133,10 +137,13 @@ export function PayoffOrderScreen() {
     result.order.map((d) => d.account.id),
   );
   const count = result.order.length;
+  const paidShare = new Map(segments.map((s) => [s.id, s.filled]));
+  const PlanIcon = PLAN_ICONS[shown.strategy];
 
   return (
     <Screen
       floatFooter
+      backdrop={<WashBackdrop color={colors.mintWash} />}
       floating={
         <AskCoachButton
           title={t('debtPlan.askCoach')}
@@ -180,67 +187,82 @@ export function PayoffOrderScreen() {
     >
       {header}
 
-      <Card tone="green" style={styles.hero}>
-        <View style={large ? styles.heroTopStacked : styles.heroTop}>
-          <AppText variant="caption" color="onGreenMuted" style={large ? undefined : styles.flex}>
-            {t('debtPlan.freeDate')}
+      <Rise order={0}>
+        <Card tone="green" style={styles.hero}>
+          <HeroGradient />
+          <View style={large ? styles.heroTopStacked : styles.heroTop}>
+            <View style={styles.heroIcon} importantForAccessibility="no-hide-descendants">
+              <PlanIcon size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+            </View>
+            <View style={large ? undefined : styles.flex}>
+              <AppText variant="caption" color="onGreenMuted">
+                {t('debtPlan.freeDate')}
+              </AppText>
+              <AppText variant="h1" color="white" accessibilityRole="header">
+                {formatMonth(result.debtFreeMonth, 'MMM yyyy')}
+              </AppText>
+            </View>
+          </View>
+          <AppText color="white">
+            {t('debtPlan.nextWin')}{' '}
+            <AppText variant="bodyStrong" color="harvest">
+              {next.win}
+            </AppText>
+            . {next.then}
           </AppText>
-          <AppText variant="h1" color="white" accessibilityRole="header">
-            {formatMonth(result.debtFreeMonth, 'MMM yyyy')}
+          <DebtSegments
+            segments={segments}
+            onGreen
+            label={t('debtPlan.debtsLeft', {
+              debts: t('debtPlan.debts', { count }),
+              rule: info.rule.toLowerCase(),
+            })}
+          />
+          <AppText variant="caption" color="onGreenMuted">
+            {t('debtPlan.debtsRule', {
+              debts: t('debtPlan.debts', { count }),
+              rule: info.rule.toLowerCase(),
+            })}
+          </AppText>
+        </Card>
+      </Rise>
+
+      <Rise order={1}>
+        <PlanStepsCard
+          steps={planSteps(result, extra, data.currentMonth)}
+          totalCents={result.order.reduce((sum, d) => sum + d.monthlyCents, 0) + extra}
+          debtFreeMonth={result.debtFreeMonth}
+        />
+      </Rise>
+
+      <Rise order={2}>
+        <View style={styles.section}>
+          <AppText variant="h2" accessibilityRole="header">
+            {t('debtPlan.order')}
+          </AppText>
+          <Card flush>
+            {result.order.map((debt, i) => (
+              <OrderRow
+                key={debt.account.id}
+                debt={debt}
+                place={i + 1}
+                focusCents={i === 0 ? focusPayment(result, extra) : null}
+                divider={i > 0}
+                large={large}
+                paid={paidShare.get(debt.account.id) ?? 0}
+                preview={
+                  previewing && !saved
+                    ? { strategy: shown.strategy, extra: String(shown.extraCents) }
+                    : undefined
+                }
+              />
+            ))}
+          </Card>
+          <AppText variant="caption" color="inkMuted">
+            {t('debtPlan.rollNote')}
           </AppText>
         </View>
-        <AppText color="white">
-          {t('debtPlan.nextWin')}{' '}
-          <AppText variant="bodyStrong" color="harvest">
-            {next.win}
-          </AppText>
-          . {next.then}
-        </AppText>
-        <DebtSegments
-          segments={segments}
-          onGreen
-          label={t('debtPlan.debtsLeft', {
-            debts: t('debtPlan.debts', { count }),
-            rule: info.rule.toLowerCase(),
-          })}
-        />
-        <AppText variant="caption" color="onGreenMuted">
-          {t('debtPlan.debtsRule', {
-            debts: t('debtPlan.debts', { count }),
-            rule: info.rule.toLowerCase(),
-          })}
-        </AppText>
-      </Card>
-
-      <PlanStepsCard
-        steps={planSteps(result, extra, data.currentMonth)}
-        totalCents={result.order.reduce((sum, d) => sum + d.monthlyCents, 0) + extra}
-        debtFreeMonth={result.debtFreeMonth}
-      />
-
-      <AppText variant="h2" accessibilityRole="header">
-        {t('debtPlan.order')}
-      </AppText>
-      <Card flush>
-        {result.order.map((debt, i) => (
-          <OrderRow
-            key={debt.account.id}
-            debt={debt}
-            place={i + 1}
-            focusCents={i === 0 ? focusPayment(result, extra) : null}
-            divider={i > 0}
-            large={large}
-            preview={
-              previewing && !saved
-                ? { strategy: shown.strategy, extra: String(shown.extraCents) }
-                : undefined
-            }
-          />
-        ))}
-      </Card>
-      <AppText variant="caption" color="inkMuted">
-        {t('debtPlan.rollNote')}
-      </AppText>
+      </Rise>
       {!saved && plan ? (
         <AppText variant="caption" color="amberInk">
           {t('debtPlan.replaces', { plan: label(plan) })}
@@ -256,6 +278,7 @@ function OrderRow({
   focusCents,
   divider,
   large,
+  paid,
   preview,
 }: {
   debt: OrderedDebt;
@@ -264,6 +287,8 @@ function OrderRow({
   focusCents: number | null;
   divider: boolean;
   large: boolean;
+  /** Share of the debt already paid off, 0 to 1 (from `debtSegments`). */
+  paid: number;
   /** Set while previewing: the plan the debt page should follow. */
   preview: { strategy: string; extra: string } | undefined;
 }) {
@@ -276,16 +301,20 @@ function OrderRow({
       ? t('debtPlan.focusNow', { amount: formatMoney(focusCents, { whole: true }) })
       : rate + t('debtPlan.aMonth', { amount: formatMoney(debt.monthlyCents, { whole: true }) });
   const month = formatMonth(debt.payoffMonth, 'MMM yyyy');
+  const percent = Math.floor(paid * 100);
+  const focus = focusCents !== null;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t('debtPlan.rowLabel', {
-        place,
-        name: account.name,
-        detail,
-        amount: formatMoney(debt.balanceCents),
-        month,
-      })}
+      accessibilityLabel={
+        t('debtPlan.rowLabel', {
+          place,
+          name: account.name,
+          detail,
+          amount: formatMoney(debt.balanceCents),
+          month,
+        }) + `. ${t('debtPlan.paidShare', { percent })}`
+      }
       accessibilityHint={t('debtPlan.opensDebt')}
       // A preview isn't saved yet, so the debt page is told which plan to follow.
       onPress={() =>
@@ -293,8 +322,8 @@ function OrderRow({
       }
       style={({ pressed }) => [styles.row, divider && styles.divider, pressed && styles.pressed]}
     >
-      <View style={[styles.place, focusCents !== null && styles.placeFocus]}>
-        <AppText variant="bodyStrong" color={focusCents !== null ? 'amberInk' : 'inkMuted'}>
+      <View style={[styles.place, focus && styles.placeFocus]}>
+        <AppText variant="bodyStrong" color={focus ? 'ink' : 'inkMuted'}>
           {place}
         </AppText>
       </View>
@@ -303,6 +332,20 @@ function OrderRow({
         <AppText variant="caption" color={focusCents !== null ? 'amberInk' : 'inkMuted'}>
           {detail}
         </AppText>
+        <View style={styles.paidRow}>
+          <View style={styles.paidTrack}>
+            <View
+              style={[
+                styles.paidFill,
+                focus && styles.paidFillFocus,
+                { width: `${Math.max(percent, 2)}%` },
+              ]}
+            />
+          </View>
+          <AppText variant="caption" color="inkMuted">
+            {t('debtPlan.paidShare', { percent })}
+          </AppText>
+        </View>
         {large ? (
           <AppText variant="caption" color="inkMuted">
             {formatMoney(debt.balanceCents, { whole: true })} · {month}
@@ -324,7 +367,16 @@ function OrderRow({
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   hero: { gap: space.sm },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  section: { gap: space.sm },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  heroIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.harvest,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   heroTopStacked: { gap: space.xs },
   stuck: { gap: space.xs },
   footer: { gap: space.xs },
@@ -341,11 +393,21 @@ const styles = StyleSheet.create({
   place: {
     width: 32,
     height: 32,
-    borderRadius: radius.sm,
+    borderRadius: 16,
     backgroundColor: colors.track,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  placeFocus: { backgroundColor: colors.amberWash },
+  placeFocus: { backgroundColor: colors.harvest },
+  paidRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: 2 },
+  paidTrack: {
+    flex: 1,
+    height: 4,
+    borderRadius: radius.pill,
+    backgroundColor: colors.track,
+    overflow: 'hidden',
+  },
+  paidFill: { height: '100%', borderRadius: radius.pill, backgroundColor: colors.evergreen },
+  paidFillFocus: { backgroundColor: colors.harvest },
   right: { alignItems: 'flex-end', gap: 2 },
 });

@@ -1,8 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { Flag } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, CheckRow, LoadingScreen, NavHeader, Screen } from '@/components';
+import { CountUpMoney } from '@/features/home/CountUpMoney';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
 import { reportWriteError, startPurchaseFund } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
@@ -10,7 +14,6 @@ import {
   addMonthsToKey,
   checkAffordability,
   formatMoney,
-  formatMonth,
   monthInText,
   monthsBetween,
   monthsToSave,
@@ -21,7 +24,7 @@ import { goBack } from '@/lib/navigation';
 import { AskCoachButton } from '@/features/coach/AskCoachButton';
 import { useHousehold } from '@/lib/session';
 import { showToast } from '@/lib/toast';
-import { colors, radius, space } from '@/theme';
+import { colors, radius, sizes, space } from '@/theme';
 
 import {
   draftFromParams,
@@ -33,7 +36,9 @@ import {
   type PurchaseParams,
   purchaseQuestions,
 } from './logic';
+import { Milestones } from './Milestones';
 import { usePurchaseMoney } from './usePurchaseMoney';
+import { WashBackdrop } from './WashBackdrop';
 import { t, useT } from '@/lib/i18n';
 
 /** Further out than this, the ready month is not worth naming. */
@@ -139,8 +144,13 @@ export function FundScreen() {
   // Month names alone are enough within a year; further out they need the year.
   const sameYear = milestones.every((m) => monthsBetween(money.currentMonth, m.month) <= 12);
 
+  // The bar over the sources: money left over, then the trims that are on.
+  const trimsOn = monthly - sources.fromLeftCents;
+  const fundMonth = ready && ready > draft.month ? ready : draft.month;
+
   return (
     <Screen
+      backdrop={<WashBackdrop color={colors.mintWash} />}
       floatFooter
       floating={
         draft ? (
@@ -176,47 +186,96 @@ export function FundScreen() {
         title={t('purchase.stepTwo')}
         left={{ label: t('common.back'), onPress: () => goBack('/') }}
       />
-      <View style={styles.intro}>
-        <AppText variant="h1" accessibilityRole="header">
-          {t('purchase.whereFrom', { amount: whole(monthly) })}
-        </AppText>
-        <AppText color="inkMuted">{t('purchase.doablePick')}</AppText>
-      </View>
+      <Rise order={0}>
+        <Card tone="green" style={styles.hero}>
+          <HeroGradient />
+          <AppText variant="caption" color="onGreenMuted">
+            {t('purchase.yourFund', { name: draft.name })}
+          </AppText>
+          <View style={styles.heroAmount}>
+            <CountUpMoney cents={monthly} whole variant="display" color="white" />
+            <AppText color="onGreenMuted">{t('purchase.aMonth')}</AppText>
+          </View>
+          {monthly > 0 ? (
+            <View style={styles.heroReady}>
+              <Flag size={sizes.iconSmall} color={colors.harvest} strokeWidth={sizes.iconStroke} />
+              <AppText variant="bodyStrong" color="white">
+                {t('purchase.readyBy', { month: monthInText(fundMonth, 'MMMM yyyy') })}
+              </AppText>
+            </View>
+          ) : null}
+        </Card>
+      </Rise>
 
-      <Card flush>
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <AppText variant="bodyStrong">{t('purchase.fromLeft')}</AppText>
-            <AppText variant="caption" color="inkMuted">
-              {need.availableCents > 0
-                ? t('purchase.youKeep', { amount: whole(need.availableCents) })
-                : t('purchase.notMuch')}
+      <Rise order={1}>
+        <View style={styles.intro}>
+          <AppText variant="h2" accessibilityRole="header">
+            {t('purchase.whereFrom', { amount: whole(monthly) })}
+          </AppText>
+          <AppText color="inkMuted">{t('purchase.doablePick')}</AppText>
+        </View>
+      </Rise>
+
+      <Rise order={2}>
+        <Card flush>
+          {monthly > 0 ? (
+            <View style={styles.barWrap} importantForAccessibility="no-hide-descendants">
+              <View style={styles.bar}>
+                <View style={[styles.barLeft, { flex: sources.fromLeftCents }]} />
+                {trimsOn > 0 ? <View style={[styles.barTrims, { flex: trimsOn }]} /> : null}
+              </View>
+              {sources.trims.length > 0 ? (
+                <View style={styles.legend}>
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, styles.barLeft]} />
+                    <AppText variant="caption" color="inkMuted">
+                      {t('purchase.legendLeft')}
+                    </AppText>
+                  </View>
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, styles.barTrims]} />
+                    <AppText variant="caption" color="inkMuted">
+                      {t('purchase.legendTrims')}
+                    </AppText>
+                  </View>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+          <View style={styles.row}>
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong">{t('purchase.fromLeft')}</AppText>
+              <AppText variant="caption" color="inkMuted">
+                {need.availableCents > 0
+                  ? t('purchase.youKeep', { amount: whole(need.availableCents) })
+                  : t('purchase.notMuch')}
+              </AppText>
+            </View>
+            <AppText variant="bodyStrong">{whole(sources.fromLeftCents)}</AppText>
+          </View>
+          {sources.trims.map((trim) => (
+            <CheckRow
+              key={trim.categoryId}
+              divider
+              title={t('purchase.trimTitle', { name: trim.name, amount: whole(trim.cents) })}
+              subtitle={t('purchase.trimSub', {
+                to: whole(trim.trimmedCents),
+                from: whole(trim.planCents),
+              })}
+              checked={on[trim.categoryId]}
+              onToggle={() => setOff({ ...off, [trim.categoryId]: on[trim.categoryId] })}
+            />
+          ))}
+          <View style={[styles.row, styles.total]}>
+            <AppText variant="bodyStrong" style={styles.flex}>
+              {t('purchase.eachMonth')}
+            </AppText>
+            <AppText variant="h2" color="evergreen">
+              {whole(monthly)}
             </AppText>
           </View>
-          <AppText variant="bodyStrong">{whole(sources.fromLeftCents)}</AppText>
-        </View>
-        {sources.trims.map((trim) => (
-          <CheckRow
-            key={trim.categoryId}
-            divider
-            title={t('purchase.trimTitle', { name: trim.name, amount: whole(trim.cents) })}
-            subtitle={t('purchase.trimSub', {
-              to: whole(trim.trimmedCents),
-              from: whole(trim.planCents),
-            })}
-            checked={on[trim.categoryId]}
-            onToggle={() => setOff({ ...off, [trim.categoryId]: on[trim.categoryId] })}
-          />
-        ))}
-        <View style={[styles.row, styles.total]}>
-          <AppText variant="bodyStrong" style={styles.flex}>
-            {t('purchase.eachMonth')}
-          </AppText>
-          <AppText variant="h2" color="evergreen">
-            {whole(monthly)}
-          </AppText>
-        </View>
-      </Card>
+        </Card>
+      </Rise>
       {late && ready ? (
         <AppText variant="caption" color="amberInk" accessibilityLiveRegion="polite">
           {monthsBetween(money.currentMonth, ready) > FAR_MONTHS
@@ -233,39 +292,19 @@ export function FundScreen() {
       ) : null}
 
       {milestones.length > 0 ? (
-        <View style={styles.section}>
-          <AppText variant="h2" accessibilityRole="header">
-            {t('purchase.moments')}
-          </AppText>
-          <View style={styles.moments}>
-            {milestones.map((m) => {
-              const done = m.share === 1;
-              return (
-                <View
-                  key={m.share}
-                  style={[styles.moment, done && styles.momentReady]}
-                  accessible
-                  accessibilityLabel={t('purchase.momentLabel', {
-                    what: done
-                      ? t('purchase.ready')
-                      : t('purchase.percent', { percent: m.share * 100 }),
-                    month: monthInText(m.month, 'MMMM yyyy'),
-                  })}
-                >
-                  <AppText variant="bodyStrong" color={done ? 'amberInk' : 'evergreen'}>
-                    {done ? t('purchase.ready') : t('purchase.percent', { percent: m.share * 100 })}
-                  </AppText>
-                  <AppText variant="caption" color={done ? 'amberInk' : 'inkMuted'}>
-                    {formatMonth(m.month, sameYear ? 'MMM' : 'MMM yyyy')}
-                  </AppText>
-                </View>
-              );
-            })}
+        <Rise order={3}>
+          <View style={styles.section}>
+            <AppText variant="h2" accessibilityRole="header">
+              {t('purchase.moments')}
+            </AppText>
+            <Card>
+              <Milestones milestones={milestones} withYear={!sameYear} />
+            </Card>
+            <AppText variant="caption" color="inkMuted">
+              {t('purchase.celebration')}
+            </AppText>
           </View>
-          <AppText variant="caption" color="inkMuted">
-            {t('purchase.celebration')}
-          </AppText>
-        </View>
+        </Rise>
       ) : null}
     </Screen>
   );
@@ -293,17 +332,21 @@ const styles = StyleSheet.create({
   },
   total: { borderTopWidth: 1, borderTopColor: colors.divider },
   section: { gap: space.sm },
-  moments: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  moment: {
-    flexGrow: 1,
-    flexBasis: 70,
-    alignItems: 'center',
+  hero: { gap: space.sm },
+  heroAmount: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm, flexWrap: 'wrap' },
+  heroReady: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  barWrap: { gap: space.sm, paddingHorizontal: space.lg, paddingTop: space.lg },
+  bar: {
+    flexDirection: 'row',
+    height: 10,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+    backgroundColor: colors.track,
     gap: 2,
-    paddingVertical: space.md,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
   },
-  momentReady: { backgroundColor: colors.amberWash, borderColor: colors.harvest },
+  barLeft: { backgroundColor: colors.evergreen },
+  barTrims: { backgroundColor: colors.harvest },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  legendDot: { width: 10, height: 10, borderRadius: 5 },
 });

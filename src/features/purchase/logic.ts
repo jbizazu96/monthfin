@@ -1,5 +1,13 @@
-import { loanType, type LoanKind } from '@/features/loan/logic';
-import { type AffordLevel, formatMoney, formatMonth, loanPayment, monthInText } from '@/lib/money';
+import { loanType, termLabel, type LoanKind } from '@/features/loan/logic';
+import {
+  type AffordLevel,
+  formatMoney,
+  formatMonth,
+  loanPayment,
+  monthInText,
+  monthlyToSave,
+  monthsToSave,
+} from '@/lib/money';
 import type {
   Category,
   Cents,
@@ -370,4 +378,57 @@ export function purchaseQuestions(
     t('purchase.qCutMonthly', { monthly }),
     t('purchase.qBudgetAfter', { monthly }),
   ];
+}
+
+/** One line of step 1's live "Your plan" card. */
+export interface PreviewLine {
+  kind: 'save' | 'loan' | 'rate' | 'run';
+  text: string;
+}
+
+/**
+ * Step 1's live card, as the form is filled in: what to set aside each month (cash, or a mix's
+ * down payment), the loan payment (or a nudge to type the rate), and running costs. Empty
+ * until there is a price.
+ */
+export function previewLines(
+  plan: PurchasePlan,
+  month: MonthKey,
+  currentMonth: MonthKey,
+  rateTyped: boolean,
+): PreviewLine[] {
+  if (plan.priceCents <= 0) return [];
+  const money = (c: Cents) => formatMoney(c, { whole: true });
+  const numbers = purchaseNumbers(plan);
+  const lines: PreviewLine[] = [];
+  if (numbers.saveCents > 0) {
+    const monthly = monthlyToSave(numbers.saveCents, monthsToSave(currentMonth, month));
+    lines.push({
+      kind: 'save',
+      text: t(plan.pay === 'mix' ? 'purchase.previewDown' : 'purchase.previewSave', {
+        amount: money(monthly),
+        down: money(numbers.saveCents),
+      }),
+    });
+  }
+  if (plan.pay !== 'cash') {
+    lines.push(
+      rateTyped && numbers.paymentCents > 0
+        ? {
+            kind: 'loan',
+            text: t('purchase.previewLoan', {
+              amount: money(numbers.paymentCents),
+              length: termLabel(plan.termMonths),
+            }),
+          }
+        : { kind: 'rate', text: t('purchase.previewRate') },
+    );
+  }
+  if (plan.runningCents > 0) {
+    lines.push({
+      kind: 'run',
+      text: t('purchase.previewRun', { amount: money(plan.runningCents) }),
+    });
+  }
+  return lines;
 }

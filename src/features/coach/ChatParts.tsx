@@ -4,16 +4,20 @@ import {
   CircleHelp,
   ExternalLink,
   FileText,
+  MessageCircle,
+  ChevronRight,
   Moon,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Animated, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import Reanimated, { FadeInDown } from 'react-native-reanimated';
+import Reanimated, { FadeInDown, FadeInLeft } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
-import { AppText, Button, Money } from '@/components';
+import { AppText, Button } from '@/components';
+import { CountUpMoney } from '@/features/home/CountUpMoney';
+import { HeroGradient } from '@/features/home/HeroGradient';
 import { COACH_QUESTION_MAX_CHARS } from '@/lib/coach';
 import { chartColors, colors, radius, sizes, space, type } from '@/theme';
 import { useLargeText } from '@/lib/hooks/useLargeText';
@@ -88,7 +92,7 @@ export function Bubble({
 }) {
   const mine = role === 'user';
   const shown = useTyped(text, typing);
-  return (
+  const body = (
     <View style={[styles.bubbleWrap, mine ? styles.mineWrap : styles.coachWrap]}>
       <Pressable
         style={[styles.bubble, mine ? styles.mine : styles.coach]}
@@ -113,6 +117,23 @@ export function Bubble({
           ) : null}
         </>
       )}
+    </View>
+  );
+  if (mine) return body;
+  // Coach's answers start with its small round mark, like a person's picture in a chat.
+  return (
+    <View style={styles.coachRow}>
+      <CoachAvatar />
+      {body}
+    </View>
+  );
+}
+
+/** Coach's small round mark beside its messages (harvest sparkles on green). Decorative. */
+export function CoachAvatar() {
+  return (
+    <View style={styles.avatar} importantForAccessibility="no-hide-descendants">
+      <Sparkles size={14} color={colors.harvest} strokeWidth={sizes.iconStroke} />
     </View>
   );
 }
@@ -345,22 +366,25 @@ export function TypingDots() {
     return () => loop.stop();
   }, [dots]);
   return (
-    <View
-      style={[styles.bubble, styles.coach, styles.dots]}
-      accessible
-      accessibilityLabel={t('coach.writing')}
-      accessibilityLiveRegion="polite"
-    >
-      {dots.map((opacity, i) => (
-        <Animated.View key={i} style={[styles.dot, { opacity }]} />
-      ))}
+    <View style={styles.coachRow}>
+      <CoachAvatar />
+      <View
+        style={[styles.bubble, styles.coach, styles.dots]}
+        accessible
+        accessibilityLabel={t('coach.writing')}
+        accessibilityLiveRegion="polite"
+      >
+        {dots.map((opacity, i) => (
+          <Animated.View key={i} style={[styles.dot, { opacity }]} />
+        ))}
+      </View>
     </View>
   );
 }
 
 /** How long Coach "writes" before its greeting starts typing, and the gap between the parts after it. */
 const WELCOME_DOTS_MS = 700;
-const WELCOME_STAGGER_MS = 140;
+const WELCOME_STAGGER_MS = 220;
 
 /**
  * A new chat: Coach says hello (typing dots, then the greeting typing itself out), then the
@@ -398,8 +422,16 @@ export function CoachWelcome({
     () => (phase === 'typing' ? { startedAt, onDone: () => setPhase('done') } : undefined),
     [phase, startedAt],
   );
+  // After the hello: the card rises in with a little bounce, then each question slides in from
+  // Coach's side, one after another, as if Coach were adding them.
   const enter = (place: number) =>
-    animate ? FadeInDown.duration(380).delay(place * WELCOME_STAGGER_MS) : undefined;
+    animate
+      ? FadeInDown.springify()
+          .damping(14)
+          .delay(place * WELCOME_STAGGER_MS)
+      : undefined;
+  const slideIn = (place: number) =>
+    animate ? FadeInLeft.duration(420).delay(place * WELCOME_STAGGER_MS) : undefined;
 
   return (
     <>
@@ -409,11 +441,16 @@ export function CoachWelcome({
           <Reanimated.View entering={enter(0)}>
             <SnapshotCard {...snapshot} />
           </Reanimated.View>
-          <Reanimated.View entering={enter(1)}>
+          <Reanimated.View entering={enter(1)} style={styles.tryTitle}>
+            <Sparkles
+              size={sizes.iconSmall}
+              color={colors.amberInk}
+              strokeWidth={sizes.iconStroke}
+            />
             <AppText variant="h2">{title}</AppText>
           </Reanimated.View>
           {questions.map((question, i) => (
-            <Reanimated.View key={question} entering={enter(i + 2)}>
+            <Reanimated.View key={question} entering={slideIn(i + 2)}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={question}
@@ -421,7 +458,21 @@ export function CoachWelcome({
                 onPress={() => onAsk(question)}
                 style={({ pressed }) => [styles.suggestion, pressed && styles.suggestionPressed]}
               >
-                <AppText variant="bodyStrong">{question}</AppText>
+                <View style={styles.suggestionIcon} importantForAccessibility="no-hide-descendants">
+                  <MessageCircle
+                    size={sizes.iconSmall}
+                    color={colors.evergreen}
+                    strokeWidth={sizes.iconStroke}
+                  />
+                </View>
+                <AppText variant="bodyStrong" style={styles.suggestionText}>
+                  {question}
+                </AppText>
+                <ChevronRight
+                  size={sizes.iconSmall}
+                  color={colors.inkMuted}
+                  strokeWidth={sizes.iconStroke}
+                />
               </Pressable>
             </Reanimated.View>
           ))}
@@ -442,6 +493,7 @@ interface SnapshotProps {
 export function SnapshotCard({ monthName, leftCents, spentCents, debtCents }: SnapshotProps) {
   return (
     <View style={styles.snapshot}>
+      <HeroGradient />
       <AppText variant="caption" color="onGreenMuted">
         {t('coach.soFar', { month: monthName })}
       </AppText>
@@ -460,7 +512,7 @@ function Stat({ label, cents, below }: { label: string; cents: Cents; below?: bo
       <AppText variant="small" color="onGreenMuted">
         {label}
       </AppText>
-      <Money cents={cents} color={below ? 'overRed' : 'white'} />
+      <CountUpMoney cents={cents} color={below ? 'overRed' : 'white'} />
     </View>
   );
 }
@@ -569,6 +621,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bubbleWrap: { maxWidth: '85%', gap: space.xs },
+  coachRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  avatar: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: colors.evergreen,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   mineWrap: { alignSelf: 'flex-end' },
   coachWrap: { alignSelf: 'flex-start' },
   bubble: { borderRadius: radius.lg, paddingHorizontal: space.md, paddingVertical: space.sm + 2 },
@@ -633,24 +694,37 @@ const styles = StyleSheet.create({
   swatch: { width: 12, height: 12, borderRadius: 3 },
   percent: { minWidth: 40, textAlign: 'right', fontVariant: ['tabular-nums'] },
   dots: { flexDirection: 'row', gap: space.xs, alignSelf: 'flex-start', paddingVertical: space.md },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.inkMuted },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.evergreen },
   snapshot: {
     backgroundColor: colors.evergreen,
     borderRadius: radius.xl,
     padding: space.lg,
     gap: space.sm,
+    overflow: 'hidden',
   },
+  tryTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
   suggestion: {
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm + 2,
     minHeight: sizes.touchTarget,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+  },
+  suggestionIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.mintWash,
+    alignItems: 'center',
     justifyContent: 'center',
   },
+  suggestionText: { flex: 1 },
   suggestionPressed: { opacity: 0.7 },
   stat: { gap: 2 },
   cap: {
@@ -674,15 +748,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.lg,
-    paddingHorizontal: space.md,
+    borderRadius: radius.xxl,
+    paddingHorizontal: space.lg,
     paddingTop: space.md,
     paddingBottom: space.md,
   },
   send: {
     width: sizes.touchTarget + 4,
     height: sizes.touchTarget + 4,
-    borderRadius: radius.md,
+    borderRadius: (sizes.touchTarget + 4) / 2,
     backgroundColor: colors.evergreen,
     alignItems: 'center',
     justifyContent: 'center',

@@ -1,16 +1,37 @@
 import { router } from 'expo-router';
+import { Calculator } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Button, MoneyInput, NavHeader, Screen, TextField } from '@/components';
+import {
+  AppText,
+  Button,
+  Card,
+  MissingBox,
+  MoneyInput,
+  NavHeader,
+  Screen,
+  StepTitle,
+  TextField,
+} from '@/components';
 // Its own import: the animation library would load in every test that uses the components.
 import { GlassSwitch } from '@/components/GlassSwitch';
-import { PAY_LIMITS, type PayBasis } from '@/lib/money';
 import { AskCoachButton } from '@/features/coach/AskCoachButton';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
+import { PAY_LIMITS, type PayBasis } from '@/lib/money';
 import { goBack } from '@/lib/navigation';
-import { colors, radius, space } from '@/theme';
+import { colors, radius, sizes, space } from '@/theme';
 
-import { readPayForm, startPayForm, toPayParams, type PayForm, payQuestions } from './logic';
+import {
+  payMissing,
+  payMissingText,
+  payQuestions,
+  readPayForm,
+  startPayForm,
+  toPayParams,
+  type PayForm,
+} from './logic';
 import { t, useT } from '@/lib/i18n';
 
 function bases(): { value: PayBasis; label: string }[] {
@@ -23,10 +44,12 @@ function bases(): { value: PayBasis; label: string }[] {
 // French types 37,5 for 37.5: the comma stays as typed.
 const digits = (text: string) => text.replace(/[^0-9.,]/g, '');
 
+type Missing = ReturnType<typeof payMissing>;
+
 /**
- * Pay calculator, step 1 (design: MonthFin-pay-calculator-flow.pdf). Hourly rate or yearly
- * salary (hourly first), the hours they work a week (typed, no guess), overtime for hourly pay;
- * a year is always 52 weeks.
+ * Pay calculator, step 1 (design: MonthFin-pay-calculator-flow.pdf). How they're paid (by the
+ * hour or a yearly salary, nothing picked for them), the amount, the hours they work a week
+ * (typed, no guess), overtime for hourly pay; a year is always 52 weeks.
  * A calculator only: nothing is saved, so leaving never asks.
  */
 export function PayScreen() {
@@ -34,12 +57,14 @@ export function PayScreen() {
   const [form, setForm] = useState<PayForm>(() => startPayForm());
   const { problem, problemField, input } = readPayForm(form);
   // What's missing, shown once "See my pay" is tapped (the button is never greyed out).
-  const [missing, setMissing] = useState<'amount' | 'hours' | null>(null);
+  const [missing, setMissing] = useState<Missing>([]);
   const hourly = form.basis === 'hourly';
+  const amountLabel =
+    form.basis === null ? t('pay.yourPayAmount') : hourly ? t('pay.payAnHour') : t('pay.salary');
 
   const change = (changes: Partial<PayForm>) => {
     setForm({ ...form, ...changes });
-    setMissing(null);
+    setMissing([]);
   };
 
   function seeMyPay() {
@@ -48,12 +73,15 @@ export function PayScreen() {
       return;
     }
     if (problem) return; // Already shown, with its box outlined.
-    setMissing(!form.amountCents ? 'amount' : 'hours');
+    setMissing(payMissing(form));
   }
+
+  const message = problem ?? (missing.length > 0 ? payMissingText(form, missing[0]) : null);
 
   return (
     <Screen
       floatFooter
+      backdrop={<WashBackdrop color={colors.mintWash} />}
       floating={
         <AskCoachButton title={t('pay.askCoach')} questions={payQuestions({ kind: 'start' })} />
       }
@@ -70,66 +98,83 @@ export function PayScreen() {
         title={t('pay.title')}
         left={{ label: t('common.back'), onPress: () => goBack('/') }}
       />
-      <AppText color="inkMuted">{t('pay.intro')}</AppText>
 
-      <View style={styles.field}>
-        <AppText variant="label" color="inkMuted">
-          {t('pay.howPaid')}
-        </AppText>
-        <GlassSwitch
-          options={bases()}
-          value={form.basis}
-          // The amount means something else for the other way of being paid, so it empties.
-          onChange={(basis) =>
-            basis !== form.basis && setForm({ ...form, basis, amountCents: null })
-          }
-          accessibilityLabel={t('pay.howPaid')}
-        />
-      </View>
+      <Rise order={0}>
+        <Card tone="mint" style={styles.intro}>
+          <View style={styles.introIcon} importantForAccessibility="no-hide-descendants">
+            <Calculator size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+          </View>
+          <AppText style={styles.flex}>{t('pay.intro')}</AppText>
+        </Card>
+      </Rise>
 
-      <View style={styles.field}>
-        <AppText variant="label" color="inkMuted">
-          {hourly ? t('pay.payAnHour') : t('pay.salary')}
-        </AppText>
-        <MoneyInput
-          size="field"
-          cents={form.amountCents}
-          placeholder={hourly ? 2300 : 6000000}
-          onChange={(amountCents) => change({ amountCents })}
-          accessibilityLabel={hourly ? t('pay.payAnHour') : t('pay.salary')}
-          error={missing === 'amount'}
-        />
-      </View>
+      <Rise order={1}>
+        <View style={styles.field}>
+          <StepTitle n={1} title={t('pay.howPaid')} />
+          <MissingBox missing={missing.includes('basis')}>
+            <GlassSwitch
+              options={bases()}
+              value={form.basis}
+              onChange={(basis) => {
+                if (basis === form.basis) return;
+                // The first pick keeps what they typed; switching later empties the amount,
+                // which means something else for the other way of being paid.
+                change({ basis, amountCents: form.basis === null ? form.amountCents : null });
+              }}
+              accessibilityLabel={t('pay.howPaid')}
+            />
+          </MissingBox>
+        </View>
+      </Rise>
 
-      <TextField
-        label={t('pay.hoursAWeek')}
-        placeholder={t('pay.hoursExample')}
-        value={form.hours}
-        onChangeText={(hours) => change({ hours: digits(hours) })}
-        keyboardType="decimal-pad"
-        inputMode="decimal"
-        maxLength={5}
-        hint={t('pay.hoursHint')}
-        error={missing === 'hours' ? t('pay.typeHours') : problemField === 'hours'}
-      />
+      <Rise order={2}>
+        <View style={styles.group}>
+          <StepTitle n={2} title={t('pay.yourNumbers')} />
+          <View style={styles.field}>
+            <AppText variant="label" color="inkMuted">
+              {amountLabel}
+            </AppText>
+            <MoneyInput
+              size="field"
+              cents={form.amountCents}
+              placeholder={form.basis === 'yearly' ? 6000000 : 2300}
+              onChange={(amountCents) => change({ amountCents })}
+              accessibilityLabel={amountLabel}
+              error={missing.includes('amount')}
+            />
+          </View>
 
-      {hourly ? (
-        <TextField
-          label={t('pay.overtime')}
-          placeholder={t('pay.overtimeExample')}
-          value={form.overtime}
-          onChangeText={(overtime) => change({ overtime: digits(overtime) })}
-          keyboardType="decimal-pad"
-          inputMode="decimal"
-          maxLength={4}
-          hint={t('pay.overtimeHint', { max: PAY_LIMITS.overtime })}
-          error={problemField === 'overtime'}
-        />
-      ) : null}
+          <TextField
+            label={t('pay.hoursAWeek')}
+            placeholder={t('pay.hoursExample')}
+            value={form.hours}
+            onChangeText={(hours) => change({ hours: digits(hours) })}
+            keyboardType="decimal-pad"
+            inputMode="decimal"
+            maxLength={5}
+            hint={t('pay.hoursHint')}
+            error={missing.includes('hours') || problemField === 'hours'}
+          />
 
-      {problem || missing === 'amount' ? (
+          {hourly ? (
+            <TextField
+              label={t('pay.overtime')}
+              placeholder={t('pay.overtimeExample')}
+              value={form.overtime}
+              onChangeText={(overtime) => change({ overtime: digits(overtime) })}
+              keyboardType="decimal-pad"
+              inputMode="decimal"
+              maxLength={4}
+              hint={t('pay.overtimeHint', { max: PAY_LIMITS.overtime })}
+              error={problemField === 'overtime'}
+            />
+          ) : null}
+        </View>
+      </Rise>
+
+      {message ? (
         <AppText color="overInk" accessibilityLiveRegion="polite">
-          {problem ?? (hourly ? t('pay.typeHourly') : t('pay.typeSalary'))}
+          {message}
         </AppText>
       ) : null}
     </Screen>
@@ -146,5 +191,16 @@ const styles = StyleSheet.create({
     paddingVertical: space.xs,
     overflow: 'hidden',
   },
-  field: { gap: space.xs + 2 },
+  flex: { flex: 1 },
+  field: { gap: space.sm },
+  group: { gap: space.lg },
+  intro: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  introIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

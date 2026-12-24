@@ -1,20 +1,26 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, Info } from 'lucide-react-native';
+import {
+  CalendarCheck,
+  Check,
+  Hourglass,
+  Info,
+  Landmark,
+  Smile,
+  Wallet,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import {
-  AppText,
-  Button,
-  Card,
-  Chip,
-  LoadingScreen,
-  NavHeader,
-  ProgressBar,
-  Screen,
-} from '@/components';
+import { AppText, Button, Card, LoadingScreen, NavHeader, Screen } from '@/components';
+// Its own import: the animation library would load in every test that uses the components.
+import { GlassSwitch } from '@/components/GlassSwitch';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
 import {
   addMonthsToKey,
+  type AffordLevel,
   checkAffordability,
   firstDoableMonth,
   formatMoney,
@@ -24,7 +30,7 @@ import {
 } from '@/lib/money';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
-import { colors, radius, sizes, space } from '@/theme';
+import { categoryColors, colors, radius, sizes, space } from '@/theme';
 
 import {
   draftFromParams,
@@ -36,8 +42,17 @@ import {
   type PurchaseParams,
 } from './logic';
 import { AskCoachButton } from '@/features/coach/AskCoachButton';
+import { AffordGauge } from './AffordGauge';
 import { usePurchaseMoney } from './usePurchaseMoney';
+import { WashBackdrop } from './WashBackdrop';
 import { t, useT } from '@/lib/i18n';
+
+/** The verdict's icon and the color washed behind the top of the page. */
+const LEVEL_LOOK: Record<AffordLevel, { icon: LucideIcon; wash: string }> = {
+  comfortable: { icon: Smile, wash: colors.mintWash },
+  doable: { icon: CalendarCheck, wash: colors.amberWash },
+  tight: { icon: Hourglass, wash: colors.amberWash },
+};
 
 /** "Try another month": the chosen month, and 3 and 6 months later. */
 const OTHER_MONTHS = [0, 3, 6];
@@ -109,8 +124,12 @@ export function AffordScreen() {
     router.push({ pathname: '/purchase/plan', params: draftToParams({ ...draft, month }) });
   }
 
+  const look = LEVEL_LOOK[result.level];
+  const LevelIcon = look.icon;
+
   return (
     <Screen
+      backdrop={<WashBackdrop color={look.wash} />}
       floatFooter
       floating={
         <AskCoachButton
@@ -136,82 +155,97 @@ export function AffordScreen() {
         left={{ label: t('common.back'), onPress: () => goBack('/') }}
       />
 
-      <Card tone="green" style={styles.hero}>
-        <View style={styles.heroTop}>
-          <AppText variant="caption" color="onGreenMuted" style={styles.flex}>
-            {t('purchase.canWeIn', { month: monthInText(month, 'MMMM') })}
-          </AppText>
-          <View style={[styles.badge, tight && styles.badgeTight]}>
-            <AppText variant="label" color={tight ? 'amberInk' : 'ink'}>
-              {verdict.badge}
+      <Rise order={0}>
+        <Card tone="green" style={styles.hero}>
+          <HeroGradient />
+          <View style={styles.heroTop}>
+            <AppText variant="caption" color="onGreenMuted" style={styles.flex}>
+              {t('purchase.canWeIn', { month: monthInText(month, 'MMMM') })}
             </AppText>
+            <View style={[styles.badge, tight && styles.badgeTight]}>
+              <LevelIcon
+                size={sizes.iconSmall}
+                color={tight ? colors.amberInk : colors.ink}
+                strokeWidth={sizes.iconStroke}
+              />
+              <AppText variant="label" color={tight ? 'amberInk' : 'ink'}>
+                {verdict.badge}
+              </AppText>
+            </View>
           </View>
-        </View>
-        <AppText variant="h1" color="white" accessibilityRole="header">
-          {verdict.title}
-        </AppText>
-        <AppText color="white">{verdict.body}</AppText>
-        <ProgressBar
-          value={Math.min(1, result.share)}
-          tone="harvest"
-          onGreen
-          accessibilityLabel={t('purchase.shareLabel')}
-        />
-        <AppText variant="caption" color="onGreenMuted">
-          {shareText}
-        </AppText>
-      </Card>
+          <AppText variant="h1" color="white" accessibilityRole="header">
+            {verdict.title}
+          </AppText>
+          <View accessible accessibilityLabel={`${t('purchase.shareLabel')}: ${shareText}`}>
+            <AffordGauge share={result.share} level={result.level} />
+          </View>
+          <AppText color="white">{verdict.body}</AppText>
+          <AppText variant="caption" color="onGreenMuted">
+            {shareText}
+          </AppText>
+        </Card>
+      </Rise>
 
       {saving ? (
-        <View style={styles.section}>
-          <AppText variant="label" color="inkMuted">
-            {t('purchase.tryMonth')}
-          </AppText>
-          <View
-            style={styles.chips}
-            accessibilityRole="radiogroup"
-            accessibilityLabel={t('notify.month')}
-          >
-            {monthChoices.map((m) => (
-              <Chip
-                key={m}
-                label={formatMonth(m, 'MMM yyyy')}
-                selected={m === month}
-                onPress={() => setMonth(m)}
-              />
-            ))}
+        <Rise order={1}>
+          <View style={styles.section}>
+            <AppText variant="label" color="inkMuted">
+              {t('purchase.tryMonth')}
+            </AppText>
+            <GlassSwitch
+              options={monthChoices.map((m) => ({ value: m, label: formatMonth(m, 'MMM yyyy') }))}
+              value={month}
+              onChange={setMonth}
+              accessibilityLabel={t('notify.month')}
+            />
           </View>
-        </View>
+        </Rise>
       ) : null}
 
-      <Card style={styles.after}>
-        <AppText variant="h2" accessibilityRole="header">
-          {t('purchase.after')}
-        </AppText>
-        {numbers.paymentCents > 0 ? (
-          <Line
-            label={t('purchase.loanPayment')}
-            value={t('purchase.perMonth', { amount: whole(numbers.paymentCents) })}
-          />
-        ) : null}
-        {plan.runningCents > 0 ? (
-          <Line
-            label={t('purchase.estimate', { what: runningLabel })}
-            value={t('purchase.perMonth', { amount: whole(plan.runningCents) })}
-          />
-        ) : null}
-        {numbers.paymentCents === 0 && plan.runningCents === 0 ? (
-          <AppText color="inkMuted">{t('purchase.nothingNew')}</AppText>
-        ) : null}
-        <View style={styles.total}>
-          <AppText variant="bodyStrong" style={styles.flex}>
-            {t('purchase.leftUsual')}
+      <Rise order={2}>
+        <Card style={styles.after}>
+          <AppText variant="h2" accessibilityRole="header">
+            {t('purchase.after')}
           </AppText>
-          <AppText variant="bodyStrong" color={result.leftAfterCents < 0 ? 'overInk' : 'evergreen'}>
-            {formatMoney(result.leftAfterCents, { whole: true })}
-          </AppText>
-        </View>
-      </Card>
+          {numbers.paymentCents > 0 ? (
+            <Line
+              icon={Landmark}
+              tint={categoryColors.blue}
+              label={t('purchase.loanPayment')}
+              value={t('purchase.perMonth', { amount: whole(numbers.paymentCents) })}
+            />
+          ) : null}
+          {plan.runningCents > 0 ? (
+            <Line
+              icon={Wrench}
+              tint={categoryColors.olive}
+              label={t('purchase.estimate', { what: runningLabel })}
+              value={t('purchase.perMonth', { amount: whole(plan.runningCents) })}
+            />
+          ) : null}
+          {numbers.paymentCents === 0 && plan.runningCents === 0 ? (
+            <AppText color="inkMuted">{t('purchase.nothingNew')}</AppText>
+          ) : null}
+          <View style={styles.total}>
+            <View style={[styles.lineIcon, { backgroundColor: colors.mintWash }]}>
+              <Wallet
+                size={sizes.iconSmall}
+                color={colors.evergreen}
+                strokeWidth={sizes.iconStroke}
+              />
+            </View>
+            <AppText variant="bodyStrong" style={styles.flex}>
+              {t('purchase.leftUsual')}
+            </AppText>
+            <AppText
+              variant="bodyStrong"
+              color={result.leftAfterCents < 0 ? 'overInk' : 'evergreen'}
+            >
+              {formatMoney(result.leftAfterCents, { whole: true })}
+            </AppText>
+          </View>
+        </Card>
+      </Rise>
 
       {money.committedCents > 0 ? (
         <Card tone="mint" style={styles.note}>
@@ -242,9 +276,22 @@ export function AffordScreen() {
   );
 }
 
-function Line({ label, value }: { label: string; value: string }) {
+function Line({
+  icon: Icon,
+  tint,
+  label,
+  value,
+}: {
+  icon: LucideIcon;
+  tint: { bg: string; fg: string };
+  label: string;
+  value: string;
+}) {
   return (
     <View style={styles.line}>
+      <View style={[styles.lineIcon, { backgroundColor: tint.bg }]}>
+        <Icon size={sizes.iconSmall} color={tint.fg} strokeWidth={sizes.iconStroke} />
+      </View>
       <AppText color="inkMuted" style={styles.flex}>
         {label}
       </AppText>
@@ -255,9 +302,12 @@ function Line({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  hero: { gap: space.sm },
+  hero: { gap: space.md },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
     backgroundColor: colors.harvest,
     borderRadius: radius.pill,
     paddingHorizontal: space.md,
@@ -265,8 +315,14 @@ const styles = StyleSheet.create({
   },
   badgeTight: { backgroundColor: colors.amberWash },
   section: { gap: space.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  after: { gap: space.sm },
+  after: { gap: space.md },
+  lineIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   total: {
     flexDirection: 'row',

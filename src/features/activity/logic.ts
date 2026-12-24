@@ -278,3 +278,29 @@ export function busiestCategory(
   }
   return best?.id ?? null;
 }
+
+/**
+ * The month's green card on Activity: how this month's spending compares with the month before
+ * ("$120 less spent than November"). null when either month has nothing logged. Within 1% (or
+ * $5) counts as about the same. Spending is expenses and debt payments, as everywhere.
+ */
+export function spendingCompare(
+  current: MonthSummary | undefined,
+  previous: MonthSummary | undefined,
+): { kind: 'less' | 'more' | 'same'; cents: Cents } | null {
+  if (!current || !previous || current.entryCount === 0 || previous.entryCount === 0) return null;
+  const now = spending(current);
+  const before = spending(previous);
+  const diff = now - before;
+  if (Math.abs(diff) <= Math.max(500, before * 0.01)) return { kind: 'same', cents: 0 };
+  return { kind: diff < 0 ? 'less' : 'more', cents: Math.abs(diff) };
+}
+
+/** "3 of 5 within plan": categories with a plan, and how many of them are at or under it. */
+export function withinPlan(rows: CategoryRow[]): { within: number; planned: number } {
+  const planned = rows.filter((row) => row.status.plannedCents > 0);
+  return {
+    within: planned.filter((row) => row.status.actualCents <= row.status.plannedCents).length,
+    planned: planned.length,
+  };
+}

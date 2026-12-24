@@ -1,14 +1,6 @@
 import { router } from 'expo-router';
-import {
-  Car,
-  GraduationCap,
-  House,
-  Info,
-  Shapes,
-  Wallet,
-  type LucideIcon,
-} from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { Info, TrendingDown } from 'lucide-react-native';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,15 +11,21 @@ import {
   Money,
   MoneyInput,
   NavHeader,
-  OptionField,
   Screen,
   TextField,
+  usePageTop,
 } from '@/components';
+import { colorKeyFor, type IconKey } from '@/components/iconKeys';
 // Its own import: the animation library would load in every test that uses the components.
 import { GlassSwitch } from '@/components/GlassSwitch';
+import { PickTiles } from '@/features/add/PickTiles';
 import { AskCoachButton } from '@/features/coach/AskCoachButton';
+import { CountUpMoney } from '@/features/home/CountUpMoney';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import { decimalMark, formatMoney } from '@/lib/money';
-import { colors, radius, screenPadding, sizes, space } from '@/theme';
+import { categoryColors, colors, radius, screenPadding, sizes, space } from '@/theme';
 
 import {
   calculateLoan,
@@ -45,12 +43,13 @@ import {
 } from './logic';
 import { t, useT } from '@/lib/i18n';
 
-const LOAN_ICONS: Record<LoanKind, LucideIcon> = {
-  car: Car,
-  home: House,
-  personal: Wallet,
-  student: GraduationCap,
-  other: Shapes,
+/** Each type's round icon (and so its color, as on Quick add's tiles). */
+const LOAN_ICONS: Record<LoanKind, IconKey> = {
+  car: 'car',
+  home: 'house',
+  personal: 'wallet',
+  student: 'graduation-cap',
+  other: 'shapes',
 };
 
 function startForm(kind: LoanKind): LoanForm {
@@ -83,10 +82,32 @@ export function LoanCalculatorScreen() {
   // Nothing is picked for them (Josue's rule); the labels follow the type once it's picked.
   const [typePicked, setTypePicked] = useState(false);
   const type = loanType(form.kind);
+  // A soft wash in the picked type's color behind the top of the page.
+  const wash = typePicked
+    ? categoryColors[colorKeyFor({ icon: LOAN_ICONS[form.kind], type: 'expense' })].bg
+    : colors.mintWash;
 
   // Any change makes the old answer out of date until Calculate is pressed again.
   function change(changes: Partial<LoanForm>) {
     setForm({ ...form, ...changes });
+    setResult(null);
+    setLastResult(null);
+    setError(null);
+    setMissing(null);
+  }
+
+  function pickKind(kind: LoanKind) {
+    // A new type starts empty.
+    if (!typePicked) {
+      // The first pick keeps what they typed.
+      setTypePicked(true);
+      setForm({ ...form, kind, downCents: null, taxCents: null });
+      setError(null);
+      setMissing(null);
+      return;
+    }
+    if (kind === form.kind) return;
+    setForm(startForm(kind));
     setResult(null);
     setLastResult(null);
     setError(null);
@@ -115,6 +136,7 @@ export function LoanCalculatorScreen() {
   return (
     <Screen
       floatFooter
+      backdrop={<WashBackdrop color={wash} />}
       floating={
         <AskCoachButton
           title={t('loan.askCoach')}
@@ -128,121 +150,135 @@ export function LoanCalculatorScreen() {
         left={{ label: t('loan.close'), onPress: () => router.back() }}
       />
 
-      <OptionField
-        label={t('loan.type')}
-        value={typePicked ? form.kind : null}
-        placeholder={t('loan.pickType').replace(/\.$/, '')}
-        error={missing === 'type'}
-        options={loanTypes().map((option) => ({
-          value: option.kind,
-          label: option.label,
-          icon: LOAN_ICONS[option.kind],
-        }))}
-        onChange={(kind) => {
-          // A new type starts empty.
-          if (!typePicked) {
-            // The first pick keeps what they typed.
-            setTypePicked(true);
-            setForm({ ...form, kind, downCents: null, taxCents: null });
-            setError(null);
-            setMissing(null);
-            return;
-          }
-          if (kind === form.kind) return;
-          setForm(startForm(kind));
-          setResult(null);
-          setLastResult(null);
-          setError(null);
-          setMissing(null);
-        }}
-      />
-
-      <Field label={type.amountLabel}>
-        <MoneyInput
-          size="field"
-          cents={form.amountCents}
-          placeholder={type.amountExample}
-          onChange={(amountCents) => change({ amountCents })}
-          error={missing === 'amount'}
-          accessibilityLabel={type.amountLabel}
-        />
-      </Field>
-
-      {type.downPayment ? (
-        <Field label={t('loan.down')}>
-          <MoneyInput
-            size="field"
-            cents={form.downCents}
-            placeholder={form.kind === 'home' ? 7000000 : 500000}
-            onChange={(downCents) => change({ downCents })}
-            error={missing === 'down'}
-            accessibilityLabel={t('loan.downLabel')}
+      <Rise order={0}>
+        <View style={styles.field}>
+          <AppText variant="label" color="inkMuted">
+            {t('loan.type')}
+          </AppText>
+          <PickTiles
+            tiles={loanTypes().map((option) => ({
+              id: option.kind,
+              label: option.label,
+              icon: { icon: LOAN_ICONS[option.kind], type: 'expense', size: 'large' },
+            }))}
+            selectedId={typePicked ? form.kind : undefined}
+            missing={missing === 'type'}
+            accessibilityLabel={t('loan.type')}
+            onPick={(id) => pickKind(id as LoanKind)}
           />
-        </Field>
-      ) : null}
+        </View>
+      </Rise>
 
-      <TextField
-        label={t('loan.rate')}
-        placeholder={t('loan.rateExample', { rate: type.rateExample.replace('.', decimalMark()) })}
-        value={form.rate}
-        onChangeText={(rate) => change({ rate })}
-        error={missing === 'rate'}
-        keyboardType="decimal-pad"
-        inputMode="decimal"
-        maxLength={6}
-        hint={t('loan.rateHint')}
-      />
+      <Rise order={1}>
+        <View style={styles.group}>
+          <Field label={type.amountLabel}>
+            <MoneyInput
+              size="field"
+              cents={form.amountCents}
+              placeholder={type.amountExample}
+              onChange={(amountCents) => change({ amountCents })}
+              error={missing === 'amount'}
+              accessibilityLabel={type.amountLabel}
+            />
+          </Field>
 
-      <View style={styles.section}>
-        <TextField
-          label={t('loan.count')}
-          value={form.months}
-          placeholder={t('loan.monthsExample', { count: type.terms[type.terms.length - 1] })}
-          onChangeText={(months) => change({ months: months.replace(/[^0-9]/g, '') })}
-          error={missing === 'months'}
-          keyboardType="number-pad"
-          inputMode="numeric"
-          maxLength={3}
-        />
-        {/* The usual lengths, shortest first; nothing is picked until tapped or typed. */}
-        <GlassSwitch
-          options={[...type.terms]
-            .sort((x, y) => x - y)
-            .map((months) => ({ value: String(months), label: termLabel(months) }))}
-          value={type.terms.some((m) => String(m) === form.months) ? form.months : null}
-          onChange={(months) => change({ months })}
-          accessibilityLabel={t('loan.usualLengths')}
-        />
-      </View>
+          {type.downPayment ? (
+            <Field label={t('loan.down')}>
+              <MoneyInput
+                size="field"
+                cents={form.downCents}
+                placeholder={form.kind === 'home' ? 7000000 : 500000}
+                onChange={(downCents) => change({ downCents })}
+                error={missing === 'down'}
+                accessibilityLabel={t('loan.downLabel')}
+              />
+            </Field>
+          ) : null}
+        </View>
+      </Rise>
 
-      {type.taxAndInsurance ? (
-        <Field label={t('loan.tax')}>
-          <MoneyInput
-            size="field"
-            cents={form.taxCents}
-            placeholder={45000}
-            onChange={(taxCents) => change({ taxCents })}
-            accessibilityLabel={t('loan.taxLabel')}
+      <Rise order={2}>
+        <View style={styles.group}>
+          <TextField
+            label={t('loan.rate')}
+            placeholder={t('loan.rateExample', {
+              rate: type.rateExample.replace('.', decimalMark()),
+            })}
+            value={form.rate}
+            onChangeText={(rate) => change({ rate })}
+            error={missing === 'rate'}
+            keyboardType="decimal-pad"
+            inputMode="decimal"
+            maxLength={6}
+            hint={t('loan.rateHint')}
           />
-        </Field>
+
+          <View style={styles.section}>
+            <TextField
+              label={t('loan.count')}
+              value={form.months}
+              placeholder={t('loan.monthsExample', { count: type.terms[type.terms.length - 1] })}
+              onChangeText={(months) => change({ months: months.replace(/[^0-9]/g, '') })}
+              error={missing === 'months'}
+              keyboardType="number-pad"
+              inputMode="numeric"
+              maxLength={3}
+            />
+            {/* The usual lengths, shortest first; nothing is picked until tapped or typed. */}
+            <GlassSwitch
+              options={[...type.terms]
+                .sort((x, y) => x - y)
+                .map((months) => ({ value: String(months), label: termLabel(months) }))}
+              value={type.terms.some((m) => String(m) === form.months) ? form.months : null}
+              onChange={(months) => change({ months })}
+              accessibilityLabel={t('loan.usualLengths')}
+            />
+          </View>
+        </View>
+      </Rise>
+
+      <Rise order={3}>
+        <View style={styles.group}>
+          {type.taxAndInsurance ? (
+            <Field label={t('loan.tax')}>
+              <MoneyInput
+                size="field"
+                cents={form.taxCents}
+                placeholder={45000}
+                onChange={(taxCents) => change({ taxCents })}
+                accessibilityLabel={t('loan.taxLabel')}
+              />
+            </Field>
+          ) : null}
+
+          <Field label={t('loan.extra')}>
+            <MoneyInput
+              size="field"
+              cents={form.extraCents}
+              placeholder={10000}
+              onChange={(extraCents) => change({ extraCents })}
+              accessibilityLabel={t('loan.extraLabel')}
+            />
+          </Field>
+        </View>
+      </Rise>
+
+      {typePicked ? (
+        <Rise order={4}>
+          <Card tone="mint" style={styles.tip}>
+            <View style={styles.tipIcon}>
+              <Info
+                size={sizes.iconSmall}
+                color={colors.evergreen}
+                strokeWidth={sizes.iconStroke}
+              />
+            </View>
+            <AppText variant="caption" style={styles.flex}>
+              {type.tip}
+            </AppText>
+          </Card>
+        </Rise>
       ) : null}
-
-      <Field label={t('loan.extra')}>
-        <MoneyInput
-          size="field"
-          cents={form.extraCents}
-          placeholder={10000}
-          onChange={(extraCents) => change({ extraCents })}
-          accessibilityLabel={t('loan.extraLabel')}
-        />
-      </Field>
-
-      <Card tone="mint" style={styles.tip}>
-        <Info size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-        <AppText variant="caption" style={styles.flex}>
-          {type.tip}
-        </AppText>
-      </Card>
 
       {error ? (
         <AppText color="overInk" accessibilityLiveRegion="polite">
@@ -277,6 +313,10 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 function ResultSheet({ result, onClose }: { result: LoanResult; onClose: () => void }) {
   const insets = useSafeAreaInsets();
+  const pageTop = usePageTop();
+  // However it closes (Done, Android back), the form comes back at the top (Josue's rule), so
+  // Close is right there.
+  useEffect(() => pageTop, [pageTop]);
   const { plan, input } = result;
   const extra = extraLine(result);
   return (
@@ -290,10 +330,11 @@ function ResultSheet({ result, onClose }: { result: LoanResult; onClose: () => v
         </AppText>
         <ScrollView contentContainerStyle={styles.section} showsVerticalScrollIndicator={false}>
           <Card tone="green" style={styles.answer}>
+            <HeroGradient />
             <AppText variant="caption" color="onGreenMuted">
               {t('loan.monthly')}
             </AppText>
-            <Money cents={result.monthlyTotalCents} variant="display" color="white" />
+            <CountUpMoney cents={result.monthlyTotalCents} variant="display" color="white" />
             {input.taxCents > 0 ? (
               <AppText variant="caption" color="onGreenMuted">
                 {t('loan.withTax', {
@@ -302,6 +343,7 @@ function ResultSheet({ result, onClose }: { result: LoanResult; onClose: () => v
                 })}
               </AppText>
             ) : null}
+            <SplitBar borrowed={input.principalCents} interest={plan.totalInterestCents} />
             <View style={styles.stats}>
               <Stat label={t('loan.borrowed')} cents={input.principalCents} />
               <Stat label={t('loan.interest')} cents={plan.totalInterestCents} />
@@ -310,8 +352,15 @@ function ResultSheet({ result, onClose }: { result: LoanResult; onClose: () => v
           </Card>
 
           {extra ? (
-            <Card tone="mint">
-              <AppText>{extra}</AppText>
+            <Card tone="mint" style={styles.tip}>
+              <View style={styles.tipIcon}>
+                <TrendingDown
+                  size={sizes.iconSmall}
+                  color={colors.evergreen}
+                  strokeWidth={sizes.iconStroke}
+                />
+              </View>
+              <AppText style={styles.flex}>{extra}</AppText>
             </Card>
           ) : null}
 
@@ -319,12 +368,19 @@ function ResultSheet({ result, onClose }: { result: LoanResult; onClose: () => v
             <AppText variant="h2" accessibilityRole="header">
               {t('loan.how')}
             </AppText>
-            {mathLines(result).map((line) => (
-              <View key={line.label} style={styles.mathLine}>
-                <AppText variant="label" color="inkMuted">
-                  {line.label}
-                </AppText>
-                <AppText>{line.value}</AppText>
+            {mathLines(result).map((line, i) => (
+              <View key={line.label} style={styles.mathRow}>
+                <View style={styles.mathNumber} importantForAccessibility="no-hide-descendants">
+                  <AppText variant="label" color="evergreen">
+                    {i + 1}
+                  </AppText>
+                </View>
+                <View style={styles.mathLine}>
+                  <AppText variant="label" color="inkMuted">
+                    {line.label}
+                  </AppText>
+                  <AppText>{line.value}</AppText>
+                </View>
               </View>
             ))}
             <AppText variant="caption" color="inkMuted">
@@ -334,6 +390,38 @@ function ResultSheet({ result, onClose }: { result: LoanResult; onClose: () => v
         </ScrollView>
         <Button label={t('loan.done')} onPress={onClose} />
       </View>
+    </View>
+  );
+}
+
+/** What the loan costs in all: the amount borrowed (light green) and the interest (harvest). */
+function SplitBar({ borrowed, interest }: { borrowed: number; interest: number }) {
+  const total = borrowed + interest;
+  const interestShare = total > 0 ? interest / total : 0;
+  return (
+    <View style={styles.split} importantForAccessibility="no-hide-descendants">
+      <View style={styles.splitBar}>
+        <View style={[styles.splitBorrowed, { flex: 1 - interestShare }]} />
+        {interest > 0 ? <View style={[styles.splitInterest, { flex: interestShare }]} /> : null}
+      </View>
+      <View style={styles.splitLegend}>
+        <Legend color={colors.onGreenMuted} label={t('loan.borrowed')} />
+        <Legend
+          color={colors.harvest}
+          label={t('loan.interestShare', { percent: Math.round(interestShare * 100) })}
+        />
+      </View>
+    </View>
+  );
+}
+
+function Legend({ color, label }: { color: string; label: string }) {
+  return (
+    <View style={styles.legendItem}>
+      <View style={[styles.legendDot, { backgroundColor: color }]} />
+      <AppText variant="small" color="onGreenMuted">
+        {label}
+      </AppText>
     </View>
   );
 }
@@ -362,11 +450,42 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   field: { gap: space.xs + 2 },
-  tip: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
+  group: { gap: space.lg },
+  tip: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
+  tipIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  split: { gap: space.xs, marginTop: space.xs },
+  splitBar: {
+    flexDirection: 'row',
+    height: 10,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+    gap: 2,
+  },
+  splitBorrowed: { backgroundColor: colors.onGreenMuted },
+  splitInterest: { backgroundColor: colors.harvest },
+  splitLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  legendDot: { width: 10, height: 10, borderRadius: 3 },
+  mathRow: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
+  mathNumber: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.mintWash,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   flex: { flex: 1 },
   answer: { gap: space.sm },
   stats: { flexDirection: 'row', marginTop: space.xs, gap: space.sm },
   stat: { flex: 1, gap: 2 },
   math: { gap: space.md },
-  mathLine: { gap: 2 },
+  mathLine: { flex: 1, gap: 2 },
 });

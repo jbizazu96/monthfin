@@ -8,8 +8,9 @@ import { formatMoney } from '@/lib/money';
 const DURATION = 500;
 
 /**
- * Home's "money left": counts up from $0 when Home opens, and glides to a new amount when it
- * changes. Screen readers hear the real amount; Reduce motion shows it at once.
+ * Money that counts up from $0 when it appears, and glides to a new amount when it changes.
+ * Home and Activity give it a new `key` each time the page comes into view, so it counts up
+ * again. Screen readers hear the real amount; Reduce motion shows it at once.
  */
 export function CountUpMoney({ cents, ...rest }: MoneyProps) {
   const reduceMotion = useReducedMotion();

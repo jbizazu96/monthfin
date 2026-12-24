@@ -1,6 +1,15 @@
 import { useNavigation } from 'expo-router';
 import type { BottomTabNavigationProp } from 'expo-router/js-tabs';
-import { useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -36,7 +45,8 @@ export interface ScreenProps {
   popups?: boolean;
   /**
    * Tab pages only (Home, Activity, Profile): tapping the tab's button always opens the page
-   * at the top, not where it was left. Coming back from a page opened on top keeps the place.
+   * at the top, not where it was left. (Every page also comes back at the top after Back:
+   * see `TopOnReturn`.)
    */
   startOnTop?: boolean;
   /**
@@ -56,6 +66,19 @@ export interface ScreenProps {
   floatFooter?: boolean;
   /** Drawn behind the top of the page, under the safe area too (Quick add's soft color). */
   backdrop?: ReactNode;
+}
+
+/** Scrolls the page around it to the top; nothing outside a Screen. See `usePageTop`. */
+const PageTopContext = createContext<() => void>(() => {});
+
+/**
+ * For a popup that works like a page of its own (the Loan calculator's answer, the MonthFin
+ * Pro plans): call it when the popup closes, so the page under it comes back at the top, like
+ * going back to any page (Josue's rule). Pickers and amount popups don't: they answer something
+ * in place, and the person carries on where they were.
+ */
+export function usePageTop(): () => void {
+  return useContext(PageTopContext);
 }
 
 /** Room left at the end of a page for its floating button. */
@@ -94,6 +117,7 @@ export function Screen({
   const [footerHeight, setFooterHeight] = useState(0);
   const overlaid = floatFooter && !!footer;
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const toTop = useCallback(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), []);
   const barSpace = useTabBarSpace();
   const keyboardUp = useKeyboardUp(underTabBar && Platform.OS === 'ios');
   const room = underTabBar && !keyboardUp ? barSpace : 0;
@@ -140,43 +164,47 @@ export function Screen({
   );
 
   return (
-    <SafeAreaView edges={safeEdges} style={[styles.fill, { backgroundColor: background }]}>
-      {backdrop}
-      {/* Popups (src/lib/dialog) open from the screen on top; first, so sheets win over it. */}
-      {popups ? <ScreenDialogHost /> : null}
-      {startOnTop ? <TopOnTabPress scrollRef={scrollRef} /> : null}
-      <KeyboardAvoidingView
-        style={styles.fill}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={styles.fill}>
-          {body}
-          {floating ? (
+    <PageTopContext.Provider value={toTop}>
+      <SafeAreaView edges={safeEdges} style={[styles.fill, { backgroundColor: background }]}>
+        {backdrop}
+        {/* Popups (src/lib/dialog) open from the screen on top; first, so sheets win over it. */}
+        {popups ? <ScreenDialogHost /> : null}
+        {startOnTop ? <TopOnTabPress scrollRef={scrollRef} /> : null}
+        {/* Pages outside navigation (the crash page, popups off) have no Back to come back by. */}
+        {scroll && popups ? <TopOnReturn scrollRef={scrollRef} /> : null}
+        <KeyboardAvoidingView
+          style={styles.fill}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View style={styles.fill}>
+            {body}
+            {floating ? (
+              <View
+                pointerEvents="box-none"
+                style={[styles.floating, overlaid ? { bottom: footerHeight + space.sm } : null]}
+              >
+                {floating}
+              </View>
+            ) : null}
+          </View>
+          {footer ? (
             <View
-              pointerEvents="box-none"
-              style={[styles.floating, overlaid ? { bottom: footerHeight + space.sm } : null]}
+              onLayout={overlaid ? (e) => setFooterHeight(e.nativeEvent.layout.height) : undefined}
+              style={[
+                styles.footer,
+                overlaid && styles.footerOver,
+                room ? { paddingBottom: space.md + room } : null,
+                bottomInset ? { paddingBottom: space.md + bottomInset } : null,
+              ]}
             >
-              {floating}
+              <FloatingFooterContext.Provider value={overlaid}>
+                {footer}
+              </FloatingFooterContext.Provider>
             </View>
           ) : null}
-        </View>
-        {footer ? (
-          <View
-            onLayout={overlaid ? (e) => setFooterHeight(e.nativeEvent.layout.height) : undefined}
-            style={[
-              styles.footer,
-              overlaid && styles.footerOver,
-              room ? { paddingBottom: space.md + room } : null,
-              bottomInset ? { paddingBottom: space.md + bottomInset } : null,
-            ]}
-          >
-            <FloatingFooterContext.Provider value={overlaid}>
-              {footer}
-            </FloatingFooterContext.Provider>
-          </View>
-        ) : null}
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </PageTopContext.Provider>
   );
 }
 
@@ -192,6 +220,41 @@ function TopOnTabPress({ scrollRef }: { scrollRef: RefObject<ScrollViewInstance 
     [navigation, scrollRef],
   );
   return null;
+}
+
+/**
+ * Josue's rule: going back to a page always shows it from the top, so Back (at the top) is
+ * right there without scrolling up. The page goes back to the top as soon as the next page has
+ * fully covered it (`transitionEnd` with `closing`, on this page or on a group it is in, like the
+ * tabs), so nothing jumps on screen; and again whenever it is shown again (`focus`), for pages
+ * that stay visible under a popup page (Quick add) or another tab.
+ */
+function TopOnReturn({ scrollRef }: { scrollRef: RefObject<ScrollViewInstance | null> }) {
+  const navigation = useNavigation() as unknown as ListenableNavigation;
+  useEffect(() => {
+    const top = () => scrollRef.current?.scrollTo({ y: 0, animated: false });
+    const offs: (() => void)[] = [];
+    // This page and every group around it (a tab page sits inside the tabs).
+    for (let nav: ListenableNavigation | undefined = navigation; nav; nav = nav.getParent()) {
+      offs.push(
+        nav.addListener('transitionEnd', (event) => {
+          if (event.data?.closing) top();
+        }),
+      );
+    }
+    offs.push(navigation.addListener('focus', top));
+    return () => offs.forEach((off) => off());
+  }, [navigation, scrollRef]);
+  return null;
+}
+
+/** Just what `TopOnReturn` uses of a navigation object (stack events aren't in the base type). */
+interface ListenableNavigation {
+  addListener(
+    type: 'transitionEnd' | 'focus',
+    callback: (event: { data?: { closing?: boolean } }) => void,
+  ): () => void;
+  getParent(): ListenableNavigation | undefined;
 }
 
 const styles = StyleSheet.create({

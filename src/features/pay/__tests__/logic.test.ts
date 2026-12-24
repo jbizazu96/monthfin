@@ -1,5 +1,4 @@
 import { compareTakeHome, payBreakdown } from '@/lib/money';
-import type { RecurringItem } from '@/types';
 
 import {
   frequencyLabel,
@@ -7,7 +6,8 @@ import {
   payHeadline,
   payQuestions,
   payRows,
-  paycheckFrequency,
+  payMissing,
+  payMissingText,
   readFrequency,
   readPayForm,
   shortMoney,
@@ -16,9 +16,10 @@ import {
 } from '../logic';
 
 describe('readPayForm', () => {
-  it('starts on hourly with no hours, and waits for the pay and hours (a year is 52 weeks)', () => {
+  it('starts with nothing picked, and waits for the pay and hours (a year is 52 weeks)', () => {
     const form = startPayForm();
-    expect(form).toEqual({ basis: 'hourly', amountCents: null, hours: '', overtime: '' });
+    expect(form).toEqual({ basis: null, amountCents: null, hours: '', overtime: '' });
+    expect(readPayForm({ ...form, amountCents: 2300, hours: '40' }).input).toBeNull();
     expect(readPayForm(form)).toEqual({
       ready: false,
       problem: null,
@@ -160,28 +161,19 @@ describe('small helpers', () => {
   });
 });
 
-describe('paycheckFrequency', () => {
-  const paycheck = (memberId: string, frequency: string) =>
-    ({
-      id: memberId,
-      name: 'Paycheck',
-      frequency,
-      nextDate: '2026-12-30',
-      remind: true,
-      template: { type: 'income', amountCents: 200000, memberId },
-    }) as unknown as RecurringItem;
-  const rent = {
-    ...paycheck('u1', 'monthly'),
-    template: { type: 'expense', amountCents: 1, memberId: 'u1' },
-  } as unknown as RecurringItem;
-
-  it('starts on the person’s own paycheck, else anyone’s, else every 2 weeks', () => {
-    expect(
-      paycheckFrequency([rent, paycheck('u2', 'monthly'), paycheck('u1', 'weekly')], 'u1'),
-    ).toBe('weekly');
-    expect(paycheckFrequency([paycheck('u2', 'monthly')], 'u1')).toBe('monthly');
-    expect(paycheckFrequency([rent], 'u1')).toBe('biweekly');
-    expect(paycheckFrequency([paycheck('u1', 'yearly')], 'u1')).toBe('biweekly');
+describe('payMissing', () => {
+  it('lists every empty part, and says what to do about the first', () => {
+    const form = startPayForm();
+    expect(payMissing(form)).toEqual(['basis', 'amount', 'hours']);
+    expect(payMissingText(form, 'basis')).toBe(
+      'How are you paid? Pick By the hour or Yearly salary.',
+    );
+    const hourly = { ...form, basis: 'hourly' as const };
+    expect(payMissing({ ...hourly, hours: '0' })).toEqual(['amount', 'hours']);
+    expect(payMissingText(hourly, 'amount')).toBe('Type your pay an hour.');
+    expect(payMissingText({ ...form, basis: 'yearly' }, 'amount')).toBe('Type your yearly salary.');
+    expect(payMissingText(hourly, 'hours')).toBe('Type the hours you work a week.');
+    expect(payMissing({ ...hourly, amountCents: 2300, hours: '40' })).toEqual([]);
   });
 });
 

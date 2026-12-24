@@ -37,6 +37,7 @@ import type { CoachChart, CoachLink } from '@/types';
 
 import { planForMonth } from '@/features/activity/logic';
 import { greeting } from '@/features/home/logic';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 
 import {
   Bubble,
@@ -60,6 +61,7 @@ import {
   type CoachProblem,
 } from './logic';
 import { MeetCoach } from './MeetCoach';
+import { SparkleMark } from './SparkleMark';
 import { isAppQuestion, linkDraft } from './openCoach';
 import { useCoachSummary } from './useCoachSummary';
 import { t, useT } from '@/lib/i18n';
@@ -330,6 +332,7 @@ function CoachChat({
       edges={inSheet ? ['top', 'bottom'] : ['top']}
       scroll={false}
       contentStyle={styles.page}
+      backdrop={<WashBackdrop color={colors.mintWash} />}
       footer={
         paused ? (
           <PausedCard />
@@ -346,6 +349,7 @@ function CoachChat({
       }
     >
       <View style={styles.header}>
+        <SparkleMark />
         <View style={styles.titles}>
           <AppText variant="h1" accessibilityRole="header">
             {t('coach.title')}
@@ -426,7 +430,8 @@ function CoachChat({
                 debtCents: debts.length ? totalDebt(accounts ?? [], entries ?? []) : null,
               }}
               title={t('coach.tryAsking')}
-              questions={suggestions(overCategory, debts.length > 0)}
+              // Two questions, so the welcome stays short (Josue's choice).
+              questions={suggestions(overCategory, debts.length > 0).slice(0, 2)}
               disabled={busy || summary === undefined}
               onAsk={(question) => void send(question)}
             />
@@ -479,7 +484,7 @@ const styles = StyleSheet.create({
   // A thin line under the title, so the chat doesn't scroll right up against it.
   header: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: space.sm,
     paddingHorizontal: screenPadding,
     paddingBottom: space.md,

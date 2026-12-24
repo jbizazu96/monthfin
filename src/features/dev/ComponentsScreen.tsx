@@ -27,6 +27,8 @@ import { Bubble, LinkCard } from '@/features/coach/ChatParts';
 import { ProSheet } from '@/features/pro/ProSheet';
 import type { ProSheetReason } from '@/features/pro/logic';
 import { SpendingDonut } from '@/features/activity/SpendingDonut';
+import { AffordGauge } from '@/features/purchase/AffordGauge';
+import { Milestones } from '@/features/purchase/Milestones';
 import { CategoryTrendChart } from '@/features/activity/CategoryTrendChart';
 import { MoneyLeftChart } from '@/features/activity/MoneyLeftChart';
 import { BlurredCode } from '@/features/settings/BlurredCode';
@@ -198,6 +200,26 @@ export function ComponentsScreen() {
             cents,
           }))}
         />
+      </Section>
+
+      <Section title="Big purchase">
+        <Card tone="green">
+          <AffordGauge share={0.34} level="comfortable" />
+        </Card>
+        <Card tone="green">
+          <AffordGauge share={0.62} level="doable" />
+        </Card>
+        <Card>
+          <Milestones
+            withYear={false}
+            milestones={[
+              { share: 0.25, month: '2027-02' },
+              { share: 0.5, month: '2027-04' },
+              { share: 0.75, month: '2027-06' },
+              { share: 1, month: '2027-08' },
+            ]}
+          />
+        </Card>
       </Section>
 
       <Section title="Invite code boxes">

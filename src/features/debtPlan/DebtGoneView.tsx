@@ -1,15 +1,19 @@
 import { router } from 'expo-router';
-import { Check, RefreshCw } from 'lucide-react-native';
+import { RefreshCw } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, LoadingScreen, Money, Screen } from '@/components';
 import { formatMoney, monthInText } from '@/lib/money';
 import { AskCoachButton } from '@/features/coach/AskCoachButton';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Account, Cents } from '@/types';
 
 import { DebtSegments } from './DebtSegments';
+import { GoneMark } from './GoneMark';
 import { debtGone, downToGo, payoffQuestions } from './logic';
 import { useDebtPlanData } from './useDebtPlanData';
 import { t, useT } from '@/lib/i18n';
@@ -46,6 +50,7 @@ export function DebtGoneView({ account, beforeCents }: { account: Account; befor
   return (
     <Screen
       floatFooter
+      backdrop={<WashBackdrop color={colors.amberWash} />}
       floating={
         <AskCoachButton
           title={t('debtPlan.askCoach')}
@@ -75,9 +80,7 @@ export function DebtGoneView({ account, beforeCents }: { account: Account; befor
       }
     >
       <View style={styles.top}>
-        <View style={styles.icon} importantForAccessibility="no-hide-descendants">
-          <Check size={sizes.icon + 6} color={colors.harvest} strokeWidth={3} />
-        </View>
+        <GoneMark />
         {badge ? (
           <View style={styles.badge}>
             <AppText variant="label" color="amberInk">
@@ -90,74 +93,82 @@ export function DebtGoneView({ account, beforeCents }: { account: Account; befor
         </AppText>
       </View>
 
-      <Card style={styles.card}>
-        <View
-          style={styles.row}
-          accessible
-          accessibilityLabel={t('debtPlan.wasNow', {
-            name: account.name,
-            amount: whole(beforeCents),
-            zero: whole(0),
-          })}
-        >
-          <AppText color="inkMuted" style={styles.flex}>
-            {account.name}
-          </AppText>
-          <Money cents={beforeCents} whole color="inkMuted" style={styles.struck} />
-          <Money cents={0} whole />
-        </View>
-        <View style={styles.row}>
-          <AppText color="inkMuted" style={styles.flex}>
-            {t('debtPlan.debtsLeftTitle')}
-          </AppText>
-          <AppText variant="bodyStrong">
-            {t('debtPlan.leftOf', { left: gone.left, total: gone.total })}
-          </AppText>
-        </View>
-        <DebtSegments
-          segments={gone.segments}
-          label={t('debtPlan.paidOfTotal', { paid, total: gone.total })}
-        />
-        {gone.debtFreeMonth ? (
-          <AppText variant="caption" color="inkMuted">
-            {t(data.plan ? 'debtPlan.withPlan' : 'debtPlan.atPace', {
-              month: monthInText(gone.debtFreeMonth, 'MMMM yyyy'),
+      <Rise order={1}>
+        <Card tone="green" style={styles.card}>
+          <HeroGradient />
+          <View
+            style={styles.row}
+            accessible
+            accessibilityLabel={t('debtPlan.wasNow', {
+              name: account.name,
+              amount: whole(beforeCents),
+              zero: whole(0),
             })}
-          </AppText>
-        ) : null}
-      </Card>
-
-      {gone.left > 0 && freed > 0 ? (
-        <Card tone="mint" style={styles.note}>
-          <RefreshCw size={18} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-          {gone.next ? (
-            <AppText style={styles.flex}>
-              {t('debtPlan.rollsNext', {
-                freed: whole(freed),
-                name: account.name,
-                next: gone.next.name,
-                amount: whole(gone.next.monthlyCents),
-                month: monthInText(gone.next.winMonth, 'MMM yyyy'),
+          >
+            <AppText color="onGreenMuted" style={styles.flex}>
+              {account.name}
+            </AppText>
+            <Money cents={beforeCents} whole color="onGreenMuted" style={styles.struck} />
+            <Money cents={0} whole color="harvest" variant="h2" />
+          </View>
+          <View style={styles.row}>
+            <AppText color="onGreenMuted" style={styles.flex}>
+              {t('debtPlan.debtsLeftTitle')}
+            </AppText>
+            <AppText variant="bodyStrong" color="white">
+              {t('debtPlan.leftOf', { left: gone.left, total: gone.total })}
+            </AppText>
+          </View>
+          <DebtSegments
+            onGreen
+            segments={gone.segments}
+            label={t('debtPlan.paidOfTotal', { paid, total: gone.total })}
+          />
+          {gone.debtFreeMonth ? (
+            <AppText variant="caption" color="onGreenMuted">
+              {t(data.plan ? 'debtPlan.withPlan' : 'debtPlan.atPace', {
+                month: monthInText(gone.debtFreeMonth, 'MMMM yyyy'),
               })}
             </AppText>
-          ) : (
-            <AppText style={styles.flex}>
-              {t('debtPlan.isFree', { freed: whole(freed), name: account.name })}
-            </AppText>
-          )}
+          ) : null}
         </Card>
+      </Rise>
+
+      {gone.left > 0 && freed > 0 ? (
+        <Rise order={2}>
+          <Card tone="mint" style={styles.note}>
+            <View style={styles.noteIcon}>
+              <RefreshCw size={18} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+            </View>
+            {gone.next ? (
+              <AppText style={styles.flex}>
+                {t('debtPlan.rollsNext', {
+                  freed: whole(freed),
+                  name: account.name,
+                  next: gone.next.name,
+                  amount: whole(gone.next.monthlyCents),
+                  month: monthInText(gone.next.winMonth, 'MMM yyyy'),
+                })}
+              </AppText>
+            ) : (
+              <AppText style={styles.flex}>
+                {t('debtPlan.isFree', { freed: whole(freed), name: account.name })}
+              </AppText>
+            )}
+          </Card>
+        </Rise>
       ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  top: { gap: space.lg, marginTop: space.xxl, alignItems: 'flex-start' },
-  icon: {
-    width: 64,
-    height: 64,
-    borderRadius: radius.xl,
-    backgroundColor: colors.evergreen,
+  top: { gap: space.lg, marginTop: space.xl, alignItems: 'flex-start' },
+  noteIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },

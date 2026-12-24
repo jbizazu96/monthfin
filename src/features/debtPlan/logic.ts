@@ -520,3 +520,29 @@ export function payoffQuestions(
     t('debtPlan.qSaveOrPay'),
   ];
 }
+
+/** What a plan card is better at, as a small tag: less interest, a quicker first win, sooner out. */
+export type PlanTag = 'lessInterest' | 'firstWin' | 'sooner';
+
+/**
+ * The tags on the compare page's Snowball and Avalanche cards: each gets the ones it wins
+ * (nothing for a tie, or when the plans come out the same or one can't finish).
+ */
+export function planTags(
+  snowball: StrategyResult | null,
+  avalanche: StrategyResult | null,
+): Record<DebtStrategy, PlanTag[]> {
+  const tags: Record<DebtStrategy, PlanTag[]> = { snowball: [], avalanche: [] };
+  if (!snowball || !avalanche) return tags;
+  const finish = monthsBetween(snowball.debtFreeMonth, avalanche.debtFreeMonth);
+  if (finish > 0) tags.snowball.push('sooner');
+  if (finish < 0) tags.avalanche.push('sooner');
+  // At least a dollar apart, so rounding never makes a winner.
+  const saves = snowball.interestCents - avalanche.interestCents;
+  if (saves >= 100) tags.avalanche.push('lessInterest');
+  if (saves <= -100) tags.snowball.push('lessInterest');
+  const firstWin = monthsBetween(snowball.firstWinMonth, avalanche.firstWinMonth);
+  if (firstWin > 0) tags.snowball.push('firstWin');
+  if (firstWin < 0) tags.avalanche.push('firstWin');
+  return tags;
+}

@@ -1,5 +1,12 @@
 import { router } from 'expo-router';
-import { Calculator, Car, Hammer, Plane, Shapes, Sofa, type LucideIcon } from 'lucide-react-native';
+import {
+  Calculator,
+  Landmark,
+  Percent,
+  PiggyBank,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -7,16 +14,19 @@ import {
   AppText,
   Button,
   Card,
-  Chip,
+  CategoryIcon,
+  MissingBox,
   MoneyInput,
   MonthField,
   NavHeader,
-  OptionField,
   Screen,
   TextField,
 } from '@/components';
+import { colorKeyFor, type IconKey } from '@/components/iconKeys';
 // Its own import: the animation library would load in every test that uses the components.
 import { GlassSwitch } from '@/components/GlassSwitch';
+import { PickTiles } from '@/features/add/PickTiles';
+import { Rise } from '@/features/home/Rise';
 import { termLabel } from '@/features/loan/logic';
 import { createGoal, reportWriteError } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
@@ -25,6 +35,7 @@ import {
   addMonthsToKey,
   decimalMark,
   formatMoney,
+  formatMonth,
   monthlyToSave,
   monthsToSave,
   toMonthKey,
@@ -32,8 +43,8 @@ import {
 import { goBack } from '@/lib/navigation';
 import { AskCoachButton } from '@/features/coach/AskCoachButton';
 import { useHousehold } from '@/lib/session';
-import { colors, radius, sizes, space } from '@/theme';
-import type { Cents, PurchaseKind, PurchasePay, PurchasePlan } from '@/types';
+import { categoryColors, colors, radius, sizes, space } from '@/theme';
+import type { Cents, MonthKey, PurchaseKind, PurchasePay, PurchasePlan } from '@/types';
 
 import {
   draftToParams,
@@ -44,22 +55,32 @@ import {
   purchaseNumbers,
   termChoices,
   type PurchaseDraft,
+  previewLines,
   purchaseQuestions,
+  type PreviewLine,
 } from './logic';
+import { WashBackdrop } from './WashBackdrop';
 import { t, useT } from '@/lib/i18n';
 
-const KIND_ICONS: Record<PurchaseKind, LucideIcon> = {
-  car: Car,
-  home_repair: Hammer,
-  trip: Plane,
-  furniture: Sofa,
-  other: Shapes,
+/** Each kind's round icon (and so its color, as on Quick add's tiles). */
+const KIND_ICONS: Record<PurchaseKind, IconKey> = {
+  car: 'car',
+  home_repair: 'wrench',
+  trip: 'plane',
+  furniture: 'sofa',
+  other: 'shapes',
+};
+
+/** The icons of the "Your plan so far" lines. */
+const LINE_ICONS: Record<PreviewLine['kind'], { icon: LucideIcon; color: string }> = {
+  save: { icon: PiggyBank, color: colors.evergreen },
+  loan: { icon: Landmark, color: categoryColors.blue.fg },
+  rate: { icon: Percent, color: colors.amberInk },
+  run: { icon: Wrench, color: categoryColors.olive.fg },
 };
 
 /** "When" goes up to 10 years out. */
 const MAX_MONTHS = 120;
-/** The month suggested at first: six months from now. */
-const FIRST_MONTHS = 6;
 
 /** 6.5 shows as 6,5 in French. */
 const rateText = (apr: number) => String(apr).replace('.', decimalMark());
@@ -80,23 +101,23 @@ export function NewPurchaseScreen() {
   const [kind, setKind] = useState<PurchaseKind | null>(null);
   const [name, setName] = useState('');
   const [price, setPrice] = useState<Cents | null>(null);
-  const [month, setMonth] = useState(addMonthsToKey(currentMonth, FIRST_MONTHS));
-  const [pay, setPay] = useState<PurchasePay>('cash');
+  // When and how to pay are picked by them too: empty until chosen (Josue's rule).
+  const [month, setMonth] = useState<MonthKey | null>(null);
+  const [pay, setPay] = useState<PurchasePay | null>(null);
   const [down, setDown] = useState<Cents | null>(null);
   // Empty until typed (Josue's rule); the box shows a usual rate for the kind as an example.
   const [rate, setRate] = useState('');
   const [term, setTerm] = useState(loanDefaults('car').termMonths);
   const [running, setRunning] = useState<Cents | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [startMonth] = useState(month);
 
   const option = purchaseKind(kind ?? 'other');
-  const borrowing = pay !== 'cash';
+  const borrowing = pay === 'loan' || pay === 'mix';
   const rateNumber = Number(rate.replace(',', '.'));
   const plan: PurchasePlan = {
     kind: kind ?? 'other',
     priceCents: price ?? 0,
-    pay,
+    pay: pay ?? 'cash',
     downPaymentCents: pay === 'mix' ? (down ?? 0) : 0,
     rateBps: Number.isFinite(rateNumber) ? Math.round(rateNumber * 100) : 0,
     termMonths: borrowing ? term : 0,
@@ -115,6 +136,8 @@ export function NewPurchaseScreen() {
     if (!kind) return fail(t('purchase.pickKind'));
     if (!name.trim()) return fail(t('purchase.noName'));
     if (!price || price <= 0) return fail(t('purchase.noPrice'));
+    if (!month) return fail(t('purchase.noMonth'));
+    if (!pay) return fail(t('purchase.noPay'));
     if (pay === 'mix' && (!down || down <= 0)) return fail(t('purchase.noDown'));
     if (pay === 'mix' && (down ?? 0) >= price) return fail(t('purchase.downAll'));
     if (borrowing && !rate.trim()) return fail(t('purchase.noRate'));
@@ -147,7 +170,7 @@ export function NewPurchaseScreen() {
   // A full loan has nothing to save toward, so there is nothing to keep when leaving.
   const dirty =
     pay !== 'loan' &&
-    (price !== null || kind !== null || name.trim() !== '' || month !== startMonth);
+    (price !== null || kind !== null || name.trim() !== '' || month !== null || pay !== null);
   useUnsavedChanges(dirty, write, {
     title: t('purchase.saveTitle'),
     message: t('purchase.saveBody'),
@@ -169,14 +192,25 @@ export function NewPurchaseScreen() {
   }
 
   if (!session) return null;
+  const wash = kind
+    ? categoryColors[colorKeyFor({ icon: KIND_ICONS[kind], type: 'expense' })].bg
+    : colors.mintWash;
+  const preview =
+    kind && month && pay ? previewLines(plan, month, currentMonth, rate.trim() !== '') : [];
 
   return (
     <Screen
+      backdrop={<WashBackdrop color={wash} />}
       floatFooter
       floating={
         <AskCoachButton
           title={t('purchase.askCoach')}
-          questions={purchaseQuestions('new', { name, priceCents: price, month, pay })}
+          questions={purchaseQuestions('new', {
+            name,
+            priceCents: price,
+            month: month ?? undefined,
+            pay: pay ?? undefined,
+          })}
         />
       }
       footer={
@@ -199,25 +233,33 @@ export function NewPurchaseScreen() {
         title={t('purchase.stepOne')}
         left={{ label: t('common.cancel'), onPress: () => goBack('/') }}
       />
-      <View style={styles.intro}>
-        <AppText variant="h1" accessibilityRole="header">
-          {t('purchase.planning')}
-        </AppText>
-        <AppText color="inkMuted">{t('purchase.checkReal')}</AppText>
-      </View>
+      <Rise order={0}>
+        <View style={styles.intro}>
+          <AppText variant="h1" accessibilityRole="header">
+            {t('purchase.planning')}
+          </AppText>
+          <AppText color="inkMuted">{t('purchase.checkReal')}</AppText>
+        </View>
+      </Rise>
 
-      <OptionField
-        label={t('purchase.whatItIs')}
-        value={kind}
-        placeholder={t('purchase.pickWhat')}
-        error={error === t('purchase.pickKind')}
-        options={purchaseKinds().map((k) => ({
-          value: k.kind,
-          label: k.label,
-          icon: KIND_ICONS[k.kind],
-        }))}
-        onChange={pickKind}
-      />
+      <Rise order={1}>
+        <View style={styles.field}>
+          <AppText variant="label" color="inkMuted">
+            {t('purchase.whatItIs')}
+          </AppText>
+          <PickTiles
+            tiles={purchaseKinds().map((k) => ({
+              id: k.kind,
+              label: k.label,
+              icon: { icon: KIND_ICONS[k.kind], type: 'expense', size: 'large' },
+            }))}
+            selectedId={kind ?? undefined}
+            onPick={(id) => pickKind(id as PurchaseKind)}
+            missing={error === t('purchase.pickKind')}
+            accessibilityLabel={t('purchase.whatItIs')}
+          />
+        </View>
+      </Rise>
 
       <TextField
         label={t('purchase.name')}
@@ -250,31 +292,39 @@ export function NewPurchaseScreen() {
         <MonthField
           label={t('purchase.when')}
           value={month}
+          error={error === t('purchase.noMonth')}
           min={addMonthsToKey(currentMonth, 1)}
           max={addMonthsToKey(currentMonth, MAX_MONTHS)}
-          onChange={setMonth}
+          onChange={(value) => {
+            setMonth(value);
+            setError(null);
+          }}
         />
       </View>
 
       <AppText variant="h2" accessibilityRole="header">
         {t('purchase.howPay')}
       </AppText>
-      <GlassSwitch
-        options={payOptions()}
-        value={pay}
-        onChange={(value) => {
-          setPay(value);
-          setError(null);
-        }}
-        accessibilityLabel={t('purchase.howPay')}
-      />
-      <AppText variant="caption" color="inkMuted">
-        {pay === 'cash'
-          ? t('purchase.cashNote')
-          : pay === 'loan'
-            ? t('purchase.loanNote')
-            : t('purchase.mixNote')}
-      </AppText>
+      <MissingBox missing={error === t('purchase.noPay')}>
+        <GlassSwitch
+          options={payOptions()}
+          value={pay}
+          onChange={(value) => {
+            setPay(value);
+            setError(null);
+          }}
+          accessibilityLabel={t('purchase.howPay')}
+        />
+      </MissingBox>
+      {pay ? (
+        <AppText variant="caption" color="inkMuted">
+          {pay === 'cash'
+            ? t('purchase.cashNote')
+            : pay === 'loan'
+              ? t('purchase.loanNote')
+              : t('purchase.mixNote')}
+        </AppText>
+      ) : null}
 
       {borrowing ? (
         <Card style={styles.loan}>
@@ -322,20 +372,15 @@ export function NewPurchaseScreen() {
             <AppText variant="label" color="inkMuted">
               {t('purchase.length')}
             </AppText>
-            <View
-              style={styles.chips}
-              accessibilityRole="radiogroup"
+            <GlassSwitch
+              options={termChoices(kind ?? 'other').map((months) => ({
+                value: String(months),
+                label: termLabel(months),
+              }))}
+              value={String(term)}
+              onChange={(value) => setTerm(Number(value))}
               accessibilityLabel={t('notify.length')}
-            >
-              {termChoices(kind ?? 'other').map((months) => (
-                <Chip
-                  key={months}
-                  label={termLabel(months)}
-                  selected={months === term}
-                  onPress={() => setTerm(months)}
-                />
-              ))}
-            </View>
+            />
           </View>
           {numbers.paymentCents > 0 ? (
             <View style={styles.tip}>
@@ -368,6 +413,37 @@ export function NewPurchaseScreen() {
           />
         </View>
       ) : null}
+
+      {kind && month && preview.length > 0 ? (
+        <Rise order={0}>
+          <Card style={styles.preview}>
+            <View style={styles.previewTop}>
+              <CategoryIcon icon={KIND_ICONS[kind]} type="expense" size="large" />
+              <View style={styles.flex}>
+                <AppText variant="caption" color="inkMuted">
+                  {t('purchase.previewTitle')}
+                </AppText>
+                <AppText variant="bodyStrong">{name.trim() || option.label}</AppText>
+                <AppText variant="caption" color="inkMuted">
+                  {t('purchase.previewWhen', {
+                    price: formatMoney(plan.priceCents, { whole: true }),
+                    month: formatMonth(month, 'MMM yyyy'),
+                  })}
+                </AppText>
+              </View>
+            </View>
+            {preview.map((line) => {
+              const { icon: Icon, color } = LINE_ICONS[line.kind];
+              return (
+                <View key={line.kind} style={styles.previewLine}>
+                  <Icon size={sizes.iconSmall} color={color} strokeWidth={sizes.iconStroke} />
+                  <AppText style={styles.flex}>{line.text}</AppText>
+                </View>
+              );
+            })}
+          </Card>
+        </Rise>
+      ) : null}
     </Screen>
   );
 }
@@ -383,7 +459,21 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   intro: { gap: space.xs },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  preview: { gap: space.sm, borderColor: colors.evergreen, borderWidth: 1 },
+  previewTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingBottom: space.xs,
+  },
+  previewLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+    paddingTop: space.sm,
+  },
   field: { gap: space.sm },
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

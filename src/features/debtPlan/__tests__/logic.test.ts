@@ -15,6 +15,7 @@ import {
   payoffQuestions,
   planDebts,
   planSteps,
+  planTags,
   rolloverCents,
   runStrategy,
   strategyInfo,
@@ -507,5 +508,45 @@ describe('payoffQuestions on a debt page', () => {
       'How much should I pay each month on Car loan?',
       'Should I pay off Car loan first, or my other debts?',
     ]);
+  });
+});
+
+describe('planTags', () => {
+  const result = (partial: Partial<StrategyResult>): StrategyResult => ({
+    strategy: 'snowball',
+    order: [],
+    debtFreeMonth: '2028-01',
+    interestCents: 100_000,
+    firstWinMonth: '2027-03',
+    ...partial,
+  });
+
+  it('gives each plan what it wins', () => {
+    const tags = planTags(
+      result({ interestCents: 120_000, firstWinMonth: '2027-02' }),
+      result({ strategy: 'avalanche', interestCents: 100_000, firstWinMonth: '2027-06' }),
+    );
+    expect(tags).toEqual({ snowball: ['firstWin'], avalanche: ['lessInterest'] });
+  });
+
+  it('marks the plan that finishes sooner, both ways', () => {
+    expect(
+      planTags(result({ debtFreeMonth: '2027-12' }), result({ strategy: 'avalanche' })).snowball,
+    ).toEqual(['sooner']);
+    const other = planTags(
+      result({ interestCents: 90_000, firstWinMonth: '2027-05' }),
+      result({ strategy: 'avalanche', debtFreeMonth: '2027-11', firstWinMonth: '2027-03' }),
+    );
+    expect(other).toEqual({ snowball: ['lessInterest'], avalanche: ['sooner', 'firstWin'] });
+  });
+
+  it('gives nothing for a tie, a few cents apart or a plan that cannot finish', () => {
+    expect(planTags(result({ interestCents: 100_050 }), result({ strategy: 'avalanche' }))).toEqual(
+      {
+        snowball: [],
+        avalanche: [],
+      },
+    );
+    expect(planTags(null, result({}))).toEqual({ snowball: [], avalanche: [] });
   });
 });

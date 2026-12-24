@@ -1,4 +1,4 @@
-import { emptySummary } from '@/lib/money';
+import { categoryStatus, emptySummary } from '@/lib/money';
 import type { MonthSummary } from '@/types';
 
 import {
@@ -14,8 +14,10 @@ import {
   debtSummary,
   monthsEndingAt,
   planForMonth,
+  spendingCompare,
   spendingSlices,
   suggestedPlan,
+  withinPlan,
 } from '../logic';
 
 const summary = (over: Partial<MonthSummary>): MonthSummary => ({
@@ -206,5 +208,44 @@ describe('trends', () => {
     ];
     expect(busiestCategory(categories, ['2026-10'], summaries)).toBe('food');
     expect(busiestCategory(categories, ['2025-01'], summaries)).toBeNull();
+  });
+});
+
+describe('spendingCompare', () => {
+  it('says how much less or more was spent than the month before', () => {
+    const before = summary({ spentCents: 80_000, debtPaidCents: 20_000 });
+    expect(spendingCompare(summary({ spentCents: 88_000 }), before)).toEqual({
+      kind: 'less',
+      cents: 12_000,
+    });
+    expect(spendingCompare(summary({ spentCents: 105_000 }), before)).toEqual({
+      kind: 'more',
+      cents: 5_000,
+    });
+    // Within 1% (or $5): about the same.
+    expect(spendingCompare(summary({ spentCents: 100_500 }), before)).toEqual({
+      kind: 'same',
+      cents: 0,
+    });
+  });
+
+  it('needs something logged in both months', () => {
+    expect(spendingCompare(summary({}), undefined)).toBeNull();
+    expect(spendingCompare(undefined, summary({}))).toBeNull();
+    expect(spendingCompare(summary({}), { ...emptySummary(), entryCount: 0 })).toBeNull();
+  });
+});
+
+describe('withinPlan', () => {
+  const row = (plannedCents: number, actualCents: number) => ({
+    category: { id: String(plannedCents + actualCents), name: 'x', icon: 'x' },
+    status: categoryStatus(plannedCents, actualCents),
+  });
+
+  it('counts planned categories at or under their plan', () => {
+    expect(withinPlan([row(100, 50), row(100, 100), row(100, 150), row(0, 30)])).toEqual({
+      within: 2,
+      planned: 3,
+    });
   });
 });

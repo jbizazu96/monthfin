@@ -86,7 +86,9 @@ export function MoneyInput({
         // "$999,999,999.99" or "999 999 999,99": 9 digits, 2 separators, cents (and the sign).
         maxLength={17}
         maxFontSizeMultiplier={1.6}
-        style={[styles.input, size === 'pill' && styles.inputPill]}
+        // Without a sign after it, the typing area fills the box: shrunk to the number, Android
+        // kept its old width when commas were added and cut off the start ("$18,000" showed "8,000").
+        style={[styles.input, !sign && styles.inputFill, size === 'pill' && styles.inputPill]}
       />
       {sign ? (
         <Text
@@ -125,6 +127,7 @@ const styles = StyleSheet.create({
   // The typing area is as wide as the number, so the French " $" always follows it; tapping
   // anywhere else in the box types in it too (the box is a Pressable).
   input: { ...text, flexShrink: 1, alignSelf: 'stretch', padding: 0 },
+  inputFill: { flexGrow: 1 },
   inputPill: { textAlign: 'right' },
   sign: text,
   error: { borderColor: colors.overBar, borderWidth: sizes.errorBorder },

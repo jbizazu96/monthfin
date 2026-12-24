@@ -1,10 +1,17 @@
 import { router } from 'expo-router';
 import { Check, Sparkles, X } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppText, Button, DialogHost, IconButton, SegmentedControl } from '@/components';
+import {
+  AppText,
+  Button,
+  DialogHost,
+  IconButton,
+  SegmentedControl,
+  usePageTop,
+} from '@/components';
 import { showNotice } from '@/lib/dialog';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { openPage, privacyUrl, termsUrl } from '@/lib/links';
@@ -64,6 +71,13 @@ export function ProSheet({
   const plan = plans.find((p) => p.id === planId) ?? plans[0];
   const text = proSheetText(reason);
   const store = (p: ProPlan) => prices[`${p.id}-${billing}`];
+  // A page of its own: however it closes, the page under it comes back at the top (Josue's
+  // rule, like going back to any page).
+  const pageTop = usePageTop();
+  useEffect(() => {
+    if (!visible) return;
+    return pageTop;
+  }, [visible, pageTop]);
 
   async function buy() {
     if (busy) return;

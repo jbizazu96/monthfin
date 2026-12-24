@@ -3,18 +3,21 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText, Card } from '@/components';
 import { formatMoney, formatMonth, monthInText } from '@/lib/money';
-import { colors, radius, sizes, space } from '@/theme';
+import { colors, sizes, space } from '@/theme';
 import type { Cents, MonthKey } from '@/types';
 
 import type { PlanStep } from './logic';
 import { t, useT } from '@/lib/i18n';
+
+const DOT = 28;
 
 const whole = (cents: Cents) => formatMoney(cents, { whole: true });
 
 /**
  * "Your plan, step by step" on the payoff plan page (Josue's request): what to pay on each debt,
  * from now until the debt it focuses on is paid off, then the next step, down to debt-free.
- * The first step (now) is highlighted. Steps come from `planSteps`.
+ * Drawn as a timeline: round numbered dots joined by a line, the first step (now) in harvest,
+ * debt-free at the end with a check. Steps come from `planSteps`.
  */
 export function PlanStepsCard({
   steps,
@@ -34,18 +37,21 @@ export function PlanStepsCard({
       <AppText variant="caption" color="inkMuted">
         {t('debtPlan.stepsTotal', { amount: whole(totalCents) })}
       </AppText>
-      <Card flush>
+      <Card style={styles.card}>
         {steps.map((step, i) => (
           <View
             key={step.to}
             accessible
-            style={[styles.row, i > 0 && styles.divider]}
+            style={styles.row}
             accessibilityLabel={stepLabel(step, i + 1)}
           >
-            <View style={[styles.place, i === 0 && styles.placeNow]}>
-              <AppText variant="bodyStrong" color={i === 0 ? 'amberInk' : 'inkMuted'}>
-                {i + 1}
-              </AppText>
+            <View style={styles.rail}>
+              <View style={[styles.place, i === 0 && styles.placeNow]}>
+                <AppText variant="label" color={i === 0 ? 'ink' : 'inkMuted'}>
+                  {i + 1}
+                </AppText>
+              </View>
+              <View style={[styles.line, i === 0 && styles.lineNow]} />
             </View>
             <View style={styles.flex}>
               <AppText variant="caption" color={i === 0 ? 'amberInk' : 'inkMuted'}>
@@ -65,11 +71,13 @@ export function PlanStepsCard({
             </View>
           </View>
         ))}
-        <View style={[styles.row, styles.divider]} accessible>
-          <View style={[styles.place, styles.placeDone]}>
-            <CircleCheck size={18} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+        <View style={styles.row} accessible>
+          <View style={styles.rail}>
+            <View style={[styles.place, styles.placeDone]}>
+              <CircleCheck size={18} color={colors.white} strokeWidth={sizes.iconStroke} />
+            </View>
           </View>
-          <AppText variant="bodyStrong" color="evergreen" style={styles.flex}>
+          <AppText variant="bodyStrong" color="evergreen" style={styles.last}>
             {t('debtPlan.debtFreeIn', { month: monthInText(debtFreeMonth, 'MMM yyyy') })}
           </AppText>
         </View>
@@ -109,23 +117,22 @@ function stepLabel(step: PlanStep, n: number): string {
 
 const styles = StyleSheet.create({
   wrap: { gap: space.sm },
-  flex: { flex: 1, gap: 2 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: space.md,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-  },
-  divider: { borderTopWidth: 1, borderTopColor: colors.divider },
+  card: {},
+  last: { flex: 1, paddingTop: 4 },
+  flex: { flex: 1, gap: 2, paddingBottom: space.lg, paddingTop: 4 },
+  row: { flexDirection: 'row', alignItems: 'stretch', gap: space.md },
+  // The dot and, under it, the line down to the next step.
+  rail: { width: DOT, alignItems: 'center' },
+  line: { flex: 1, width: 2, marginVertical: 2, backgroundColor: colors.border },
+  lineNow: { backgroundColor: colors.harvest },
   place: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.sm,
+    width: DOT,
+    height: DOT,
+    borderRadius: DOT / 2,
     backgroundColor: colors.track,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  placeNow: { backgroundColor: colors.amberWash },
-  placeDone: { backgroundColor: colors.mintWash },
+  placeNow: { backgroundColor: colors.harvest },
+  placeDone: { backgroundColor: colors.evergreen },
 });
