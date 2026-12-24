@@ -8,8 +8,9 @@ Text to paste into App Store Connect and the Google Play Console. Character limi
 - **Category:** Finance
 - **Price:** Free, with in-app purchases (MonthFin Pro subscriptions)
 - **Age rating:** 4+ (App Store) / Everyone (Play). No ads, no user-to-user chat, no gambling.
-- **Privacy policy URL:** [needs a public page, e.g. monthfin.com/privacy, with the text of docs/privacy-policy.md]
-- **Support URL / email:** [contact email or monthfin.com/support]
+- **Privacy policy URL:** https://www.monthfin.com/privacy
+- **Support URL / email:** https://www.monthfin.com/help · info@monthfin.com
+- **Marketing URL:** https://www.monthfin.com
 
 ## App Store
 
@@ -137,7 +138,7 @@ Screenshots: take a French set too, with the demo account's phone in French (Pro
 
 ## In-app subscriptions (MonthFin Pro)
 
-Create the same products in App Store Connect and the Play Console (ids `monthfin_pro_single_monthly`, `monthfin_pro_single_yearly`, `monthfin_pro_couple_monthly`, `monthfin_pro_couple_yearly`), in one subscription group "MonthFin Pro" (Couple ranked above Single), no free trial or intro offer. [Check the product ids against RevenueCat when step 8 starts.]
+Create the same products in App Store Connect and the Play Console (ids `monthfin_pro_single_monthly`, `monthfin_pro_single_yearly`, `monthfin_pro_couple_monthly`, `monthfin_pro_couple_yearly`), in one subscription group "MonthFin Pro" (Couple ranked above Single), no free trial or intro offer. (Checked against RevenueCat: the app loads all four.)
 
 | Product         | Price  | Period  | Display name                | Description [45]                         |
 | --------------- | ------ | ------- | --------------------------- | ---------------------------------------- |
@@ -160,8 +161,9 @@ Data linked to you, all for **App Functionality** only:
 | Financial Info | Other Financial Info (amounts typed in by the user)                                                                                                                                                                    |
 | User Content   | Other User Content (notes, category and goal names; Coach questions and answers); Customer Support (messages sent with Send feedback, also for App Functionality)                                                      |
 | Identifiers    | User ID                                                                                                                                                                                                                |
-| Purchases      | Purchase History (MonthFin Pro, through RevenueCat)                                                                                                                                                                    |
-| Diagnostics    | Other Diagnostic Data (app version and phone model on the profile, for support; device type and app version sent to RevenueCat with purchases) [Check against RevenueCat's App Store privacy guide before submitting.] |
+| Purchases      | Purchase History (MonthFin Pro, through RevenueCat). Purposes: **App Functionality and Analytics** (RevenueCat's guide says every app using it must pick both: receipt checks, and its dashboard charts)                |
+| Location       | Coarse Location (RevenueCat works out the country from the IP address with purchases). Purpose: App Functionality. MonthFin itself never asks for location                                                              |
+| Diagnostics    | Other Diagnostic Data (app version and phone model on the profile, for support; device type and app version sent to RevenueCat with purchases) (RevenueCat collects no diagnostics of its own) |
 
 ## Data safety (Google Play)
 
@@ -187,7 +189,23 @@ Data linked to you, all for **App Functionality** only:
 
 ## Review notes
 
-- **App Store review account:** give Apple a demo email and password with sample data already entered.
+Paste into App Store Connect → App Review Information → Notes:
+
+> MonthFin is a family budget app. People type in their own expenses, income, debts and savings; there is no bank connection.
+>
+> Review account (email already confirmed, on the free plan, with made-up sample data): see the sign-in fields above.
+>
+> Coach (the Coach tab) is an AI assistant. Before anything is sent, the person reads what Coach sees and agrees on the "Meet Coach" screen; only then are their question and a summary of their month's totals sent to the AI provider to answer. Names and emails are never sent.
+>
+> MonthFin Pro subscriptions: Profile → Account → Your plan → See MonthFin Pro, or ask Coach 3 questions (3 free a month) to see the plans. Restore purchase is on that screen and on Your plan.
+>
+> Account deletion: Profile → Delete account (at the bottom).
+>
+> Sign in with Apple and Google sign-in are both offered on the Log in screen.
+
+Checklist behind those notes:
+
+- **App Store review account:** give Apple a demo email and password with sample data already entered. The email must already be confirmed (the app shows only "Check your email" until it is), and the account should be on the free plan.
 - **Sign in with Apple** is offered next to Google sign-in, as Apple requires.
 - **Account deletion** is in Profile → Delete account (Apple guideline 5.1.1(v)). With an active subscription it first says to cancel it in the store (Manage subscription).
-- **Subscriptions:** the subscription sheet opens from Profile → Your plan, and after the 3 free Coach questions of the month. Give Apple a sandbox tester; the review account should start on the free plan.
+- **Subscriptions:** the subscription sheet opens from Profile → Your plan, and after the 3 free Coach questions of the month. Apple's reviewers buy with their own sandbox accounts; the review account should start on the free plan.
