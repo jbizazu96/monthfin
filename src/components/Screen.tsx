@@ -128,11 +128,24 @@ export function Screen({
   // (Read from the context: the crash page shows outside the safe-area provider.)
   const insets = useContext(SafeAreaInsetsContext);
   const bottomInset = overlaid && edges.includes('bottom') ? (insets?.bottom ?? 0) : 0;
+  // iPhone tab pages: Apple's tab bar shrinks while scrolling only for a scroll view it finds
+  // by following each view's first child, so a backdrop (Activity's wash) can't come first.
+  // It goes inside the scroll view instead, which then runs under the status bar.
+  const backdropInScroll = Platform.OS === 'ios' && underTabBar && scroll && !!backdrop;
+  const topInset = backdropInScroll && edges.includes('top') ? (insets?.top ?? 0) : 0;
+  const baseEdges: Edge[] = backdropInScroll ? edges.filter((edge) => edge !== 'top') : edges;
   const safeEdges: Edge[] = bottomInset
-    ? edges.filter((edge) => edge !== 'bottom')
-    : appleBar && !edges.includes('bottom')
-      ? [...edges, 'bottom']
-      : edges;
+    ? baseEdges.filter((edge) => edge !== 'bottom')
+    : appleBar && !baseEdges.includes('bottom')
+      ? [...baseEdges, 'bottom']
+      : baseEdges;
+  const topPadding = topInset
+    ? {
+        paddingTop:
+          ((StyleSheet.flatten(contentStyle)?.paddingTop as number | undefined) ?? space.lg) +
+          topInset,
+      }
+    : null;
   const endRoom =
     (room && !footer ? room : 0) + (floating ? FLOATING_ROOM : 0) + (overlaid ? footerHeight : 0);
   const background = tone === 'green' ? colors.evergreen : colors.linen;
@@ -142,6 +155,7 @@ export function Screen({
       contentContainerStyle={[
         styles.content,
         contentStyle,
+        topPadding,
         endRoom ? { paddingBottom: space.xxl + endRoom } : null,
       ]}
       keyboardShouldPersistTaps="handled"
@@ -149,6 +163,7 @@ export function Screen({
       keyboardDismissMode="on-drag"
       showsVerticalScrollIndicator={false}
     >
+      {backdropInScroll ? backdrop : null}
       {children}
     </ScrollView>
   ) : (
@@ -167,7 +182,7 @@ export function Screen({
   return (
     <PageTopContext.Provider value={toTop}>
       <SafeAreaView edges={safeEdges} style={[styles.fill, { backgroundColor: background }]}>
-        {backdrop}
+        {backdropInScroll ? null : backdrop}
         {/* Popups (src/lib/dialog) open from the screen on top; first, so sheets win over it. */}
         {popups ? <ScreenDialogHost /> : null}
         {startOnTop ? <TopOnTabPress scrollRef={scrollRef} /> : null}
