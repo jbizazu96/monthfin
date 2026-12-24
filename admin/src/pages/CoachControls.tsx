@@ -1,0 +1,243 @@
+import { useState, type FormEvent } from 'react';
+
+import { Icon } from '../components/icons';
+import { ConfirmDialog, Panel, useToast, type Ask } from '../components/parts';
+import { call, errorText } from '../firebase';
+import type { CoachSettings, CoachTry } from '../types';
+
+const LIMIT_MAX = 30;
+
+/**
+ * Coach's switches (owner only): on or resting (phones show "Coach is taking a short break"),
+ * a daily limit that can only go below the 30 MonthFin Pro offers, and notes: facts Coach reads
+ * with every question. "Try a question" asks Coach with the notes being written, on a made-up
+ * household (never a real budget).
+ */
+export function CoachControls({
+  settings,
+  notesMax,
+  owner,
+  onSaved,
+}: {
+  settings: CoachSettings;
+  notesMax: number;
+  owner: boolean;
+  onSaved: () => void;
+}) {
+  const [on, setOn] = useState(settings.on);
+  const [limit, setLimit] = useState(String(settings.dailyLimit));
+  const [notes, setNotes] = useState(settings.notes);
+  const [missing, setMissing] = useState<'limit' | 'question' | null>(null);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState<Ask | null>(null);
+  const [question, setQuestion] = useState('');
+  const [trying, setTrying] = useState(false);
+  const [tried, setTried] = useState<CoachTry | null>(null);
+  const [tryError, setTryError] = useState('');
+  const toast = useToast();
+
+  const limitNumber = Number(limit);
+  const limitOk = Number.isInteger(limitNumber) && limitNumber >= 1 && limitNumber <= LIMIT_MAX;
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!limitOk) {
+      setMissing('limit');
+      setMessage(`Type a daily limit from 1 to ${LIMIT_MAX}.`);
+      return;
+    }
+    setMessage('');
+    if (!on && settings.on) {
+      setAsk({
+        tone: 'danger',
+        icon: 'coach',
+        title: 'Put Coach to rest?',
+        message:
+          'Nobody can ask Coach until you turn it back on. The Coach tab says “Coach is taking a short break”, and the rest of MonthFin works as usual.',
+        confirmLabel: 'Put to rest',
+      });
+      return;
+    }
+    void save();
+  }
+
+  async function save() {
+    setAsk(null);
+    setBusy(true);
+    try {
+      await call('adminSaveCoach', { on, dailyLimit: limitNumber, notes: notes.trim() });
+      toast.show(on ? 'Saved. Coach uses it from the next question.' : 'Saved. Coach is resting.');
+      onSaved();
+    } catch (err) {
+      setMessage(errorText(err));
+    }
+    setBusy(false);
+  }
+
+  async function tryIt() {
+    if (!question.trim()) {
+      setMissing('question');
+      setTryError('Type a question to try.');
+      return;
+    }
+    setTryError('');
+    setTrying(true);
+    setTried(null);
+    try {
+      setTried(await call<CoachTry>('adminTryCoach', { notes: notes.trim(), question }));
+    } catch (err) {
+      setTryError(errorText(err));
+    }
+    setTrying(false);
+  }
+
+  return (
+    <>
+      <form className="stack coach-controls" onSubmit={submit} noValidate>
+        <Panel icon="coach" title="Coach">
+          {owner ? null : <p className="muted small">Only the owner can change Coach.</p>}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={on}
+            className="setting-row"
+            disabled={!owner}
+            onClick={() => setOn((value) => !value)}
+          >
+            <span className="setting-text">
+              <strong>{on ? 'Coach is on' : 'Coach is resting'}</strong>
+              <span>
+                Turn it off if answers go wrong or the cost jumps. Phones show “Coach is taking a
+                short break”.
+              </span>
+            </span>
+            <span className="switch" aria-hidden="true" />
+          </button>
+
+          <label className="field">
+            <span>Questions a day, per person (1 to {LIMIT_MAX})</span>
+            <span className={`input-wrap${missing === 'limit' ? ' invalid' : ''}`}>
+              <Icon name="gauge" size={18} />
+              <input
+                inputMode="numeric"
+                value={limit}
+                disabled={!owner}
+                onChange={(e) => {
+                  setLimit(e.target.value.replace(/\D/g, ''));
+                  if (missing === 'limit') {
+                    setMissing(null);
+                    setMessage('');
+                  }
+                }}
+                aria-invalid={missing === 'limit'}
+              />
+            </span>
+          </label>
+          <p className="muted small">
+            MonthFin Pro offers {LIMIT_MAX} a day, so this can only go lower, as a brake.
+          </p>
+
+          <label className="field">
+            <span>
+              Notes for Coach{' '}
+              <em className="count">
+                {notes.length}/{notesMax}
+              </em>
+            </span>
+            <span className="input-wrap textarea">
+              <textarea
+                rows={5}
+                maxLength={notesMax}
+                value={notes}
+                disabled={!owner}
+                placeholder="Facts Coach should know right now, in English. For example: MonthFin Pro launches January 5. The calendar shows the wrong week start in French; a fix is coming."
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </span>
+          </label>
+          <p className="muted small">
+            Coach reads these with every question and uses them when they matter. They are facts,
+            not rules: they can’t change Coach’s tone or what it helps with. Coach answers in French
+            from them too.
+          </p>
+
+          {owner ? (
+            <div className="try-coach">
+              <label className="field">
+                <span>Try a question (on a made-up household)</span>
+                <span className={`input-wrap${missing === 'question' ? ' invalid' : ''}`}>
+                  <Icon name="coach" size={18} />
+                  <input
+                    value={question}
+                    maxLength={500}
+                    placeholder="When does MonthFin Pro start?"
+                    onChange={(e) => {
+                      setQuestion(e.target.value);
+                      if (missing === 'question') {
+                        setMissing(null);
+                        setTryError('');
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void tryIt();
+                      }
+                    }}
+                    aria-invalid={missing === 'question'}
+                  />
+                </span>
+              </label>
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={trying}
+                onClick={() => void tryIt()}
+              >
+                {trying ? <span className="spinner small" aria-hidden="true" /> : null}
+                Ask Coach
+              </button>
+              {tryError ? (
+                <p className="form-error" role="alert">
+                  <Icon name="alert" size={16} /> {tryError}
+                </p>
+              ) : null}
+              {tried ? (
+                <div className="try-answer" aria-live="polite">
+                  <p>{tried.answer}</p>
+                  {tried.chart ? (
+                    <span className="muted small">
+                      With a chart: {tried.chart.title} ({tried.chart.bars.length} bars)
+                    </span>
+                  ) : null}
+                  {tried.link ? (
+                    <span className="muted small">Link under the answer: {tried.link.title}</span>
+                  ) : null}
+                  <span className="muted small">
+                    Uses the notes as typed above, saved or not. Asked with the free model; it
+                    counts in Coach’s cost.
+                  </span>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </Panel>
+
+        {message ? (
+          <p className="form-error" role="alert">
+            <Icon name="alert" size={16} /> {message}
+          </p>
+        ) : null}
+        {owner ? (
+          <button type="submit" className="btn primary" disabled={busy}>
+            {busy ? <span className="spinner small" aria-hidden="true" /> : null}
+            Save Coach settings
+          </button>
+        ) : null}
+      </form>
+      <ConfirmDialog ask={ask} onConfirm={() => void save()} onCancel={() => setAsk(null)} />
+      {toast.view}
+    </>
+  );
+}

@@ -101,6 +101,10 @@ it('reads what went wrong from askCoach', () => {
   expect(coachProblem({ status: 'RESOURCE_EXHAUSTED', reason: 'daily-cap' })).toBe('daily-cap');
   expect(coachProblem({ status: 'NOT_FOUND' })).toBe('deleted');
   expect(coachProblem({ status: 'UNAVAILABLE' })).toBe('failed');
+  expect(coachProblem({ status: 'UNAVAILABLE', reason: 'paused' })).toBe('paused');
+  expect(problemText('paused')).toBe(
+    'Coach is taking a short break. Your entries still save. Try again a little later.',
+  );
   expect(problemText('offline')).toBe('Coach needs a connection. Your entries still save offline.');
 });
 
@@ -351,5 +355,15 @@ describe('linkTarget', () => {
     expect(
       linkTarget({ ...guide, url: 'https://www.monthfin.com.evil.example/x' }, 'en'),
     ).toBeNull();
+  });
+});
+
+describe('a lower daily limit from the admin dashboard', () => {
+  const CAP_ONLY = { paywall: false, dailyCap: true };
+  it('stops and counts down sooner', () => {
+    expect(questionsLeft(pro(8), today, 10).todayLeft).toBe(2);
+    expect(coachLimit(pro(10), today, CAP_ONLY, 10)).toBe('daily-cap');
+    expect(coachLimit(pro(10), today, CAP_ONLY)).toBeNull();
+    expect(pillText(pro(8), today, CAP_ONLY, 10)).toBe('2 questions left today');
   });
 });

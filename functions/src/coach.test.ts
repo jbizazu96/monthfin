@@ -473,3 +473,32 @@ test("a chart may use the person's own numbers, and an even saving plan to them"
     ),
   );
 });
+
+import { notesBlock, sampleSummary, reserveQuestion as reserveWithLimit } from './coach';
+
+test('a lower daily limit from the dashboard stops questions sooner', () => {
+  const state = {
+    plan: 'free' as const,
+    freeUsed: 0,
+    freeMonth: '',
+    dayKey: '2026-12-23',
+    dayCount: 10,
+  };
+  const limits = { paywall: false, dailyCap: true };
+  assert.deepEqual(reserveWithLimit(state, '2026-12-23', limits, 10), {
+    ok: false,
+    stop: 'daily-cap',
+  });
+  assert.equal(reserveWithLimit(state, '2026-12-23', limits).ok, true);
+  assert.equal(reserveWithLimit(state, '2026-12-24', limits, 10).ok, true);
+});
+
+test('team notes are marked, and the sample household is dated today', () => {
+  assert.equal(
+    notesBlock(' Pro launches Jan 5 '),
+    '<team_notes>\nPro launches Jan 5\n</team_notes>',
+  );
+  const sample = sampleSummary(Date.UTC(2026, 11, 23));
+  assert.match(sample, /Today is 2026-12-23; December 2026 has 9 days left/);
+  assert.ok(sample.length < 3000);
+});

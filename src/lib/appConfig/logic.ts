@@ -7,19 +7,33 @@ export interface AppNotice {
   tone: 'info' | 'warning';
 }
 
-/** `config/app`, set on the admin dashboard: the oldest app version allowed, and a notice. */
+/** Coach's switches from the admin dashboard: on or resting, and today's question limit (1-30). */
+export interface CoachSwitch {
+  on: boolean;
+  dailyLimit: number;
+}
+
+/** `config/app`, set on the admin dashboard: the oldest app version allowed, a notice, Coach. */
 export interface AppConfig {
   minVersion: string | null;
   notice: AppNotice | null;
+  coach: CoachSwitch;
 }
 
-export const NO_APP_CONFIG: AppConfig = { minVersion: null, notice: null };
+/** The most questions a day the dashboard can allow (what MonthFin Pro offers). */
+const COACH_LIMIT_MAX = 30;
+
+export const NO_APP_CONFIG: AppConfig = {
+  minVersion: null,
+  notice: null,
+  coach: { on: true, dailyLimit: COACH_LIMIT_MAX },
+};
 
 const VERSION = /^\d{1,4}(\.\d{1,4}){0,2}$/;
 
 /** The document as the app can trust it: anything odd is left out. */
 export function parseAppConfig(data: unknown): AppConfig {
-  const d = (data ?? {}) as { minVersion?: unknown; notice?: unknown };
+  const d = (data ?? {}) as { minVersion?: unknown; notice?: unknown; coach?: unknown };
   const minVersion =
     typeof d.minVersion === 'string' && VERSION.test(d.minVersion) ? d.minVersion : null;
   const n = d.notice as { en?: unknown; fr?: unknown; tone?: unknown } | null | undefined;
@@ -27,7 +41,14 @@ export function parseAppConfig(data: unknown): AppConfig {
     n && typeof n.en === 'string' && typeof n.fr === 'string' && n.en.trim() && n.fr.trim()
       ? { en: n.en.trim(), fr: n.fr.trim(), tone: n.tone === 'warning' ? 'warning' : 'info' }
       : null;
-  return { minVersion, notice: notice as AppNotice | null };
+  const c = (d.coach ?? {}) as { on?: unknown; dailyLimit?: unknown };
+  const limit = Number(c.dailyLimit);
+  const coach = {
+    on: c.on !== false,
+    dailyLimit:
+      Number.isInteger(limit) && limit >= 1 && limit <= COACH_LIMIT_MAX ? limit : COACH_LIMIT_MAX,
+  };
+  return { minVersion, notice: notice as AppNotice | null, coach };
 }
 
 function parts(version: string): number[] {

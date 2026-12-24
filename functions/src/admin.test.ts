@@ -317,3 +317,37 @@ test('checks the app settings typed on the dashboard', () => {
     'info',
   );
 });
+
+import { cleanCoachSettings, readCoachSettings, COACH_SETTINGS_DEFAULT } from './admin';
+
+test('Coach settings from the dashboard are checked', () => {
+  assert.deepEqual(
+    cleanCoachSettings({ on: false, dailyLimit: 10, notes: '  Pro launches Jan 5 ' }, 1000),
+    {
+      on: false,
+      dailyLimit: 10,
+      notes: 'Pro launches Jan 5',
+    },
+  );
+  assert.equal(
+    cleanCoachSettings({ dailyLimit: 31 }, 1000),
+    'The daily limit is a whole number from 1 to 30.',
+  );
+  assert.equal(typeof cleanCoachSettings({ dailyLimit: 0 }, 1000), 'string');
+  assert.equal(typeof cleanCoachSettings({ dailyLimit: 2.5 }, 1000), 'string');
+  assert.equal(
+    typeof cleanCoachSettings({ dailyLimit: 5, notes: 'x'.repeat(1001) }, 1000),
+    'string',
+  );
+  assert.equal((cleanCoachSettings({ dailyLimit: 5 }, 1000) as { on: boolean }).on, true);
+});
+
+test('stored Coach settings fall back to the defaults', () => {
+  assert.deepEqual(readCoachSettings(undefined, undefined), COACH_SETTINGS_DEFAULT);
+  assert.deepEqual(readCoachSettings({ coach: { on: false, dailyLimit: 99 } }, ' hi '), {
+    on: false,
+    dailyLimit: 30,
+    notes: 'hi',
+  });
+  assert.equal(readCoachSettings({ coach: { dailyLimit: 12 } }, null).dailyLimit, 12);
+});

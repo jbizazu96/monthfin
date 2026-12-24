@@ -2015,7 +2015,15 @@ export const fr: Texts = {
     soFar: '{month} jusqu’ici',
     moneyLeft: 'Reste',
     debtLeft: 'Dettes restantes',
-    capTitle: 'Ça fait 30 questions pour aujourd’hui',
+    capTitle: {
+      one: 'Ça fait {count} question pour aujourd’hui',
+      other: 'Ça fait {count} questions pour aujourd’hui',
+    },
+    pausedTitle: 'Coach fait une courte pause',
+    pausedBody:
+      'Coach revient bientôt. Vos conversations sont enregistrées, et le reste de MonthFin fonctionne normalement.',
+    paused:
+      'Coach fait une courte pause. Vos opérations sont bien enregistrées. Réessayez un peu plus tard.',
     capBody:
       'Coach revient à minuit. Vos conversations sont enregistrées, et le reste de MonthFin fonctionne normalement.',
     tryAgain: 'Réessayer',

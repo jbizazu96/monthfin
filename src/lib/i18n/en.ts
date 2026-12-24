@@ -1957,7 +1957,14 @@ export const en = {
     soFar: '{month} so far',
     moneyLeft: 'Money left',
     debtLeft: 'Debt left',
-    capTitle: 'That’s 30 questions for today',
+    capTitle: {
+      one: 'That’s {count} question for today',
+      other: 'That’s {count} questions for today',
+    },
+    pausedTitle: 'Coach is taking a short break',
+    pausedBody:
+      'Coach will be back soon. Your chats are saved, and the rest of MonthFin works as usual.',
+    paused: 'Coach is taking a short break. Your entries still save. Try again a little later.',
     capBody:
       'Coach is back at midnight. Your chats are saved, and the rest of MonthFin works as usual.',
     tryAgain: 'Try again',

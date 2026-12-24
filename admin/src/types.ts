@@ -76,9 +76,24 @@ export interface Inbox {
   newCount: number;
 }
 
+export interface CoachSettings {
+  on: boolean;
+  dailyLimit: number;
+  notes: string;
+}
+
 export interface AppConfig {
   minVersion: string | null;
   notice: { en: string; fr: string; tone: 'info' | 'warning' } | null;
+  coach: CoachSettings;
+  notesMax: number;
+}
+
+/** "Try a question" on the App page: Coach's answer on a made-up household. */
+export interface CoachTry {
+  answer: string;
+  chart: { kind: 'bar' | 'pie'; title: string; bars: unknown[] } | null;
+  link: { title: string } | null;
 }
 
 export interface FunnelWeek {

@@ -233,6 +233,8 @@ const en = {
     dailyCap: 'That’s all the questions for today. Coach is back tomorrow.',
     coachUnavailable: 'Coach couldn’t answer just now. Try again in a moment.',
     chartsPro: 'Charts come with MonthFin Pro.',
+    coachPaused:
+      'Coach is taking a short break. Your entries still save. Try again a little later.',
     emailFailed: 'We couldn’t send the email. Please try again.',
     validEmail: 'Enter a valid email.',
     justSent: 'We just sent one. Check your inbox, or try again in an hour.',
@@ -477,6 +479,8 @@ const fr: Words = {
     dailyCap: 'C’est tout pour les questions d’aujourd’hui. Coach revient demain.',
     coachUnavailable: 'Coach n’a pas pu répondre pour l’instant. Réessayez dans un moment.',
     chartsPro: 'Les graphiques sont inclus dans MonthFin Pro.',
+    coachPaused:
+      'Coach fait une courte pause. Vos opérations sont bien enregistrées. Réessayez un peu plus tard.',
     emailFailed: 'Nous n’avons pas pu envoyer l’e-mail. Réessayez.',
     validEmail: 'Saisissez une adresse e-mail valide.',
     justSent:

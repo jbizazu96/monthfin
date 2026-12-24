@@ -13,6 +13,7 @@ import {
 } from '../components/parts';
 import { call, errorText } from '../firebase';
 import type { AppConfig, Overview, Role } from '../types';
+import { CoachControls } from './CoachControls';
 
 const NOTICE_MAX = 200;
 const VERSION = /^\d{1,4}(\.\d{1,4}){0,2}$/;
@@ -29,7 +30,7 @@ export function AppPage({ role }: { role: Role }) {
       <PageHeader
         icon="phone"
         title="App"
-        subtitle="Settings every phone reads: the oldest version allowed, and a notice on Home."
+        subtitle="Settings every phone reads: the oldest version allowed, a notice on Home, and Coach."
         onReload={() => {
           config.reload();
           overview.reload();
@@ -41,18 +42,27 @@ export function AppPage({ role }: { role: Role }) {
         {(c) => (
           <div className="grid team-grid">
             <Settings
-              key={JSON.stringify(c)}
+              key={JSON.stringify({ minVersion: c.minVersion, notice: c.notice })}
               config={c}
               owner={role === 'owner'}
               onSaved={config.reload}
             />
-            <CountList
-              icon="cpu"
-              title="Versions in use"
-              items={overview.data?.appVersions ?? []}
-              empty={overview.data ? 'None yet' : 'Loading…'}
-              tone="mint"
-            />
+            <div className="stack">
+              <CountList
+                icon="cpu"
+                title="Versions in use"
+                items={overview.data?.appVersions ?? []}
+                empty={overview.data ? 'None yet' : 'Loading…'}
+                tone="mint"
+              />
+              <CoachControls
+                key={JSON.stringify(c.coach)}
+                settings={c.coach}
+                notesMax={c.notesMax}
+                owner={role === 'owner'}
+                onSaved={config.reload}
+              />
+            </div>
           </div>
         )}
       </Loaded>

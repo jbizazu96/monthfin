@@ -5,7 +5,8 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { AppText, IconButton, LoadingScreen, Screen } from '@/components';
-import { COACH_LIMITS } from '@/lib/coach';
+import { useAppConfig } from '@/lib/appConfig';
+import { COACH_DAILY_LIMIT, COACH_LIMITS } from '@/lib/coach';
 import {
   askCoach,
   FunctionError,
@@ -38,6 +39,7 @@ import { planForMonth } from '@/features/activity/logic';
 import {
   Bubble,
   DailyCapCard,
+  PausedCard,
   InputBar,
   ProblemCard,
   SnapshotCard,
@@ -155,7 +157,11 @@ function CoachChat({
   );
   const typingFor = (text: string) => (fresh && fresh.text === text ? typing : undefined);
 
-  const limit = coachLimit(coachState ?? null, today, COACH_LIMITS);
+  // The admin dashboard can put Coach to rest, or lower today's limit below 30.
+  const coachSwitch = useAppConfig()?.coach;
+  const paused = coachSwitch?.on === false;
+  const dailyLimit = coachSwitch?.dailyLimit;
+  const limit = coachLimit(coachState ?? null, today, COACH_LIMITS, dailyLimit);
 
   // Leaving Coach (another tab, Past chats, any page) ends the chat on screen: coming back
   // always starts a new one (Josue's rule). Earlier chats are in Past chats. `visit` counts the
@@ -188,7 +194,7 @@ function CoachChat({
       setSheet(true);
       return;
     }
-    if (limit === 'daily-cap') return;
+    if (limit === 'daily-cap' || paused) return;
     const sentOn = currentVisit.current;
     const before = chat === threadId ? (messages?.length ?? 0) : 0;
     setThreadId(chat);
@@ -279,7 +285,7 @@ function CoachChat({
 
   const totalsNow = totals ?? emptySummary();
   const debts = (accounts ?? []).filter(isDebtAccount);
-  const pill = pillText(coachState, today, COACH_LIMITS);
+  const pill = paused ? null : pillText(coachState, today, COACH_LIMITS, dailyLimit);
   const overCategory = mostOverCategory(
     categories ?? [],
     totalsNow.byCategory,
@@ -298,8 +304,10 @@ function CoachChat({
       scroll={false}
       contentStyle={styles.page}
       footer={
-        limit === 'daily-cap' ? (
-          <DailyCapCard />
+        paused ? (
+          <PausedCard />
+        ) : limit === 'daily-cap' ? (
+          <DailyCapCard limit={dailyLimit ?? COACH_DAILY_LIMIT} />
         ) : (
           <InputBar
             value={draft}

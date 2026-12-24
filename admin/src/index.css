@@ -2286,3 +2286,36 @@ a.btn {
   font-size: 13px;
   color: var(--tone-fg);
 }
+
+/* ---------- Coach controls (App page) ---------- */
+.coach-controls .setting-row {
+  margin-bottom: 18px;
+}
+.try-coach {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--divider);
+}
+.try-coach .btn {
+  align-self: flex-start;
+}
+.try-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+.try-answer p {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+.try-answer .muted.small {
+  margin: 0;
+}

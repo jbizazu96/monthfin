@@ -447,6 +447,48 @@ export interface AppConfig {
   notice: AppNotice | null;
 }
 
+/**
+ * Coach's switches from the dashboard: on or resting (`config/app.coach`, read by phones), a
+ * daily limit that can only go below the 30 Pro offers, and notes (facts) Coach reads with
+ * every question (`adminSettings/coach`, server only).
+ */
+export interface CoachSettings {
+  on: boolean;
+  dailyLimit: number;
+  notes: string;
+}
+
+export const COACH_LIMIT_MAX = 30;
+export const COACH_SETTINGS_DEFAULT: CoachSettings = {
+  on: true,
+  dailyLimit: COACH_LIMIT_MAX,
+  notes: '',
+};
+
+/** The Coach settings typed on the dashboard, checked; or what's wrong, as a sentence. */
+export function cleanCoachSettings(input: unknown, notesMax: number): CoachSettings | string {
+  const d = (input ?? {}) as { on?: unknown; dailyLimit?: unknown; notes?: unknown };
+  const limit = Number(d.dailyLimit);
+  if (!Number.isInteger(limit) || limit < 1 || limit > COACH_LIMIT_MAX) {
+    return `The daily limit is a whole number from 1 to ${COACH_LIMIT_MAX}.`;
+  }
+  const notes = typeof d.notes === 'string' ? d.notes.trim() : '';
+  if (notes.length > notesMax) return `Keep the notes under ${notesMax} characters.`;
+  return { on: d.on !== false, dailyLimit: limit, notes };
+}
+
+/** What's stored, read safely: anything odd falls back to the defaults. */
+export function readCoachSettings(app: unknown, notes: unknown): CoachSettings {
+  const c = ((app ?? {}) as { coach?: { on?: unknown; dailyLimit?: unknown } }).coach ?? {};
+  const limit = Number(c.dailyLimit);
+  return {
+    on: c.on !== false,
+    dailyLimit:
+      Number.isInteger(limit) && limit >= 1 && limit <= COACH_LIMIT_MAX ? limit : COACH_LIMIT_MAX,
+    notes: typeof notes === 'string' ? notes.trim() : '',
+  };
+}
+
 export const NOTICE_MAX = 200;
 
 /** The settings typed on the dashboard, checked; or what's wrong, as a sentence. */

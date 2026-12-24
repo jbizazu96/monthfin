@@ -6,6 +6,8 @@ import { langOf, userLang, words, type Lang } from './words';
 import {
   ADMIN_TWO_STEP_REQUIRED,
   cleanAppConfig,
+  cleanCoachSettings,
+  readCoachSettings,
   alertsFor,
   asAdmin,
   browserName,
@@ -59,6 +61,9 @@ import {
   askCoachInput,
   chatCutoffMs,
   checkChart,
+  COACH_NOTES_MAX,
+  notesBlock,
+  sampleSummary,
   checkLink,
   claudeMessages,
   coachReply,
@@ -685,6 +690,39 @@ export const notifyPartner = onDocumentCreated(
 /** The Claude API key, kept in Secret Manager (never in the app or in git). */
 const anthropicKey = defineSecret('ANTHROPIC_API_KEY');
 
+/** The dashboard's Coach settings: `config/app.coach` and the notes in `adminSettings/coach`. */
+async function coachSettings() {
+  const [app, notes] = await Promise.all([
+    db.doc('config/app').get(),
+    db.doc('adminSettings/coach').get(),
+  ]);
+  return readCoachSettings(app.data(), notes.get('notes'));
+}
+
+/** One question to Claude, in structured output (the answer, an optional chart and link). */
+function askClaude(
+  client: Anthropic,
+  model: string,
+  notes: string,
+  summary: string,
+  history: StoredMessage[],
+  question: string,
+) {
+  return client.messages.parse({
+    model,
+    max_tokens: COACH_MAX_TOKENS,
+    thinking: coachThinking(model),
+    output_config: { effort: 'low', format: zodOutputFormat(coachReply) },
+    system: [
+      // Same for everyone: cached. The team's notes and the summary change, so they come after.
+      { type: 'text', text: COACH_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } },
+      ...(notes ? [{ type: 'text' as const, text: notesBlock(notes) }] : []),
+      { type: 'text', text: summaryBlock(summary) },
+    ],
+    messages: claudeMessages(history, question),
+  });
+}
+
 /**
  * Coach: answer a question about the household's money. The app sends the month summary
  * (totals only, from buildCoachSummary) and the question; earlier messages of the chat are
@@ -706,6 +744,12 @@ export const askCoach = onCall(
     const user = await db.doc(`users/${uid}`).get();
     if (!user.get('coachConsentAt')) {
       throw new HttpsError('failed-precondition', errors.meetCoach);
+    }
+
+    // The dashboard's Coach switches: resting, a lower daily limit, the team's notes.
+    const settings = await coachSettings();
+    if (!settings.on) {
+      throw new HttpsError('unavailable', errors.coachPaused, { reason: 'paused' });
     }
 
     const coachRef = db.doc(`coach/${uid}`);
@@ -731,7 +775,7 @@ export const askCoach = onCall(
       const state = PRO_LIVE
         ? { ...stored, plan: pro ? ('pro' as const) : ('free' as const) }
         : stored;
-      const result = reserveQuestion(state, dayKey, COACH_LIMITS);
+      const result = reserveQuestion(state, dayKey, COACH_LIMITS, settings.dailyLimit);
       if (result.ok) tx.set(coachRef, result.state);
       return result;
     });
@@ -775,20 +819,8 @@ export const askCoach = onCall(
         timeout: 45_000,
       });
       const model = coachModel(pro);
-      // Structured output: the reply is JSON with the answer and an optional chart.
       const ask = (askModel: string) =>
-        client.messages.parse({
-          model: askModel,
-          max_tokens: COACH_MAX_TOKENS,
-          thinking: coachThinking(askModel),
-          output_config: { effort: 'low', format: zodOutputFormat(coachReply) },
-          system: [
-            // Same for everyone: cached. The summary changes, so it comes after.
-            { type: 'text', text: COACH_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } },
-            { type: 'text', text: summaryBlock(input.summary) },
-          ],
-          messages: claudeMessages(history, input.question),
-        });
+        askClaude(client, askModel, settings.notes, input.summary, history, input.question);
       let answeredBy = model;
       let response = await ask(model);
       await countCoachTokens(model, response.usage);
@@ -2352,8 +2384,96 @@ export const adminAppConfig = onCall(async (request) => {
     minVersion: data.minVersion ?? null,
     notice: data.notice ?? null,
   });
-  return typeof clean === 'string' ? { minVersion: null, notice: null } : clean;
+  const app = typeof clean === 'string' ? { minVersion: null, notice: null } : clean;
+  return { ...app, coach: await coachSettings(), notesMax: COACH_NOTES_MAX };
 });
+
+/**
+ * Coach's switches (owner only): on or resting, a daily limit from 1 to 30, and notes Coach
+ * reads with every question. Logged, without the notes' text.
+ */
+export const adminSaveCoach = onCall(async (request) => {
+  const me = await requireAdmin(request.auth);
+  if (me.admin.role !== 'owner') {
+    throw new HttpsError('permission-denied', 'Only the owner can change Coach.');
+  }
+  const clean = cleanCoachSettings(request.data, COACH_NOTES_MAX);
+  if (typeof clean === 'string') throw new HttpsError('invalid-argument', clean);
+  await db
+    .doc('config/app')
+    .set(
+      {
+        coach: { on: clean.on, dailyLimit: clean.dailyLimit },
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    );
+  await db
+    .doc('adminSettings/coach')
+    .set({ notes: clean.notes, updatedAt: FieldValue.serverTimestamp() });
+  await db.collection('adminLog').add({
+    at: FieldValue.serverTimestamp(),
+    by: me.uid,
+    byEmail: me.email,
+    action: 'coachSettings',
+    uid: '',
+    email: '',
+    result: [
+      clean.on ? 'Coach on' : 'Coach resting',
+      `${clean.dailyLimit} a day`,
+      clean.notes ? `notes (${clean.notes.length} characters)` : 'no notes',
+    ].join(', '),
+  });
+  return clean;
+});
+
+/**
+ * "Try a question" on the dashboard (owner only): asks Coach with the notes being written, on a
+ * made-up household (never a real budget). Uses the free model; its tokens count in Coach's cost.
+ */
+export const adminTryCoach = onCall(
+  { secrets: [anthropicKey], timeoutSeconds: 60 },
+  async (request) => {
+    const me = await requireAdmin(request.auth);
+    if (me.admin.role !== 'owner') {
+      throw new HttpsError('permission-denied', 'Only the owner can try Coach here.');
+    }
+    const d = (request.data ?? {}) as { notes?: unknown; question?: unknown };
+    const notes = typeof d.notes === 'string' ? d.notes.trim() : '';
+    const question = typeof d.question === 'string' ? d.question.trim() : '';
+    if (!question) throw new HttpsError('invalid-argument', 'Type a question.');
+    if (question.length > 500)
+      throw new HttpsError('invalid-argument', 'Questions can be up to 500 characters.');
+    if (notes.length > COACH_NOTES_MAX) {
+      throw new HttpsError(
+        'invalid-argument',
+        `Keep the notes under ${COACH_NOTES_MAX} characters.`,
+      );
+    }
+    const client = new Anthropic({ apiKey: anthropicKey.value(), maxRetries: 2, timeout: 45_000 });
+    const model = coachModel(false);
+    const summary = sampleSummary();
+    try {
+      const response = await askClaude(client, model, notes, summary, [], question);
+      await countCoachTokens(model, response.usage);
+      const reply = response.stop_reason === 'end_turn' ? response.parsed_output : null;
+      if (!reply) throw new HttpsError('unavailable', 'Coach couldn’t answer just now. Try again.');
+      const chart = checkChart(reply.chart, summary, [question]);
+      return {
+        answer: reply.answer.trim(),
+        chart,
+        link: checkLink(reply.link, !!chart),
+        summary,
+      };
+    } catch (error) {
+      if (error instanceof HttpsError) throw error;
+      logger.warn('adminTryCoach: Claude API error', {
+        status: error instanceof Anthropic.APIError ? error.status : undefined,
+      });
+      throw new HttpsError('unavailable', 'Coach couldn’t answer just now. Try again.');
+    }
+  },
+);
 
 /**
  * Saves the app settings. The minimum version is owner only: set too high, it would stop
@@ -2368,7 +2488,10 @@ export const adminSaveAppConfig = onCall(async (request) => {
   if (clean.minVersion !== beforeMin && me.admin.role !== 'owner') {
     throw new HttpsError('permission-denied', 'Only the owner can change the minimum version.');
   }
-  await db.doc('config/app').set({ ...clean, updatedAt: FieldValue.serverTimestamp() });
+  // Merge: Coach's switches live in the same document.
+  await db
+    .doc('config/app')
+    .set({ ...clean, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   await db.collection('adminLog').add({
     at: FieldValue.serverTimestamp(),
     by: me.uid,

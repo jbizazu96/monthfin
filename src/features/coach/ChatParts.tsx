@@ -395,14 +395,29 @@ function Stat({ label, cents, below }: { label: string; cents: Cents; below?: bo
 }
 
 /** Pro's 30 a day used up: replaces the input until midnight. */
-export function DailyCapCard() {
+export function DailyCapCard({ limit }: { limit: number }) {
   return (
     <View style={styles.cap} accessibilityLiveRegion="polite">
       <Moon size={sizes.iconSmall} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
       <View style={styles.capText}>
-        <AppText variant="bodyStrong">{t('coach.capTitle')}</AppText>
+        <AppText variant="bodyStrong">{t('coach.capTitle', { count: limit })}</AppText>
         <AppText variant="caption" color="inkMuted">
           {t('coach.capBody')}
+        </AppText>
+      </View>
+    </View>
+  );
+}
+
+/** Coach put to rest on the admin dashboard: shown instead of the question box. */
+export function PausedCard() {
+  return (
+    <View style={styles.cap} accessibilityLiveRegion="polite">
+      <Moon size={sizes.iconSmall} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
+      <View style={styles.capText}>
+        <AppText variant="bodyStrong">{t('coach.pausedTitle')}</AppText>
+        <AppText variant="caption" color="inkMuted">
+          {t('coach.pausedBody')}
         </AppText>
       </View>
     </View>
