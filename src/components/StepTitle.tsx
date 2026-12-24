@@ -12,7 +12,8 @@ export function StepTitle({ n, title }: { n: number; title: string }) {
   return (
     <View style={styles.row}>
       <View style={styles.number} importantForAccessibility="no-hide-descendants">
-        <AppText variant="label" color="white">
+        {/* The number stays small enough for its circle with large text. */}
+        <AppText variant="label" color="white" maxFontSizeMultiplier={1.2}>
           {n}
         </AppText>
       </View>

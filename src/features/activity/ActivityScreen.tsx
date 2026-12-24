@@ -196,17 +196,15 @@ export function ActivityScreen() {
         onChange={setView}
       />
       {view === 'trends' ? (
-        <Rise order={0}>
-          <TrendsView
-            limits={limits}
-            summaries={summaries}
-            categories={categories}
-            budgets={budgets}
-            accounts={accounts ?? []}
-            balanceEntries={balanceEntries ?? []}
-            recurring={recurring ?? []}
-          />
-        </Rise>
+        <TrendsView
+          limits={limits}
+          summaries={summaries}
+          categories={categories}
+          budgets={budgets}
+          accounts={accounts ?? []}
+          balanceEntries={balanceEntries ?? []}
+          recurring={recurring ?? []}
+        />
       ) : (
         <>
           <View style={styles.monthRow}>
@@ -249,19 +247,17 @@ export function ActivityScreen() {
           {gate && limits ? (
             <HistoryGateCard gate={gate} limits={limits} onGoTo={setMonth} />
           ) : view === 'calendar' ? (
-            <Rise order={0}>
-              <CalendarView
-                hid={hid}
-                month={month}
-                summary={summaries[month]}
-                categories={categories}
-                members={session.household.members}
-                startDate={
-                  session.household.createdAt ? toDateKey(session.household.createdAt) : null
-                }
-                firstOpen={firstOpenMonth(limits)}
-              />
-            </Rise>
+            <CalendarView
+              hid={hid}
+              month={month}
+              summary={summaries[month]}
+              categories={categories}
+              members={session.household.members}
+              startDate={
+                session.household.createdAt ? toDateKey(session.household.createdAt) : null
+              }
+              firstOpen={firstOpenMonth(limits)}
+            />
           ) : (
             <>
               {!hasAnything ? (

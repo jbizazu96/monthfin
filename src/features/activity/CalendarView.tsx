@@ -1,11 +1,22 @@
 import { addDays } from 'date-fns';
-import { router } from 'expo-router';
-import { Banknote, CalendarClock, Check, Lightbulb, Plus } from 'lucide-react-native';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import {
+  Banknote,
+  CalendarClock,
+  CalendarDays,
+  Check,
+  Lightbulb,
+  Plus,
+  Sprout,
+} from 'lucide-react-native';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, Loading, Money, OptionField } from '@/components';
 import { EntryRow, entryNames } from '@/features/entries/EntryRow';
+import { CountUpMoney } from '@/features/home/CountUpMoney';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
 import { CoachChips } from '@/features/coach/CoachChips';
 import { shortMoney } from '@/features/coach/logic';
 import { openCoach } from '@/features/coach/openCoach';
@@ -37,6 +48,7 @@ import {
   startDay,
   type CalendarDay,
 } from './calendar';
+import { CardTitle } from './CardTitle';
 import { SpendingDonut } from './SpendingDonut';
 
 const ALL = 'all';
@@ -78,6 +90,9 @@ export function CalendarView({
   const accounts = useAccounts(hid);
   const today = toDateKey(new Date());
   const [picked, setPicked] = useState<{ month: MonthKey; date: DateKey } | null>(null);
+  // The green card counts up again each time Activity comes into view.
+  const [visits, setVisits] = useState(0);
+  useFocusEffect(useCallback(() => setVisits((n) => n + 1), []));
 
   if (!entries || !recurring || !accounts || !beforeEntries || !twoBeforeEntries)
     return <Loading />;
@@ -130,200 +145,261 @@ export function CalendarView({
 
   return (
     <View style={styles.list}>
-      <OptionField<string>
-        label={t('activity.calShow')}
-        value={category}
-        options={[
-          { value: ALL, label: t('activity.calShowAll') },
-          ...spendingCategories.map((c) => ({ value: c.id, label: c.name })),
-        ]}
-        onChange={setCategory}
-      />
-      <Card style={styles.calendar}>
-        <View style={styles.week} importantForAccessibility="no-hide-descendants">
-          {weekdays.map((letter, index) => (
-            <AppText key={index} variant="label" color="inkMuted" style={styles.weekday}>
-              {letter}
-            </AppText>
-          ))}
-        </View>
-        {weeks.map((week) => (
-          <View key={week[0]!.date} style={styles.week}>
-            {week.map((cell) => (
-              <DayCell
-                key={cell.date}
-                day={cell}
-                today={cell.date === today}
-                selected={cell.date === selected}
-                large={large}
-                onPress={() => setPicked({ month, date: cell.date })}
+      <Rise order={0}>
+        <Card tone="green" style={styles.hero}>
+          <HeroGradient />
+          {filter ? (
+            <View style={[styles.line, large && styles.lineStacked]}>
+              <AppText color="white" style={styles.flex}>
+                {t('activity.calSpentOn', { name: filter.name, month: monthInText(month, 'MMMM') })}
+              </AppText>
+              <CountUpMoney
+                key={`${month}-${category}-${visits}`}
+                cents={totals.byCategory[filter.id] ?? 0}
+                whole
+                variant="money"
+                color="white"
               />
+            </View>
+          ) : (
+            <>
+              <View style={[styles.totals, large && styles.totalsStacked]}>
+                <Total
+                  label={t('activity.income')}
+                  cents={income(totals)}
+                  replay={`${month}-${category}-${visits}`}
+                />
+                <Total
+                  label={t('activity.spent')}
+                  cents={spending(totals)}
+                  replay={`${month}-${category}-${visits}`}
+                />
+                <Total
+                  label={t('activity.calLeft')}
+                  cents={moneyLeft(totals)}
+                  replay={`${month}-${category}-${visits}`}
+                />
+              </View>
+              {due > 0 ? (
+                <View style={[styles.heroLine, large && styles.lineStacked]}>
+                  <View style={styles.flex}>
+                    <AppText variant="bodyStrong" color="white">
+                      {t('activity.calAfterBills')}
+                    </AppText>
+                    <AppText variant="caption" color="onGreenMuted">
+                      {t('activity.calAfterBillsNote', {
+                        amount: formatMoney(due, { whole: true }),
+                      })}
+                    </AppText>
+                  </View>
+                  <Money
+                    cents={moneyLeft(totals) - due}
+                    whole
+                    color={moneyLeft(totals) - due < 0 ? 'overRed' : 'white'}
+                  />
+                </View>
+              ) : null}
+              {startDate && startDate <= `${month}-31` && (isCurrent || month < today) ? (
+                <View style={[styles.heroLine, large && styles.lineStacked]}>
+                  {large ? null : (
+                    <View style={styles.sprout} importantForAccessibility="no-hide-descendants">
+                      <Sprout
+                        size={sizes.iconSmall}
+                        color={colors.ink}
+                        strokeWidth={sizes.iconStroke}
+                      />
+                    </View>
+                  )}
+                  <View style={styles.flex}>
+                    <AppText variant="bodyStrong" color="white">
+                      {t('activity.calNoSpendDays')}
+                    </AppText>
+                    {noSpendBefore !== null && noSpend > noSpendBefore ? (
+                      <AppText variant="caption" color="harvest">
+                        {t('activity.calNoSpendMore', {
+                          month: monthInText(before, 'MMMM'),
+                          count: noSpend - noSpendBefore,
+                        })}
+                      </AppText>
+                    ) : null}
+                  </View>
+                  <AppText variant="money" color="white">
+                    {noSpend}
+                  </AppText>
+                </View>
+              ) : null}
+            </>
+          )}
+        </Card>
+      </Rise>
+      <Rise order={1}>
+        <OptionField<string>
+          label={t('activity.calShow')}
+          value={category}
+          options={[
+            { value: ALL, label: t('activity.calShowAll') },
+            ...spendingCategories.map((c) => ({ value: c.id, label: c.name })),
+          ]}
+          onChange={setCategory}
+        />
+      </Rise>
+      <Rise order={2}>
+        <Card style={styles.calendar}>
+          <View style={styles.week} importantForAccessibility="no-hide-descendants">
+            {weekdays.map((letter, index) => (
+              <AppText key={index} variant="label" color="inkMuted" style={styles.weekday}>
+                {letter}
+              </AppText>
             ))}
           </View>
-        ))}
-        <View style={styles.legend} importantForAccessibility="no-hide-descendants">
-          {large ? <Legend dot={styles.dotLogged} label={t('activity.calLogged')} /> : null}
-          {filter ? null : <Legend dot={styles.dotNoSpend} label={t('activity.calNoSpend')} />}
-          <Legend dot={styles.dotBill} label={t('activity.calBill')} />
-          {filter ? null : <Legend dot={styles.dotPayday} label={t('activity.calPayday')} />}
-          <View style={styles.legendItem}>
-            <Check size={12} color={colors.evergreen} strokeWidth={3} />
-            <AppText variant="caption" color="inkMuted">
-              {t('activity.calPaid')}
-            </AppText>
-          </View>
-        </View>
-      </Card>
-
-      {filter ? (
-        <Card style={[styles.line, large && styles.lineStacked]}>
-          <AppText style={styles.flex}>
-            {t('activity.calSpentOn', { name: filter.name, month: monthInText(month, 'MMMM') })}
-          </AppText>
-          <Money cents={totals.byCategory[filter.id] ?? 0} whole />
-        </Card>
-      ) : (
-        <Card style={styles.totalsCard}>
-          <View style={[styles.totals, large && styles.totalsStacked]}>
-            <Total label={t('activity.income')} cents={income(totals)} />
-            <Total label={t('activity.spent')} cents={spending(totals)} />
-            <Total label={t('activity.calLeft')} cents={moneyLeft(totals)} />
-          </View>
-          {due > 0 ? (
-            <View style={[styles.line, styles.split, large && styles.lineStacked]}>
-              <View style={styles.flex}>
-                <AppText variant="bodyStrong">{t('activity.calAfterBills')}</AppText>
-                <AppText variant="caption" color="inkMuted">
-                  {t('activity.calAfterBillsNote', { amount: formatMoney(due, { whole: true }) })}
-                </AppText>
-              </View>
-              <Money
-                cents={moneyLeft(totals) - due}
-                whole
-                color={moneyLeft(totals) - due < 0 ? 'overInk' : 'evergreen'}
-              />
+          {weeks.map((week) => (
+            <View key={week[0]!.date} style={styles.week}>
+              {week.map((cell) => (
+                <DayCell
+                  key={cell.date}
+                  day={cell}
+                  today={cell.date === today}
+                  selected={cell.date === selected}
+                  large={large}
+                  onPress={() => setPicked({ month, date: cell.date })}
+                />
+              ))}
             </View>
-          ) : null}
-          {startDate && startDate <= `${month}-31` && (isCurrent || month < today) ? (
-            <View style={[styles.line, styles.split, large && styles.lineStacked]}>
-              <View style={styles.flex}>
-                <AppText variant="bodyStrong">{t('activity.calNoSpendDays')}</AppText>
-                {noSpendBefore !== null && noSpend > noSpendBefore ? (
-                  <AppText variant="caption" color="evergreen">
-                    {t('activity.calNoSpendMore', {
-                      month: monthInText(before, 'MMMM'),
-                      count: noSpend - noSpendBefore,
-                    })}
-                  </AppText>
-                ) : null}
-              </View>
-              <AppText variant="money">{noSpend}</AppText>
+          ))}
+          <View style={styles.legend} importantForAccessibility="no-hide-descendants">
+            {large ? <Legend dot={styles.dotLogged} label={t('activity.calLogged')} /> : null}
+            {filter ? null : <Legend dot={styles.dotNoSpend} label={t('activity.calNoSpend')} />}
+            <Legend dot={styles.dotBill} label={t('activity.calBill')} />
+            {filter ? null : <Legend dot={styles.dotPayday} label={t('activity.calPayday')} />}
+            <View style={styles.legendItem}>
+              <Check size={12} color={colors.evergreen} strokeWidth={3} />
+              <AppText variant="caption" color="inkMuted">
+                {t('activity.calPaid')}
+              </AppText>
             </View>
-          ) : null}
+          </View>
         </Card>
-      )}
+      </Rise>
 
       {pattern && !filter ? (
-        <Card tone="mint" style={styles.pattern}>
-          <View style={styles.patternTop}>
-            <Lightbulb size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-            <AppText style={styles.flex}>
-              {t('activity.calPattern', {
-                day: patternDay,
-                share: Math.round(pattern.share * 100),
-              })}
-            </AppText>
-          </View>
-          <Button
-            variant="secondary"
-            label={t('activity.calAskCoach')}
-            onPress={() => openCoach(t('activity.calPatternQuestion', { day: patternDay }))}
-          />
-        </Card>
+        <Rise order={3}>
+          <Card tone="mint" style={styles.pattern}>
+            <View style={styles.patternTop}>
+              <View style={styles.bulb} importantForAccessibility="no-hide-descendants">
+                <Lightbulb
+                  size={sizes.iconSmall}
+                  color={colors.ink}
+                  strokeWidth={sizes.iconStroke}
+                />
+              </View>
+              <AppText style={styles.flex}>
+                {t('activity.calPattern', {
+                  day: patternDay,
+                  share: Math.round(pattern.share * 100),
+                })}
+              </AppText>
+            </View>
+            <Button
+              variant="secondary"
+              label={t('activity.calAskCoach')}
+              onPress={() => openCoach(t('activity.calPatternQuestion', { day: patternDay }))}
+            />
+          </Card>
+        </Rise>
       ) : null}
 
       {day ? (
-        <View style={styles.section}>
-          <AppText variant="h2" accessibilityRole="header">
-            {formatDate(parseDateKey(day.date), t('dates.weekdayDayLong'))}
-          </AppText>
-          {/* The day's spending by category, like the month's donut (hidden when nothing was spent). */}
-          <SpendingDonut
-            categories={categories}
-            byCategory={dayByCategory(dayEntries, day.date)}
-            title={t('activity.calDayDonut')}
-          />
-          {day.upcoming.length > 0 ? (
-            <Card flush>
-              {day.upcoming.map((u, index) => (
-                <View
-                  key={`${u.item.id}-${index}`}
-                  style={[styles.upcoming, index > 0 && styles.divider]}
-                  accessible
-                >
-                  <View
-                    style={[styles.icon, u.kind === 'bill' ? styles.iconBill : styles.iconPayday]}
-                  >
-                    {u.kind === 'bill' ? (
-                      <CalendarClock
-                        size={sizes.iconSmall}
-                        color={colors.amberInk}
-                        strokeWidth={sizes.iconStroke}
-                      />
-                    ) : (
-                      <Banknote
-                        size={sizes.iconSmall}
-                        color={colors.evergreen}
-                        strokeWidth={sizes.iconStroke}
-                      />
-                    )}
-                  </View>
-                  <View style={styles.flex}>
-                    <AppText variant="bodyStrong">{u.item.name}</AppText>
-                    <AppText variant="caption" color="inkMuted">
-                      {u.kind === 'bill' ? t('activity.calDue') : t('activity.calPayday')}
-                    </AppText>
-                  </View>
-                  {u.amountCents !== null ? (
-                    <AppText variant="bodyStrong">{formatMoney(u.amountCents)}</AppText>
-                  ) : null}
-                </View>
-              ))}
-            </Card>
-          ) : null}
-          {dayEntries.length > 0 ? (
-            <Card flush>
-              {dayEntries.map((entry, index) => (
-                <EntryRow key={entry.id} entry={entry} names={names} divider={index > 0} readOnly />
-              ))}
-            </Card>
-          ) : day.upcoming.length === 0 ? (
-            <Card>
-              <AppText color="inkMuted">
-                {day.noSpend
-                  ? t('activity.calDayNoSpend')
-                  : day.date > today
-                    ? t('activity.calDayAhead')
-                    : t('activity.calDayEmpty')}
-              </AppText>
-            </Card>
-          ) : null}
-          {day.date <= today ? (
-            <Button
-              variant="secondary"
-              icon={
-                <Plus size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-              }
-              label={t('activity.calLogDay')}
-              onPress={() => router.push({ pathname: '/add', params: { date: day.date } })}
+        <Rise order={4}>
+          <View style={styles.section}>
+            <CardTitle
+              icon={CalendarDays}
+              tint="green"
+              title={formatDate(parseDateKey(day.date), t('dates.weekdayDayLong'))}
             />
-          ) : null}
-          <Button
-            variant="text"
-            label={t('home.seeAllEntries')}
-            onPress={() => router.push({ pathname: '/entries', params: { month } })}
-          />
-        </View>
+            {/* The day's spending by category, like the month's donut (hidden when nothing was spent). */}
+            <SpendingDonut
+              categories={categories}
+              byCategory={dayByCategory(dayEntries, day.date)}
+              title={t('activity.calDayDonut')}
+            />
+            {day.upcoming.length > 0 ? (
+              <Card flush>
+                {day.upcoming.map((u, index) => (
+                  <View
+                    key={`${u.item.id}-${index}`}
+                    style={[styles.upcoming, index > 0 && styles.divider]}
+                    accessible
+                  >
+                    <View
+                      style={[styles.icon, u.kind === 'bill' ? styles.iconBill : styles.iconPayday]}
+                    >
+                      {u.kind === 'bill' ? (
+                        <CalendarClock
+                          size={sizes.iconSmall}
+                          color={colors.amberInk}
+                          strokeWidth={sizes.iconStroke}
+                        />
+                      ) : (
+                        <Banknote
+                          size={sizes.iconSmall}
+                          color={colors.evergreen}
+                          strokeWidth={sizes.iconStroke}
+                        />
+                      )}
+                    </View>
+                    <View style={styles.flex}>
+                      <AppText variant="bodyStrong">{u.item.name}</AppText>
+                      <AppText variant="caption" color="inkMuted">
+                        {u.kind === 'bill' ? t('activity.calDue') : t('activity.calPayday')}
+                      </AppText>
+                    </View>
+                    {u.amountCents !== null ? (
+                      <AppText variant="bodyStrong">{formatMoney(u.amountCents)}</AppText>
+                    ) : null}
+                  </View>
+                ))}
+              </Card>
+            ) : null}
+            {dayEntries.length > 0 ? (
+              <Card flush>
+                {dayEntries.map((entry, index) => (
+                  <EntryRow
+                    key={entry.id}
+                    entry={entry}
+                    names={names}
+                    divider={index > 0}
+                    readOnly
+                  />
+                ))}
+              </Card>
+            ) : day.upcoming.length === 0 ? (
+              <Card>
+                <AppText color="inkMuted">
+                  {day.noSpend
+                    ? t('activity.calDayNoSpend')
+                    : day.date > today
+                      ? t('activity.calDayAhead')
+                      : t('activity.calDayEmpty')}
+                </AppText>
+              </Card>
+            ) : null}
+            {day.date <= today ? (
+              <Button
+                variant="secondary"
+                icon={
+                  <Plus size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+                }
+                label={t('activity.calLogDay')}
+                onPress={() => router.push({ pathname: '/add', params: { date: day.date } })}
+              />
+            ) : null}
+            <Button
+              variant="text"
+              label={t('home.seeAllEntries')}
+              onPress={() => router.push({ pathname: '/entries', params: { month } })}
+            />
+          </View>
+        </Rise>
       ) : null}
       {/* Ask Coach about the tapped day: the questions carry its facts (Coach has no daily dates). */}
       {entries.length > 0 && day ? (
@@ -427,13 +503,20 @@ function Legend({ dot, label }: { dot: object; label: string }) {
   );
 }
 
-function Total({ label, cents }: { label: string; cents: number }) {
+/** One of the small numbers on the green card; counts up with the big one (same `replay`). */
+function Total({ label, cents, replay }: { label: string; cents: number; replay: string }) {
   return (
     <View style={styles.total}>
-      <AppText variant="caption" color="inkMuted">
+      <AppText variant="small" color="onGreenMuted">
         {label}
       </AppText>
-      <Money cents={cents} whole color={cents < 0 ? 'overInk' : 'ink'} />
+      <CountUpMoney
+        key={replay}
+        cents={cents}
+        whole
+        color={cents < 0 ? 'overRed' : 'white'}
+        variant="money"
+      />
     </View>
   );
 }
@@ -481,7 +564,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.sm,
   },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  totalsCard: { gap: space.md },
+  hero: { gap: space.md },
+  heroLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.evergreen700,
+    paddingTop: space.md,
+  },
+  sprout: {
+    width: 32,
+    height: 32,
+    borderRadius: radius.pill,
+    backgroundColor: colors.harvest,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bulb: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.pill,
+    backgroundColor: colors.harvest,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   totals: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   lineStacked: { flexDirection: 'column', alignItems: 'flex-start' },
@@ -497,11 +604,10 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
   },
   divider: { borderTopWidth: 1, borderTopColor: colors.divider },
-  split: { borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: space.md },
   icon: {
     width: 36,
     height: 36,
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },

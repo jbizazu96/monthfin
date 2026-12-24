@@ -1,10 +1,27 @@
-import { Banknote, TrendingDown, TrendingUp } from 'lucide-react-native';
-import { useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import {
+  ArrowUpDown,
+  Banknote,
+  Check,
+  ChartNoAxesColumn,
+  CreditCard,
+  PiggyBank,
+  Scale,
+  Sprout,
+  Tags,
+  Target,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react-native';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Card, Money, OptionField } from '@/components';
 import { CoachChips } from '@/features/coach/CoachChips';
 import { BalanceChart } from '@/features/debts/BalanceChart';
+import { CountUpMoney } from '@/features/home/CountUpMoney';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { useT } from '@/lib/i18n';
 import {
@@ -19,6 +36,7 @@ import { firstOpenMonth, type HistoryLimits } from '@/lib/plans';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Account, Budget, Category, MonthKey, MonthSummary, RecurringItem } from '@/types';
 
+import { CardTitle } from './CardTitle';
 import { CategoryTrendChart } from './CategoryTrendChart';
 import { busiestCategory, categoryTrend, trendMonths } from './logic';
 import { MoneyLeftChart } from './MoneyLeftChart';
@@ -57,6 +75,9 @@ export function TrendsView({
   const months = trendMonths(limits.current, firstOpenMonth(limits));
   const spendingCategories = categories.filter((c) => c.kind === 'expense');
   const [picked, setPicked] = useState<string | null>(null);
+  // The green card counts up again each time Activity comes into view.
+  const [visits, setVisits] = useState(0);
+  useFocusEffect(useCallback(() => setVisits((n) => n + 1), []));
   // Starts on the category with the most spending (or the first one, before anything is spent).
   const categoryId =
     picked ?? busiestCategory(categories, months, summaries) ?? spendingCategories[0]?.id;
@@ -92,197 +113,247 @@ export function TrendsView({
 
   return (
     <View style={styles.list}>
-      <AppText color="inkMuted">
-        {months.length >= 12
-          ? t('activity.trendsLast12')
-          : t('activity.trendsSince', { month: monthInText(months[0] ?? limits.current) })}
-      </AppText>
+      <Rise order={0}>
+        <Card tone="green" style={styles.hero}>
+          <HeroGradient />
+          <AppText variant="caption" color="onGreenMuted">
+            {t('activity.trendsHeroLabel')}
+          </AppText>
+          <View style={styles.heroAmount}>
+            <CountUpMoney
+              key={visits}
+              cents={averageLeft}
+              whole
+              variant="display"
+              color={averageLeft < 0 ? 'overRed' : 'white'}
+            />
+            <AppText color="onGreenMuted">{t('activity.trendsAMonth')}</AppText>
+          </View>
+          <AppText variant="caption" color="onGreenMuted">
+            {months.length >= 12
+              ? t('activity.trendsLast12')
+              : t('activity.trendsSince', { month: monthInText(months[0] ?? limits.current) })}
+          </AppText>
+          <View style={[styles.heroStats, large && styles.heroStatsStacked]}>
+            <View style={styles.heroStat}>
+              <AppText variant="small" color="onGreenMuted">
+                {t('activity.trendsTracked')}
+              </AppText>
+              <AppText variant="bodyStrong" color="white">
+                {months.length}
+              </AppText>
+            </View>
+            {kept.length > 0 ? (
+              <View style={styles.heroStat}>
+                <AppText variant="small" color="onGreenMuted">
+                  {t('activity.keptTitle')}
+                </AppText>
+                <AppText variant="bodyStrong" color="white">
+                  {t('activity.trendsKeptShort', { kept: keptCount, count: kept.length })}
+                </AppText>
+              </View>
+            ) : null}
+          </View>
+        </Card>
+      </Rise>
       {few ? (
-        <Card tone="mint">
-          <AppText>{t('activity.trendsFew')}</AppText>
+        <Card tone="mint" style={styles.fewNote}>
+          <View style={styles.fewIcon} importantForAccessibility="no-hide-descendants">
+            <Sprout size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
+          </View>
+          <AppText style={styles.flex}>{t('activity.trendsFew')}</AppText>
         </Card>
       ) : null}
 
       {changes.length > 0 ? (
-        <Card style={styles.card}>
-          <View>
-            <AppText variant="h2" accessibilityRole="header">
-              {t('activity.changesTitle')}
-            </AppText>
-            <AppText variant="caption" color="inkMuted">
-              {t('activity.changesNote', { month: monthInText(changes[0]!.month, 'MMMM') })}
-            </AppText>
-          </View>
-          {changes.map((change) => {
-            const less = change.changeCents < 0;
-            const Icon = less ? TrendingDown : TrendingUp;
-            return (
-              <View key={change.categoryId} style={styles.change} accessible>
-                <View style={[styles.changeIcon, less ? styles.mint : styles.neutral]}>
-                  <Icon
-                    size={sizes.iconSmall}
-                    color={less ? colors.evergreen : colors.inkMuted}
-                    strokeWidth={sizes.iconStroke}
-                  />
+        <Rise order={1}>
+          <Card style={styles.card}>
+            <CardTitle
+              icon={ArrowUpDown}
+              tint="amber"
+              title={t('activity.changesTitle')}
+              note={t('activity.changesNote', { month: monthInText(changes[0]!.month, 'MMMM') })}
+            />
+            {changes.map((change) => {
+              const less = change.changeCents < 0;
+              const Icon = less ? TrendingDown : TrendingUp;
+              return (
+                <View key={change.categoryId} style={styles.change} accessible>
+                  <View style={[styles.changeIcon, less ? styles.mint : styles.neutral]}>
+                    <Icon
+                      size={sizes.iconSmall}
+                      color={less ? colors.evergreen : colors.inkMuted}
+                      strokeWidth={sizes.iconStroke}
+                    />
+                  </View>
+                  <View style={styles.flex}>
+                    <AppText variant="bodyStrong">{change.name}</AppText>
+                    <AppText variant="caption" color={less ? 'evergreen' : 'inkMuted'}>
+                      {t(less ? 'activity.changeDown' : 'activity.changeUp', {
+                        share: Math.round(Math.abs(change.share) * 100),
+                        amount: formatMoney(Math.abs(change.changeCents), { whole: true }),
+                      })}
+                    </AppText>
+                  </View>
                 </View>
-                <View style={styles.flex}>
-                  <AppText variant="bodyStrong">{change.name}</AppText>
-                  <AppText variant="caption" color={less ? 'evergreen' : 'inkMuted'}>
-                    {t(less ? 'activity.changeDown' : 'activity.changeUp', {
-                      share: Math.round(Math.abs(change.share) * 100),
-                      amount: formatMoney(Math.abs(change.changeCents), { whole: true }),
-                    })}
-                  </AppText>
-                </View>
-              </View>
-            );
-          })}
-        </Card>
+              );
+            })}
+          </Card>
+        </Rise>
       ) : null}
 
       {few ? null : (
-        <Card style={styles.card}>
-          <AppText variant="h2" accessibilityRole="header">
-            {t('activity.leftByMonth')}
-          </AppText>
-          <MoneyLeftChart bars={left} />
-          <AppText variant="caption" color="inkMuted">
-            {t('activity.averageLeft')}{' '}
-            <AppText variant="label" color={averageLeft >= 0 ? 'evergreen' : 'overInk'}>
-              {t('common.aMonth', { amount: formatMoney(averageLeft, { whole: true }) })}
+        <Rise order={2}>
+          <Card style={styles.card}>
+            <CardTitle icon={ChartNoAxesColumn} tint="green" title={t('activity.leftByMonth')} />
+            <MoneyLeftChart bars={left} />
+            <AppText variant="caption" color="inkMuted">
+              {t('activity.averageLeft')}{' '}
+              <AppText variant="label" color={averageLeft >= 0 ? 'evergreen' : 'overInk'}>
+                {t('common.aMonth', { amount: formatMoney(averageLeft, { whole: true }) })}
+              </AppText>
             </AppText>
-          </AppText>
-        </Card>
+          </Card>
+        </Rise>
       )}
 
       {/* One month is not a trend yet: the note above says when the charts start. */}
       {few ? null : (
-        <Card style={styles.card}>
-          <View style={[styles.header, large && styles.headerStacked]}>
-            <AppText variant="h2" style={styles.flex} accessibilityRole="header">
-              {t('activity.trendCategory')}
-            </AppText>
-            <View style={styles.legend}>
-              <Legend color={colors.evergreen} label={t('activity.plan')} />
-              <Legend color={colors.harvest} label={t('activity.spent')} />
-            </View>
-          </View>
-          <OptionField<string>
-            label={t('activity.category')}
-            value={category?.id ?? null}
-            placeholder={t('activity.pickCategory')}
-            options={spendingCategories.map((c) => ({ value: c.id, label: c.name }))}
-            onChange={setPicked}
-          />
-          {category ? (
-            <>
-              <CategoryTrendChart name={category.name} bars={bars} />
-              <AppText variant="caption" color="inkMuted">
-                {t('activity.trendAverage', { amount: formatMoney(averageCents, { whole: true }) })}
-              </AppText>
-            </>
-          ) : null}
-        </Card>
+        <Rise order={3}>
+          <Card style={styles.card}>
+            <CardTitle
+              icon={Tags}
+              tint="blue"
+              title={t('activity.trendCategory')}
+              right={
+                <View style={styles.legend}>
+                  <Legend color={colors.evergreen} label={t('activity.plan')} />
+                  <Legend color={colors.harvest} label={t('activity.spent')} />
+                </View>
+              }
+            />
+            <OptionField<string>
+              label={t('activity.category')}
+              value={category?.id ?? null}
+              placeholder={t('activity.pickCategory')}
+              options={spendingCategories.map((c) => ({ value: c.id, label: c.name }))}
+              onChange={setPicked}
+            />
+            {category ? (
+              <>
+                <CategoryTrendChart name={category.name} bars={bars} />
+                <AppText variant="caption" color="inkMuted">
+                  {t('activity.trendAverage', {
+                    amount: formatMoney(averageCents, { whole: true }),
+                  })}
+                </AppText>
+              </>
+            ) : null}
+          </Card>
+        </Rise>
       )}
 
       {kept.length > 0 ? (
-        <Card style={styles.card}>
-          <AppText variant="h2" accessibilityRole="header">
-            {t('activity.keptTitle')}
-          </AppText>
-          <AppText>{t('activity.keptCount', { count: kept.length, kept: keptCount })}</AppText>
-          <View style={styles.keptRow} importantForAccessibility="no-hide-descendants">
-            {kept.map((m) => (
-              <View key={m.month} style={styles.keptMonth}>
-                <View style={[styles.keptDot, m.kept ? styles.keptYes : styles.keptNo]} />
-                {large ? null : (
-                  <AppText variant="small" color="inkMuted">
-                    {monthInText(m.month, 'MMMMM').toUpperCase()}
-                  </AppText>
-                )}
-              </View>
-            ))}
-          </View>
-        </Card>
+        <Rise order={4}>
+          <Card style={styles.card}>
+            <CardTitle icon={Target} tint="olive" title={t('activity.keptTitle')} />
+            <AppText>{t('activity.keptCount', { count: kept.length, kept: keptCount })}</AppText>
+            <View style={styles.keptRow} importantForAccessibility="no-hide-descendants">
+              {kept.map((m) => (
+                <View key={m.month} style={styles.keptMonth}>
+                  <View style={[styles.keptDot, m.kept ? styles.keptYes : styles.keptNo]}>
+                    {m.kept ? <Check size={12} color={colors.white} strokeWidth={3} /> : null}
+                  </View>
+                  {large ? null : (
+                    <AppText variant="small" color="inkMuted">
+                      {monthInText(m.month, 'MMMMM').toUpperCase()}
+                    </AppText>
+                  )}
+                </View>
+              ))}
+            </View>
+          </Card>
+        </Rise>
       ) : null}
 
       {hasSavings || hasDebts ? (
-        <Card style={styles.card}>
-          <View style={styles.header}>
-            <View style={styles.flex}>
-              <AppText variant="h2" accessibilityRole="header">
-                {t('activity.netWorth')}
-              </AppText>
-              <AppText variant="caption" color="inkMuted">
-                {t('activity.netWorthNote')}
-              </AppText>
-            </View>
-            <Money
-              cents={netWorth[netWorth.length - 1] ?? 0}
-              whole
-              color={(netWorth[netWorth.length - 1] ?? 0) < 0 ? 'overInk' : 'ink'}
+        <Rise order={5}>
+          <Card style={styles.card}>
+            <CardTitle
+              icon={Scale}
+              tint="purple"
+              title={t('activity.netWorth')}
+              note={t('activity.netWorthNote')}
+              right={
+                <Money
+                  cents={netWorth[netWorth.length - 1] ?? 0}
+                  whole
+                  color={(netWorth[netWorth.length - 1] ?? 0) < 0 ? 'overInk' : 'ink'}
+                />
+              }
             />
-          </View>
-          {few ? null : <BalanceChart balances={netWorth} label={t('activity.netWorthLabel')} />}
-        </Card>
+            {few ? null : <BalanceChart balances={netWorth} label={t('activity.netWorthLabel')} />}
+          </Card>
+        </Rise>
       ) : null}
 
-      <Card style={styles.card}>
-        <View style={styles.header}>
-          <AppText variant="h2" style={styles.flex} accessibilityRole="header">
-            {t('activity.trendSavings')}
-          </AppText>
-          {hasSavings ? <Money cents={savings[savings.length - 1] ?? 0} whole /> : null}
-        </View>
-        {!hasSavings ? (
-          <AppText color="inkMuted">{t('activity.trendNoSavings')}</AppText>
-        ) : few ? null : (
-          <BalanceChart balances={savings} label={t('activity.trendSavingsLabel')} />
-        )}
-      </Card>
+      <Rise order={6}>
+        <Card style={styles.card}>
+          <CardTitle
+            icon={PiggyBank}
+            tint="teal"
+            title={t('activity.trendSavings')}
+            right={hasSavings ? <Money cents={savings[savings.length - 1] ?? 0} whole /> : null}
+          />
+          {!hasSavings ? (
+            <AppText color="inkMuted">{t('activity.trendNoSavings')}</AppText>
+          ) : few ? null : (
+            <BalanceChart balances={savings} label={t('activity.trendSavingsLabel')} />
+          )}
+        </Card>
+      </Rise>
 
-      <Card style={styles.card}>
-        <View style={styles.header}>
-          <AppText variant="h2" style={styles.flex} accessibilityRole="header">
-            {t('activity.totalDebt')}
-          </AppText>
-          {hasDebts ? <Money cents={debts[debts.length - 1] ?? 0} whole /> : null}
-        </View>
-        {!hasDebts ? (
-          <AppText color="inkMuted">{t('activity.trendNoDebts')}</AppText>
-        ) : few ? null : (
-          <BalanceChart balances={debts} label={t('activity.totalByMonth')} />
-        )}
-      </Card>
+      <Rise order={7}>
+        <Card style={styles.card}>
+          <CardTitle
+            icon={CreditCard}
+            tint="clay"
+            title={t('activity.totalDebt')}
+            right={hasDebts ? <Money cents={debts[debts.length - 1] ?? 0} whole /> : null}
+          />
+          {!hasDebts ? (
+            <AppText color="inkMuted">{t('activity.trendNoDebts')}</AppText>
+          ) : few ? null : (
+            <BalanceChart balances={debts} label={t('activity.totalByMonth')} />
+          )}
+        </Card>
+      </Rise>
 
       {extra.length > 0 ? (
-        <Card style={styles.card}>
-          <View style={styles.change}>
-            <View style={[styles.changeIcon, styles.mint]}>
-              <Banknote
-                size={sizes.iconSmall}
-                color={colors.evergreen}
-                strokeWidth={sizes.iconStroke}
-              />
-            </View>
-            <AppText variant="h2" style={styles.flex} accessibilityRole="header">
-              {extra.every((e) => e.count === 3)
-                ? t('activity.extraTitle3')
-                : t('activity.extraTitle')}
+        <Rise order={8}>
+          <Card style={styles.card}>
+            <CardTitle
+              icon={Banknote}
+              tint="green"
+              title={
+                extra.every((e) => e.count === 3)
+                  ? t('activity.extraTitle3')
+                  : t('activity.extraTitle')
+              }
+            />
+            {extra.map((e) => (
+              <View key={e.item.id}>
+                <AppText variant="bodyStrong">{e.item.name}</AppText>
+                <AppText color="inkMuted">
+                  {t('activity.extraMonths', { count: e.count, months: monthList(e.months) })}
+                </AppText>
+              </View>
+            ))}
+            <AppText variant="caption" color="inkMuted">
+              {t('activity.extraTip')}
             </AppText>
-          </View>
-          {extra.map((e) => (
-            <View key={e.item.id}>
-              <AppText variant="bodyStrong">{e.item.name}</AppText>
-              <AppText color="inkMuted">
-                {t('activity.extraMonths', { count: e.count, months: monthList(e.months) })}
-              </AppText>
-            </View>
-          ))}
-          <AppText variant="caption" color="inkMuted">
-            {t('activity.extraTip')}
-          </AppText>
-        </Card>
+          </Card>
+        </Rise>
       ) : null}
 
       {few ? null : (
@@ -309,9 +380,28 @@ function Legend({ color, label }: { color: string; label: string }) {
 
 const styles = StyleSheet.create({
   list: { gap: space.lg },
+  hero: { gap: space.sm },
+  heroAmount: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm, flexWrap: 'wrap' },
+  heroStats: {
+    flexDirection: 'row',
+    gap: space.xxl,
+    borderTopWidth: 1,
+    borderTopColor: colors.evergreen700,
+    paddingTop: space.md,
+    marginTop: space.xs,
+  },
+  heroStatsStacked: { flexDirection: 'column', gap: space.md },
+  heroStat: { gap: 2 },
+  fewNote: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  fewIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: radius.pill,
+    backgroundColor: colors.harvest,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   card: { gap: space.md },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
-  headerStacked: { flexDirection: 'column', alignItems: 'flex-start' },
   flex: { flex: 1 },
   legend: { flexDirection: 'row', gap: space.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
@@ -320,7 +410,7 @@ const styles = StyleSheet.create({
   changeIcon: {
     width: 36,
     height: 36,
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -328,7 +418,13 @@ const styles = StyleSheet.create({
   neutral: { backgroundColor: colors.track },
   keptRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   keptMonth: { alignItems: 'center', gap: space.xs, minWidth: 18 },
-  keptDot: { width: 14, height: 14, borderRadius: 7 },
+  keptDot: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   keptYes: { backgroundColor: colors.evergreen },
   keptNo: { backgroundColor: colors.track, borderWidth: 1, borderColor: colors.border },
 });

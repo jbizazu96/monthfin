@@ -650,6 +650,10 @@ export const fr: Texts = {
     viewMonth: 'Ce mois-ci',
     viewTrends: 'Tendances',
     viewSwitch: 'Ce qu’affiche Activité',
+    trendsHeroLabel: 'Reste en moyenne',
+    trendsAMonth: 'par mois',
+    trendsKeptShort: '{kept} sur {count}',
+    trendsTracked: 'Mois suivis',
     trendsLast12: 'Les 12 derniers mois.',
     trendsSince: 'Depuis {month}, quand vous avez commencé.',
     trendsFew:
@@ -2398,8 +2402,9 @@ export const fr: Texts = {
   },
   feedback: {
     title: 'Donner mon avis',
-    intro:
-      'Dites à l’équipe MonthFin ce qui ne va pas ou ce qui vous aiderait. Nous lisons chaque message.',
+    heroTitle: 'Nous lisons chaque message',
+    heroBody: 'Dites à l’équipe MonthFin ce qui ne va pas ou ce qui vous aiderait.',
+    charactersLeft: { one: '{n} caractère restant', other: '{n} caractères restants' },
     kindLabel: 'De quoi s’agit-il ?',
     problem: 'Quelque chose ne va pas',
     idea: 'Une idée',
