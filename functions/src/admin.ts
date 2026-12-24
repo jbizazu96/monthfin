@@ -465,6 +465,32 @@ export const COACH_SETTINGS_DEFAULT: CoachSettings = {
   notes: '',
 };
 
+/**
+ * Parts of the app the dashboard can turn off for everyone (`config/app.features`, every key
+ * stored as true or false). Keep in step with FEATURE_KEYS in src/lib/appConfig/logic.ts.
+ */
+export const FEATURE_KEYS = [
+  'bigPurchase',
+  'debtPlan',
+  'loanCalculator',
+  'payCalculator',
+  'billHints',
+  'paydayPopup',
+  'yearReview',
+  'monthReport',
+  'storeReview',
+] as const;
+export type FeatureKey = (typeof FEATURE_KEYS)[number];
+
+/** Every feature on or off: only an explicit false turns one off. */
+export function cleanFeatures(input: unknown): Record<FeatureKey, boolean> {
+  const d = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  return Object.fromEntries(FEATURE_KEYS.map((key) => [key, d[key] !== false])) as Record<
+    FeatureKey,
+    boolean
+  >;
+}
+
 /** The Coach settings typed on the dashboard, checked; or what's wrong, as a sentence. */
 export function cleanCoachSettings(input: unknown, notesMax: number): CoachSettings | string {
   const d = (input ?? {}) as { on?: unknown; dailyLimit?: unknown; notes?: unknown };

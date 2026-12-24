@@ -6,6 +6,7 @@ import { colors, radius, sizes, space } from '@/theme';
 import type { MonthKey } from '@/types';
 
 import { openCoach } from './openCoach';
+import { useCoachOn } from '@/lib/appConfig';
 import { monthInText } from '@/lib/money';
 import { useT } from '@/lib/i18n';
 
@@ -21,7 +22,9 @@ export function CoachChips({
   title?: string;
 }) {
   const t = useT();
-  if (questions.length === 0) return null;
+  // Hidden while Coach is resting (admin dashboard).
+  const coachOn = useCoachOn();
+  if (questions.length === 0 || !coachOn) return null;
   return (
     <View style={styles.box}>
       <View style={styles.title}>

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 import { rememberStreak, reportWriteError, saveEarnedWins, useStreak } from '@/lib/firebase';
+import { useFeature } from '@/lib/appConfig';
 import { useToday } from '@/lib/hooks/useToday';
 import { maybeAskForReview } from '@/lib/review';
 import { showToast } from '@/lib/toast';
@@ -18,6 +19,8 @@ export function WinsWatcher({ hid, uid }: { hid: string; uid: string }): null {
   const today = useToday();
   const streak = useStreak(uid);
   const wins = useWins(hid, uid);
+  // The store rating request can be turned off on the admin dashboard.
+  const askReview = useFeature('storeReview');
 
   useEffect(() => {
     if (streak !== undefined) rememberStreak(uid, streak);
@@ -36,7 +39,7 @@ export function WinsWatcher({ hid, uid }: { hid: string; uid: string }): null {
     }
     // A happy moment (goal reached, debt paid off...): a good time to ask for a store rating.
     // Not on the first run, which only saves what was already true.
-    if (wins.record && fresh.length > 0) {
+    if (wins.record && fresh.length > 0 && askReview) {
       maybeAskForReview(
         uid,
         fresh.map((w) => w.id),

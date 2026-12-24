@@ -13,11 +13,30 @@ export interface CoachSwitch {
   dailyLimit: number;
 }
 
+/**
+ * Parts of the app the admin dashboard can turn off for everyone, if one misbehaves after a
+ * release. Keep in step with FEATURE_KEYS in functions/src/admin.ts and the dashboard's list.
+ */
+export const FEATURE_KEYS = [
+  'bigPurchase',
+  'debtPlan',
+  'loanCalculator',
+  'payCalculator',
+  'billHints',
+  'paydayPopup',
+  'yearReview',
+  'monthReport',
+  'storeReview',
+] as const;
+export type FeatureKey = (typeof FEATURE_KEYS)[number];
+
 /** `config/app`, set on the admin dashboard: the oldest app version allowed, a notice, Coach. */
 export interface AppConfig {
   minVersion: string | null;
   notice: AppNotice | null;
   coach: CoachSwitch;
+  /** The parts turned off. Everything else is on (also before the settings load). */
+  off: FeatureKey[];
 }
 
 /** The most questions a day the dashboard can allow (what MonthFin Pro offers). */
@@ -27,13 +46,19 @@ export const NO_APP_CONFIG: AppConfig = {
   minVersion: null,
   notice: null,
   coach: { on: true, dailyLimit: COACH_LIMIT_MAX },
+  off: [],
 };
 
 const VERSION = /^\d{1,4}(\.\d{1,4}){0,2}$/;
 
 /** The document as the app can trust it: anything odd is left out. */
 export function parseAppConfig(data: unknown): AppConfig {
-  const d = (data ?? {}) as { minVersion?: unknown; notice?: unknown; coach?: unknown };
+  const d = (data ?? {}) as {
+    minVersion?: unknown;
+    notice?: unknown;
+    coach?: unknown;
+    features?: unknown;
+  };
   const minVersion =
     typeof d.minVersion === 'string' && VERSION.test(d.minVersion) ? d.minVersion : null;
   const n = d.notice as { en?: unknown; fr?: unknown; tone?: unknown } | null | undefined;
@@ -48,7 +73,10 @@ export function parseAppConfig(data: unknown): AppConfig {
     dailyLimit:
       Number.isInteger(limit) && limit >= 1 && limit <= COACH_LIMIT_MAX ? limit : COACH_LIMIT_MAX,
   };
-  return { minVersion, notice: notice as AppNotice | null, coach };
+  // Only a feature stored as `false` is off: a missing or odd value keeps it on.
+  const features = (d.features ?? {}) as Record<string, unknown>;
+  const off = FEATURE_KEYS.filter((key) => features[key] === false);
+  return { minVersion, notice: notice as AppNotice | null, coach, off };
 }
 
 function parts(version: string): number[] {

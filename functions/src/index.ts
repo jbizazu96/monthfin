@@ -7,6 +7,8 @@ import {
   ADMIN_TWO_STEP_REQUIRED,
   cleanAppConfig,
   cleanCoachSettings,
+  cleanFeatures,
+  FEATURE_KEYS,
   readCoachSettings,
   alertsFor,
   asAdmin,
@@ -2385,7 +2387,39 @@ export const adminAppConfig = onCall(async (request) => {
     notice: data.notice ?? null,
   });
   const app = typeof clean === 'string' ? { minVersion: null, notice: null } : clean;
-  return { ...app, coach: await coachSettings(), notesMax: COACH_NOTES_MAX };
+  return {
+    ...app,
+    coach: await coachSettings(),
+    notesMax: COACH_NOTES_MAX,
+    features: cleanFeatures(data.features),
+  };
+});
+
+/**
+ * Turns parts of the app on or off for everyone (owner only), for a feature that misbehaves
+ * after a release. Phones follow within seconds. Logged with what is off.
+ */
+export const adminSaveFeatures = onCall(async (request) => {
+  const me = await requireAdmin(request.auth);
+  if (me.admin.role !== 'owner') {
+    throw new HttpsError('permission-denied', 'Only the owner can turn parts of the app off.');
+  }
+  const features = cleanFeatures((request.data as { features?: unknown } | null)?.features);
+  // Every key written, so a part turned back on is stored as true.
+  await db
+    .doc('config/app')
+    .set({ features, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  const off = FEATURE_KEYS.filter((key) => !features[key]);
+  await db.collection('adminLog').add({
+    at: FieldValue.serverTimestamp(),
+    by: me.uid,
+    byEmail: me.email,
+    action: 'features',
+    uid: '',
+    email: '',
+    result: off.length ? `off: ${off.join(', ')}` : 'everything on',
+  });
+  return { features };
 });
 
 /**
@@ -2399,15 +2433,13 @@ export const adminSaveCoach = onCall(async (request) => {
   }
   const clean = cleanCoachSettings(request.data, COACH_NOTES_MAX);
   if (typeof clean === 'string') throw new HttpsError('invalid-argument', clean);
-  await db
-    .doc('config/app')
-    .set(
-      {
-        coach: { on: clean.on, dailyLimit: clean.dailyLimit },
-        updatedAt: FieldValue.serverTimestamp(),
-      },
-      { merge: true },
-    );
+  await db.doc('config/app').set(
+    {
+      coach: { on: clean.on, dailyLimit: clean.dailyLimit },
+      updatedAt: FieldValue.serverTimestamp(),
+    },
+    { merge: true },
+  );
   await db
     .doc('adminSettings/coach')
     .set({ notes: clean.notes, updatedAt: FieldValue.serverTimestamp() });

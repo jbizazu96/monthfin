@@ -5,11 +5,15 @@ import { AppText, Card } from '@/components';
 import { colors, radius, sizes, space } from '@/theme';
 
 import { openCoach } from './openCoach';
+import { useCoachOn } from '@/lib/appConfig';
 import { useT } from '@/lib/i18n';
 
 /** Home, under the money card: "Ask Coach". Opens Coach on a new chat (nothing is sent). */
 export function AskCoachCard() {
   const t = useT();
+  // Hidden while Coach is resting (admin dashboard).
+  const coachOn = useCoachOn();
+  if (!coachOn) return null;
   return (
     <Pressable
       accessibilityRole="button"

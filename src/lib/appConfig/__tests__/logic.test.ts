@@ -8,7 +8,16 @@ describe('parseAppConfig', () => {
       minVersion: '1.2.0',
       notice: { en: 'Hi', fr: 'Salut', tone: 'warning' },
       coach: { on: true, dailyLimit: 30 },
+      off: [],
     });
+  });
+
+  it('turns off only the parts stored as false', () => {
+    expect(
+      parseAppConfig({ features: { billHints: false, payCalculator: true, nothing: false } }).off,
+    ).toEqual(['billHints']);
+    expect(parseAppConfig({ features: { paydayPopup: 'no' } }).off).toEqual([]);
+    expect(parseAppConfig({ features: 'all off' }).off).toEqual([]);
   });
 
   it("reads Coach's switches, and falls back to on with 30 a day", () => {

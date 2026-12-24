@@ -2319,3 +2319,27 @@ a.btn {
 .try-answer .muted.small {
   margin: 0;
 }
+
+/* ---------- Parts of the app (App page) ---------- */
+.feature-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.feature-list .setting-row {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.feature-list .setting-row + .setting-row {
+  border-top: 1px solid var(--divider);
+}
+.off-tag {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--amber-wash, #fff3d6);
+  color: var(--amber-ink, #a35f00);
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: 1px;
+}

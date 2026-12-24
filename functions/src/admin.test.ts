@@ -351,3 +351,23 @@ test('stored Coach settings fall back to the defaults', () => {
   });
   assert.equal(readCoachSettings({ coach: { dailyLimit: 12 } }, null).dailyLimit, 12);
 });
+
+import { cleanFeatures, FEATURE_KEYS } from './admin';
+
+test('feature switches: only an explicit false turns a part off', () => {
+  const all = cleanFeatures({ billHints: false, paydayPopup: 'no', other: false });
+  assert.equal(all.billHints, false);
+  assert.equal(all.paydayPopup, true);
+  assert.deepEqual(Object.keys(all), [...FEATURE_KEYS]);
+  assert.ok(Object.values(cleanFeatures(null)).every(Boolean));
+});
+
+test("the app's feature list matches the server's", async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(`${__dirname}/../../src/lib/appConfig/logic.ts`, 'utf8');
+  const list = app.slice(app.indexOf('FEATURE_KEYS = ['), app.indexOf('] as const'));
+  assert.deepEqual(
+    [...list.matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1]),
+    [...FEATURE_KEYS],
+  );
+});

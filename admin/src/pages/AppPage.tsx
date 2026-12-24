@@ -14,6 +14,7 @@ import {
 import { call, errorText } from '../firebase';
 import type { AppConfig, Overview, Role } from '../types';
 import { CoachControls } from './CoachControls';
+import { FeatureSwitches } from './FeatureSwitches';
 
 const NOTICE_MAX = 200;
 const VERSION = /^\d{1,4}(\.\d{1,4}){0,2}$/;
@@ -30,7 +31,7 @@ export function AppPage({ role }: { role: Role }) {
       <PageHeader
         icon="phone"
         title="App"
-        subtitle="Settings every phone reads: the oldest version allowed, a notice on Home, and Coach."
+        subtitle="Settings every phone reads: the oldest version allowed, a notice on Home, Coach, and parts of the app."
         onReload={() => {
           config.reload();
           overview.reload();
@@ -41,12 +42,20 @@ export function AppPage({ role }: { role: Role }) {
       <Loaded data={config.data} error={config.error} reload={config.reload} stats={0}>
         {(c) => (
           <div className="grid team-grid">
-            <Settings
-              key={JSON.stringify({ minVersion: c.minVersion, notice: c.notice })}
-              config={c}
-              owner={role === 'owner'}
-              onSaved={config.reload}
-            />
+            <div className="stack">
+              <Settings
+                key={JSON.stringify({ minVersion: c.minVersion, notice: c.notice })}
+                config={c}
+                owner={role === 'owner'}
+                onSaved={config.reload}
+              />
+              <FeatureSwitches
+                key={JSON.stringify(c.features)}
+                features={c.features}
+                owner={role === 'owner'}
+                onSaved={config.reload}
+              />
+            </div>
             <div className="stack">
               <CountList
                 icon="cpu"

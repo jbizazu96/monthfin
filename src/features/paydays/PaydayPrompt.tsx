@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText, Button, DayPicker, DialogHost, MoneyInput, SegmentedControl } from '@/components';
 import { recordPayday, reportWriteError, skipPayday, useRecurring } from '@/lib/firebase';
+import { useFeature } from '@/lib/appConfig';
 import { useToday } from '@/lib/hooks/useToday';
 import { askToSave } from '@/lib/hooks/useUnsavedChanges';
 import { formatDate, formatMonth, monthInText, parseDateKey } from '@/lib/money';
@@ -36,7 +37,9 @@ export function PaydayPrompt({ householdId, uid }: Props) {
   // Answered or "not yet" in this session: hidden until the app restarts or the date moves on.
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const due = duePaychecks(items ?? [], today).filter((item) => !hidden.has(occurrence(item)));
-  const item = due[0];
+  // The popup can be turned off on the admin dashboard; Paychecks' "Enter" still works.
+  const popupOn = useFeature('paydayPopup');
+  const item = popupOn ? due[0] : undefined;
 
   const hide = (target: RecurringItem) =>
     setHidden((current) => new Set(current).add(occurrence(target)));

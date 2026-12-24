@@ -82,11 +82,23 @@ export interface CoachSettings {
   notes: string;
 }
 
+export type FeatureKey =
+  | 'bigPurchase'
+  | 'debtPlan'
+  | 'loanCalculator'
+  | 'payCalculator'
+  | 'billHints'
+  | 'paydayPopup'
+  | 'yearReview'
+  | 'monthReport'
+  | 'storeReview';
+
 export interface AppConfig {
   minVersion: string | null;
   notice: { en: string; fr: string; tone: 'info' | 'warning' } | null;
   coach: CoachSettings;
   notesMax: number;
+  features: Record<FeatureKey, boolean>;
 }
 
 /** "Try a question" on the App page: Coach's answer on a made-up household. */

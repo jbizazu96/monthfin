@@ -21,6 +21,7 @@ import {
   ProgressBar,
   Screen,
 } from '@/components';
+import { useFeature } from '@/lib/appConfig';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import {
   reportWriteError,
@@ -98,6 +99,13 @@ const MAX_TODAY = 10;
  */
 export function HomeScreen() {
   const t = useT();
+  // Parts the admin dashboard can turn off for everyone.
+  const bigPurchase = useFeature('bigPurchase');
+  const debtPlanTool = useFeature('debtPlan');
+  const loanCalculator = useFeature('loanCalculator');
+  const payCalculator = useFeature('payCalculator');
+  const billHints = useFeature('billHints');
+  const yearReview = useFeature('yearReview');
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const today = useToday();
@@ -203,37 +211,45 @@ export function HomeScreen() {
       <AppNoticeCard />
       <ProNoticeCard />
       <AskCoachCard />
-      {months ? <YearReviewCard months={months} /> : null}
+      {months && yearReview ? <YearReviewCard months={months} /> : null}
 
       <View style={styles.section}>
         <AppText variant="h2" accessibilityRole="header">
           {t('home.planAhead')}
         </AppText>
         <View style={styles.tools}>
-          <PlanTool
-            label={t('home.bigPurchase')}
-            hint={t('home.bigPurchaseHint')}
-            icon={ShoppingBag}
-            onPress={() => router.push('/purchase/new')}
-          />
-          <PlanTool
-            label={t('home.debtPlan')}
-            hint={t('home.debtPlanHint')}
-            icon={TrendingDown}
-            onPress={() => router.push('/debt-plan/compare')}
-          />
-          <PlanTool
-            label={t('home.loan')}
-            hint={t('home.loanHint')}
-            icon={Calculator}
-            onPress={() => router.push('/loan-calculator')}
-          />
-          <PlanTool
-            label={t('home.pay')}
-            hint={t('home.payHint')}
-            icon={Banknote}
-            onPress={() => router.push('/pay')}
-          />
+          {bigPurchase ? (
+            <PlanTool
+              label={t('home.bigPurchase')}
+              hint={t('home.bigPurchaseHint')}
+              icon={ShoppingBag}
+              onPress={() => router.push('/purchase/new')}
+            />
+          ) : null}
+          {debtPlanTool ? (
+            <PlanTool
+              label={t('home.debtPlan')}
+              hint={t('home.debtPlanHint')}
+              icon={TrendingDown}
+              onPress={() => router.push('/debt-plan/compare')}
+            />
+          ) : null}
+          {loanCalculator ? (
+            <PlanTool
+              label={t('home.loan')}
+              hint={t('home.loanHint')}
+              icon={Calculator}
+              onPress={() => router.push('/loan-calculator')}
+            />
+          ) : null}
+          {payCalculator ? (
+            <PlanTool
+              label={t('home.pay')}
+              hint={t('home.payHint')}
+              icon={Banknote}
+              onPress={() => router.push('/pay')}
+            />
+          ) : null}
         </View>
         {win ? <NextWinCard win={win} /> : null}
       </View>
@@ -248,7 +264,7 @@ export function HomeScreen() {
         />
       ) : null}
 
-      <BillHintCard hid={hid} uid={uid} today={today} />
+      {billHints ? <BillHintCard hid={hid} uid={uid} today={today} /> : null}
       <PaidSheet hid={hid} uid={uid} today={today} item={paying} onClose={() => setPaying(null)} />
 
       {bills.length > 0 ? (

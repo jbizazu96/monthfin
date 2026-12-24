@@ -20,6 +20,7 @@ import { canGoBack, firstOpenMonth, historyGate, oldestFreeMonth } from '@/lib/p
 import { colorKeyFor } from '@/components/iconKeys';
 import { DebtLine } from '@/features/debts/DebtLine';
 import { debtPaymentsIn, debtRows } from '@/features/debts/logic';
+import { useFeature } from '@/lib/appConfig';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import {
   useAccounts,
@@ -68,6 +69,8 @@ import { CalendarView } from './CalendarView';
  */
 export function ActivityScreen() {
   const t = useT();
+  // The PDF report can be turned off on the admin dashboard.
+  const monthReport = useFeature('monthReport');
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const currentMonth = toMonthKey(new Date());
@@ -338,15 +341,17 @@ export function ActivityScreen() {
                     </View>
                   ) : null}
 
-                  <MonthReportButton
-                    month={month}
-                    summaries={summaries}
-                    categories={categories}
-                    budgets={budgets}
-                    accounts={accounts}
-                    balanceEntries={balanceEntries}
-                    recurring={recurring}
-                  />
+                  {monthReport ? (
+                    <MonthReportButton
+                      month={month}
+                      summaries={summaries}
+                      categories={categories}
+                      budgets={budgets}
+                      accounts={accounts}
+                      balanceEntries={balanceEntries}
+                      recurring={recurring}
+                    />
+                  ) : null}
                 </>
               )}
             </>
