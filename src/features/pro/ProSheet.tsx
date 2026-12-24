@@ -99,7 +99,10 @@ export function ProSheet({
     else if (result === 'failed') somethingWentWrong();
     else if (result === 'nothing')
       showNotice({ title: t('pro.nothing'), message: t('pro.nothingBody') });
-    else onClose();
+    else {
+      onClose();
+      showNotice({ title: t('pro.restored'), message: t('pro.restoredBody') });
+    }
   }
 
   return (

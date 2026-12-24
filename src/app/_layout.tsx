@@ -14,6 +14,7 @@ import { UpdateRequiredScreen } from '@/features/update/UpdateRequiredScreen';
 import { isOlder, useAppConfig } from '@/lib/appConfig';
 import { appVersion } from '@/lib/device/current';
 import { DeviceSync } from '@/lib/device/DeviceSync';
+import { PurchasesSync } from '@/lib/purchases/PurchasesSync';
 import { LanguageSync } from '@/lib/i18n/LanguageSync';
 import { SessionProvider, useSession } from '@/lib/session';
 import { colors, fontAssets } from '@/theme';
@@ -36,6 +37,7 @@ export default function RootLayout() {
       <SessionProvider>
         <LanguageSync />
         <DeviceSync />
+        <PurchasesSync />
         <StatusBar style="dark" />
         <UpdateGate ready={fontsLoaded || !!fontError}>
           <RootNavigator ready={fontsLoaded || !!fontError} />

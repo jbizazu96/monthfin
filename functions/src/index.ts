@@ -134,6 +134,7 @@ import {
 import { LOGO_PNG_BASE64 } from './logo';
 import {
   asCouple,
+  coupleCopy,
   asSubscription,
   coupleStep,
   graceEndsOn,
@@ -142,6 +143,7 @@ import {
   PRO_LIVE,
   type HouseholdCouple,
 } from './plans';
+import { eventUids, subscriptionFromSubscriber, webhookAuthValid } from './revenuecat';
 import {
   addWrongTry,
   asJoinAttempts,
@@ -2585,3 +2587,84 @@ export const resendWebhook = onRequest({ secrets: [resendWebhookSecret] }, async
   }
   res.status(200).send('');
 });
+
+// RevenueCat: the Authorization value typed in its webhook settings, and its secret API key
+// (sk_...), used to read a person's subscriptions. Both set by Josue with functions:secrets:set.
+const revenueCatWebhookSecret = defineSecret('REVENUECAT_WEBHOOK_SECRET');
+const revenueCatApiKey = defineSecret('REVENUECAT_API_KEY');
+
+/** Reads RevenueCat's subscriber record for a uid (GET /v1/subscribers). */
+async function revenueCatSubscriber(uid: string): Promise<unknown> {
+  const response = await fetch(
+    `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(uid)}`,
+    { headers: { Authorization: `Bearer ${revenueCatApiKey.value()}` } },
+  );
+  if (!response.ok) throw new Error(`revenuecat-${response.status}`);
+  const body = (await response.json()) as { subscriber?: unknown };
+  return body.subscriber ?? null;
+}
+
+/**
+ * Keeps one person's MonthFin Pro record in step with the store: writes or deletes
+ * `subscriptions/{uid}`, and for a household owner on Couple, the household's `couple` copy
+ * (so the partner has Pro) and its type (couple). Skips ids that aren't MonthFin accounts.
+ */
+async function syncSubscription(uid: string): Promise<void> {
+  const user = await db.doc(`users/${uid}`).get();
+  if (!user.exists) return;
+  const own = subscriptionFromSubscriber(await revenueCatSubscriber(uid), Date.now());
+  const ref = db.doc(`subscriptions/${uid}`);
+  if (own) await ref.set(own);
+  else await ref.delete();
+  const hid = user.get('householdId');
+  if (typeof hid !== 'string' || !hid) return;
+  const householdRef = db.doc(`households/${hid}`);
+  await db.runTransaction(async (tx) => {
+    const household = await tx.get(householdRef);
+    if (!household.exists) return;
+    const copy = coupleCopy(uid, own, household.get('ownerId') === uid);
+    if (!copy) return;
+    const current = asCouple(household.get('couple'));
+    const update: Record<string, unknown> = {};
+    // Same last day: keep endNoticeFor, so the "plan ended" emails don't go twice.
+    if (current?.ownerId !== copy.ownerId || current.expiresOn !== copy.expiresOn) {
+      update.couple = copy;
+    }
+    if (household.get('audience') !== 'couple') update.audience = 'couple';
+    if (Object.keys(update).length) tx.update(householdRef, update);
+  });
+}
+
+/**
+ * RevenueCat tells us about purchases, renewals, cancellations, expiries and transfers. We
+ * don't trust the event's details: for each person it names, we read their record from
+ * RevenueCat and save that. Only calls carrying our secret are read. A failure answers 500,
+ * so RevenueCat tries again later. Logs keep the event type only.
+ */
+export const revenueCatWebhook = onRequest(
+  { secrets: [revenueCatWebhookSecret, revenueCatApiKey] },
+  async (req, res) => {
+    if (req.method !== 'POST') {
+      res.status(405).send('');
+      return;
+    }
+    if (
+      !webhookAuthValid(String(req.get('authorization') ?? ''), revenueCatWebhookSecret.value())
+    ) {
+      logger.warn('revenueCatWebhook: bad authorization');
+      res.status(401).send('');
+      return;
+    }
+    const event = (req.body as { event?: Record<string, unknown> } | undefined)?.event;
+    const type = typeof event?.type === 'string' ? event.type : 'unknown';
+    try {
+      for (const uid of eventUids(event)) await syncSubscription(uid);
+      logger.info('revenueCatWebhook', { type });
+      res.status(200).send('');
+    } catch (error) {
+      logger.error('revenueCatWebhook failed', { type, message: (error as Error).message });
+      await bumpStats({ errors: { revenueCatWebhook: FieldValue.increment(1) } });
+      res.status(500).send('');
+    }
+  },
+);

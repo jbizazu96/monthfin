@@ -2013,6 +2013,8 @@ export const en = {
     failedRestore: 'Check your connection and try again.',
     nothing: 'Nothing to restore',
     nothingBody: 'We didn’t find a MonthFin Pro plan on this App Store or Google Play account.',
+    restored: 'Purchase restored',
+    restoredBody: 'MonthFin Pro is back on your account. It can take a few seconds to show.',
     billing: 'Billing',
     yearly: 'Yearly · Save up to {percent}%',
     monthly: 'Monthly',

@@ -47,6 +47,7 @@ export function PlanScreen() {
         title: t('pro.failed'),
         message: t('pro.failedRestore'),
       });
+    else showNotice({ title: t('pro.restored'), message: t('pro.restoredBody') });
   }
 
   return (

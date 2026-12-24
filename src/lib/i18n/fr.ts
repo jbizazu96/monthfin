@@ -2074,6 +2074,8 @@ export const fr: Texts = {
     failedRestore: 'Vérifiez votre connexion et réessayez.',
     nothing: 'Rien à restaurer',
     nothingBody: 'Aucune formule MonthFin Pro trouvée sur ce compte App Store ou Google Play.',
+    restored: 'Achat restauré',
+    restoredBody: 'MonthFin Pro est de nouveau sur votre compte. Cela peut prendre quelques secondes.',
     billing: 'Facturation',
     yearly: 'Annuel · jusqu’à −{percent} %',
     monthly: 'Mensuel',
