@@ -30,6 +30,7 @@ const FILL: Record<ProgressTone, string> = {
   evergreen: colors.evergreen,
   harvest: colors.harvest,
   amber: colors.amberBar,
+  overOnGreen: colors.overRed,
   over: colors.overBar,
 };
 

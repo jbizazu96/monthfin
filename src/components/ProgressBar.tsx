@@ -2,7 +2,8 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors, radius } from '@/theme';
 
-export type ProgressTone = 'evergreen' | 'harvest' | 'amber' | 'over';
+/** overOnGreen: the light red for going over on a green card (overBar is too dark there). */
+export type ProgressTone = 'evergreen' | 'harvest' | 'amber' | 'over' | 'overOnGreen';
 
 export interface ProgressBarProps {
   /** 0 to 1. Values outside are clamped. */
@@ -22,6 +23,7 @@ const fill: Record<ProgressTone, string> = {
   harvest: colors.harvest,
   amber: colors.amberBar,
   over: colors.overBar,
+  overOnGreen: colors.overRed,
 };
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));

@@ -1,15 +1,19 @@
-import { ChevronRight, Sparkles } from 'lucide-react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Card } from '@/components';
-import { colors, radius, sizes, space } from '@/theme';
+import { colors, sizes, space } from '@/theme';
 
 import { openCoach } from './openCoach';
+import { SparkleMark } from './SparkleMark';
 import { useCoachOn } from '@/lib/appConfig';
 import { useT } from '@/lib/i18n';
 
-/** Home, under the money card: "Ask Coach". Opens Coach on a new chat (nothing is sent). */
-export function AskCoachCard() {
+/**
+ * Home, under the money card: "Ask Coach", with a question to try (Home picks a different one
+ * each time it opens). Opens Coach on a new chat; nothing is sent.
+ */
+export function AskCoachCard({ question }: { question?: string | null }) {
   const t = useT();
   // Hidden while Coach is resting (admin dashboard).
   const coachOn = useCoachOn();
@@ -23,13 +27,11 @@ export function AskCoachCard() {
       style={({ pressed }) => pressed && styles.pressed}
     >
       <Card style={styles.card}>
-        <View style={styles.mark}>
-          <Sparkles size={sizes.iconSmall} color={colors.harvest} strokeWidth={sizes.iconStroke} />
-        </View>
+        <SparkleMark />
         <View style={styles.text}>
           <AppText variant="bodyStrong">{t('cards.askCoach')}</AppText>
           <AppText variant="caption" color="inkMuted">
-            {t('cards.askCoachExample')}
+            {question ? t('cards.askCoachQuoted', { question }) : t('cards.askCoachExample')}
           </AppText>
         </View>
         <ChevronRight
@@ -44,14 +46,6 @@ export function AskCoachCard() {
 
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  mark: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    backgroundColor: colors.evergreen,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   text: { flex: 1, gap: 2 },
   pressed: { opacity: 0.7 },
 });

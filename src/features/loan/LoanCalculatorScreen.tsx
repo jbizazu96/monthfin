@@ -16,7 +16,6 @@ import {
   AppText,
   Button,
   Card,
-  Chip,
   Money,
   MoneyInput,
   NavHeader,
@@ -24,6 +23,8 @@ import {
   Screen,
   TextField,
 } from '@/components';
+// Its own import: the animation library would load in every test that uses the components.
+import { GlassSwitch } from '@/components/GlassSwitch';
 import { AskCoachButton } from '@/features/coach/AskCoachButton';
 import { decimalMark, formatMoney } from '@/lib/money';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
@@ -203,16 +204,15 @@ export function LoanCalculatorScreen() {
           inputMode="numeric"
           maxLength={3}
         />
-        <View style={styles.chips}>
-          {type.terms.map((months) => (
-            <Chip
-              key={months}
-              label={termLabel(months)}
-              selected={form.months === String(months)}
-              onPress={() => change({ months: String(months) })}
-            />
-          ))}
-        </View>
+        {/* The usual lengths, shortest first; nothing is picked until tapped or typed. */}
+        <GlassSwitch
+          options={[...type.terms]
+            .sort((x, y) => x - y)
+            .map((months) => ({ value: String(months), label: termLabel(months) }))}
+          value={type.terms.some((m) => String(m) === form.months) ? form.months : null}
+          onChange={(months) => change({ months })}
+          accessibilityLabel={t('loan.usualLengths')}
+        />
       </View>
 
       {type.taxAndInsurance ? (
@@ -362,7 +362,6 @@ const styles = StyleSheet.create({
     gap: space.md,
   },
   field: { gap: space.xs + 2 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   tip: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   flex: { flex: 1 },
   answer: { gap: space.sm },

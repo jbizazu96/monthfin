@@ -2,15 +2,9 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import {
-  AppText,
-  Button,
-  MoneyInput,
-  NavHeader,
-  Screen,
-  SegmentedControl,
-  TextField,
-} from '@/components';
+import { AppText, Button, MoneyInput, NavHeader, Screen, TextField } from '@/components';
+// Its own import: the animation library would load in every test that uses the components.
+import { GlassSwitch } from '@/components/GlassSwitch';
 import { PAY_LIMITS, type PayBasis } from '@/lib/money';
 import { AskCoachButton } from '@/features/coach/AskCoachButton';
 import { goBack } from '@/lib/navigation';
@@ -82,7 +76,7 @@ export function PayScreen() {
         <AppText variant="label" color="inkMuted">
           {t('pay.howPaid')}
         </AppText>
-        <SegmentedControl
+        <GlassSwitch
           options={bases()}
           value={form.basis}
           // The amount means something else for the other way of being paid, so it empties.

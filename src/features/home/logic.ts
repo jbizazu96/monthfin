@@ -4,6 +4,7 @@ import { t } from '@/lib/i18n';
 import {
   debtBalance,
   formatDate,
+  formatMoney,
   parseDateKey,
   savingsBalance,
   toDateKey,
@@ -126,4 +127,111 @@ export function goalProgress(
   const doneCents = Math.max(0, Math.min(done, goal.targetCents));
   const share = goal.targetCents > 0 ? doneCents / goal.targetCents : 0;
   return { doneCents, targetCents: goal.targetCents, share };
+}
+
+/** Good morning / afternoon / evening (Home's hello and Coach's welcome). */
+export function greeting(hour: number): string {
+  if (hour < 12) return t('home.morning');
+  if (hour < 18) return t('home.afternoon');
+  return t('home.evening');
+}
+
+/** The bar on Home's money card and the line under it. */
+export interface HeroBar {
+  /** 0 to 1: how much of the income is used (spent and saved). */
+  share: number;
+  /** More went out than came in: the bar and the line turn red. */
+  over: boolean;
+  /** "$1,038 of $1,500 income used", "$450 more than came in", or null with nothing yet. */
+  line: string | null;
+}
+
+/**
+ * Money out (spending plus savings, like the bar always counted) against the month's income.
+ * Over when more went out than came in, income or not.
+ */
+export function heroBar(incomeCents: number, outCents: number): HeroBar {
+  const share = spentShare(incomeCents, outCents);
+  const whole = (cents: number) => formatMoney(cents, { whole: true });
+  if (outCents > incomeCents) {
+    return {
+      share,
+      over: true,
+      line: t('home.barOver', { amount: whole(outCents - incomeCents) }),
+    };
+  }
+  if (incomeCents <= 0) return { share, over: false, line: null };
+  return {
+    share,
+    over: false,
+    line: t('home.barUsed', { used: whole(outCents), income: whole(incomeCents) }),
+  };
+}
+
+export interface TodayTotals {
+  /** Spending: expenses and debt payments. */
+  outCents: number;
+  /** Put into savings (not spending). */
+  savedCents: number;
+  /** Income. */
+  inCents: number;
+}
+
+/**
+ * Today's entries in three totals, for "Today · $650 out · $588 saved · $450 in". Like the
+ * month's math: savings aren't spending, and borrowed money isn't income.
+ */
+export function todayTotals(entries: Pick<Entry, 'type' | 'amountCents'>[]): TodayTotals {
+  const totals: TodayTotals = { outCents: 0, savedCents: 0, inCents: 0 };
+  for (const entry of entries) {
+    if (entry.type === 'expense' || entry.type === 'debt_payment') {
+      totals.outCents += entry.amountCents;
+    } else if (entry.type === 'savings_deposit') totals.savedCents += entry.amountCents;
+    else if (entry.type === 'income') totals.inCents += entry.amountCents;
+  }
+  return totals;
+}
+
+/** "$650 out · $588 saved · $450 in", leaving out the parts with nothing; null when all are $0. */
+export function todayLine(totals: TodayTotals): string | null {
+  const whole = (cents: number) => formatMoney(cents, { whole: true });
+  const parts: string[] = [];
+  if (totals.outCents > 0) parts.push(t('home.todayOut', { amount: whole(totals.outCents) }));
+  if (totals.savedCents > 0) parts.push(t('home.todaySaved', { amount: whole(totals.savedCents) }));
+  if (totals.inCents > 0) parts.push(t('home.todayIn', { amount: whole(totals.inCents) }));
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/** The small chip on a Home goal card. */
+export interface GoalChip {
+  tone: 'good' | 'warn';
+  text: string;
+}
+
+/**
+ * "Reached", "On track", "Needs $80 more a month" (a savings goal behind its pace) or "Behind"
+ * (a pay-off goal whose debt won't be gone by then at this payment).
+ */
+export function goalChip(
+  goal: Pick<Goal, 'type'>,
+  status: { reached: boolean; onTrack: boolean; paceCents: number; plannedCents: number },
+): GoalChip {
+  if (status.reached) return { tone: 'good', text: t('home.goalChipReached') };
+  if (status.onTrack) return { tone: 'good', text: t('home.goalChipOnTrack') };
+  if (goal.type === 'save' && status.paceCents > status.plannedCents) {
+    return {
+      tone: 'warn',
+      text: t('home.goalChipMore', {
+        amount: formatMoney(status.paceCents - status.plannedCents, { whole: true }),
+      }),
+    };
+  }
+  return { tone: 'warn', text: t('home.goalChipBehind') };
+}
+
+/** One question from the list, a different one each time Home opens (`turn` counts the opens). */
+export function rotatingQuestion(questions: string[], turn: number): string | null {
+  if (questions.length === 0) return null;
+  const index = ((turn % questions.length) + questions.length) % questions.length;
+  return questions[index];
 }

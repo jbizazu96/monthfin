@@ -36,7 +36,7 @@ import { colors, radius, screenPadding, sizes, space } from '@/theme';
 import type { CoachChart, CoachLink } from '@/types';
 
 import { planForMonth } from '@/features/activity/logic';
-import { greeting } from '@/features/home/HomeScreen';
+import { greeting } from '@/features/home/logic';
 
 import {
   Bubble,

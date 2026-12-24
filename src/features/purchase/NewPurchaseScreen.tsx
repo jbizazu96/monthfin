@@ -13,9 +13,10 @@ import {
   NavHeader,
   OptionField,
   Screen,
-  SegmentedControl,
   TextField,
 } from '@/components';
+// Its own import: the animation library would load in every test that uses the components.
+import { GlassSwitch } from '@/components/GlassSwitch';
 import { termLabel } from '@/features/loan/logic';
 import { createGoal, reportWriteError } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
@@ -258,7 +259,7 @@ export function NewPurchaseScreen() {
       <AppText variant="h2" accessibilityRole="header">
         {t('purchase.howPay')}
       </AppText>
-      <SegmentedControl
+      <GlassSwitch
         options={payOptions()}
         value={pay}
         onChange={(value) => {

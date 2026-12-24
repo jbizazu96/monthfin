@@ -7,7 +7,8 @@ import { AppText } from './AppText';
 
 export interface SegmentedControlProps<T extends string> {
   options: { value: T; label: string }[];
-  value: T;
+  /** null: nothing picked yet (no choice is highlighted). */
+  value: T | null;
   onChange: (value: T) => void;
   accessibilityLabel: string;
 }

@@ -34,20 +34,21 @@ export function GlassSwitch<T extends string>(props: SegmentedControlProps<T>) {
   const glass = useGlass();
   const reduceMotion = useReducedMotion();
   const [width, setWidth] = useState(0);
-  const index = Math.max(
-    0,
-    options.findIndex((o) => o.value === value),
-  );
+  // -1: nothing picked yet (the Loan calculator's length), so no bubble.
+  const index = options.findIndex((o) => o.value === value);
   const segment = width > 0 ? (width - INSET * 2) / options.length : 0;
 
   const x = useSharedValue(0);
   const stretch = useSharedValue(1);
   const placed = useRef(false);
   useEffect(() => {
-    if (segment === 0) return;
+    if (segment === 0 || index < 0) {
+      placed.current = false;
+      return;
+    }
     const target = index * segment;
     if (!placed.current || reduceMotion) {
-      // First draw (or Reduce motion): straight to the choice, no slide.
+      // First draw, a first pick (or Reduce motion): straight to the choice, no slide.
       x.value = target;
       placed.current = true;
       return;
@@ -71,7 +72,7 @@ export function GlassSwitch<T extends string>(props: SegmentedControlProps<T>) {
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
   const items = (
     <>
-      {segment > 0 ? (
+      {segment > 0 && index >= 0 ? (
         <Animated.View pointerEvents="none" style={[styles.bubble, { width: segment }, bubble]} />
       ) : null}
       {options.map((option) => {
@@ -89,6 +90,9 @@ export function GlassSwitch<T extends string>(props: SegmentedControlProps<T>) {
               variant={selected ? 'bodyStrong' : 'label'}
               color={selected ? 'evergreen' : 'inkMuted'}
               numberOfLines={1}
+              // Five short choices (a loan's length) on a narrow phone: shrink a little, never cut.
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
             >
               {option.label}
             </AppText>

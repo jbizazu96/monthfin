@@ -25,6 +25,10 @@ const pickType = async (from: string, to: string) => {
 
 // The floating Ask Coach button reads the app settings from Firestore; not part of these tests.
 jest.mock('@/features/coach/AskCoachButton', () => ({ AskCoachButton: () => null }));
+// The glass switch's animation library can't run in tests; the plain switch behaves the same.
+jest.mock('@/components/GlassSwitch', () => ({
+  GlassSwitch: jest.requireActual('@/components/SegmentedControl').SegmentedControl,
+}));
 
 jest.mock('expo-router', () => ({ router: { back: jest.fn() }, useIsFocused: () => true }));
 

@@ -1,14 +1,19 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import {
   Banknote,
   Calculator,
+  Car,
   Flame,
+  Hammer,
+  PiggyBank,
+  Plane,
   Plus,
   ShoppingBag,
+  Sofa,
   TrendingDown,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -28,6 +33,7 @@ import {
   snoozeCheckin,
   useAccounts,
   useBalanceEntries,
+  useBudgets,
   useCategories,
   useCheckins,
   useCheckinSnooze,
@@ -53,18 +59,25 @@ import {
   spending,
   totalDebt,
 } from '@/lib/money';
-import { t as text, useT } from '@/lib/i18n';
+import { useT } from '@/lib/i18n';
 import { useHousehold } from '@/lib/session';
 import { liveStreak, loggedToday } from '@/lib/streak';
-import { colors, radius, sizes, space } from '@/theme';
-import type { Goal, RecurringItem } from '@/types';
+import { categoryColors, colors, radius, sizes, space } from '@/theme';
+import type { Goal, PurchaseKind, RecurringItem } from '@/types';
 
 import { BillHintCard } from '@/features/bills/BillHintCard';
 import { PaidSheet } from '@/features/bills/PaidSheet';
+import { planForMonth } from '@/features/activity/logic';
 import { AskCoachCard } from '@/features/coach/AskCoachCard';
+import { mostOverCategory, suggestions } from '@/features/coach/logic';
+import { goalStatus, type GoalStatus } from '@/features/goals/logic';
 import { ProNoticeCard } from '@/features/pro/ProNoticeCard';
 
 import { AppNoticeCard } from './AppNoticeCard';
+import { CountUpMoney } from './CountUpMoney';
+import { GoalRing } from './GoalRing';
+import { HeroGradient } from './HeroGradient';
+import { Rise } from './Rise';
 import { YearReviewCard } from '@/features/report/YearReviewCard';
 import { nextWin, type NextWin } from '@/features/debtPlan/logic';
 import { checkinMonth, shouldOfferCheckin, snoozeUntil } from '@/features/checkin/logic';
@@ -76,18 +89,14 @@ import {
   billsDueSoon,
   dateBadge,
   dueLabel,
-  goalProgress,
-  spentShare,
-  type GoalProgress,
+  goalChip,
+  greeting,
+  heroBar,
+  rotatingQuestion,
+  todayLine,
+  todayTotals,
 } from './logic';
 
-export function greeting(hour: number): string {
-  if (hour < 12) return text('home.morning');
-  if (hour < 18) return text('home.afternoon');
-  return text('home.evening');
-}
-
-/** How many bills Home lists before "the rest are in Bills". */
 /** How many bills Home lists before "View more" (the Bills page has the rest). */
 const MAX_BILLS = 5;
 /** How many of today's entries Home lists before "View more" (All entries has the rest). */
@@ -122,7 +131,11 @@ export function HomeScreen() {
   const checkins = useCheckins(hid);
   const snoozedUntil = useCheckinSnooze(session?.user.uid ?? '');
   const streak = useStreak(session?.user.uid ?? '');
+  const budgets = useBudgets(hid);
   const large = useLargeText();
+  // Counts the times Home comes into view, so Ask Coach shows a different question each time.
+  const [visits, setVisits] = useState(0);
+  useFocusEffect(useCallback(() => setVisits((n) => n + 1), []));
   // The bill whose Paid was tapped: its popup asks what was really paid.
   const [paying, setPaying] = useState<RecurringItem | null>(null);
   useGoalPlanBackfill(hid, goals, accounts, balanceEntries);
@@ -154,105 +167,139 @@ export function HomeScreen() {
 
   const streakDays = streak ? liveStreak(streak, today) : 0;
   const doneToday = loggedToday(streak, today);
+  const bar = heroBar(totals.incomeCents, spent + totals.savedCents);
+  const todayText = todayLine(todayTotals(todays ?? []));
+  const coachQuestion = rotatingQuestion(
+    suggestions(
+      mostOverCategory(categories ?? [], totals.byCategory, planForMonth(budgets ?? [], month)),
+      hasDebts,
+    ),
+    visits,
+  );
+  // Each goal's pace ("On track", "Needs $80 more a month"), as the Goals page works it out.
+  const goalRows = (goals ?? []).map((goal) => ({
+    goal,
+    status: goalStatus(goal, accounts ?? [], balanceEntries ?? [], recurring ?? [], month),
+  }));
 
   return (
     <Screen startOnTop underTabBar edges={['top']} contentStyle={styles.content}>
       {/* With large text the streak tag goes under the month, so "December" never breaks. */}
-      <View style={large ? styles.headerStack : styles.headerRow}>
-        <View style={large ? undefined : styles.flex}>
-          <AppText variant="caption" color="inkMuted">
-            {t('home.hello', {
-              greeting: greeting(new Date().getHours()),
-              name: session.profile.name,
-            })}
-          </AppText>
-          <AppText variant="h2" accessibilityRole="header">
-            {formatMonth(month, 'MMMM')}
-          </AppText>
-        </View>
-        {streakDays >= 2 ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('home.streak', { count: streakDays })}
-            accessibilityHint={t('components.opensWins')}
-            onPress={() => router.push('/wins')}
-            style={styles.streakChip}
-          >
-            <Flame size={14} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
-            <AppText variant="label" color="amberInk">
-              {t('home.streak', { count: streakDays })}
+      <Rise order={0}>
+        <View style={large ? styles.headerStack : styles.headerRow}>
+          <View style={large ? undefined : styles.flex}>
+            <AppText variant="caption" color="inkMuted">
+              {t('home.hello', {
+                greeting: greeting(new Date().getHours()),
+                name: session.profile.name,
+              })}
             </AppText>
-          </Pressable>
-        ) : null}
-      </View>
-
-      <Card tone="green" style={styles.hero}>
-        <AppText variant="caption" color="onGreenMuted">
-          {t('home.moneyLeft')}
-        </AppText>
-        <Money cents={left} variant="display" color={left >= 0 ? 'white' : 'overRed'} />
-        <ProgressBar
-          value={spentShare(totals.incomeCents, spent + totals.savedCents)}
-          tone="harvest"
-          onGreen
-          accessibilityLabel={t('home.incomeUsed')}
-        />
-        <View style={large ? styles.statsStacked : styles.stats}>
-          <Stat label={t('home.spent')} cents={spent} />
-          <Stat label={t('home.saved')} cents={totals.savedCents} />
-          {hasDebts ? (
-            <Stat label={t('home.debtLeft')} cents={debtLeft} />
-          ) : (
-            <Stat label={t('home.debtPaid')} cents={totals.debtPaidCents} />
-          )}
+            <AppText variant="h2" accessibilityRole="header">
+              {formatMonth(month, 'MMMM')}
+            </AppText>
+          </View>
+          {streakDays >= 2 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('home.streak', { count: streakDays })}
+              accessibilityHint={t('components.opensWins')}
+              onPress={() => router.push('/wins')}
+              style={styles.streakChip}
+            >
+              <Flame size={14} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
+              <AppText variant="label" color="amberInk">
+                {t('home.streak', { count: streakDays })}
+              </AppText>
+            </Pressable>
+          ) : null}
         </View>
-      </Card>
+      </Rise>
+
+      <Rise order={1}>
+        <Card tone="green" style={styles.hero}>
+          <HeroGradient />
+          <AppText variant="caption" color="onGreenMuted">
+            {t('home.moneyLeft')}
+          </AppText>
+          <CountUpMoney cents={left} variant="display" color={left >= 0 ? 'white' : 'overRed'} />
+          <ProgressBar
+            value={bar.share}
+            tone={bar.over ? 'overOnGreen' : 'harvest'}
+            onGreen
+            accessibilityLabel={t('home.incomeUsed')}
+          />
+          {bar.line ? (
+            <AppText variant="caption" color={bar.over ? 'overRed' : 'onGreenMuted'}>
+              {bar.line}
+            </AppText>
+          ) : null}
+          <View style={large ? styles.statsStacked : styles.stats}>
+            <Stat label={t('home.spent')} cents={spent} />
+            <Stat label={t('home.saved')} cents={totals.savedCents} />
+            {hasDebts ? (
+              <Stat label={t('home.debtLeft')} cents={debtLeft} />
+            ) : (
+              <Stat label={t('home.debtPaid')} cents={totals.debtPaidCents} />
+            )}
+          </View>
+        </Card>
+      </Rise>
 
       <AppNoticeCard />
       <ProNoticeCard />
-      <AskCoachCard />
+      <AskCoachCard question={coachQuestion} />
       {months && yearReview ? <YearReviewCard months={months} /> : null}
 
-      <View style={styles.section}>
-        <AppText variant="h2" accessibilityRole="header">
-          {t('home.planAhead')}
-        </AppText>
-        <View style={styles.tools}>
-          {bigPurchase ? (
-            <PlanTool
-              label={t('home.bigPurchase')}
-              hint={t('home.bigPurchaseHint')}
-              icon={ShoppingBag}
-              onPress={() => router.push('/purchase/new')}
-            />
-          ) : null}
-          {debtPlanTool ? (
-            <PlanTool
-              label={t('home.debtPlan')}
-              hint={t('home.debtPlanHint')}
-              icon={TrendingDown}
-              onPress={() => router.push('/debt-plan/compare')}
-            />
-          ) : null}
-          {loanCalculator ? (
-            <PlanTool
-              label={t('home.loan')}
-              hint={t('home.loanHint')}
-              icon={Calculator}
-              onPress={() => router.push('/loan-calculator')}
-            />
-          ) : null}
-          {payCalculator ? (
-            <PlanTool
-              label={t('home.pay')}
-              hint={t('home.payHint')}
-              icon={Banknote}
-              onPress={() => router.push('/pay')}
-            />
-          ) : null}
+      <Rise order={2}>
+        <View style={styles.section}>
+          <AppText variant="h2" accessibilityRole="header">
+            {t('home.planAhead')}
+          </AppText>
+          <View style={styles.tools}>
+            {bigPurchase ? (
+              <PlanTool
+                label={t('home.bigPurchase')}
+                sub={t('home.bigPurchaseSub')}
+                hint={t('home.bigPurchaseHint')}
+                icon={ShoppingBag}
+                tint={categoryColors.amber}
+                onPress={() => router.push('/purchase/new')}
+              />
+            ) : null}
+            {debtPlanTool ? (
+              <PlanTool
+                label={t('home.debtPlan')}
+                sub={t('home.debtPlanSub')}
+                hint={t('home.debtPlanHint')}
+                icon={TrendingDown}
+                tint={categoryColors.green}
+                onPress={() => router.push('/debt-plan/compare')}
+              />
+            ) : null}
+            {loanCalculator ? (
+              <PlanTool
+                label={t('home.loan')}
+                sub={t('home.loanSub')}
+                hint={t('home.loanHint')}
+                icon={Calculator}
+                tint={categoryColors.blue}
+                onPress={() => router.push('/loan-calculator')}
+              />
+            ) : null}
+            {payCalculator ? (
+              <PlanTool
+                label={t('home.pay')}
+                sub={t('home.paySub')}
+                hint={t('home.payHint')}
+                icon={Banknote}
+                tint={categoryColors.purple}
+                onPress={() => router.push('/pay')}
+              />
+            ) : null}
+          </View>
+          {win ? <NextWinCard win={win} /> : null}
         </View>
-        {win ? <NextWinCard win={win} /> : null}
-      </View>
+      </Rise>
 
       {offerCheckin ? (
         <CheckinCard
@@ -268,87 +315,90 @@ export function HomeScreen() {
       <PaidSheet hid={hid} uid={uid} today={today} item={paying} onClose={() => setPaying(null)} />
 
       {bills.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeader title={t('home.billsComing')} onSeeAll={() => router.push('/bills')} />
-          {bills.map((bill) => (
-            <BillRow key={bill.id} bill={bill} today={today} onPaid={() => setPaying(bill)} />
-          ))}
-          {dueBills.length > MAX_BILLS ? (
-            <Button
-              variant="text"
-              label={t('home.moreBills', { count: dueBills.length - MAX_BILLS })}
-              accessibilityHint={t('home.opensBills')}
-              onPress={() => router.push('/bills')}
-            />
-          ) : null}
-        </View>
+        <Rise order={3}>
+          <View style={styles.section}>
+            <SectionHeader title={t('home.billsComing')} onSeeAll={() => router.push('/bills')} />
+            {bills.map((bill) => (
+              <BillRow key={bill.id} bill={bill} today={today} onPaid={() => setPaying(bill)} />
+            ))}
+            {dueBills.length > MAX_BILLS ? (
+              <Button
+                variant="text"
+                label={t('home.moreBills', { count: dueBills.length - MAX_BILLS })}
+                accessibilityHint={t('home.opensBills')}
+                onPress={() => router.push('/bills')}
+              />
+            ) : null}
+          </View>
+        </Rise>
       ) : null}
 
-      {(goals ?? []).length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeader title={t('home.goals')} onSeeAll={() => router.push('/goals')} />
-          {(goals ?? []).map((goal) => (
-            <GoalCard
-              key={goal.id}
-              goal={goal}
-              progress={goalProgress(goal, accounts ?? [], balanceEntries ?? [])}
-            />
-          ))}
-        </View>
+      {goalRows.length > 0 ? (
+        <Rise order={4}>
+          <View style={styles.section}>
+            <SectionHeader title={t('home.goals')} onSeeAll={() => router.push('/goals')} />
+            {goalRows.map(({ goal, status }) => (
+              <GoalCard key={goal.id} goal={goal} status={status} />
+            ))}
+          </View>
+        </Rise>
       ) : null}
 
-      {nothingYet ? (
-        <Card>
-          <EmptyState
-            icon={
-              <Plus size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-            }
-            title={t('home.emptyTitle')}
-            body={t('home.emptyBody')}
-            actionLabel={t('home.logExpense')}
-            onAction={() => router.push('/add')}
-          />
-        </Card>
-      ) : (
-        <View style={styles.section}>
-          <SectionHeader
-            title={t('dates.today')}
-            seeAllLabel={t('home.seeAllEntries')}
-            onSeeAll={() => router.push('/entries')}
-          />
-          {(todays ?? []).length === 0 ? (
-            <Card style={styles.emptyToday}>
-              <AppText color="inkMuted">
-                {doneToday ? t('home.streakSafe') : t('home.nothingYet')}
-              </AppText>
-              {doneToday ? null : (
-                <Button
-                  variant="secondary"
-                  label={t('home.nothingSpent')}
-                  accessibilityHint={t('home.nothingSpentHint')}
-                  onPress={() => logNothingSpent(uid).catch(reportWriteError('logNothingSpent'))}
-                />
-              )}
-            </Card>
-          ) : (
-            <Card flush>
-              {(todays ?? []).slice(0, MAX_TODAY).map((entry, index) => (
-                <EntryRow key={entry.id} entry={entry} names={names} divider={index > 0} />
-              ))}
-              {(todays ?? []).length > MAX_TODAY ? (
-                <View style={styles.viewMore}>
+      <Rise order={5}>
+        {nothingYet ? (
+          <Card>
+            <EmptyState
+              icon={
+                <Plus size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+              }
+              title={t('home.emptyTitle')}
+              body={t('home.emptyBody')}
+              actionLabel={t('home.logExpense')}
+              onAction={() => router.push('/add')}
+            />
+          </Card>
+        ) : (
+          <View style={styles.section}>
+            <SectionHeader
+              title={t('dates.today')}
+              detail={todayText}
+              seeAllLabel={t('home.seeAllEntries')}
+              onSeeAll={() => router.push('/entries')}
+            />
+            {(todays ?? []).length === 0 ? (
+              <Card style={styles.emptyToday}>
+                <AppText color="inkMuted">
+                  {doneToday ? t('home.streakSafe') : t('home.nothingYet')}
+                </AppText>
+                {doneToday ? null : (
                   <Button
-                    variant="text"
-                    label={t('home.moreToday', { count: (todays ?? []).length - MAX_TODAY })}
-                    accessibilityHint={t('home.opensEntries')}
-                    onPress={() => router.push('/entries')}
+                    variant="secondary"
+                    label={t('home.nothingSpent')}
+                    accessibilityHint={t('home.nothingSpentHint')}
+                    onPress={() => logNothingSpent(uid).catch(reportWriteError('logNothingSpent'))}
                   />
-                </View>
-              ) : null}
-            </Card>
-          )}
-        </View>
-      )}
+                )}
+              </Card>
+            ) : (
+              <Card flush>
+                {(todays ?? []).slice(0, MAX_TODAY).map((entry, index) => (
+                  <EntryRow key={entry.id} entry={entry} names={names} divider={index > 0} />
+                ))}
+                {(todays ?? []).length > MAX_TODAY ? (
+                  <View style={styles.viewMore}>
+                    <Button
+                      variant="text"
+                      label={t('home.moreToday', { count: (todays ?? []).length - MAX_TODAY })}
+                      accessibilityHint={t('home.opensEntries')}
+                      onPress={() => router.push('/entries')}
+                    />
+                  </View>
+                ) : null}
+              </Card>
+            )}
+          </View>
+        )}
+      </Rise>
     </Screen>
   );
 }
@@ -391,13 +441,19 @@ function CheckinCard({
 /** A "Plan ahead" tool: icon and name in a small card. New tools go in this row. */
 function PlanTool({
   label,
+  sub,
   hint,
   icon: Icon,
+  tint,
   onPress,
 }: {
   label: string;
+  /** A few words under the name: "Can we afford it?". */
+  sub: string;
   hint: string;
   icon: LucideIcon;
+  /** The round icon's colors. */
+  tint: { bg: string; fg: string };
   onPress: () => void;
 }) {
   // With large text the three small cards don't fit side by side (words would break in the
@@ -415,8 +471,15 @@ function PlanTool({
       ]}
     >
       <Card style={large ? styles.toolWide : styles.tool}>
-        <Icon size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-        <AppText variant="label">{label}</AppText>
+        <View style={[styles.toolIcon, { backgroundColor: tint.bg }]}>
+          <Icon size={sizes.iconSmall} color={tint.fg} strokeWidth={sizes.iconStroke} />
+        </View>
+        <View style={styles.flex}>
+          <AppText variant="label">{label}</AppText>
+          <AppText variant="caption" color="inkMuted">
+            {sub}
+          </AppText>
+        </View>
       </Card>
     </Pressable>
   );
@@ -457,19 +520,29 @@ function NextWinCard({ win }: { win: NextWin }) {
 /** A section title with "See all" on the right. */
 function SectionHeader({
   title,
+  detail,
   seeAllLabel,
   onSeeAll,
 }: {
   title: string;
+  /** A short line after the title: "$650 out · $450 in". */
+  detail?: string | null;
   seeAllLabel?: string;
   onSeeAll: () => void;
 }) {
   const t = useT();
   return (
     <View style={styles.sectionHeader}>
-      <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
-        {title}
-      </AppText>
+      <View style={styles.flex}>
+        <AppText variant="h2" accessibilityRole="header">
+          {title}
+        </AppText>
+        {detail ? (
+          <AppText variant="caption" color="inkMuted">
+            {detail}
+          </AppText>
+        ) : null}
+      </View>
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={seeAllLabel ?? t('home.seeAllOf', { title: title.toLowerCase() })}
@@ -484,13 +557,32 @@ function SectionHeader({
   );
 }
 
-function GoalCard({ goal, progress }: { goal: Goal; progress: GoalProgress }) {
+/** The icon in a goal's ring: what a Big purchase goal is for, a piggy bank, or a debt going down. */
+const PURCHASE_ICONS: Record<PurchaseKind, LucideIcon> = {
+  car: Car,
+  home_repair: Hammer,
+  trip: Plane,
+  furniture: Sofa,
+  other: ShoppingBag,
+};
+
+function GoalIcon({ goal }: { goal: Goal }) {
+  const props = { size: sizes.iconSmall, color: colors.evergreen, strokeWidth: sizes.iconStroke };
+  if (goal.type === 'pay_off') return <TrendingDown {...props} />;
+  if (!goal.purchase) return <PiggyBank {...props} />;
+  const Icon = PURCHASE_ICONS[goal.purchase.kind];
+  return <Icon {...props} />;
+}
+
+function GoalCard({ goal, status }: { goal: Goal; status: GoalStatus }) {
   const large = useLargeText();
   const t = useT();
+  const chip = goalChip(goal, status);
+  const percent = Math.round(status.share * 100);
   const label = t(goal.type === 'pay_off' ? 'home.goalPaid' : 'home.goalSaved', {
     name: goal.name,
-    done: formatMoney(progress.doneCents, { whole: true }),
-    target: formatMoney(progress.targetCents, { whole: true }),
+    done: formatMoney(status.doneCents, { whole: true }),
+    target: formatMoney(status.targetCents, { whole: true }),
   });
   function open() {
     // A savings goal opens "Add to a goal"; a pay-off goal opens its debt.
@@ -503,30 +595,37 @@ function GoalCard({ goal, progress }: { goal: Goal; progress: GoalProgress }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={`${label}. ${chip.text}`}
       accessibilityHint={t(goal.type === 'save' ? 'home.goalHintSave' : 'home.goalHintDebt')}
       onPress={open}
       style={({ pressed }) => pressed && styles.goalPressed}
     >
-      <Card tone="mint" style={styles.goal}>
-        <View style={large ? styles.goalTopStacked : styles.goalTop}>
-          <AppText variant="bodyStrong" style={styles.flex} numberOfLines={large ? undefined : 1}>
-            {goal.name}
-          </AppText>
-          <AppText variant="label">
-            {formatMoney(progress.doneCents, { whole: true })}
-            <AppText variant="caption" color="inkMuted">
-              {' '}
-              {t('home.ofAmount', { amount: formatMoney(progress.targetCents, { whole: true }) })}
+      <Card tone="mint" style={large ? styles.goalStacked : styles.goal}>
+        <GoalRing share={status.share}>
+          <GoalIcon goal={goal} />
+        </GoalRing>
+        <View style={styles.goalText}>
+          <View style={large ? styles.goalTopStacked : styles.goalTop}>
+            <AppText variant="bodyStrong" style={styles.flex} numberOfLines={large ? undefined : 1}>
+              {goal.name}
             </AppText>
+            <AppText variant="label" color="evergreen">
+              {`${percent}%`}
+            </AppText>
+          </View>
+          <AppText variant="caption" color="inkMuted">
+            {formatMoney(status.doneCents, { whole: true })}{' '}
+            {t('home.ofAmount', { amount: formatMoney(status.targetCents, { whole: true }) })}
+            {status.reached
+              ? ''
+              : ` · ${t('home.byMonth', { month: monthInText(goal.targetDate, 'MMM yyyy') })}`}
           </AppText>
+          <View style={[styles.goalChip, chip.tone === 'warn' && styles.goalChipWarn]}>
+            <AppText variant="small" color={chip.tone === 'warn' ? 'amberInk' : 'evergreen'}>
+              {chip.text}
+            </AppText>
+          </View>
         </View>
-        <ProgressBar value={progress.share} tone="evergreen" />
-        <AppText variant="caption" color="inkMuted">
-          {progress.share >= 1
-            ? t('home.goalReached')
-            : t('home.byMonth', { month: monthInText(goal.targetDate, 'MMM yyyy') })}
-        </AppText>
       </Card>
     </Pressable>
   );
@@ -637,13 +736,31 @@ const styles = StyleSheet.create({
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   // Two a row (a 2 x 2 grid with four tools).
   toolWrap: { flexGrow: 1, flexBasis: '45%' },
-  tool: { gap: space.sm, minHeight: 88 },
+  // flexGrow: tiles side by side are as tall as each other.
+  tool: { gap: space.sm, minHeight: 88, flexGrow: 1 },
+  toolIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   toolWrapWide: { flexBasis: '100%' },
   toolWide: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   goalPressed: { opacity: 0.8 },
-  goal: { gap: space.sm },
+  goal: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  goalStacked: { gap: space.sm },
+  goalText: { flex: 1, gap: 4 },
   goalTop: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
+  goalChip: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.card,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.sm,
+    paddingVertical: 2,
+  },
+  goalChipWarn: { backgroundColor: colors.amberWash },
   goalTopStacked: { gap: space.xs },
   flex: { flex: 1, gap: 2 },
   billRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
