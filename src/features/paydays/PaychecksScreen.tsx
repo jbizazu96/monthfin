@@ -1,7 +1,17 @@
 import { differenceInCalendarDays } from 'date-fns';
-import { router } from 'expo-router';
-import { Check, Pencil, Wallet } from 'lucide-react-native';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import {
+  Briefcase,
+  CalendarClock,
+  Check,
+  CircleCheck,
+  Gift,
+  type LucideIcon,
+  Pencil,
+  TriangleAlert,
+  Wallet,
+} from 'lucide-react-native';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -33,7 +43,11 @@ import {
 } from '@/lib/money';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
-import { colors, radius, sizes, space } from '@/theme';
+import { categoryColors, colors, radius, sizes, space } from '@/theme';
+import { CountUpMoney } from '@/features/home/CountUpMoney';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import type { DateKey, Entry, RecurringItem } from '@/types';
 
 import { incomeTotals, otherIncome, paychecksForMonth, type PaycheckLine } from './logic';
@@ -41,6 +55,22 @@ import { PaydaySheet } from './PaydayPrompt';
 import { t, useT, type TextKey } from '@/lib/i18n';
 
 const dayLabel = (date: DateKey) => formatDate(parseDateKey(date), t('dates.weekdayDay'));
+
+type Tint = keyof typeof categoryColors;
+
+/** A small round colored icon (decorative). */
+function RoundIcon({ icon: Icon, tint }: { icon: LucideIcon; tint: Tint }) {
+  const color = categoryColors[tint];
+  return (
+    <View
+      style={[styles.roundIcon, { backgroundColor: color.bg }]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Icon size={sizes.iconSmall} color={color.fg} strokeWidth={sizes.iconStroke} />
+    </View>
+  );
+}
 
 /**
  * Paychecks (Josue's request): for the month picked, each paycheck's paydays, what came in, what's
@@ -63,6 +93,9 @@ export function PaychecksScreen() {
   const [otherPages, setOtherPages] = useState(1);
   const large = useLargeText();
   const limits = useHistoryLimits();
+  // The total counts up from $0 each time the page comes into view (and when the month changes).
+  const [visits, setVisits] = useState(0);
+  useFocusEffect(useCallback(() => setVisits((n) => n + 1), []));
 
   if (!session) return null;
   const gate = limits ? historyGate(month, limits) : null;
@@ -75,7 +108,7 @@ export function PaychecksScreen() {
   const nameOf = (entry: Entry) => members[entry.memberId]?.name ?? t('paychecks.someone');
 
   return (
-    <Screen>
+    <Screen backdrop={<WashBackdrop color={colors.mintWash} />}>
       <NavHeader
         title={t('paychecks.title')}
         left={{ label: t('common.back'), onPress: () => goBack('/profile') }}
@@ -97,22 +130,59 @@ export function PaychecksScreen() {
         <HistoryGateCard gate={gate} limits={limits} onGoTo={setMonth} />
       ) : (
         <>
-          <Card tone="green" style={styles.hero}>
-            <AppText variant="caption" color="onGreenMuted">
-              {t('paychecks.totalIn', { month: monthInText(month, 'MMMM') })}
-            </AppText>
-            <Money cents={totals.totalCents} whole variant="display" color="white" />
-            <View style={large ? styles.statsStacked : styles.stats}>
-              <Stat label={t('paychecks.paychecks')} cents={totals.paychecksCents} large={large} />
-              <Stat label={t('paychecks.otherIncome')} cents={totals.otherCents} large={large} />
-            </View>
-          </Card>
+          <Rise order={0}>
+            <Card tone="green" style={styles.hero}>
+              <HeroGradient />
+              <AppText variant="label" color="onGreenMuted">
+                {t('paychecks.totalIn', { month: monthInText(month, 'MMMM') })}
+              </AppText>
+              <CountUpMoney
+                key={`${visits}-${month}`}
+                cents={totals.totalCents}
+                whole
+                variant="display"
+                color="white"
+              />
+              {totals.totalCents > 0 ? (
+                // Paychecks against other money in.
+                <View
+                  style={styles.bar}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                >
+                  <View style={[styles.barPay, { flex: totals.paychecksCents }]} />
+                  <View style={[styles.barOther, { flex: totals.otherCents }]} />
+                </View>
+              ) : null}
+              <View style={large ? styles.statsStacked : styles.stats}>
+                <Stat
+                  label={t('paychecks.paychecks')}
+                  cents={totals.paychecksCents}
+                  large={large}
+                  dot={styles.barPay}
+                />
+                <Stat
+                  label={t('paychecks.otherIncome')}
+                  cents={totals.otherCents}
+                  large={large}
+                  dot={styles.barOther}
+                />
+              </View>
+            </Card>
+          </Rise>
 
           {totals.missed > 0 ? (
             <Card style={styles.warning}>
-              <AppText color="amberInk" accessibilityLiveRegion="polite">
-                {t('paychecks.missed', { count: totals.missed })}
-              </AppText>
+              <View style={styles.warningRow}>
+                <TriangleAlert
+                  size={sizes.iconSmall}
+                  color={colors.amberInk}
+                  strokeWidth={sizes.iconStroke}
+                />
+                <AppText color="amberInk" accessibilityLiveRegion="polite" style={styles.flex}>
+                  {t('paychecks.missed', { count: totals.missed })}
+                </AppText>
+              </View>
             </Card>
           ) : null}
 
@@ -136,110 +206,119 @@ export function PaychecksScreen() {
           ) : null}
 
           {!loading
-            ? summaries.map(({ item, lines, last, next }) => (
-                <View key={item.id} style={styles.section}>
-                  {/* Edit: the amount, how often (weekly, every 2 weeks, monthly...) and next payday. */}
-                  <View style={styles.headerRow}>
-                    <View style={styles.header}>
-                      <AppText variant="h2" accessibilityRole="header">
-                        {item.name}
-                      </AppText>
-                      <AppText variant="caption" color="inkMuted">
-                        {frequencyLabel(item.frequency)}
-                      </AppText>
-                    </View>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={t('paychecks.editName', { name: item.name })}
-                      accessibilityHint={t('paychecks.changeOrStop')}
-                      onPress={() =>
-                        router.push({ pathname: '/bills/[id]', params: { id: item.id } })
-                      }
-                      hitSlop={6}
-                      style={({ pressed }) => [styles.editButton, pressed && styles.pressedText]}
-                    >
-                      <Pencil
-                        size={sizes.iconSmall}
-                        color={colors.evergreen}
-                        strokeWidth={sizes.iconStroke}
-                      />
-                      <AppText variant="label" color="evergreen">
-                        {t('paychecks.edit')}
-                      </AppText>
-                    </Pressable>
-                  </View>
-                  <Card flush>
-                    <View style={styles.facts}>
-                      <Fact
-                        label={t('paychecks.last')}
-                        value={
-                          last
-                            ? `${dayLabel(last.date)} · ${formatMoney(last.amountCents ?? 0)}`
-                            : t('paychecks.noneReceived')
-                        }
-                      />
-                      <Fact
-                        label={t('paychecks.next')}
-                        value={
-                          next
-                            ? next.inMonth
-                              ? dayLabel(next.date)
-                              : t('paychecks.nextMonth', { date: dayLabel(next.date) })
-                            : t('paychecks.logWaiting')
-                        }
-                      />
-                    </View>
-                    {lines.length === 0 ? (
-                      <View style={[styles.row, styles.divider]}>
-                        <AppText color="inkMuted">{t('paychecks.noPayday')}</AppText>
+            ? summaries.map(({ item, lines, last, next }, index) => (
+                <Rise key={item.id} order={index + 1}>
+                  <View style={styles.section}>
+                    {/* Edit: the amount, how often (weekly, every 2 weeks, monthly...) and next payday. */}
+                    <View style={styles.headerRow}>
+                      <RoundIcon icon={Briefcase} tint="green" />
+                      <View style={styles.header}>
+                        <AppText variant="h2" accessibilityRole="header">
+                          {item.name}
+                        </AppText>
+                        <AppText variant="caption" color="inkMuted">
+                          {frequencyLabel(item.frequency)}
+                        </AppText>
                       </View>
-                    ) : (
-                      lines.map((line) => (
-                        <PaydayRow
-                          key={`${line.date}-${line.entry?.id ?? line.state}`}
-                          line={line}
-                          today={today}
-                          name={item.name}
-                          loggedBy={line.entry ? nameOf(line.entry) : null}
-                          showLoggedBy={session.household.memberIds.length > 1}
-                          onLog={() => setLogging(item)}
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t('paychecks.editName', { name: item.name })}
+                        accessibilityHint={t('paychecks.changeOrStop')}
+                        onPress={() =>
+                          router.push({ pathname: '/bills/[id]', params: { id: item.id } })
+                        }
+                        hitSlop={6}
+                        style={({ pressed }) => [styles.editButton, pressed && styles.pressedText]}
+                      >
+                        <Pencil
+                          size={sizes.iconSmall}
+                          color={colors.evergreen}
+                          strokeWidth={sizes.iconStroke}
                         />
-                      ))
-                    )}
-                  </Card>
-                </View>
+                        <AppText variant="label" color="evergreen">
+                          {t('paychecks.edit')}
+                        </AppText>
+                      </Pressable>
+                    </View>
+                    <Card flush>
+                      <View style={large ? styles.factsStacked : styles.facts}>
+                        <Fact
+                          icon={CircleCheck}
+                          tone="mint"
+                          label={t('paychecks.last')}
+                          value={last ? dayLabel(last.date) : t('paychecks.noneReceived')}
+                          cents={last ? (last.amountCents ?? 0) : undefined}
+                        />
+                        <Fact
+                          icon={CalendarClock}
+                          tone="track"
+                          label={t('paychecks.next')}
+                          value={
+                            next
+                              ? next.inMonth
+                                ? dayLabel(next.date)
+                                : t('paychecks.nextMonth', { date: dayLabel(next.date) })
+                              : t('paychecks.logWaiting')
+                          }
+                        />
+                      </View>
+                      {lines.length === 0 ? (
+                        <View style={[styles.row, styles.divider]}>
+                          <AppText color="inkMuted">{t('paychecks.noPayday')}</AppText>
+                        </View>
+                      ) : (
+                        lines.map((line) => (
+                          <PaydayRow
+                            key={`${line.date}-${line.entry?.id ?? line.state}`}
+                            line={line}
+                            today={today}
+                            name={item.name}
+                            loggedBy={line.entry ? nameOf(line.entry) : null}
+                            showLoggedBy={session.household.memberIds.length > 1}
+                            onLog={() => setLogging(item)}
+                          />
+                        ))
+                      )}
+                    </Card>
+                  </View>
+                </Rise>
               ))
             : null}
 
           {!loading && others.length > 0 ? (
-            <View style={styles.section}>
-              <AppText variant="h2" accessibilityRole="header">
-                {t('paychecks.otherMoney')}
-              </AppText>
-              <Card flush>
-                {pageOf(others, otherPages).map((entry, index) => (
-                  <View key={entry.id} style={[styles.row, index > 0 && styles.divider]}>
-                    <Badge date={entry.date} tone="received" />
-                    <View style={styles.flex}>
-                      <AppText variant="bodyStrong">
-                        {entry.note ||
-                          categories?.find((c) => c.id === entry.categoryId)?.name ||
-                          t('paychecks.income')}
-                      </AppText>
-                      <AppText variant="caption" color="inkMuted">
-                        {dayLabel(entry.date)}
-                        {session.household.memberIds.length > 1 ? ` · ${nameOf(entry)}` : ''}
-                      </AppText>
+            <Rise order={summaries.length + 1}>
+              <View style={styles.section}>
+                <View style={styles.headerRow}>
+                  <RoundIcon icon={Gift} tint="pink" />
+                  <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
+                    {t('paychecks.otherMoney')}
+                  </AppText>
+                </View>
+                <Card flush>
+                  {pageOf(others, otherPages).map((entry, index) => (
+                    <View key={entry.id} style={[styles.row, index > 0 && styles.divider]}>
+                      <Badge date={entry.date} tone="received" />
+                      <View style={styles.flex}>
+                        <AppText variant="bodyStrong">
+                          {entry.note ||
+                            categories?.find((c) => c.id === entry.categoryId)?.name ||
+                            t('paychecks.income')}
+                        </AppText>
+                        <AppText variant="caption" color="inkMuted">
+                          {dayLabel(entry.date)}
+                          {session.household.memberIds.length > 1 ? ` · ${nameOf(entry)}` : ''}
+                        </AppText>
+                      </View>
+                      <Money cents={entry.amountCents} variant="bodyStrong" />
                     </View>
-                    <Money cents={entry.amountCents} variant="bodyStrong" />
-                  </View>
-                ))}
-                <ViewMore
-                  hidden={others.length - pageOf(others, otherPages).length}
-                  onPress={() => setOtherPages(otherPages + 1)}
-                />
-              </Card>
-            </View>
+                  ))}
+                  <ViewMore
+                    hidden={others.length - pageOf(others, otherPages).length}
+                    onPress={() => setOtherPages(otherPages + 1)}
+                  />
+                </Card>
+              </View>
+            </Rise>
           ) : null}
 
           <PaydaySheet
@@ -256,26 +335,60 @@ export function PaychecksScreen() {
 }
 
 /** A number under the total, white on green like Home's money card. */
-function Stat({ label, cents, large }: { label: string; cents: number; large: boolean }) {
+function Stat({
+  label,
+  cents,
+  large,
+  dot,
+}: {
+  label: string;
+  cents: number;
+  large: boolean;
+  /** The color of its part of the bar. */
+  dot: { backgroundColor: string };
+}) {
   return (
     <View style={large ? styles.statRow : styles.stat}>
-      <AppText variant="small" color="onGreenMuted">
-        {label}
-      </AppText>
+      <View style={styles.statLabel}>
+        <View style={[styles.dot, dot]} />
+        <AppText variant="small" color="onGreenMuted">
+          {label}
+        </AppText>
+      </View>
       <Money cents={cents} whole color="white" variant="bodyStrong" />
     </View>
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+/** Last or Next payday, as a small tile with an icon. */
+function Fact({
+  icon: Icon,
+  tone,
+  label,
+  value,
+  cents,
+}: {
+  icon: LucideIcon;
+  tone: 'mint' | 'track';
+  label: string;
+  value: string;
+  /** Last payday: what came in, on its own line. */
+  cents?: number;
+}) {
   return (
-    <View style={styles.fact}>
-      <AppText variant="label" color="inkMuted" style={styles.factLabel}>
-        {label}
-      </AppText>
-      <AppText variant="bodyStrong" style={styles.flex}>
-        {value}
-      </AppText>
+    <View style={[styles.fact, tone === 'mint' ? styles.factMint : styles.factTrack]}>
+      <View style={styles.factTop}>
+        <Icon
+          size={14}
+          color={tone === 'mint' ? colors.evergreen : colors.inkMuted}
+          strokeWidth={sizes.iconStroke}
+        />
+        <AppText variant="label" color={tone === 'mint' ? 'evergreen' : 'inkMuted'}>
+          {label}
+        </AppText>
+      </View>
+      <AppText variant="bodyStrong">{value}</AppText>
+      {cents !== undefined ? <Money cents={cents} variant="bodyStrong" color="evergreen" /> : null}
     </View>
   );
 }
@@ -391,6 +504,25 @@ function PaydayRow({
 
 const styles = StyleSheet.create({
   hero: { gap: space.sm },
+  bar: {
+    flexDirection: 'row',
+    height: 8,
+    gap: 2,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+  },
+  barPay: { backgroundColor: colors.harvest },
+  barOther: { backgroundColor: colors.mintWash },
+  statLabel: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  roundIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  warningRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   stats: { flexDirection: 'row', marginTop: space.xs },
   statsStacked: { marginTop: space.xs, gap: space.xs },
   stat: { flex: 1, gap: 2 },
@@ -404,7 +536,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: space.sm,
   },
-  header: { gap: 2, flexShrink: 1 },
+  header: { gap: 2, flex: 1 },
   editButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -417,9 +549,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   pressedText: { opacity: 0.6 },
-  facts: { padding: space.lg, gap: space.sm },
-  fact: { flexDirection: 'row', gap: space.md, alignItems: 'baseline', flexWrap: 'wrap' },
-  factLabel: { minWidth: 44 },
+  facts: { flexDirection: 'row', padding: space.md, gap: space.sm },
+  factsStacked: { padding: space.md, gap: space.sm },
+  fact: { flex: 1, gap: 2, padding: space.md, borderRadius: radius.md },
+  factMint: { backgroundColor: colors.mintWash },
+  factTrack: { backgroundColor: colors.linen },
+  factTop: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

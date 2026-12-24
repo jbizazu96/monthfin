@@ -1,5 +1,31 @@
 import * as Notifications from 'expo-notifications';
 import { router } from 'expo-router';
+import {
+  Bell,
+  CalendarCheck,
+  Code,
+  Crown,
+  Download,
+  FileText,
+  Flame,
+  HeartHandshake,
+  Landmark,
+  Languages,
+  LayoutGrid,
+  ListChecks,
+  Mail,
+  MessageSquare,
+  Repeat,
+  Shield,
+  Sparkles,
+  Star,
+  Target,
+  Trophy,
+  UserRound,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -22,8 +48,12 @@ import { useToday } from '@/lib/hooks/useToday';
 import { appVersionLabel, contactSupport, openPage, privacyUrl, termsUrl } from '@/lib/links';
 import { rateMonthFin } from '@/lib/review';
 import { DEFAULT_REMINDERS } from '@/lib/notifications';
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import { useHousehold } from '@/lib/session';
-import { colors, fonts, radius, space } from '@/theme';
+import { categoryColors, colors, fonts, radius, sizes, space } from '@/theme';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 
 import { shareEntriesCsv } from '@/features/settings/exportCsv';
 import { soonestPayday } from '@/features/paydays/logic';
@@ -41,13 +71,62 @@ function byId<T extends { id: string; name: string }>(list: T[] | undefined) {
 }
 
 /** A titled group of Profile rows (Josue's choice: every group has a title; Wins stays on top). */
-function Group({ title, children }: { title: string; children: ReactNode }) {
+function Group({ title, order, children }: { title: string; order: number; children: ReactNode }) {
   return (
-    <View style={styles.group}>
-      <AppText variant="h2" accessibilityRole="header">
-        {title}
+    <Rise order={order}>
+      <View style={styles.group}>
+        <AppText variant="h2" accessibilityRole="header">
+          {title}
+        </AppText>
+        <Card flush>{children}</Card>
+      </View>
+    </Rise>
+  );
+}
+
+type Tint = keyof typeof categoryColors;
+
+/** The small round colored icon at the start of a Profile row (decorative). */
+function RowIcon({ icon: Icon, tint }: { icon: LucideIcon; tint: Tint }) {
+  const color = categoryColors[tint];
+  return (
+    <View
+      style={[styles.rowIcon, { backgroundColor: color.bg }]}
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+    >
+      <Icon size={sizes.iconSmall} color={color.fg} strokeWidth={sizes.iconStroke} />
+    </View>
+  );
+}
+
+/** One number on the green card: the streak, the best streak, the wins. */
+function HeroStat({
+  icon: Icon,
+  label,
+  value,
+  large,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  large: boolean;
+}) {
+  return (
+    <View
+      style={large ? styles.statStacked : styles.stat}
+      accessible
+      accessibilityLabel={`${label}: ${value}`}
+    >
+      <View style={styles.statTop}>
+        <Icon size={14} color={colors.harvest} strokeWidth={sizes.iconStroke} />
+        <AppText variant="small" color="onGreenMuted">
+          {label}
+        </AppText>
+      </View>
+      <AppText variant="bodyStrong" color="white" style={styles.statValue}>
+        {value}
       </AppText>
-      <Card flush>{children}</Card>
     </View>
   );
 }
@@ -90,6 +169,7 @@ export function ProfileScreen() {
   const access = useProAccess();
   const [proSheet, setProSheet] = useState<ProSheetReason | null>(null);
   const wins = useWins(hid, uid);
+  const large = useLargeText();
 
   if (!session) return null;
   const { profile, household } = session;
@@ -180,56 +260,101 @@ export function ProfileScreen() {
   }
 
   return (
-    <Screen startOnTop underTabBar edges={['top']}>
-      <View style={styles.header}>
-        <View
-          style={styles.avatar}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          <AppText color="white" style={styles.initial}>
-            {(profile.name[0] ?? '?').toUpperCase()}
-          </AppText>
-        </View>
-        <View style={styles.flex}>
-          <AppText variant="h1" style={styles.name} accessibilityRole="header">
-            {profile.name}
-          </AppText>
-          <AppText variant="caption" color="inkMuted">
-            {household.name} · {t('profile.members', { count })} · USD
-          </AppText>
-        </View>
-      </View>
-
-      <View style={styles.winsHeader}>
-        <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
-          {t('profile.wins')}
-        </AppText>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={t('profile.seeAllWins')}
-          onPress={() => router.push('/wins')}
-          hitSlop={10}
-        >
-          <AppText variant="label" color="evergreen">
-            {t('home.seeAll')}
-          </AppText>
-        </Pressable>
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('profile.yourWins')}
-        accessibilityHint={t('profile.winsHint')}
-        onPress={() => router.push('/wins')}
-      >
-        <Card style={styles.winsRow}>
-          {shownWins.map(({ win, locked }) => (
-            <WinTile key={win.id} win={win} locked={locked} />
-          ))}
+    <Screen
+      startOnTop
+      underTabBar
+      edges={['top']}
+      backdrop={<WashBackdrop color={colors.mintWash} />}
+    >
+      <Rise order={0}>
+        <Card tone="green" style={styles.hero}>
+          <HeroGradient />
+          <View style={styles.header}>
+            <View
+              style={styles.avatar}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <AppText color="ink" style={styles.initial}>
+                {(profile.name[0] ?? '?').toUpperCase()}
+              </AppText>
+            </View>
+            <View style={styles.flex}>
+              <AppText variant="h1" color="white" style={styles.name} accessibilityRole="header">
+                {profile.name}
+              </AppText>
+              <AppText variant="caption" color="onGreenMuted">
+                {household.name} · {t('profile.members', { count })}
+              </AppText>
+            </View>
+          </View>
+          {access ? (
+            <View style={styles.planChip}>
+              <Crown size={14} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+              <AppText variant="label" color="evergreen">
+                {access.status === 'free' ? t('profile.free') : planLabel(access.plan)}
+              </AppText>
+            </View>
+          ) : null}
+          {wins ? (
+            <View style={large ? styles.statsStacked : styles.stats}>
+              <HeroStat
+                icon={Flame}
+                label={t('profile.statStreak')}
+                value={t('profile.days', { count: wins.liveDays })}
+                large={large}
+              />
+              <HeroStat
+                icon={Sparkles}
+                label={t('profile.statBest')}
+                value={t('profile.days', { count: wins.streak.best })}
+                large={large}
+              />
+              <HeroStat
+                icon={Trophy}
+                label={t('profile.statWins')}
+                value={String(wins.earned.length)}
+                large={large}
+              />
+            </View>
+          ) : null}
         </Card>
-      </Pressable>
-      <Group title={t('profile.household')}>
+      </Rise>
+
+      <Rise order={1}>
+        <View style={styles.section}>
+          <View style={styles.winsHeader}>
+            <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
+              {t('profile.wins')}
+            </AppText>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={t('profile.seeAllWins')}
+              onPress={() => router.push('/wins')}
+              hitSlop={10}
+            >
+              <AppText variant="label" color="evergreen">
+                {t('home.seeAll')}
+              </AppText>
+            </Pressable>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('profile.yourWins')}
+            accessibilityHint={t('profile.winsHint')}
+            onPress={() => router.push('/wins')}
+          >
+            <Card style={styles.winsRow}>
+              {shownWins.map(({ win, locked }) => (
+                <WinTile key={win.id} win={win} locked={locked} />
+              ))}
+            </Card>
+          </Pressable>
+        </View>
+      </Rise>
+      <Group title={t('profile.household')} order={2}>
         <ListRow
+          left={<RowIcon icon={Users} tint="pink" />}
           title={t('profile.householdMembers')}
           value={memberNames.join(', ')}
           showChevron
@@ -239,6 +364,7 @@ export function ProfileScreen() {
         {access?.plan === 'single' && access.via === 'own' ? (
           <ListRow
             divider
+            left={<RowIcon icon={HeartHandshake} tint="amber" />}
             title={t('profile.upgradeCouple')}
             subtitle={t('profile.upgradeCoupleSub')}
             right={<UpgradePill />}
@@ -248,8 +374,9 @@ export function ProfileScreen() {
         ) : null}
       </Group>
 
-      <Group title={t('profile.budget')}>
+      <Group title={t('profile.budget')} order={3}>
         <ListRow
+          left={<RowIcon icon={LayoutGrid} tint="green" />}
           title={t('profile.categories')}
           value={categories ? String(categories.length) : ''}
           showChevron
@@ -257,6 +384,7 @@ export function ProfileScreen() {
         />
         <ListRow
           divider
+          left={<RowIcon icon={Wallet} tint="teal" />}
           title={t('profile.paychecks')}
           value={nextPay ? t('profile.nextPay', { date: shortDate(nextPay) }) : ''}
           showChevron
@@ -269,6 +397,7 @@ export function ProfileScreen() {
         />
         <ListRow
           divider
+          left={<RowIcon icon={Repeat} tint="blue" />}
           title={t('profile.recurring')}
           value={recurring ? String(recurring.length) : ''}
           showChevron
@@ -276,20 +405,23 @@ export function ProfileScreen() {
         />
         <ListRow
           divider
+          left={<RowIcon icon={ListChecks} tint="purple" />}
           title={t('profile.allEntries')}
           showChevron
           onPress={() => router.push('/entries')}
         />
         <ListRow
           divider
+          left={<RowIcon icon={CalendarCheck} tint="olive" />}
           title={t('profile.checkin')}
           showChevron
           onPress={() => router.push('/checkin/recap')}
         />
       </Group>
 
-      <Group title={t('profile.debtsGoals')}>
+      <Group title={t('profile.debtsGoals')} order={4}>
         <ListRow
+          left={<RowIcon icon={Landmark} tint="blue" />}
           title={t('profile.debtsSavings')}
           value={accounts ? String(accounts.length) : ''}
           showChevron
@@ -297,6 +429,7 @@ export function ProfileScreen() {
         />
         <ListRow
           divider
+          left={<RowIcon icon={Target} tint="clay" />}
           title={t('profile.goals')}
           value={goals ? String(goals.length) : ''}
           showChevron
@@ -304,8 +437,9 @@ export function ProfileScreen() {
         />
       </Group>
 
-      <Group title={t('profile.account')}>
+      <Group title={t('profile.account')} order={5}>
         <ListRow
+          left={<RowIcon icon={Crown} tint="amber" />}
           title={t('profile.yourPlan')}
           value={access?.status === 'free' ? undefined : access ? planLabel(access.plan) : ''}
           right={access?.status === 'free' ? <UpgradePill /> : undefined}
@@ -321,15 +455,17 @@ export function ProfileScreen() {
         />
         <ListRow
           divider
+          left={<RowIcon icon={UserRound} tint="green" />}
           title={t('profile.yourAccount')}
           value={profile.name}
           showChevron
           accessibilityLabel={t('profile.yourAccountLabel')}
           onPress={() => router.push('/settings/account')}
         />
-        <LanguageRow divider />
+        <LanguageRow divider left={<RowIcon icon={Languages} tint="teal" />} />
         <ListRow
           divider
+          left={<RowIcon icon={Bell} tint="clay" />}
           title={t('profile.reminders')}
           value={remindersSummary(reminders)}
           showChevron
@@ -337,6 +473,7 @@ export function ProfileScreen() {
         />
         <ListRow
           divider
+          left={<RowIcon icon={Download} tint="purple" />}
           title={t('profile.exportData')}
           value={exporting ? t('profile.preparing') : 'CSV'}
           showChevron
@@ -345,28 +482,38 @@ export function ProfileScreen() {
         />
       </Group>
 
-      <Group title={t('profile.help')}>
+      <Group title={t('profile.help')} order={6}>
         <ListRow
+          left={<RowIcon icon={MessageSquare} tint="green" />}
           title={t('profile.feedback')}
           showChevron
           onPress={() => router.push('/feedback')}
         />
         <ListRow
           divider
+          left={<RowIcon icon={Mail} tint="blue" />}
           title={t('profile.contact')}
           value={t('profile.email')}
           showChevron
           onPress={contactSupport}
         />
-        <ListRow divider title={t('profile.rate')} showChevron onPress={rate} />
         <ListRow
           divider
+          left={<RowIcon icon={Star} tint="amber" />}
+          title={t('profile.rate')}
+          showChevron
+          onPress={rate}
+        />
+        <ListRow
+          divider
+          left={<RowIcon icon={Shield} tint="teal" />}
           title={t('profile.privacy')}
           showChevron
           onPress={() => openPage(privacyUrl())}
         />
         <ListRow
           divider
+          left={<RowIcon icon={FileText} tint="olive" />}
           title={t('profile.terms')}
           showChevron
           onPress={() => openPage(termsUrl())}
@@ -374,8 +521,9 @@ export function ProfileScreen() {
       </Group>
 
       {__DEV__ ? (
-        <Group title={t('profile.developer')}>
+        <Group title={t('profile.developer')} order={7}>
           <ListRow
+            left={<RowIcon icon={Code} tint="purple" />}
             title={t('profile.gallery')}
             subtitle={t('profile.developerOnly')}
             showChevron
@@ -400,9 +548,12 @@ export function ProfileScreen() {
         disabled={deleting}
         onPress={confirmDelete}
       />
-      <AppText variant="caption" color="inkMuted">
-        {t('profile.privacyNote')}
-      </AppText>
+      <Card tone="mint" style={styles.privacy}>
+        <Shield size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+        <AppText variant="caption" style={styles.flex}>
+          {t('profile.privacyNote')}
+        </AppText>
+      </Card>
       <AppText variant="caption" color="inkMuted" align="center">
         {appVersionLabel()}
       </AppText>
@@ -418,11 +569,54 @@ const styles = StyleSheet.create({
     paddingVertical: space.xs,
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  hero: { gap: space.md },
   avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.md,
-    backgroundColor: colors.evergreen,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.harvest,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  planChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: space.xs,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+    borderRadius: radius.pill,
+    backgroundColor: colors.mintWash,
+  },
+  stats: {
+    flexDirection: 'row',
+    gap: space.sm,
+    paddingTop: space.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.evergreen700,
+  },
+  statsStacked: {
+    gap: space.sm,
+    paddingTop: space.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.evergreen700,
+  },
+  stat: { flex: 1, gap: 2 },
+  statStacked: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: space.sm,
+  },
+  statTop: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  statValue: { fontFamily: fonts.displaySemiBold, fontSize: 18 },
+  section: { gap: space.sm },
+  privacy: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
+  rowIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },

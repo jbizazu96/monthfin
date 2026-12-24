@@ -1,4 +1,11 @@
-import { ChevronDown, ChevronUp } from 'lucide-react-native';
+import {
+  Banknote,
+  ChevronDown,
+  ChevronUp,
+  type LucideIcon,
+  Plus,
+  Wallet,
+} from 'lucide-react-native';
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
@@ -15,6 +22,7 @@ import {
   AppText,
   Button,
   Card,
+  CategoryIcon,
   DialogHost,
   IconButton,
   Loading,
@@ -36,10 +44,16 @@ import {
 } from '@/lib/firebase';
 import { askToSave, useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { useToday } from '@/lib/hooks/useToday';
-import { formatMoney, monthInText, movePlan } from '@/lib/money';
+import { monthInText, movePlan } from '@/lib/money';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
-import { colors, radius, screenPadding, sizes, space } from '@/theme';
+import { categoryColors, colors, radius, screenPadding, sizes, space } from '@/theme';
+import { colorKeyFor, type IconInput } from '@/components/iconKeys';
+import { useLargeText } from '@/lib/hooks/useLargeText';
+import { CountUpMoney } from '@/features/home/CountUpMoney';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import type { Budget, Category, Cents, MonthKey } from '@/types';
 
 import { planForMonth } from '@/features/activity/logic';
@@ -67,6 +81,52 @@ interface Row {
   id: string;
   name: string;
   kind: Category['kind'];
+}
+
+type Tint = keyof typeof categoryColors;
+
+/** A section title with a small round colored icon. */
+function SectionTitle({
+  icon: Icon,
+  tint,
+  title,
+}: {
+  icon: LucideIcon;
+  tint: Tint;
+  title: string;
+}) {
+  const color = categoryColors[tint];
+  return (
+    <View style={styles.sectionTitle}>
+      <View
+        style={[styles.roundIcon, { backgroundColor: color.bg }]}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Icon size={sizes.iconSmall} color={color.fg} strokeWidth={sizes.iconStroke} />
+      </View>
+      <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
+        {title}
+      </AppText>
+    </View>
+  );
+}
+
+/** The floating, see-through "Add a category" button (like Big purchase's Ask Coach). */
+function AddButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('categoriesScreen.addCategory')}
+      onPress={onPress}
+      style={({ pressed }) => [styles.addButton, pressed && styles.addPressed]}
+    >
+      <Plus size={sizes.iconSmall} color={colors.white} strokeWidth={sizes.iconStroke} />
+      <AppText variant="bodyStrong" color="white">
+        {t('categoriesScreen.addCategory')}
+      </AppText>
+    </Pressable>
+  );
 }
 
 /** What deleting a category takes: it is the last of its kind, unused, or used (entries move). */
@@ -132,6 +192,7 @@ function CategoriesForm({
       .map((c) => ({ id: c.id, name: c.name, kind: c.kind })),
   ];
 
+  const large = useLargeText();
   const changed = JSON.stringify(withPlan(form)) !== JSON.stringify(withPlan(initial));
 
   function save(): boolean {
@@ -221,122 +282,180 @@ function CategoriesForm({
   }
 
   const total = spending.reduce((sum, r) => sum + (form.plan[r.id] ?? 0), 0);
+  // Each category's saved icon, for the rows and the colors of the plan bar.
+  const looks = new Map(categories.map((c) => [c.id, { icon: c.icon, name: c.name }]));
+  const look = (row: Row): IconInput => ({
+    icon: looks.get(row.id)?.icon,
+    name: row.name,
+    type: row.kind === 'income' ? 'income' : 'expense',
+  });
+  const planned = spending.filter((r) => (form.plan[r.id] ?? 0) > 0);
 
   return (
-    <Screen footer={<Button label={t('common.save')} onPress={done} />}>
+    <Screen
+      backdrop={<WashBackdrop color={colors.mintWash} />}
+      footer={<Button label={t('common.save')} onPress={done} />}
+      floatFooter
+      floating={<AddButton onPress={() => setAdding('expense')} />}
+    >
       <NavHeader
         title={t('categoriesScreen.title')}
         left={{ label: t('categoriesScreen.profile'), onPress: () => goBack() }}
-        right={{ label: t('common.add'), onPress: () => setAdding('expense') }}
       />
-      <AppText color="inkMuted">
-        {t('categoriesScreen.intro', { month: monthInText(month, 'MMMM') })}
-      </AppText>
-
-      <AppText variant="h2" accessibilityRole="header">
-        {t('categoriesScreen.spending')}
-      </AppText>
-      <Card flush>
-        {spending.map((row, index) => (
-          <CategoryRow
-            key={row.id}
-            row={row}
-            index={index}
-            count={spending.length}
-            onMove={(step) => reorder('spending', index, step)}
-            onEdit={() => setEditing({ row, mode: 'edit' })}
-            right={
-              <MoneyInput
-                cents={form.plan[row.id] ?? null}
-                onChange={(cents) => setForm({ ...form, plan: { ...form.plan, [row.id]: cents } })}
-                accessibilityLabel={t('categoriesScreen.planPerMonth', { name: row.name })}
-              />
-            }
-          />
-        ))}
-      </Card>
-      <View style={styles.total}>
-        <AppText color="inkMuted" style={styles.flex}>
-          {t('categoriesScreen.totalPlanned')}
+      <Rise order={0}>
+        <AppText color="inkMuted">
+          {t('categoriesScreen.intro', { month: monthInText(month, 'MMMM') })}
         </AppText>
-        <AppText variant="bodyStrong">
-          {t('categoriesScreen.aMonth', { amount: formatMoney(total, { whole: true }) })}
-        </AppText>
-      </View>
+      </Rise>
 
-      <AppText variant="h2" accessibilityRole="header">
-        {t('categoriesScreen.income')}
-      </AppText>
-      {income.length > 0 ? (
-        <Card flush>
-          {income.map((row, index) => (
-            <CategoryRow
-              key={row.id}
-              row={row}
-              index={index}
-              count={income.length}
-              onMove={(step) => reorder('income', index, step)}
-              onEdit={() => setEditing({ row, mode: 'edit' })}
-            />
-          ))}
+      <Rise order={1}>
+        <Card tone="green" style={styles.hero}>
+          <HeroGradient />
+          <AppText variant="label" color="onGreenMuted">
+            {t('categoriesScreen.plannedFor', { month: monthInText(month, 'MMMM') })}
+          </AppText>
+          <View style={styles.heroAmount}>
+            <CountUpMoney cents={total} whole color="white" variant="display" />
+            <AppText color="onGreenMuted">{t('categoriesScreen.perMonth')}</AppText>
+          </View>
+          {total > 0 ? (
+            // One piece per category, as wide as its share of the plan, in its own color.
+            <View
+              style={styles.planBar}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              {planned.map((row) => (
+                <View
+                  key={row.id}
+                  style={{
+                    flex: form.plan[row.id] ?? 0,
+                    backgroundColor: categoryColors[colorKeyFor(look(row))].bg,
+                  }}
+                />
+              ))}
+            </View>
+          ) : null}
+          <AppText variant="caption" color="onGreenMuted">
+            {t('categoriesScreen.counts', {
+              spending: t('categoriesScreen.spendingCount', { count: spending.length }),
+              income: t('categoriesScreen.incomeCount', { count: income.length }),
+            })}
+          </AppText>
         </Card>
-      ) : null}
-      <Button
-        variant="text"
-        label={t('categoriesScreen.addIncome')}
-        onPress={() => setAdding('income')}
-        style={styles.left}
-      />
+      </Rise>
 
-      {form.archived.length > 0 ? (
-        <>
-          <Button
-            variant="text"
-            label={t(
-              showArchived ? 'categoriesScreen.hideArchived' : 'categoriesScreen.showArchived',
-              {
-                count: form.archived.length,
-              },
-            )}
-            onPress={() => setShowArchived(!showArchived)}
-            style={styles.left}
-          />
-          {showArchived ? (
+      <Rise order={2}>
+        <View style={styles.section}>
+          <SectionTitle icon={Wallet} tint="amber" title={t('categoriesScreen.spending')} />
+          <Card flush>
+            {spending.map((row, index) => (
+              <CategoryRow
+                key={row.id}
+                row={row}
+                look={look(row)}
+                index={index}
+                count={spending.length}
+                onMove={(step) => reorder('spending', index, step)}
+                onEdit={() => setEditing({ row, mode: 'edit' })}
+                right={
+                  <MoneyInput
+                    cents={form.plan[row.id] ?? null}
+                    onChange={(cents) =>
+                      setForm({ ...form, plan: { ...form.plan, [row.id]: cents } })
+                    }
+                    accessibilityLabel={t('categoriesScreen.planPerMonth', { name: row.name })}
+                  />
+                }
+              />
+            ))}
+          </Card>
+        </View>
+      </Rise>
+
+      <Rise order={3}>
+        <View style={styles.section}>
+          <SectionTitle icon={Banknote} tint="green" title={t('categoriesScreen.income')} />
+          {income.length > 0 ? (
             <Card flush>
-              {form.archived.map((row, index) => (
-                <View key={row.id} style={[styles.row, index > 0 && styles.divider]}>
-                  <View style={styles.flex}>
-                    <AppText variant="bodyStrong">{row.name}</AppText>
-                    <AppText variant="caption" color="inkMuted">
-                      {row.kind === 'income'
-                        ? t('categoriesScreen.incomeHidden')
-                        : t('categoriesScreen.spendingHidden')}
-                    </AppText>
-                  </View>
-                  <Button
-                    variant="dangerText"
-                    label={t('categoriesScreen.deleteShort')}
-                    accessibilityHint={t('categoriesScreen.deleteShortHint', { name: row.name })}
-                    onPress={() => setEditing({ row, mode: 'delete' })}
-                    style={styles.small}
-                  />
-                  <Button
-                    variant="secondary"
-                    label={t('categoriesScreen.restore')}
-                    accessibilityHint={t('categoriesScreen.restoreHint', { name: row.name })}
-                    onPress={() => restore(row)}
-                    style={styles.small}
-                  />
-                </View>
+              {income.map((row, index) => (
+                <CategoryRow
+                  key={row.id}
+                  row={row}
+                  look={look(row)}
+                  index={index}
+                  count={income.length}
+                  onMove={(step) => reorder('income', index, step)}
+                  onEdit={() => setEditing({ row, mode: 'edit' })}
+                />
               ))}
             </Card>
           ) : null}
-        </>
-      ) : null}
+          <Button
+            variant="text"
+            label={t('categoriesScreen.addIncome')}
+            onPress={() => setAdding('income')}
+            style={styles.left}
+          />
+        </View>
+      </Rise>
 
-      <AppText variant="caption" color="inkMuted">
-        {t('categoriesScreen.archivedNote')}
-      </AppText>
+      <Rise order={4}>
+        <View style={styles.section}>
+          {form.archived.length > 0 ? (
+            <>
+              <Button
+                variant="text"
+                label={t(
+                  showArchived ? 'categoriesScreen.hideArchived' : 'categoriesScreen.showArchived',
+                  {
+                    count: form.archived.length,
+                  },
+                )}
+                onPress={() => setShowArchived(!showArchived)}
+                style={styles.left}
+              />
+              {showArchived ? (
+                <Card flush>
+                  {form.archived.map((row, index) => (
+                    <View key={row.id} style={[styles.row, index > 0 && styles.divider]}>
+                      {large ? null : <CategoryIcon {...look(row)} />}
+                      <View style={styles.flex}>
+                        <AppText variant="bodyStrong">{row.name}</AppText>
+                        <AppText variant="caption" color="inkMuted">
+                          {row.kind === 'income'
+                            ? t('categoriesScreen.incomeHidden')
+                            : t('categoriesScreen.spendingHidden')}
+                        </AppText>
+                      </View>
+                      <Button
+                        variant="dangerText"
+                        label={t('categoriesScreen.deleteShort')}
+                        accessibilityHint={t('categoriesScreen.deleteShortHint', {
+                          name: row.name,
+                        })}
+                        onPress={() => setEditing({ row, mode: 'delete' })}
+                        style={styles.small}
+                      />
+                      <Button
+                        variant="secondary"
+                        label={t('categoriesScreen.restore')}
+                        accessibilityHint={t('categoriesScreen.restoreHint', { name: row.name })}
+                        onPress={() => restore(row)}
+                        style={styles.small}
+                      />
+                    </View>
+                  ))}
+                </Card>
+              ) : null}
+            </>
+          ) : null}
+
+          <AppText variant="caption" color="inkMuted">
+            {t('categoriesScreen.archivedNote')}
+          </AppText>
+        </View>
+      </Rise>
 
       <NewCategorySheet
         visible={adding !== null}
@@ -370,6 +489,7 @@ function withPlan(state: FormState) {
 
 function CategoryRow({
   row,
+  look,
   index,
   count,
   subtitle,
@@ -378,6 +498,8 @@ function CategoryRow({
   right,
 }: {
   row: Row;
+  /** The category's icon (and name, to guess one), for its round colored icon. */
+  look: IconInput;
   index: number;
   count: number;
   subtitle?: string;
@@ -386,6 +508,8 @@ function CategoryRow({
   right?: ReactNode;
 }) {
   const icon = { size: sizes.iconSmall, color: colors.inkMuted, strokeWidth: sizes.iconStroke };
+  // With large text the name needs the room.
+  const large = useLargeText();
   return (
     <View style={[styles.row, index > 0 && styles.divider]}>
       <View style={styles.arrows}>
@@ -408,6 +532,7 @@ function CategoryRow({
           <View style={styles.arrowSpace} />
         )}
       </View>
+      {large ? null : <CategoryIcon {...look} />}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${row.name}${subtitle ? `, ${subtitle}` : ''}`}
@@ -703,7 +828,35 @@ const styles = StyleSheet.create({
   arrows: { flexDirection: 'row' },
   arrowSpace: { width: sizes.touchTarget },
   name: { flex: 1, minHeight: sizes.touchTarget, justifyContent: 'center', gap: 2 },
-  total: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  section: { gap: space.sm },
+  sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  roundIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  hero: { gap: space.sm },
+  heroAmount: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: space.sm },
+  planBar: {
+    flexDirection: 'row',
+    height: 10,
+    gap: 2,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+    marginVertical: space.xs,
+  },
+  addButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: sizes.touchTarget + 4,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.evergreenGlass,
+  },
+  addPressed: { opacity: 0.85 },
   small: { minHeight: sizes.touchTarget, paddingHorizontal: space.lg },
   scrim: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim },
   sheet: {

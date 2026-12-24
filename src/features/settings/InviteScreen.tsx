@@ -1,4 +1,13 @@
-import { Send } from 'lucide-react-native';
+import {
+  Clock,
+  Crown,
+  Lock,
+  type LucideIcon,
+  Plus,
+  Send,
+  Ticket,
+  Users,
+} from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, Share, StyleSheet, View } from 'react-native';
 
@@ -9,7 +18,10 @@ import { createInvite, FunctionError, removeMember, type Invite } from '@/lib/fi
 import { confirmDanger, showNotice } from '@/lib/dialog';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
-import { colors, fonts, radius, sizes, space } from '@/theme';
+import { categoryColors, colors, fonts, radius, sizes, space } from '@/theme';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 
 import { BlurredCode } from './BlurredCode';
 import { PlanSheet } from './PlanSheet';
@@ -19,9 +31,79 @@ import {
   inviteMessage,
   inviteState,
   inviteTimeLeft,
+  memberLimit,
   planLine,
 } from './logic';
 import { t, useT } from '@/lib/i18n';
+
+/** Each person gets their own color, in the order they joined (the same on the hero and the list). */
+const MEMBER_TINTS = ['green', 'amber', 'blue', 'pink', 'purple', 'teal'] as const;
+
+function tintFor(index: number) {
+  return categoryColors[MEMBER_TINTS[index % MEMBER_TINTS.length]];
+}
+
+/** A person's round initial. The owner gets a small crown on the corner. */
+function MemberAvatar({
+  name,
+  index,
+  owner,
+  ring,
+}: {
+  name: string;
+  index: number;
+  owner?: boolean;
+  /** On the green hero: a ring so overlapping circles stay apart. */
+  ring?: boolean;
+}) {
+  const tint = tintFor(index);
+  return (
+    <View
+      style={[styles.avatar, ring && styles.avatarRing, { backgroundColor: tint.bg }]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <AppText style={[styles.initial, { color: tint.fg }]}>
+        {(name[0] ?? '?').toUpperCase()}
+      </AppText>
+      {owner ? (
+        <View style={styles.crown}>
+          <Crown size={11} color={colors.ink} strokeWidth={sizes.iconStroke} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** An empty place in the household (a couple with one person in). */
+function OpenSeat({ onGreen }: { onGreen?: boolean }) {
+  return (
+    <View
+      style={[styles.avatar, styles.seat, onGreen ? styles.seatOnGreen : styles.seatOnWhite]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Plus
+        size={sizes.iconSmall}
+        color={onGreen ? colors.onGreenMuted : colors.inkMuted}
+        strokeWidth={sizes.iconStroke}
+      />
+    </View>
+  );
+}
+
+/** The round icon on top of the invite code card. */
+function CardIcon({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <View
+      style={styles.cardIcon}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Icon size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+    </View>
+  );
+}
 
 /**
  * Mockup 28: Invite partner. Only the owner (who set up the household) gets a code, and only
@@ -79,6 +161,7 @@ export function InviteScreen() {
     owner: uid === household.ownerId,
   }));
   const shownCode = state === 'code' ? invite : null;
+  const openSeats = Math.max(0, memberLimit(household.audience) - members.length);
 
   function send() {
     if (!shownCode) return;
@@ -107,6 +190,7 @@ export function InviteScreen() {
 
   return (
     <Screen
+      backdrop={<WashBackdrop color={colors.mintWash} />}
       footer={
         state === 'code' ? (
           <Button
@@ -122,29 +206,72 @@ export function InviteScreen() {
       }
     >
       <NavHeader left={{ label: t('invite.profile'), onPress: () => goBack() }} />
-      <View style={styles.intro}>
-        <AppText variant="h1" accessibilityRole="header">
-          {state === 'code' ? t('invite.addPartner') : t('invite.yourHousehold')}
-        </AppText>
-        <AppText color="inkMuted">{t('invite.intro')}</AppText>
-      </View>
+      <Rise order={0}>
+        <View style={styles.intro}>
+          <AppText variant="h1" accessibilityRole="header">
+            {state === 'code' ? t('invite.addPartner') : t('invite.yourHousehold')}
+          </AppText>
+          <AppText color="inkMuted">{t('invite.intro')}</AppText>
+        </View>
+      </Rise>
 
-      <Card flush>
-        <ListRow
-          title={t('invite.type')}
-          value={planLine(household.audience, household.memberIds.length)}
-          // Only the owner changes the plan (Josue's rule).
-          showChevron={isOwner}
-          onPress={isOwner ? () => setPlanSheet(true) : undefined}
-          accessibilityLabel={
-            isOwner
-              ? t('invite.typeLabel', {
-                  plan: planLine(household.audience, household.memberIds.length),
-                })
-              : undefined
-          }
-        />
-      </Card>
+      <Rise order={1}>
+        <Card tone="green" style={styles.hero}>
+          <HeroGradient />
+          <View style={styles.faces}>
+            {members.map((member, index) => (
+              <View key={member.uid} style={index > 0 && styles.overlap}>
+                <MemberAvatar name={member.name} index={index} owner={member.owner} ring />
+              </View>
+            ))}
+            {Array.from({ length: openSeats }, (_, index) => (
+              <View key={`seat-${index}`} style={styles.overlap}>
+                <OpenSeat onGreen />
+              </View>
+            ))}
+          </View>
+          <View style={styles.heroText}>
+            <AppText variant="h1" color="white" style={styles.heroName}>
+              {household.name}
+            </AppText>
+            <AppText color="onGreenMuted">
+              {members.map((member) => member.name).join(' · ')}
+            </AppText>
+          </View>
+        </Card>
+      </Rise>
+
+      <Rise order={2}>
+        <Card flush>
+          <ListRow
+            left={
+              <View
+                style={[styles.rowIcon, { backgroundColor: categoryColors.amber.bg }]}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <Users
+                  size={sizes.iconSmall}
+                  color={categoryColors.amber.fg}
+                  strokeWidth={sizes.iconStroke}
+                />
+              </View>
+            }
+            title={t('invite.type')}
+            value={planLine(household.audience, household.memberIds.length)}
+            // Only the owner changes the plan (Josue's rule).
+            showChevron={isOwner}
+            onPress={isOwner ? () => setPlanSheet(true) : undefined}
+            accessibilityLabel={
+              isOwner
+                ? t('invite.typeLabel', {
+                    plan: planLine(household.audience, household.memberIds.length),
+                  })
+                : undefined
+            }
+          />
+        </Card>
+      </Rise>
       {isOwner ? (
         <PlanSheet
           visible={planSheet}
@@ -160,140 +287,202 @@ export function InviteScreen() {
         onClose={() => setCoupleSheet(false)}
       />
 
-      {state === 'not-owner' ? (
-        <Card tone="mint" style={styles.codeCard}>
-          <AppText variant="bodyStrong" align="center">
-            {t('invite.onlyOwner', { name: ownerName })}
-          </AppText>
-          <AppText color="inkMuted" align="center">
-            {t('invite.onlyOwnerBody', { name: ownerName })}
-          </AppText>
-        </Card>
-      ) : (
-        <Card tone="mint" style={styles.codeCard}>
-          <AppText variant="label" color="inkMuted">
-            {t('invite.code')}
-          </AppText>
-          {state === 'needs-couple' ? (
-            <>
-              <BlurredCode />
-              <AppText variant="bodyStrong" align="center">
-                {t('invite.withCouple')}
-              </AppText>
-              <AppText color="inkMuted" align="center">
-                {t('invite.withCoupleBody')}
-              </AppText>
-              <View style={styles.retry}>
-                <Button label={t('invite.seeCouple')} onPress={() => setCoupleSheet(true)} />
-              </View>
-            </>
-          ) : state === 'full' ? (
-            <>
-              <BlurredCode />
-              <AppText variant="bodyStrong" align="center">
-                {fullTitle(household.audience, household.memberIds.length)}
-              </AppText>
-              <AppText color="inkMuted" align="center">
-                {fullMessage(household.audience, household.memberIds.length)}
-              </AppText>
-              <View style={styles.retry}>
-                <Button
-                  variant="secondary"
-                  label={t('invite.changePlan')}
-                  accessibilityHint={t('invite.changePlanHint')}
-                  onPress={() => setPlanSheet(true)}
-                />
-              </View>
-            </>
-          ) : shownCode ? (
-            <>
-              <AppText
-                style={styles.code}
-                align="center"
-                // Big, but always on one line: it shrinks to fit rather than wrap.
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                maxFontSizeMultiplier={1.3}
-                selectable
-                accessibilityLabel={t('invite.codeLabel', {
-                  code: shownCode.code.split('').join(' '),
-                })}
-              >
-                {shownCode.code}
-              </AppText>
-              <AppText variant="caption" color="inkMuted">
-                {inviteTimeLeft(shownCode.expiresAt, receivedAt)}
-              </AppText>
-            </>
-          ) : error ? (
-            <>
-              <AppText color="amberInk" align="center" accessibilityLiveRegion="polite">
-                {error}
-              </AppText>
-              <View style={styles.retry}>
-                <Button variant="secondary" label={t('invite.tryAgain')} onPress={retry} />
-              </View>
-            </>
-          ) : (
-            <AppText color="inkMuted" align="center">
-              {t('invite.making')}
+      <Rise order={3}>
+        {state === 'not-owner' ? (
+          <Card tone="mint" style={styles.codeCard}>
+            <CardIcon icon={Lock} />
+            <AppText variant="bodyStrong" align="center">
+              {t('invite.onlyOwner', { name: ownerName })}
             </AppText>
-          )}
-        </Card>
-      )}
-
-      <AppText variant="h2" accessibilityRole="header">
-        {t('invite.inHousehold')}
-      </AppText>
-      <Card flush>
-        {members.map((member, index) => (
-          <ListRow
-            key={member.uid}
-            divider={index > 0}
-            title={member.uid === user.uid ? t('invite.you', { name: member.name }) : member.name}
-            subtitle={member.owner ? t('invite.owner') : t('invite.member')}
-            right={
-              isOwner && !member.owner ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('invite.removeName', { name: member.name })}
-                  hitSlop={8}
-                  onPress={() => askToRemove(member)}
-                  style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
-                >
-                  <AppText variant="label" color="overInk">
-                    {t('invite.remove')}
-                  </AppText>
-                </Pressable>
-              ) : undefined
-            }
-            left={
-              <View
-                style={styles.avatar}
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              >
-                <AppText color="white" style={styles.initial}>
-                  {(member.name[0] ?? '?').toUpperCase()}
+            <AppText color="inkMuted" align="center">
+              {t('invite.onlyOwnerBody', { name: ownerName })}
+            </AppText>
+          </Card>
+        ) : (
+          <Card tone="mint" style={styles.codeCard}>
+            <CardIcon icon={state === 'code' ? Ticket : Lock} />
+            <AppText variant="label" color="inkMuted">
+              {t('invite.code')}
+            </AppText>
+            {state === 'needs-couple' ? (
+              <>
+                <BlurredCode />
+                <AppText variant="bodyStrong" align="center">
+                  {t('invite.withCouple')}
                 </AppText>
-              </View>
-            }
-          />
-        ))}
-      </Card>
-      {removedName ? (
-        <AppText color="inkMuted" align="center" accessibilityLiveRegion="polite">
-          {t('invite.removed', { name: removedName })}
-        </AppText>
-      ) : null}
+                <AppText color="inkMuted" align="center">
+                  {t('invite.withCoupleBody')}
+                </AppText>
+                <View style={styles.retry}>
+                  <Button label={t('invite.seeCouple')} onPress={() => setCoupleSheet(true)} />
+                </View>
+              </>
+            ) : state === 'full' ? (
+              <>
+                <BlurredCode />
+                <AppText variant="bodyStrong" align="center">
+                  {fullTitle(household.audience, household.memberIds.length)}
+                </AppText>
+                <AppText color="inkMuted" align="center">
+                  {fullMessage(household.audience, household.memberIds.length)}
+                </AppText>
+                <View style={styles.retry}>
+                  <Button
+                    variant="secondary"
+                    label={t('invite.changePlan')}
+                    accessibilityHint={t('invite.changePlanHint')}
+                    onPress={() => setPlanSheet(true)}
+                  />
+                </View>
+              </>
+            ) : shownCode ? (
+              <>
+                <View
+                  style={styles.codeRow}
+                  accessible
+                  accessibilityLabel={t('invite.codeLabel', {
+                    code: shownCode.code.split('').join(' '),
+                  })}
+                >
+                  {/* One tile a character, like the boxes the partner types it into. */}
+                  {shownCode.code.split('').map((char, index) => (
+                    <View key={index} style={styles.codeTile}>
+                      <AppText
+                        style={styles.codeChar}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        maxFontSizeMultiplier={1.3}
+                      >
+                        {char}
+                      </AppText>
+                    </View>
+                  ))}
+                </View>
+                <View style={styles.timeChip}>
+                  <Clock size={14} color={colors.inkMuted} strokeWidth={sizes.iconStroke} />
+                  <AppText variant="caption" color="inkMuted">
+                    {inviteTimeLeft(shownCode.expiresAt, receivedAt)}
+                  </AppText>
+                </View>
+              </>
+            ) : error ? (
+              <>
+                <AppText color="amberInk" align="center" accessibilityLiveRegion="polite">
+                  {error}
+                </AppText>
+                <View style={styles.retry}>
+                  <Button variant="secondary" label={t('invite.tryAgain')} onPress={retry} />
+                </View>
+              </>
+            ) : (
+              <AppText color="inkMuted" align="center">
+                {t('invite.making')}
+              </AppText>
+            )}
+          </Card>
+        )}
+      </Rise>
+
+      <Rise order={4}>
+        <View style={styles.section}>
+          <AppText variant="h2" accessibilityRole="header">
+            {t('invite.inHousehold')}
+          </AppText>
+          <Card flush>
+            {members.map((member, index) => (
+              <ListRow
+                key={member.uid}
+                divider={index > 0}
+                title={
+                  member.uid === user.uid ? t('invite.you', { name: member.name }) : member.name
+                }
+                subtitle={member.owner ? t('invite.owner') : t('invite.member')}
+                right={
+                  isOwner && !member.owner ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t('invite.removeName', { name: member.name })}
+                      hitSlop={8}
+                      onPress={() => askToRemove(member)}
+                      style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
+                    >
+                      <AppText variant="label" color="overInk">
+                        {t('invite.remove')}
+                      </AppText>
+                    </Pressable>
+                  ) : undefined
+                }
+                left={<MemberAvatar name={member.name} index={index} owner={member.owner} />}
+              />
+            ))}
+            {state === 'code'
+              ? Array.from({ length: openSeats }, (_, index) => (
+                  <ListRow
+                    key={`seat-${index}`}
+                    divider
+                    title={t('invite.openSeat')}
+                    subtitle={t('invite.openSeatBody')}
+                    left={<OpenSeat />}
+                  />
+                ))
+              : null}
+          </Card>
+          {removedName ? (
+            <AppText color="inkMuted" align="center" accessibilityLiveRegion="polite">
+              {t('invite.removed', { name: removedName })}
+            </AppText>
+          ) : null}
+        </View>
+      </Rise>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   intro: { gap: space.sm },
+  section: { gap: space.sm },
+  hero: { gap: space.md },
+  faces: { flexDirection: 'row', alignItems: 'center' },
+  overlap: { marginLeft: -space.md },
+  heroText: { gap: space.xs },
+  heroName: { fontSize: 24 },
+  rowIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   codeCard: { gap: space.sm, alignItems: 'center', paddingVertical: space.xxl },
-  code: { fontFamily: fonts.displaySemiBold, fontSize: 52, letterSpacing: 6 },
+  cardIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  codeRow: { flexDirection: 'row', gap: space.sm, alignSelf: 'stretch' },
+  codeTile: {
+    flex: 1,
+    aspectRatio: 0.8,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  codeChar: { fontFamily: fonts.displaySemiBold, fontSize: 30, color: colors.ink },
+  timeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+    borderRadius: radius.pill,
+    backgroundColor: colors.card,
+  },
   retry: { alignSelf: 'stretch' },
   remove: {
     minHeight: sizes.touchTarget,
@@ -302,12 +491,34 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.6 },
   avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.sm,
-    backgroundColor: colors.evergreen,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  initial: { fontFamily: fonts.displaySemiBold, fontSize: 16 },
+  avatarRing: {
+    borderWidth: 3,
+    borderColor: colors.evergreen,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+  },
+  initial: { fontFamily: fonts.displaySemiBold, fontSize: 18 },
+  crown: {
+    position: 'absolute',
+    right: -3,
+    bottom: -3,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.harvest,
+    borderWidth: 2,
+    borderColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  seat: { borderWidth: 2, borderStyle: 'dashed' },
+  seatOnGreen: { borderColor: colors.onGreenMuted, width: 52, height: 52, borderRadius: 26 },
+  seatOnWhite: { borderColor: colors.border },
 });

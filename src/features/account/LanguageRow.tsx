@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { ListRow, OptionModal } from '@/components';
 import { updateMyLanguage } from '@/lib/firebase';
@@ -11,7 +11,7 @@ type LanguageChoice = 'phone' | 'en' | 'fr';
  * Profile → Account → Language (Josue's choice: easy to find, not inside Your account). Same as
  * my phone, English or Français; saved on the account right away and applied at once.
  */
-export function LanguageRow({ divider }: { divider?: boolean }) {
+export function LanguageRow({ divider, left }: { divider?: boolean; left?: ReactNode }) {
   const t = useT();
   const session = useHousehold();
   const language = useLanguage();
@@ -28,6 +28,7 @@ export function LanguageRow({ divider }: { divider?: boolean }) {
     <>
       <ListRow
         divider={divider}
+        left={left}
         title={t('language.title')}
         value={languageName}
         showChevron

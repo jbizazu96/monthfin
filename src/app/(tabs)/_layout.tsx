@@ -16,14 +16,14 @@ import { colors } from '@/theme';
 const openQuickAdd = () => router.push('/add');
 
 /**
- * iPhone: Apple's own tab bar (Liquid Glass on iOS 26 and later, with its sliding bubble and
- * the bar shrinking while scrolling), and the + as a round item on its own beside it. It is a
- * disabled tab: tapping it never switches tabs, it opens Quick add.
+ * iPhone: Apple's own tab bar (Liquid Glass on iOS 26 and later, with its sliding bubble; it
+ * stays full size while scrolling, Josue's choice), and the + as a round item on its own beside
+ * it. It is a disabled tab: tapping it never switches tabs, it opens Quick add.
  */
 function AppleTabs() {
   const t = useT();
   return (
-    <NativeTabs tintColor={colors.evergreen} minimizeBehavior="onScrollDown">
+    <NativeTabs tintColor={colors.evergreen} minimizeBehavior="never">
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>{t('components.tabHome')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} />

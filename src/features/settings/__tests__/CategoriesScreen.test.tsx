@@ -19,6 +19,14 @@ jest.mock('@/lib/session', () => ({
     profile: { name: 'Josue' },
   }),
 }));
+jest.mock('@/features/home/Rise', () => ({
+  Rise: ({ children }: { children: unknown }) => children,
+}));
+jest.mock('@/features/home/HeroGradient', () => ({ HeroGradient: () => null }));
+jest.mock('@/features/purchase/WashBackdrop', () => ({ WashBackdrop: () => null }));
+jest.mock('@/features/home/CountUpMoney', () => ({
+  CountUpMoney: jest.requireActual('@/components/Money').Money,
+}));
 jest.mock('@/lib/hooks/useToday', () => ({ useToday: () => '2026-12-03' }));
 
 const mockCategory = (id: string, order: number, extra: object = {}) => ({
@@ -184,7 +192,7 @@ describe('Categories and budgets', () => {
     await act(async () => pressDialogButton('Delete'));
     expect(deleteCategory).toHaveBeenCalledWith('h1', 'car', 'food');
     // Food's plan now holds Car's: $500 + $300.
-    expect(screen.getByText('$800 a month')).toBeTruthy();
+    expect(screen.getByText('$800')).toBeTruthy();
   });
 
   it('keeps the last category of a kind', async () => {

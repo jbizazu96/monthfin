@@ -1,6 +1,13 @@
-import { router } from 'expo-router';
-import { Check, ReceiptText, RefreshCw } from 'lucide-react-native';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import {
+  CalendarClock,
+  Check,
+  CircleCheck,
+  type LucideIcon,
+  ReceiptText,
+  RefreshCw,
+} from 'lucide-react-native';
+import { type ReactNode, useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -21,7 +28,11 @@ import { useToday } from '@/lib/hooks/useToday';
 import { addMonthsToKey, formatDate, monthInText, monthOfDateKey, parseDateKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { goBack } from '@/lib/navigation';
-import { colors, radius, sizes, space } from '@/theme';
+import { categoryColors, colors, radius, sizes, space } from '@/theme';
+import { CountUpMoney } from '@/features/home/CountUpMoney';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import type { RecurringItem } from '@/types';
 
 import {
@@ -34,6 +45,38 @@ import {
 } from './logic';
 import { PaidSheet } from './PaidSheet';
 import { t, useT } from '@/lib/i18n';
+
+type Tint = keyof typeof categoryColors;
+
+/** A section title with a small round colored icon, and an optional amount on the right. */
+function SectionTitle({
+  icon: Icon,
+  tint,
+  title,
+  right,
+}: {
+  icon: LucideIcon;
+  tint: Tint;
+  title: string;
+  right?: ReactNode;
+}) {
+  const color = categoryColors[tint];
+  return (
+    <View style={styles.sectionHeader}>
+      <View
+        style={[styles.roundIcon, { backgroundColor: color.bg }]}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Icon size={sizes.iconSmall} color={color.fg} strokeWidth={sizes.iconStroke} />
+      </View>
+      <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
+        {title}
+      </AppText>
+      {right}
+    </View>
+  );
+}
 
 /**
  * Mockup 24: Bills and recurring. This month's bills and repeating payments: what's paid,
@@ -53,6 +96,10 @@ export function BillsScreen() {
   const [pagesLater, setPagesLater] = useState(1);
   // The bill whose Paid was tapped: its popup asks what was really paid.
   const [paying, setPaying] = useState<RecurringItem | null>(null);
+  // The total counts up from $0 each time the page comes into view.
+  const [visits, setVisits] = useState(0);
+  useFocusEffect(useCallback(() => setVisits((n) => n + 1), []));
+  const large = useLargeText();
 
   if (!session) return null;
   const items = recurring ?? [];
@@ -61,35 +108,51 @@ export function BillsScreen() {
   const nextMonth = addMonthsToKey(month, 1);
   const later = billsNextMonth(items, nextMonth);
   const laterTotal = billTotals(later);
+  const monthTotal = totals.paidCents + totals.leftCents;
   const paycheck = nextPaycheckLine(items, (d) => formatDate(parseDateKey(d), t('dates.monthDay')));
 
   return (
-    <Screen>
+    <Screen backdrop={<WashBackdrop color={colors.mintWash} />}>
       <PaidSheet hid={hid} uid={uid} today={today} item={paying} onClose={() => setPaying(null)} />
       <NavHeader
         title={t('bills.title')}
         left={{ label: t('common.back'), onPress: () => goBack('/') }}
         right={{ label: t('common.add'), onPress: () => router.push('/bills/new') }}
       />
-      <View style={styles.tiles}>
-        <Card style={styles.tile}>
-          <AppText variant="caption" color="inkMuted">
-            {t('bills.paidThisMonth')}
-          </AppText>
-          <Money cents={totals.paidCents} whole variant="h1" />
+      <Rise order={0}>
+        <Card tone="green" style={styles.hero}>
+          <HeroGradient />
+          <View style={styles.heroTop}>
+            <AppText variant="label" color="onGreenMuted" style={styles.flex}>
+              {t('bills.billsIn', { month: monthInText(month, 'MMMM') })}
+            </AppText>
+            {monthTotal > 0 && totals.leftCents === 0 ? (
+              <View style={styles.allPaid}>
+                <CircleCheck size={14} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+                <AppText variant="label" color="evergreen">
+                  {t('bills.allPaid')}
+                </AppText>
+              </View>
+            ) : null}
+          </View>
+          <CountUpMoney key={visits} cents={monthTotal} whole color="white" variant="display" />
+          {monthTotal > 0 ? (
+            // How much of the month's bills is paid already.
+            <View
+              style={styles.bar}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <View style={[styles.barFill, { flex: totals.paidCents }]} />
+              <View style={[styles.barLeft, { flex: totals.leftCents }]} />
+            </View>
+          ) : null}
+          <View style={large ? styles.statsStacked : styles.stats}>
+            <HeroStat label={t('bills.paidThisMonth')} cents={totals.paidCents} large={large} />
+            <HeroStat label={t('bills.stillToPay')} cents={totals.leftCents} large={large} warm />
+          </View>
         </Card>
-        <Card style={styles.tile}>
-          <AppText variant="caption" color="inkMuted">
-            {t('bills.stillToPay')}
-          </AppText>
-          <Money
-            cents={totals.leftCents}
-            whole
-            variant="h1"
-            color={totals.leftCents > 0 ? 'amberInk' : 'ink'}
-          />
-        </Card>
-      </View>
+      </Rise>
 
       {recurring === undefined ? <Loading /> : null}
       {recurring && lines.length === 0 && later.length === 0 ? (
@@ -110,69 +173,115 @@ export function BillsScreen() {
         </Card>
       ) : (
         lines.length > 0 && (
-          <Card flush>
-            {pageOf(lines, pagesNow).map((line, index) => (
-              <BillLineRow
-                key={`${line.item.id}-${line.date}`}
-                line={line}
-                divider={index > 0}
-                onPaid={() => setPaying(line.item)}
-              />
-            ))}
-            <ViewMore
-              hidden={lines.length - pageOf(lines, pagesNow).length}
-              onPress={() => setPagesNow(pagesNow + 1)}
-            />
-          </Card>
+          <Rise order={1}>
+            <View style={styles.section}>
+              <SectionTitle icon={ReceiptText} tint="amber" title={t('bills.thisMonth')} />
+              <Card flush>
+                {pageOf(lines, pagesNow).map((line, index) => (
+                  <BillLineRow
+                    key={`${line.item.id}-${line.date}`}
+                    line={line}
+                    divider={index > 0}
+                    onPaid={() => setPaying(line.item)}
+                  />
+                ))}
+                <ViewMore
+                  hidden={lines.length - pageOf(lines, pagesNow).length}
+                  onPress={() => setPagesNow(pagesNow + 1)}
+                />
+              </Card>
+            </View>
+          </Rise>
         )
       )}
 
       {later.length > 0 ? (
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
-              {t('bills.comingIn', { month: monthInText(nextMonth, 'MMMM') })}
-            </AppText>
-            <Money cents={laterTotal.paidCents + laterTotal.leftCents} whole />
-          </View>
-          <Card flush>
-            {pageOf(later, pagesLater).map((line, index) => (
-              <BillLineRow
-                key={`${line.item.id}-${line.date}`}
-                line={line}
-                divider={index > 0}
-                onPaid={() => undefined}
-              />
-            ))}
-            <ViewMore
-              hidden={later.length - pageOf(later, pagesLater).length}
-              onPress={() => setPagesLater(pagesLater + 1)}
+        <Rise order={2}>
+          <View style={styles.section}>
+            <SectionTitle
+              icon={CalendarClock}
+              tint="blue"
+              title={t('bills.comingIn', { month: monthInText(nextMonth, 'MMMM') })}
+              right={
+                large ? undefined : (
+                  <Money cents={laterTotal.paidCents + laterTotal.leftCents} whole />
+                )
+              }
             />
-          </Card>
-        </View>
+            {large ? <Money cents={laterTotal.paidCents + laterTotal.leftCents} whole /> : null}
+            <Card flush>
+              {pageOf(later, pagesLater).map((line, index) => (
+                <BillLineRow
+                  key={`${line.item.id}-${line.date}`}
+                  line={line}
+                  divider={index > 0}
+                  onPaid={() => undefined}
+                />
+              ))}
+              <ViewMore
+                hidden={later.length - pageOf(later, pagesLater).length}
+                onPress={() => setPagesLater(pagesLater + 1)}
+              />
+            </Card>
+          </View>
+        </Rise>
       ) : null}
 
       {paycheck ? (
-        <Pressable
-          accessibilityRole="link"
-          accessibilityHint={t('bills.opensPaychecks')}
-          onPress={() => router.push('/paychecks')}
-          style={({ pressed }) => [styles.note, pressed && styles.pressed]}
-        >
-          <RefreshCw
-            size={sizes.iconSmall}
-            color={colors.evergreen}
-            strokeWidth={sizes.iconStroke}
-          />
-          <AppText variant="caption" color="inkMuted" style={styles.flex}>
-            {paycheck}{' '}
-            <AppText variant="caption" color="evergreen" style={styles.link}>
-              {t('bills.seePaychecks')}
+        <Rise order={3}>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityHint={t('bills.opensPaychecks')}
+            onPress={() => router.push('/paychecks')}
+            style={({ pressed }) => [styles.note, pressed && styles.notePressed]}
+          >
+            <View
+              style={styles.noteIcon}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <RefreshCw
+                size={sizes.iconSmall}
+                color={colors.evergreen}
+                strokeWidth={sizes.iconStroke}
+              />
+            </View>
+            <AppText variant="caption" color="inkMuted" style={styles.flex}>
+              {paycheck}{' '}
+              <AppText variant="caption" color="evergreen" style={styles.link}>
+                {t('bills.seePaychecks')}
+              </AppText>
             </AppText>
-          </AppText>
-        </Pressable>
+          </Pressable>
+        </Rise>
       ) : null}
     </Screen>
+  );
+}
+
+/** A number under the total, white on green like Home's money card. */
+function HeroStat({
+  label,
+  cents,
+  large,
+  warm,
+}: {
+  label: string;
+  cents: number;
+  large: boolean;
+  /** Still to pay: a harvest dot, like the unpaid part of the bar. */
+  warm?: boolean;
+}) {
+  return (
+    <View style={large ? styles.statRow : styles.stat}>
+      <View style={styles.statLabel}>
+        <View style={[styles.dot, warm ? styles.dotWarm : styles.dotPaid]} />
+        <AppText variant="small" color="onGreenMuted">
+          {label}
+        </AppText>
+      </View>
+      <Money cents={cents} whole color="white" variant="bodyStrong" />
+    </View>
   );
 }
 
@@ -250,8 +359,55 @@ function BillLineRow({
 }
 
 const styles = StyleSheet.create({
-  tiles: { flexDirection: 'row', gap: space.md },
-  tile: { flex: 1, gap: space.xs },
+  hero: { gap: space.sm },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' },
+  allPaid: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+    borderRadius: radius.pill,
+    backgroundColor: colors.mintWash,
+  },
+  bar: {
+    flexDirection: 'row',
+    height: 8,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+    backgroundColor: colors.evergreen700,
+  },
+  barFill: { backgroundColor: colors.mintWash },
+  barLeft: { backgroundColor: colors.harvest },
+  stats: { flexDirection: 'row', marginTop: space.xs },
+  statsStacked: { marginTop: space.xs, gap: space.xs },
+  stat: { flex: 1, gap: 2 },
+  statRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+  },
+  statLabel: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  dotPaid: { backgroundColor: colors.mintWash },
+  dotWarm: { backgroundColor: colors.harvest },
+  roundIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noteIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.card,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notePressed: { opacity: 0.7 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -285,6 +441,14 @@ const styles = StyleSheet.create({
   },
   section: { gap: space.sm },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  note: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: sizes.touchTarget },
+  note: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    minHeight: sizes.touchTarget,
+    padding: space.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.mintWash,
+  },
   link: { textDecorationLine: 'underline' },
 });
