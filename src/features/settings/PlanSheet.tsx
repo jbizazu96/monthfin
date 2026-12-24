@@ -16,7 +16,9 @@ import { t, useT } from '@/lib/i18n';
 /**
  * Change plan (owner only, from the Invite page): Just me or Couple. A plan smaller than
  * the people already in can't be picked until someone is removed. Bigger plans will be paid for
- * through RevenueCat (PLAN_PAYMENTS); until then switching is free.
+ * through RevenueCat (PLAN_PAYMENTS); until then switching is free. Moving up to Couple needs
+ * the owner's own MonthFin Pro Couple plan: without one (`needsCouple`), the switch button opens
+ * the plans instead (`onNeedsCouple`), and the household becomes Couple once it's bought.
  */
 export function PlanSheet({
   visible,
@@ -24,18 +26,25 @@ export function PlanSheet({
   householdId,
   current,
   people,
+  needsCouple = false,
+  onNeedsCouple,
 }: {
   visible: boolean;
   onClose: () => void;
   householdId: string;
   current: HouseholdAudience;
   people: number;
+  /** True when Couple must be bought first (MonthFin Pro live, no paid Couple plan). */
+  needsCouple?: boolean;
+  onNeedsCouple?: () => void;
 }) {
   useT();
   const insets = useSafeAreaInsets();
   const [picked, setPicked] = useState<PlanId>(current);
   const problem = planProblem(picked, people);
   const changed = picked !== current;
+  // Couple picked but not paid for: the button opens the plans; the switch follows the purchase.
+  const toPlans = changed && picked === 'couple' && needsCouple && !!onNeedsCouple;
 
   function close() {
     setPicked(current);
@@ -45,6 +54,12 @@ export function PlanSheet({
   /** Saves the pick; false when it can't be saved (the sheet stays open). */
   function save(): boolean {
     if (problem) return false;
+    if (toPlans) {
+      setPicked(current);
+      onClose();
+      onNeedsCouple?.();
+      return false;
+    }
     if (PLAN_PAYMENTS) {
       // RevenueCat goes here: buy the bigger plan, then save it.
       showNotice({ title: t('invite.comingSoon'), message: t('invite.notYet') });
@@ -111,6 +126,11 @@ export function PlanSheet({
                 />
               ))}
             </View>
+            {toPlans ? (
+              <View style={styles.note}>
+                <AppText color="ink">{t('invite.coupleNeedsPlan')}</AppText>
+              </View>
+            ) : null}
             {problem ? (
               <AppText color="amberInk" accessibilityLiveRegion="polite">
                 {problem}
@@ -118,11 +138,13 @@ export function PlanSheet({
             ) : null}
             <Button
               label={
-                changed
-                  ? t('invite.switchTo', {
-                      plan: planChoices(people).find((c) => c.id === picked)?.name ?? '',
-                    })
-                  : t('invite.keep')
+                toPlans
+                  ? t('invite.seeCouple')
+                  : changed
+                    ? t('invite.switchTo', {
+                        plan: planChoices(people).find((c) => c.id === picked)?.name ?? '',
+                      })
+                    : t('invite.keep')
               }
               onPress={changed ? save : close}
               disabled={changed && problem !== null}
@@ -147,4 +169,5 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   title: { flex: 1 },
   options: { gap: space.sm },
+  note: { backgroundColor: colors.mintWash, borderRadius: radius.lg, padding: space.lg },
 });

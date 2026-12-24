@@ -1454,6 +1454,8 @@ export const fr: Texts = {
     withCoupleBody:
       'Inviter votre partenaire fait partie de MonthFin Pro Couple. Vous avez tous les deux Pro, chacun avec sa connexion, dans un budget partagé.',
     seeCouple: 'Voir Couple',
+    coupleNeedsPlan:
+      'Le budget à deux est inclus dans MonthFin Pro Couple. Choisissez ensuite une formule Couple ; votre foyer passe en Couple dès l’achat.',
     changePlan: 'Changer de formule',
     changePlanHint: 'Choisir une formule pour plus de personnes',
     tryAgain: 'Réessayer',

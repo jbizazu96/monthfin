@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import {
   Clock,
   Crown,
@@ -14,7 +15,14 @@ import { Pressable, Share, StyleSheet, View } from 'react-native';
 import { AppText, Button, Card, ListRow, NavHeader, Screen } from '@/components';
 import { ProSheet, useProAccess } from '@/features/pro';
 import { SUBSCRIPTIONS_LIVE } from '@/lib/plans';
-import { createInvite, FunctionError, removeMember, type Invite } from '@/lib/firebase';
+import {
+  createInvite,
+  FunctionError,
+  removeMember,
+  reportWriteError,
+  updateHouseholdPlan,
+  type Invite,
+} from '@/lib/firebase';
 import { confirmDanger, showNotice } from '@/lib/dialog';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
@@ -279,12 +287,23 @@ export function InviteScreen() {
           householdId={household.id}
           current={household.audience}
           people={household.memberIds.length}
+          needsCouple={couplePaid === false}
+          onNeedsCouple={() => setCoupleSheet(true)}
         />
       ) : null}
       <ProSheet
         visible={coupleSheet}
         reason={{ kind: 'couple' }}
         onClose={() => setCoupleSheet(false)}
+        onBought={() => {
+          // Paid for Couple: the household becomes Couple now (the server does it too).
+          if (isOwner && household.audience !== 'couple') {
+            updateHouseholdPlan(household.id, 'couple').catch(
+              reportWriteError('updateHouseholdPlan'),
+            );
+          }
+          router.push({ pathname: '/pro/welcome', params: { plan: 'couple' } });
+        }}
       />
 
       <Rise order={3}>

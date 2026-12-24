@@ -1410,6 +1410,8 @@ export const en = {
     withCoupleBody:
       'Inviting your partner comes with MonthFin Pro Couple. You both get Pro, each with your own login, in one shared budget.',
     seeCouple: 'See Couple',
+    coupleNeedsPlan:
+      'Budgeting together comes with MonthFin Pro Couple. Pick a Couple plan next; your household switches to Couple as soon as it’s bought.',
     changePlan: 'Change plan',
     changePlanHint: 'Pick a plan that holds more people',
     tryAgain: 'Try again',
