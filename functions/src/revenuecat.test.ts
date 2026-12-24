@@ -70,6 +70,14 @@ test('subscriptionFromSubscriber: an active plan renews', () => {
   });
 });
 
+test('subscriptionFromSubscriber marks store test purchases', () => {
+  assert.equal(
+    subscriptionFromSubscriber(subscriber({}, { is_sandbox: true }), NOW)?.sandbox,
+    true,
+  );
+  assert.equal(subscriptionFromSubscriber(subscriber(), NOW)?.sandbox, undefined);
+});
+
 test('subscriptionFromSubscriber: cancelled or refunded does not renew', () => {
   const cancelled = subscriptionFromSubscriber(
     subscriber({}, { unsubscribe_detected_at: '2027-01-05T00:00:00Z' }),

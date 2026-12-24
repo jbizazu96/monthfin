@@ -16,6 +16,8 @@ export interface OwnSubscription {
   /** The last day paid for, 'YYYY-MM-DD'. */
   expiresOn: string;
   willRenew: boolean;
+  /** A store test purchase (TestFlight); counted apart on the admin dashboard. */
+  sandbox?: boolean;
 }
 
 /** households/{hid}.couple: the owner's Couple plan, so the partner's Pro can be checked. */

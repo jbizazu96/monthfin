@@ -544,3 +544,103 @@ export function cleanAppConfig(input: unknown): AppConfig | string {
 export const FEEDBACK_KINDS = ['problem', 'idea', 'other'] as const;
 export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
 export const FEEDBACK_MAX = 1000;
+
+/** MonthFin Pro list prices in cents (USD, before the store's share), for the revenue estimate. */
+export const PRO_PRICE_CENTS = {
+  single: { monthly: 499, yearly: 3999 },
+  couple: { monthly: 799, yearly: 5999 },
+} as const;
+
+/** One `subscriptions/{uid}` record as the dashboard reads it. */
+export interface SubscriptionRow {
+  plan: 'single' | 'couple';
+  billing: 'monthly' | 'yearly';
+  expiresOn: string;
+  willRenew: boolean;
+  /** A store test purchase (TestFlight, sandbox): left out of every count but `tests`. */
+  sandbox: boolean;
+}
+
+export interface SubscriptionOverview {
+  active: number;
+  single: number;
+  couple: number;
+  monthly: number;
+  yearly: number;
+  /** Active and set to renew. */
+  renewing: number;
+  /** Active but cancelled: it ends on its last day. */
+  cancelled: number;
+  /** Cancelled ones whose last day is within 7 days. */
+  endingSoon: number;
+  /** Ended within the last 30 days. */
+  endedRecently: number;
+  /** Active plans at list price, as a month (a yearly plan counts a twelfth). */
+  monthlyRevenueCents: number;
+  /** Store test purchases, not counted above. */
+  tests: number;
+}
+
+/** Counts for the Subscriptions page. `today` is 'YYYY-MM-DD' (UTC). */
+export function subscriptionOverview(rows: SubscriptionRow[], today: string): SubscriptionOverview {
+  const inDays = (days: number) => {
+    const date = new Date(`${today}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+  };
+  const soon = inDays(7);
+  const monthAgo = inDays(-30);
+  const out: SubscriptionOverview = {
+    active: 0,
+    single: 0,
+    couple: 0,
+    monthly: 0,
+    yearly: 0,
+    renewing: 0,
+    cancelled: 0,
+    endingSoon: 0,
+    endedRecently: 0,
+    monthlyRevenueCents: 0,
+    tests: 0,
+  };
+  for (const row of rows) {
+    if (row.sandbox) {
+      out.tests += 1;
+      continue;
+    }
+    if (row.expiresOn < today) {
+      if (row.expiresOn >= monthAgo) out.endedRecently += 1;
+      continue;
+    }
+    out.active += 1;
+    out[row.plan] += 1;
+    out[row.billing] += 1;
+    if (row.willRenew) out.renewing += 1;
+    else {
+      out.cancelled += 1;
+      if (row.expiresOn <= soon) out.endingSoon += 1;
+    }
+    const price = PRO_PRICE_CENTS[row.plan][row.billing];
+    out.monthlyRevenueCents += row.billing === 'yearly' ? price / 12 : price;
+  }
+  out.monthlyRevenueCents = Math.round(out.monthlyRevenueCents);
+  return out;
+}
+
+/** RevenueCat event types counted per day (anything else is ignored). */
+export const SUBSCRIPTION_EVENTS = [
+  'INITIAL_PURCHASE',
+  'RENEWAL',
+  'CANCELLATION',
+  'UNCANCELLATION',
+  'EXPIRATION',
+  'BILLING_ISSUE',
+  'PRODUCT_CHANGE',
+] as const;
+
+/** The day's counter key for a RevenueCat event, or null when it isn't one we count. */
+export function subscriptionEventKey(type: unknown): string | null {
+  return typeof type === 'string' && (SUBSCRIPTION_EVENTS as readonly string[]).includes(type)
+    ? type
+    : null;
+}

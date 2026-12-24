@@ -8,6 +8,9 @@ import {
   canDo,
   cleanAppConfig,
   coachCost,
+  subscriptionEventKey,
+  subscriptionOverview,
+  type SubscriptionRow,
   countByDay,
   dayKey,
   deviceLabel,
@@ -370,4 +373,47 @@ test("the app's feature list matches the server's", async () => {
     [...list.matchAll(/'([a-zA-Z]+)'/g)].map((m) => m[1]),
     [...FEATURE_KEYS],
   );
+});
+
+test('subscriptionOverview counts real plans and keeps test purchases apart', () => {
+  const row = (fields: Partial<SubscriptionRow>): SubscriptionRow => ({
+    plan: 'single',
+    billing: 'monthly',
+    expiresOn: '2027-01-20',
+    willRenew: true,
+    sandbox: false,
+    ...fields,
+  });
+  const result = subscriptionOverview(
+    [
+      row({}),
+      row({ plan: 'couple', billing: 'yearly' }),
+      row({ willRenew: false, expiresOn: '2027-01-05' }),
+      row({ willRenew: false, expiresOn: '2027-02-01' }),
+      row({ expiresOn: '2026-12-20' }),
+      row({ expiresOn: '2026-10-01' }),
+      row({ sandbox: true }),
+    ],
+    '2027-01-01',
+  );
+  assert.deepEqual(result, {
+    active: 4,
+    single: 3,
+    couple: 1,
+    monthly: 3,
+    yearly: 1,
+    renewing: 2,
+    cancelled: 2,
+    endingSoon: 1,
+    endedRecently: 1,
+    monthlyRevenueCents: Math.round(499 * 3 + 5999 / 12),
+    tests: 1,
+  });
+});
+
+test('subscriptionEventKey keeps only the events we count', () => {
+  assert.equal(subscriptionEventKey('INITIAL_PURCHASE'), 'INITIAL_PURCHASE');
+  assert.equal(subscriptionEventKey('TEST'), null);
+  assert.equal(subscriptionEventKey('__proto__'), null);
+  assert.equal(subscriptionEventKey(7), null);
 });

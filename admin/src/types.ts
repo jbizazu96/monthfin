@@ -202,3 +202,33 @@ export interface Team {
   logins: { at: string | null; email: string; browser: string }[];
   settings: { digest: boolean; coachCostLimit: number };
 }
+
+export interface SubscriptionStats {
+  overview: {
+    active: number;
+    single: number;
+    couple: number;
+    monthly: number;
+    yearly: number;
+    renewing: number;
+    cancelled: number;
+    endingSoon: number;
+    endedRecently: number;
+    monthlyRevenueCents: number;
+    tests: number;
+  };
+  perDay: {
+    day: string;
+    started: number;
+    renewed: number;
+    cancelled: number;
+    ended: number;
+    billingIssues: number;
+    tests: number;
+  }[];
+  started: number;
+  renewed: number;
+  cancelled: number;
+  ended: number;
+  billingIssues: number;
+}

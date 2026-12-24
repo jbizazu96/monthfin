@@ -28,6 +28,8 @@ import {
   modelName,
   passedTwoStep,
   searchEmail,
+  subscriptionEventKey,
+  subscriptionOverview,
   tally,
   wantsAdminEmails,
   type Admin,
@@ -2659,6 +2661,12 @@ export const revenueCatWebhook = onRequest(
     const type = typeof event?.type === 'string' ? event.type : 'unknown';
     try {
       for (const uid of eventUids(event)) await syncSubscription(uid);
+      // Counted per day for the dashboard (store test purchases apart). Never who.
+      const key = subscriptionEventKey(type);
+      if (key) {
+        const field = event?.environment === 'SANDBOX' ? 'subscriptionTests' : 'subscriptions';
+        await bumpStats({ [field]: { [key]: FieldValue.increment(1) } });
+      }
       logger.info('revenueCatWebhook', { type });
       res.status(200).send('');
     } catch (error) {
@@ -2668,3 +2676,44 @@ export const revenueCatWebhook = onRequest(
     }
   },
 );
+
+/** Subscriptions: MonthFin Pro plans and how they move. Counts only: never who, never budgets. */
+export const adminSubscriptions = onCall(async (request) => {
+  await requireAdmin(request.auth);
+  const now = Date.now();
+  const days = lastDays(now, 30);
+  const stats = await statsFor(days);
+  const admins = await adminIds();
+  const rows = (await db.collection('subscriptions').get()).docs
+    .filter((d) => !admins.has(d.id))
+    .map((d) => {
+      const own = asSubscription(d.data());
+      return own ? { ...own, sandbox: d.get('sandbox') === true } : null;
+    })
+    .filter((row) => row !== null);
+  const count = (day: FirebaseFirestore.DocumentData, field: string, key: string) =>
+    Number((day[field] as Record<string, unknown> | undefined)?.[key] ?? 0) || 0;
+  const perDay = days.map((day, i) => ({
+    day,
+    started: count(stats[i], 'subscriptions', 'INITIAL_PURCHASE'),
+    renewed: count(stats[i], 'subscriptions', 'RENEWAL'),
+    cancelled: count(stats[i], 'subscriptions', 'CANCELLATION'),
+    ended: count(stats[i], 'subscriptions', 'EXPIRATION'),
+    billingIssues: count(stats[i], 'subscriptions', 'BILLING_ISSUE'),
+    tests: Object.values((stats[i].subscriptionTests ?? {}) as Record<string, number>).reduce(
+      (sum, n) => sum + (Number(n) || 0),
+      0,
+    ),
+  }));
+  const sum = (key: keyof (typeof perDay)[number]) =>
+    perDay.reduce((total, d) => total + (typeof d[key] === 'number' ? (d[key] as number) : 0), 0);
+  return {
+    overview: subscriptionOverview(rows, statsDay(now)),
+    perDay,
+    started: sum('started'),
+    renewed: sum('renewed'),
+    cancelled: sum('cancelled'),
+    ended: sum('ended'),
+    billingIssues: sum('billingIssues'),
+  };
+});

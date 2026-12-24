@@ -92,5 +92,7 @@ export function subscriptionFromSubscriber(
     billing: product.billing,
     expiresOn,
     willRenew: stillOn && !cancelled,
+    // A store test purchase (TestFlight, sandbox): kept apart on the dashboard.
+    ...(sub?.is_sandbox === true ? { sandbox: true } : {}),
   };
 }

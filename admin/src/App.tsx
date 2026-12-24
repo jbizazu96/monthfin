@@ -12,6 +12,7 @@ import { CoachPage } from './pages/CoachPage';
 import { InboxPage } from './pages/InboxPage';
 import { LoginPage } from './pages/LoginPage';
 import { OverviewPage } from './pages/OverviewPage';
+import { SubscriptionsPage } from './pages/SubscriptionsPage';
 import { SupportPage } from './pages/SupportPage';
 import { TeamPage } from './pages/TeamPage';
 import { TwoStepPage } from './pages/TwoStepPage';
@@ -34,6 +35,7 @@ type Gate =
 const PAGES: { to: string; label: string; icon: IconName }[] = [
   { to: '/', label: 'Overview', icon: 'dashboard' },
   { to: '/coach', label: 'Coach', icon: 'coach' },
+  { to: '/subscriptions', label: 'Subscriptions', icon: 'card' },
   { to: '/support', label: 'Support', icon: 'support' },
   { to: '/inbox', label: 'Inbox', icon: 'inbox' },
   { to: '/app', label: 'App', icon: 'phone' },
@@ -207,13 +209,6 @@ function Shell({ me }: { me: Me }) {
               </NavLink>
             );
           })}
-          <span className="side-section side-label">Coming later</span>
-          <span className="side-item soon" data-tip="Subscriptions (after RevenueCat)">
-            <Icon name="card" />
-            <span className="side-label">
-              Subscriptions <em>Soon</em>
-            </span>
-          </span>
         </nav>
 
         <div className="side-foot">
@@ -266,6 +261,7 @@ function Shell({ me }: { me: Me }) {
           <Routes>
             <Route path="/" element={<OverviewPage />} />
             <Route path="/coach" element={<CoachPage />} />
+            <Route path="/subscriptions" element={<SubscriptionsPage />} />
             <Route path="/support" element={<SupportPage role={me.role} />} />
             <Route path="/inbox" element={<InboxPage />} />
             <Route path="/app" element={<AppPage role={me.role} />} />
