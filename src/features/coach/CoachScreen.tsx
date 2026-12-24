@@ -1,4 +1,4 @@
-import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
 import { History, SquarePen, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -190,6 +190,20 @@ function CoachChat({
   const dailyLimit = coachSwitch?.dailyLimit;
   const limit = coachLimit(coachState ?? null, today, COACH_LIMITS, dailyLimit);
 
+  // The welcome plays (dots, typing, sliding in) only when the Coach tab button opens Coach
+  // (Josue's rule): back from Past chats or a new chat shows it at once, without repeating it.
+  const [playWelcome, setPlayWelcome] = useState(true);
+  const [tabOpens, setTabOpens] = useState(0);
+  const navigation = useNavigation();
+  useEffect(
+    () =>
+      navigation.addListener('tabPress' as never, () => {
+        if (navigation.isFocused()) return;
+        setPlayWelcome(true);
+        setTabOpens((n) => n + 1);
+      }),
+    [navigation],
+  );
   // Leaving Coach (another tab, Past chats, any page) ends the chat on screen: coming back
   // always starts a new one (Josue's rule). Earlier chats are in Past chats. `visit` counts the
   // times Coach was left, so an answer that arrives after leaving doesn't reopen its chat.
@@ -206,6 +220,7 @@ function CoachChat({
       setProblem(null);
       setDraft('');
       setSheet(false);
+      setPlayWelcome(false);
     }
   }
   const currentVisit = useRef(visit);
@@ -320,6 +335,7 @@ function CoachChat({
   );
 
   function newChat() {
+    setPlayWelcome(false);
     setChatCount((n) => n + 1);
     setThreadId(null);
     setEcho(null);
@@ -412,8 +428,9 @@ function CoachChat({
         {empty ? (
           <>
             <CoachWelcome
-              // A new key each time Coach opens or a new chat starts, so the welcome plays again.
-              key={`${visit}:${chatCount}:${focused}`}
+              // A new key each time Coach is left, opened from its tab or a new chat starts; it plays
+              // only after the tab button (`playWelcome`), otherwise it shows at once.
+              key={`${visit}:${chatCount}:${tabOpens}`}
               greeting={
                 firstName
                   ? t('coach.welcomeName', {
@@ -422,7 +439,7 @@ function CoachChat({
                     })
                   : t('coach.welcome', { greeting: greeting(new Date().getHours()) })
               }
-              animate={!reduceMotion}
+              animate={!reduceMotion && playWelcome}
               snapshot={{
                 monthName: formatMonth(month, 'MMMM'),
                 leftCents: moneyLeft(totalsNow),
