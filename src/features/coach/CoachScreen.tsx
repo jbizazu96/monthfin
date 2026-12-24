@@ -2,9 +2,11 @@ import { router, useIsFocused, useLocalSearchParams, useNavigation } from 'expo-
 import { History, SquarePen, X } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { AppText, IconButton, LoadingScreen, Screen, useFooterRoom } from '@/components';
+import { Frost } from '@/components/Frost';
 import { useAppConfig } from '@/lib/appConfig';
 import { COACH_DAILY_LIMIT, COACH_LIMITS } from '@/lib/coach';
 import {
@@ -185,6 +187,9 @@ function CoachChat({
   const [chatCount, setChatCount] = useState(0);
   const busy = echo !== null && echo.answer === null;
   const scroll = useRef<ScrollViewInstance>(null);
+  // The title floats over the chat (frosted), so the chat leaves room for it at its start.
+  const [headerHeight, setHeaderHeight] = useState(0);
+  const insets = useSafeAreaInsets();
   // The newest answer types itself out (not past ones, and not with "Reduce motion" on). It is
   // matched by its words, so it keeps typing when the saved copy replaces the one on its way.
   const reduceMotion = useReducedMotion();
@@ -359,11 +364,13 @@ function CoachChat({
   return (
     <Screen
       underTabBar={!inSheet}
-      edges={inSheet ? ['top', 'bottom'] : ['top']}
+      // The frosted title runs up under the status bar, so it blends with the phone's top.
+      edges={inSheet ? ['bottom'] : []}
       scroll={false}
       contentStyle={styles.page}
-      // The free-questions card floats over the plans, see-through (Josue's request).
-      floatFooter={outOfFree}
+      // The question box and send button (or the card in their place) float over the chat, which
+      // scrolls under them (Josue's request).
+      floatFooter
       backdrop={<WashBackdrop color={colors.mintWash} />}
       footer={
         paused ? (
@@ -385,137 +392,151 @@ function CoachChat({
         )
       }
     >
-      <View style={styles.header}>
-        <SparkleMark />
-        <View style={styles.titles}>
-          <AppText variant="h1" accessibilityRole="header">
-            {t('coach.title')}
-          </AppText>
-          <AppText variant="caption" color="inkMuted">
-            {coachSubtitle(today)}
-          </AppText>
-          {pill ? (
-            <View style={[styles.pill, coachState?.plan === 'pro' && styles.pillPro]}>
-              <AppText
-                variant="small"
-                color={coachState?.plan === 'pro' ? 'evergreen' : 'amberInk'}
-              >
-                {pill}
-              </AppText>
-            </View>
-          ) : null}
-        </View>
-        {inSheet ? (
-          <IconButton
-            bordered
-            accessibilityLabel={t('coach.close')}
-            onPress={() => goBack('/')}
-            icon={<X size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />}
-          />
-        ) : (
-          <>
+      <View style={styles.chatArea}>
+        <View
+          style={[styles.header, { paddingTop: insets.top + space.lg }]}
+          onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
+        >
+          <Frost />
+          <SparkleMark />
+          <View style={styles.titles}>
+            <AppText variant="h1" accessibilityRole="header">
+              {t('coach.title')}
+            </AppText>
+            <AppText variant="caption" color="inkMuted">
+              {coachSubtitle(today)}
+            </AppText>
+            {pill ? (
+              <View style={[styles.pill, coachState?.plan === 'pro' && styles.pillPro]}>
+                <AppText
+                  variant="small"
+                  color={coachState?.plan === 'pro' ? 'evergreen' : 'amberInk'}
+                >
+                  {pill}
+                </AppText>
+              </View>
+            ) : null}
+          </View>
+          {inSheet ? (
             <IconButton
               bordered
-              accessibilityLabel={t('coach.pastChats')}
-              onPress={() => router.push('/coach/history')}
-              icon={
-                <History size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
-              }
+              accessibilityLabel={t('coach.close')}
+              onPress={() => goBack('/')}
+              icon={<X size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />}
             />
-            <IconButton
-              bordered
-              accessibilityLabel={t('coach.newChat')}
-              onPress={newChat}
-              icon={
-                <SquarePen
-                  size={sizes.iconSmall}
-                  color={colors.ink}
-                  strokeWidth={sizes.iconStroke}
-                />
-              }
-            />
-          </>
-        )}
-      </View>
-
-      <ScrollView
-        ref={scroll}
-        style={styles.list}
-        contentContainerStyle={[styles.listContent, empty && !showPlans && styles.listEmpty]}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        onContentSizeChange={() => {
-          if (!showPlans) scroll.current?.scrollToEnd({ animated: true });
-        }}
-      >
-        {showPlans ? (
-          <ProPlans reason={{ kind: 'coach', month }} note={freeBackText(today)} />
-        ) : empty ? (
-          <>
-            <CoachWelcome
-              // A new key each time Coach is left, opened from its tab or a new chat starts; it plays
-              // only after the tab button (`playWelcome`), otherwise it shows at once.
-              key={`${visit}:${chatCount}:${tabOpens}`}
-              greeting={
-                firstName
-                  ? t('coach.welcomeName', {
-                      greeting: greeting(new Date().getHours()),
-                      name: firstName,
-                    })
-                  : t('coach.welcome', { greeting: greeting(new Date().getHours()) })
-              }
-              animate={!reduceMotion && playWelcome}
-              snapshot={{
-                monthName: formatMonth(month, 'MMMM'),
-                leftCents: moneyLeft(totalsNow),
-                spentCents: spending(totalsNow),
-                debtCents: debts.length ? totalDebt(accounts ?? [], entries ?? []) : null,
-              }}
-              title={t('coach.tryAsking')}
-              // Two questions, so the welcome stays short (Josue's choice).
-              questions={suggestions(overCategory, debts.length > 0).slice(0, 2)}
-              disabled={busy || summary === undefined}
-              onAsk={(question) => void send(question)}
-            />
-          </>
-        ) : null}
-
-        {saved.map((message) => (
-          <Bubble
-            key={message.id}
-            role={message.role}
-            text={message.text}
-            chart={message.chart}
-            link={message.link}
-            note={message.id === lastCoach ? answerNote(month) : undefined}
-            typing={message.id === lastCoach ? typingFor(message.text) : undefined}
-          />
-        ))}
-        {showEcho ? (
-          <>
-            <Bubble role="user" text={showEcho.question} />
-            {showEcho.answer ? (
-              <Bubble
-                role="coach"
-                text={showEcho.answer}
-                chart={showEcho.chart}
-                link={showEcho.link}
-                note={answerNote(month)}
-                typing={typingFor(showEcho.answer)}
+          ) : (
+            <>
+              <IconButton
+                bordered
+                accessibilityLabel={t('coach.pastChats')}
+                onPress={() => router.push('/coach/history')}
+                icon={
+                  <History
+                    size={sizes.iconSmall}
+                    color={colors.ink}
+                    strokeWidth={sizes.iconStroke}
+                  />
+                }
               />
-            ) : (
-              <TypingDots />
-            )}
-          </>
-        ) : null}
-        {problem && problem.kind !== 'paywall' && problem.kind !== 'daily-cap' ? (
-          <ProblemCard
-            text={problemText(problem.kind)}
-            onRetry={problem.kind === 'deleted' ? undefined : () => void send(problem.question)}
-          />
-        ) : null}
-        <FooterSpacer />
-      </ScrollView>
+              <IconButton
+                bordered
+                accessibilityLabel={t('coach.newChat')}
+                onPress={newChat}
+                icon={
+                  <SquarePen
+                    size={sizes.iconSmall}
+                    color={colors.ink}
+                    strokeWidth={sizes.iconStroke}
+                  />
+                }
+              />
+            </>
+          )}
+        </View>
+
+        <ScrollView
+          ref={scroll}
+          style={styles.list}
+          contentContainerStyle={[
+            styles.listContent,
+            { paddingTop: headerHeight + space.md },
+            empty && !showPlans && styles.listEmpty,
+          ]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          onContentSizeChange={() => {
+            if (!showPlans) scroll.current?.scrollToEnd({ animated: true });
+          }}
+        >
+          {showPlans ? (
+            <ProPlans reason={{ kind: 'coach', month }} note={freeBackText(today)} />
+          ) : empty ? (
+            <>
+              <CoachWelcome
+                // A new key each time Coach is left, opened from its tab or a new chat starts; it plays
+                // only after the tab button (`playWelcome`), otherwise it shows at once.
+                key={`${visit}:${chatCount}:${tabOpens}`}
+                greeting={
+                  firstName
+                    ? t('coach.welcomeName', {
+                        greeting: greeting(new Date().getHours()),
+                        name: firstName,
+                      })
+                    : t('coach.welcome', { greeting: greeting(new Date().getHours()) })
+                }
+                animate={!reduceMotion && playWelcome}
+                snapshot={{
+                  monthName: formatMonth(month, 'MMMM'),
+                  leftCents: moneyLeft(totalsNow),
+                  spentCents: spending(totalsNow),
+                  debtCents: debts.length ? totalDebt(accounts ?? [], entries ?? []) : null,
+                }}
+                title={t('coach.tryAsking')}
+                // Two questions, so the welcome stays short (Josue's choice).
+                questions={suggestions(overCategory, debts.length > 0).slice(0, 2)}
+                disabled={busy || summary === undefined}
+                onAsk={(question) => void send(question)}
+              />
+            </>
+          ) : null}
+
+          {saved.map((message) => (
+            <Bubble
+              key={message.id}
+              role={message.role}
+              text={message.text}
+              chart={message.chart}
+              link={message.link}
+              note={message.id === lastCoach ? answerNote(month) : undefined}
+              typing={message.id === lastCoach ? typingFor(message.text) : undefined}
+            />
+          ))}
+          {showEcho ? (
+            <>
+              <Bubble role="user" text={showEcho.question} />
+              {showEcho.answer ? (
+                <Bubble
+                  role="coach"
+                  text={showEcho.answer}
+                  chart={showEcho.chart}
+                  link={showEcho.link}
+                  note={answerNote(month)}
+                  typing={typingFor(showEcho.answer)}
+                />
+              ) : (
+                <TypingDots />
+              )}
+            </>
+          ) : null}
+          {problem && problem.kind !== 'paywall' && problem.kind !== 'daily-cap' ? (
+            <ProblemCard
+              text={problemText(problem.kind)}
+              onRetry={problem.kind === 'deleted' ? undefined : () => void send(problem.question)}
+            />
+          ) : null}
+          <FooterSpacer />
+        </ScrollView>
+      </View>
 
       <ProSheet visible={sheet} reason={{ kind: 'coach', month }} onClose={() => setSheet(false)} />
     </Screen>
@@ -529,9 +550,17 @@ function FooterSpacer() {
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 0, paddingBottom: 0, gap: space.sm },
+  page: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 },
   // A thin line under the title, so the chat doesn't scroll right up against it.
+  chatArea: { flex: 1 },
+  // The title floats over the chat on a frosted layer: what scrolls under it shows but can't be
+  // read (Josue's request). A thin line under it, so the edge stays clear.
   header: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,

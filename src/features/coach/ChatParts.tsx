@@ -611,7 +611,7 @@ export function InputBar({
           maxLength={COACH_QUESTION_MAX_CHARS}
           multiline
           accessibilityLabel={t('coach.ask')}
-          style={styles.input}
+          style={[styles.input, styles.floating]}
           maxFontSizeMultiplier={2}
         />
         <Pressable
@@ -622,6 +622,7 @@ export function InputBar({
           onPress={onSend}
           style={({ pressed }) => [
             styles.send,
+            styles.floating,
             !ready && styles.sendOff,
             pressed && styles.pressed,
           ]}
@@ -629,11 +630,14 @@ export function InputBar({
           <ArrowUp size={sizes.icon} color={colors.white} strokeWidth={sizes.iconStroke} />
         </Pressable>
       </View>
-      <AppText variant="small" color="inkMuted" align="center">
-        {nearLimit
-          ? t('coach.characters', { count: value.length, max: COACH_QUESTION_MAX_CHARS })
-          : t('coach.guidance')}
-      </AppText>
+      {/* The line floats over the chat too: on a small frosted pill, so it stays readable. */}
+      <View style={styles.guidance}>
+        <AppText variant="small" color="inkMuted" align="center">
+          {nearLimit
+            ? t('coach.characters', { count: value.length, max: COACH_QUESTION_MAX_CHARS })
+            : t('coach.guidance')}
+        </AppText>
+      </View>
     </View>
   );
 }
@@ -766,6 +770,22 @@ const styles = StyleSheet.create({
   problem: { backgroundColor: colors.amberWash, borderRadius: radius.lg, padding: space.md },
   retry: { alignSelf: 'flex-start', paddingHorizontal: space.lg },
   inputArea: { gap: space.xs },
+  // The question box and send button float over the chat (Josue's request): a soft shadow lifts
+  // them off what scrolls under.
+  floating: {
+    shadowColor: colors.black,
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+  },
+  guidance: {
+    alignSelf: 'center',
+    backgroundColor: colors.linenFrost,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.md,
+    paddingVertical: 2,
+  },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   input: {
     ...type.body,
@@ -789,6 +809,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sendOff: { opacity: 0.45 },
+  // Solid, not see-through, so the chat doesn't show through it.
+  sendOff: { backgroundColor: colors.onGreenMuted },
   pressed: { opacity: 0.85 },
 });

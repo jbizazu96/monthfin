@@ -145,7 +145,9 @@ export function Screen({
   // A floating footer: the page runs to the very bottom of the screen, under the button.
   // (Read from the context: the crash page shows outside the safe-area provider.)
   const insets = useContext(SafeAreaInsetsContext);
-  const bottomInset = overlaid && edges.includes('bottom') ? (insets?.bottom ?? 0) : 0;
+  // On iPhone tab pages that bottom area holds Apple's tab bar: the page runs under it too.
+  const bottomInset =
+    overlaid && (edges.includes('bottom') || appleBar) ? (insets?.bottom ?? 0) : 0;
   // iPhone tab pages: Apple's tab bar shrinks while scrolling only for a scroll view it finds
   // by following each view's first child, so a backdrop (Activity's wash) can't come first.
   // It goes inside the scroll view instead, which then runs under the status bar.
