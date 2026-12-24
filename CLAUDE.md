@@ -34,7 +34,7 @@ Design source: `design/` folder (MonthFin-mockups.pdf and one PNG per mockup pag
 | Icons | `lucide-react-native` (stroke icons, 2px) | No emoji in UI |
 | Tests | Jest + `@testing-library/react-native` | Required for everything in `src/lib/money/` |
 | Admin dashboard | `admin/`: Vite + React + TypeScript web app (PWA) at admin.monthfin.com | Its own `package.json` (`firebase` web SDK, `react-router-dom`, `recharts`, `vite-plugin-pwa`); kept out of the app's tsc, ESLint and Jest. See "Admin dashboard" below |
-| Builds | Local `npx expo run:ios` / `run:android`; EAS for device and store builds (`eas.json`: `development`, `preview` = installable Android APK, `production` = store, build numbers kept by EAS) | Expo Go does NOT work (native Firebase) |
+| Builds | Local `npx expo run:ios` / `run:android`; EAS for device and store builds (`eas.json`: `development`, `preview` = installable Android APK, `production` = store, build numbers kept by EAS) | Expo Go does NOT work (native Firebase). Keep `web.output` "single" in app.json: "server" makes store builds also export a web server, which loads the screens without Firebase and fails ("No Firebase App") |
 
 Do not add: Redux, a UI kit (NativeBase, Tamagui, Paper), Plaid or any bank link, analytics SDKs, or a backend server. Ask before adding any dependency not listed here. Coach will need (ask Josue when its step comes): `@anthropic-ai/sdk` and `zod` in `functions/`; `@react-native-firebase/app-check` (and possibly `@react-native-firebase/functions`) in the app, which are native (new dev builds); RevenueCat later.
 
