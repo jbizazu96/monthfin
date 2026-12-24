@@ -1,3 +1,4 @@
+import { ChartPie } from 'lucide-react-native';
 import { addMonths } from 'date-fns';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -16,12 +17,15 @@ import {
   TextField,
 } from '@/components';
 import { ordinal } from '@/features/bills/logic';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import { useToday } from '@/lib/hooks/useToday';
 import { useT } from '@/lib/i18n';
 import { formatMoney, parseDateKey, toDateKey } from '@/lib/money';
-import { space } from '@/theme';
+import { colors, space } from '@/theme';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 
+import { OnboardingHero } from './OnboardingHero';
 import { newKey, type CategoryDraft } from './draft';
 import { useOnboarding } from './OnboardingContext';
 import { budgetProblem, expectedMonthlyIncome, monthlyDebtPayments, plannedSpending } from './plan';
@@ -103,6 +107,8 @@ export function BudgetScreen() {
 
   return (
     <Screen
+      backdrop={<WashBackdrop color={colors.mintWash} />}
+      floatFooter
       footer={
         <>
           {problem ? (
@@ -122,116 +128,118 @@ export function BudgetScreen() {
       }
     >
       <StepHeader step={3} onBack={() => router.back()} />
-      <View style={styles.intro}>
-        <AppText variant="h1" accessibilityRole="header">
-          {t('onboarding.budget.title')}
-        </AppText>
-        <AppText color="inkMuted">{t('onboarding.budget.intro')}</AppText>
-      </View>
-
-      {/* At least 3 ticked (Josue's rule): the list is outlined while there are fewer. */}
-      <MissingBox missing={problem === 'few'}>
-        <Card flush>
-          {categories.map((category, index) => (
-            <CheckRow
-              key={category.key}
-              checkboxSide="left"
-              divider={index > 0}
-              title={category.label}
-              checked={category.checked}
-              onToggle={() => change(category.key, { checked: !category.checked })}
-              right={
-                category.checked ? (
-                  <MoneyInput
-                    cents={category.plannedCents}
-                    placeholder={category.example ?? 10000}
-                    onChange={(plannedCents) => change(category.key, { plannedCents })}
-                    error={problem === 'amounts' && !category.plannedCents}
-                    accessibilityLabel={t('onboarding.budget.amountLabel', {
-                      name: category.label,
-                    })}
-                  />
-                ) : null
-              }
-            />
-          ))}
-          <View style={styles.addRow}>
-            <View style={styles.flex}>
-              <TextField
-                label={t('onboarding.budget.newCategory')}
-                hideLabel
-                placeholder={t('onboarding.budget.newExample')}
-                value={newName}
-                maxLength={40}
-                onChangeText={setNewName}
-                onSubmitEditing={addCategory}
-                returnKeyType="done"
+      <Rise order={0}>
+        <OnboardingHero
+          icon={ChartPie}
+          title={t('onboarding.budget.title')}
+          intro={t('onboarding.budget.intro')}
+        />
+      </Rise>
+      <Rise order={1} style={styles.body}>
+        {/* At least 3 ticked (Josue's rule): the list is outlined while there are fewer. */}
+        <MissingBox missing={problem === 'few'}>
+          <Card flush>
+            {categories.map((category, index) => (
+              <CheckRow
+                key={category.key}
+                checkboxSide="left"
+                divider={index > 0}
+                title={category.label}
+                checked={category.checked}
+                onToggle={() => change(category.key, { checked: !category.checked })}
+                right={
+                  category.checked ? (
+                    <MoneyInput
+                      cents={category.plannedCents}
+                      placeholder={category.example ?? 10000}
+                      onChange={(plannedCents) => change(category.key, { plannedCents })}
+                      error={problem === 'amounts' && !category.plannedCents}
+                      accessibilityLabel={t('onboarding.budget.amountLabel', {
+                        name: category.label,
+                      })}
+                    />
+                  ) : null
+                }
+              />
+            ))}
+            <View style={styles.addRow}>
+              <View style={styles.flex}>
+                <TextField
+                  label={t('onboarding.budget.newCategory')}
+                  hideLabel
+                  placeholder={t('onboarding.budget.newExample')}
+                  value={newName}
+                  maxLength={40}
+                  onChangeText={setNewName}
+                  onSubmitEditing={addCategory}
+                  returnKeyType="done"
+                />
+              </View>
+              <Button
+                variant="text"
+                label={t('common.add')}
+                onPress={addCategory}
+                disabled={!newName.trim()}
               />
             </View>
-            <Button
-              variant="text"
-              label={t('common.add')}
-              onPress={addCategory}
-              disabled={!newName.trim()}
-            />
-          </View>
-        </Card>
-      </MissingBox>
-
-      {/* Rent is one payment a month: its due date (required) makes it a bill too. */}
-      {categories
-        .filter((category) => category.bill && category.checked)
-        .map((category) => (
-          <Card key={category.key} style={styles.due}>
-            <DateField
-              label={t('onboarding.budget.dueNext', {
-                name: category.name,
-                lower: category.name.toLowerCase(),
-              })}
-              placeholder={t('onboarding.budget.pickDate')}
-              value={category.dueNext ?? null}
-              error={problem === 'dueDate' && !category.dueNext}
-              min={today}
-              max={toDateKey(addMonths(parseDateKey(today), 2))}
-              hint={
-                !category.dueNext
-                  ? t('onboarding.budget.billHint')
-                  : category.plannedCents
-                    ? t('onboarding.budget.billSet', {
-                        amount: formatMoney(category.plannedCents),
-                        day: ordinal(parseDateKey(category.dueNext).getDate()),
-                      })
-                    : t('onboarding.budget.billNeedsAmount', {
-                        name: category.name,
-                        lower: category.name.toLowerCase(),
-                      })
-              }
-              onChange={(dueNext) => change(category.key, { dueNext })}
-            />
           </Card>
-        ))}
+        </MissingBox>
 
-      <View style={styles.total}>
-        <AppText variant="caption" color="inkMuted" style={styles.flex}>
-          {debts > 0
-            ? t('onboarding.budget.plannedWithDebts', {
-                debts: formatMoney(debts, { whole: true }),
-                amount: formatMoney(planned, { whole: true }),
-              })
-            : t('onboarding.budget.planned', { amount: formatMoney(planned, { whole: true }) })}
-        </AppText>
-        <AppText variant="label" color={left >= 0 ? 'evergreen' : 'overInk'}>
-          {left >= 0
-            ? t('onboarding.budget.left', { amount: formatMoney(left, { whole: true }) })
-            : t('onboarding.budget.over', { amount: formatMoney(-left, { whole: true }) })}
-        </AppText>
-      </View>
+        {/* Rent is one payment a month: its due date (required) makes it a bill too. */}
+        {categories
+          .filter((category) => category.bill && category.checked)
+          .map((category) => (
+            <Card key={category.key} style={styles.due}>
+              <DateField
+                label={t('onboarding.budget.dueNext', {
+                  name: category.name,
+                  lower: category.name.toLowerCase(),
+                })}
+                placeholder={t('onboarding.budget.pickDate')}
+                value={category.dueNext ?? null}
+                error={problem === 'dueDate' && !category.dueNext}
+                min={today}
+                max={toDateKey(addMonths(parseDateKey(today), 2))}
+                hint={
+                  !category.dueNext
+                    ? t('onboarding.budget.billHint')
+                    : category.plannedCents
+                      ? t('onboarding.budget.billSet', {
+                          amount: formatMoney(category.plannedCents),
+                          day: ordinal(parseDateKey(category.dueNext).getDate()),
+                        })
+                      : t('onboarding.budget.billNeedsAmount', {
+                          name: category.name,
+                          lower: category.name.toLowerCase(),
+                        })
+                }
+                onChange={(dueNext) => change(category.key, { dueNext })}
+              />
+            </Card>
+          ))}
+
+        <View style={styles.total}>
+          <AppText variant="caption" color="inkMuted" style={styles.flex}>
+            {debts > 0
+              ? t('onboarding.budget.plannedWithDebts', {
+                  debts: formatMoney(debts, { whole: true }),
+                  amount: formatMoney(planned, { whole: true }),
+                })
+              : t('onboarding.budget.planned', { amount: formatMoney(planned, { whole: true }) })}
+          </AppText>
+          <AppText variant="label" color={left >= 0 ? 'evergreen' : 'overInk'}>
+            {left >= 0
+              ? t('onboarding.budget.left', { amount: formatMoney(left, { whole: true }) })
+              : t('onboarding.budget.over', { amount: formatMoney(-left, { whole: true }) })}
+          </AppText>
+        </View>
+      </Rise>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  intro: { gap: space.sm },
+  body: { gap: space.lg },
   flex: { flex: 1 },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md },
   total: { flexDirection: 'row', alignItems: 'center', gap: space.md },

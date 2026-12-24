@@ -1,6 +1,6 @@
 import { addDays } from 'date-fns';
 import { router } from 'expo-router';
-import { X } from 'lucide-react-native';
+import { X, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -17,12 +17,15 @@ import {
   StepHeader,
   TextField,
 } from '@/components';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import { t as text, useT, type TextKey } from '@/lib/i18n';
 import { formatDate, nextPayday, parseDateKey, toDateKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 
+import { OnboardingHero } from './OnboardingHero';
 import { newKey, type IncomeDraft, type IncomeFrequency } from './draft';
 import { useOnboarding } from './OnboardingContext';
 import {
@@ -140,6 +143,8 @@ export function IncomeScreen() {
 
   return (
     <Screen
+      backdrop={<WashBackdrop color={colors.mintWash} />}
+      floatFooter
       footer={
         <>
           {/* Shown next to the button, so it's seen even when the list is scrolled. */}
@@ -153,106 +158,108 @@ export function IncomeScreen() {
       }
     >
       <StepHeader step={1} onBack={() => router.back()} />
-      <View style={styles.intro}>
-        <AppText variant="h1" accessibilityRole="header">
-          {t('onboarding.income.title')}
-        </AppText>
-        <AppText color="inkMuted">{t('onboarding.income.intro')}</AppText>
-      </View>
-
-      {incomes.map((income) => (
-        <Card key={income.key} style={styles.card}>
-          <View style={styles.cardTop}>
-            {income.fixedName ? (
-              <AppText variant="bodyStrong" style={styles.who}>
-                {t('onboarding.income.estimated', { who: income.who })}
-              </AppText>
-            ) : (
-              <View style={styles.who}>
-                <TextField
-                  label={t('onboarding.income.whatIsIt')}
-                  hideLabel
-                  placeholder={t('onboarding.income.otherExample')}
-                  value={income.who}
-                  error={missing(income, 'name')}
-                  maxLength={40}
-                  onChangeText={(who) => change(income.key, { who })}
-                />
-              </View>
-            )}
-            <MoneyInput
-              cents={income.amountCents}
-              placeholder={income.fixedName ? 200000 : 50000}
-              onChange={(amountCents) => change(income.key, { amountCents })}
-              error={missing(income, 'amount')}
-              accessibilityLabel={t('onboarding.income.amountLabel', {
-                who: income.who || t('categories.defaults.otherIncome'),
-              })}
-            />
-            {income.fixedName ? null : (
-              <IconButton
-                accessibilityLabel={t('onboarding.income.removeIncome')}
-                onPress={() => setIncomes((list) => list.filter((i) => i.key !== income.key))}
-                icon={
-                  <X
-                    size={sizes.iconSmall}
-                    color={colors.inkMuted}
-                    strokeWidth={sizes.iconStroke}
+      <Rise order={0}>
+        <OnboardingHero
+          icon={Wallet}
+          title={t('onboarding.income.title')}
+          intro={t('onboarding.income.intro')}
+        />
+      </Rise>
+      <Rise order={1} style={styles.body}>
+        {incomes.map((income) => (
+          <Card key={income.key} style={styles.card}>
+            <View style={styles.cardTop}>
+              {income.fixedName ? (
+                <AppText variant="bodyStrong" style={styles.who}>
+                  {t('onboarding.income.estimated', { who: income.who })}
+                </AppText>
+              ) : (
+                <View style={styles.who}>
+                  <TextField
+                    label={t('onboarding.income.whatIsIt')}
+                    hideLabel
+                    placeholder={t('onboarding.income.otherExample')}
+                    value={income.who}
+                    error={missing(income, 'name')}
+                    maxLength={40}
+                    onChangeText={(who) => change(income.key, { who })}
                   />
-                }
+                </View>
+              )}
+              <MoneyInput
+                cents={income.amountCents}
+                placeholder={income.fixedName ? 200000 : 50000}
+                onChange={(amountCents) => change(income.key, { amountCents })}
+                error={missing(income, 'amount')}
+                accessibilityLabel={t('onboarding.income.amountLabel', {
+                  who: income.who || t('categories.defaults.otherIncome'),
+                })}
               />
-            )}
-          </View>
-          {/* Both start empty and open a list or a calendar (Josue's rule: nothing pre-picked). */}
-          <OptionField<IncomeFrequency>
-            label={t('onboarding.income.howOften')}
-            value={income.frequency}
-            placeholder={t('onboarding.income.pickOften')}
-            options={FREQUENCIES.map((option) => ({
-              value: option.value,
-              label: t(option.label),
-            }))}
-            onChange={(frequency) => changeFrequency(income, frequency)}
-            error={missing(income, 'frequency')}
-          />
-          <DateField
-            label={t('onboarding.income.lastPaid')}
-            value={income.lastPaid}
-            placeholder={t('onboarding.income.pickLastPaid')}
-            min={oldestLastPaid(income.frequency)}
-            max={today}
-            onChange={(lastPaid) => change(income.key, { lastPaid })}
-            error={missing(income, 'lastPaid')}
-          />
-          {income.lastPaid && income.frequency ? (
-            <AppText variant="caption" color="inkMuted">
-              {`${nextPaydayText(income.lastPaid, income.frequency, today)} ${t('onboarding.income.askLast')}`}
-            </AppText>
-          ) : null}
-        </Card>
-      ))}
+              {income.fixedName ? null : (
+                <IconButton
+                  accessibilityLabel={t('onboarding.income.removeIncome')}
+                  onPress={() => setIncomes((list) => list.filter((i) => i.key !== income.key))}
+                  icon={
+                    <X
+                      size={sizes.iconSmall}
+                      color={colors.inkMuted}
+                      strokeWidth={sizes.iconStroke}
+                    />
+                  }
+                />
+              )}
+            </View>
+            {/* Both start empty and open a list or a calendar (Josue's rule: nothing pre-picked). */}
+            <OptionField<IncomeFrequency>
+              label={t('onboarding.income.howOften')}
+              value={income.frequency}
+              placeholder={t('onboarding.income.pickOften')}
+              options={FREQUENCIES.map((option) => ({
+                value: option.value,
+                label: t(option.label),
+              }))}
+              onChange={(frequency) => changeFrequency(income, frequency)}
+              error={missing(income, 'frequency')}
+            />
+            <DateField
+              label={t('onboarding.income.lastPaid')}
+              value={income.lastPaid}
+              placeholder={t('onboarding.income.pickLastPaid')}
+              min={oldestLastPaid(income.frequency)}
+              max={today}
+              onChange={(lastPaid) => change(income.key, { lastPaid })}
+              error={missing(income, 'lastPaid')}
+            />
+            {income.lastPaid && income.frequency ? (
+              <AppText variant="caption" color="inkMuted">
+                {`${nextPaydayText(income.lastPaid, income.frequency, today)} ${t('onboarding.income.askLast')}`}
+              </AppText>
+            ) : null}
+          </Card>
+        ))}
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('onboarding.income.addOther')}
-        onPress={addOther}
-        style={({ pressed }) => [styles.dashed, pressed && styles.pressed]}
-      >
-        <AppText variant="label" color="evergreen">
-          {t('onboarding.income.addOtherButton')}
-        </AppText>
-      </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('onboarding.income.addOther')}
+          onPress={addOther}
+          style={({ pressed }) => [styles.dashed, pressed && styles.pressed]}
+        >
+          <AppText variant="label" color="evergreen">
+            {t('onboarding.income.addOtherButton')}
+          </AppText>
+        </Pressable>
 
-      <View style={styles.total}>
-        <AppText color="inkMuted">{t('onboarding.income.perMonth')}</AppText>
-        <Money cents={monthly} whole color="evergreen" style={styles.totalMoney} />
-      </View>
+        <View style={styles.total}>
+          <AppText color="inkMuted">{t('onboarding.income.perMonth')}</AppText>
+          <Money cents={monthly} whole color="evergreen" style={styles.totalMoney} />
+        </View>
+      </Rise>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  intro: { gap: space.sm },
+  body: { gap: space.lg },
   card: { gap: space.md },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   who: { flex: 1 },

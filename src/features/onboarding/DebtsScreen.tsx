@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Lock, X } from 'lucide-react-native';
+import { Lock, X, CreditCard } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -22,12 +22,15 @@ import {
   type DebtFormState,
   type DebtSuggestion,
 } from '@/features/debts/debtForm';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import { useToday } from '@/lib/hooks/useToday';
 import { useT } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
 import { colors, radius, sizes, space } from '@/theme';
 import { askToSave, useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 
+import { OnboardingHero } from './OnboardingHero';
 import { newKey, type DebtDraft } from './draft';
 import { useOnboarding } from './OnboardingContext';
 import { NoneChoice, SuggestionTiles } from './SuggestionTiles';
@@ -122,6 +125,8 @@ export function DebtsScreen() {
 
   return (
     <Screen
+      backdrop={<WashBackdrop color={colors.mintWash} />}
+      floatFooter
       footer={
         <>
           {needAnswer ? (
@@ -134,123 +139,125 @@ export function DebtsScreen() {
       }
     >
       <StepHeader step={2} onBack={() => router.back()} />
-      <View style={styles.intro}>
-        <AppText variant="h1" accessibilityRole="header">
-          {t('onboarding.debts.title')}
-        </AppText>
-        <AppText color="inkMuted">{t('onboarding.debts.intro')}</AppText>
-      </View>
-
-      {debts.map((debt) => (
-        <Card key={debt.key} style={styles.debtRow}>
-          <View style={styles.flex}>
-            <AppText variant="bodyStrong">{debt.name}</AppText>
-            <AppText variant="caption" color="inkMuted">
-              {t('onboarding.debts.rowDetail', {
-                amount: formatMoney(debt.minPaymentCents, { whole: true }),
-                day: ordinal(debt.dueDay),
-              })}
-              {debt.interestRate !== undefined ? ` · ${debt.interestRate}%` : ''}
-            </AppText>
-          </View>
-          <Money cents={debt.balanceCents} whole />
-          <IconButton
-            accessibilityLabel={t('common.remove', { name: debt.name })}
-            onPress={() => setDebts((list) => list.filter((d) => d.key !== debt.key))}
-            icon={
-              <X size={sizes.iconSmall} color={colors.inkMuted} strokeWidth={sizes.iconStroke} />
-            }
-          />
-        </Card>
-      ))}
-
-      {form ? (
-        <Card key={formKey} style={styles.form}>
-          <DebtFields
-            form={form}
-            error={error}
-            onChange={(next) => {
-              setForm(next);
-              setError(null);
-            }}
-            today={today}
-          />
-          {error ? (
-            <AppText variant="caption" color="overInk" accessibilityLiveRegion="polite">
-              {error}
-            </AppText>
-          ) : null}
-          <View style={styles.fieldRow}>
-            <Button
-              variant="dangerSecondary"
-              label={t('common.cancel')}
-              onPress={() =>
-                typedForm
-                  ? askToSave(addDebt, closeForm, { title: t('onboarding.debts.addThis') })
-                  : closeForm()
-              }
-              style={styles.flex}
-            />
-            <Button label={t('onboarding.debts.addDebt')} onPress={addDebt} style={styles.flex} />
-          </View>
-        </Card>
-      ) : (
-        <>
-          {suggestions.length > 0 ? (
-            <View style={styles.suggestions}>
+      <Rise order={0}>
+        <OnboardingHero
+          icon={CreditCard}
+          title={t('onboarding.debts.title')}
+          intro={t('onboarding.debts.intro')}
+        />
+      </Rise>
+      <Rise order={1} style={styles.body}>
+        {debts.map((debt) => (
+          <Card key={debt.key} style={styles.debtRow}>
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong">{debt.name}</AppText>
               <AppText variant="caption" color="inkMuted">
-                {t('onboarding.debts.common')}
+                {t('onboarding.debts.rowDetail', {
+                  amount: formatMoney(debt.minPaymentCents, { whole: true }),
+                  day: ordinal(debt.dueDay),
+                })}
+                {debt.interestRate !== undefined ? ` · ${debt.interestRate}%` : ''}
               </AppText>
-              <SuggestionTiles
-                missing={needAnswer}
-                tiles={suggestions.map((suggestion) => ({
-                  key: suggestion.name,
-                  label: suggestion.name,
-                  accessibilityLabel: t('common.addName', { name: suggestion.name }),
-                  icon: <CategoryIcon icon={suggestion.icon} type="debt_payment" />,
-                  onPress: () => openForm(suggestion),
-                }))}
-              />
             </View>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('onboarding.debts.addAnother')}
-            onPress={() => openForm()}
-            style={({ pressed }) => [
-              styles.dashed,
-              needAnswer && styles.dashedMissing,
-              pressed && styles.pressed,
-            ]}
-          >
-            <AppText variant="label" color="evergreen">
-              {t('onboarding.debts.addAnotherButton')}
-            </AppText>
-          </Pressable>
-          {/* The other answer, until a debt is added. */}
-          {debts.length === 0 ? (
-            <NoneChoice
-              label={t('onboarding.debts.none')}
-              checked={noDebts}
-              missing={needAnswer}
-              onToggle={() => setNoDebts((on) => !on)}
+            <Money cents={debt.balanceCents} whole />
+            <IconButton
+              accessibilityLabel={t('common.remove', { name: debt.name })}
+              onPress={() => setDebts((list) => list.filter((d) => d.key !== debt.key))}
+              icon={
+                <X size={sizes.iconSmall} color={colors.inkMuted} strokeWidth={sizes.iconStroke} />
+              }
             />
-          ) : null}
-        </>
-      )}
+          </Card>
+        ))}
 
-      <Card tone="mint" style={styles.info}>
-        <Lock size={14} color={colors.inkMuted} strokeWidth={2} />
-        <AppText variant="caption" color="inkMuted" style={styles.flex}>
-          {t('onboarding.debts.noBank')}
-        </AppText>
-      </Card>
+        {form ? (
+          <Card key={formKey} style={styles.form}>
+            <DebtFields
+              form={form}
+              error={error}
+              onChange={(next) => {
+                setForm(next);
+                setError(null);
+              }}
+              today={today}
+            />
+            {error ? (
+              <AppText variant="caption" color="overInk" accessibilityLiveRegion="polite">
+                {error}
+              </AppText>
+            ) : null}
+            <View style={styles.fieldRow}>
+              <Button
+                variant="dangerSecondary"
+                label={t('common.cancel')}
+                onPress={() =>
+                  typedForm
+                    ? askToSave(addDebt, closeForm, { title: t('onboarding.debts.addThis') })
+                    : closeForm()
+                }
+                style={styles.flex}
+              />
+              <Button label={t('onboarding.debts.addDebt')} onPress={addDebt} style={styles.flex} />
+            </View>
+          </Card>
+        ) : (
+          <>
+            {suggestions.length > 0 ? (
+              <View style={styles.suggestions}>
+                <AppText variant="caption" color="inkMuted">
+                  {t('onboarding.debts.common')}
+                </AppText>
+                <SuggestionTiles
+                  missing={needAnswer}
+                  tiles={suggestions.map((suggestion) => ({
+                    key: suggestion.name,
+                    label: suggestion.name,
+                    accessibilityLabel: t('common.addName', { name: suggestion.name }),
+                    icon: <CategoryIcon icon={suggestion.icon} type="debt_payment" />,
+                    onPress: () => openForm(suggestion),
+                  }))}
+                />
+              </View>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('onboarding.debts.addAnother')}
+              onPress={() => openForm()}
+              style={({ pressed }) => [
+                styles.dashed,
+                needAnswer && styles.dashedMissing,
+                pressed && styles.pressed,
+              ]}
+            >
+              <AppText variant="label" color="evergreen">
+                {t('onboarding.debts.addAnotherButton')}
+              </AppText>
+            </Pressable>
+            {/* The other answer, until a debt is added. */}
+            {debts.length === 0 ? (
+              <NoneChoice
+                label={t('onboarding.debts.none')}
+                checked={noDebts}
+                missing={needAnswer}
+                onToggle={() => setNoDebts((on) => !on)}
+              />
+            ) : null}
+          </>
+        )}
+
+        <Card tone="mint" style={styles.info}>
+          <Lock size={14} color={colors.inkMuted} strokeWidth={2} />
+          <AppText variant="caption" color="inkMuted" style={styles.flex}>
+            {t('onboarding.debts.noBank')}
+          </AppText>
+        </Card>
+      </Rise>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  intro: { gap: space.sm },
+  body: { gap: space.lg },
   flex: { flex: 1, gap: space.xs + 2 },
   debtRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingRight: space.sm },
   form: { gap: space.md },

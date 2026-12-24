@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { X } from 'lucide-react-native';
+import { X, Target } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -16,11 +16,14 @@ import {
   TextField,
 } from '@/components';
 import type { IconKey } from '@/components/iconKeys';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import { useT, type TextKey } from '@/lib/i18n';
 import { addMonthsToKey, formatMonth, formatMoney, toMonthKey } from '@/lib/money';
 import { colors, radius, sizes, space } from '@/theme';
 import { askToSave, useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 
+import { OnboardingHero } from './OnboardingHero';
 import { newKey, type GoalDraft } from './draft';
 import { goalSuggestions, type GoalSuggestion } from './goals';
 import { useOnboarding } from './OnboardingContext';
@@ -172,6 +175,8 @@ export function GoalScreen() {
 
   return (
     <Screen
+      backdrop={<WashBackdrop color={colors.mintWash} />}
+      floatFooter
       footer={
         <>
           {needAnswer ? (
@@ -184,190 +189,202 @@ export function GoalScreen() {
       }
     >
       <StepHeader step={4} onBack={() => router.back()} />
-      <View style={styles.intro}>
-        <AppText variant="h1" accessibilityRole="header">
-          {t('onboarding.goals.title')}
-        </AppText>
-        <AppText color="inkMuted">{t('onboarding.goals.intro')}</AppText>
-      </View>
+      <Rise order={0}>
+        <OnboardingHero
+          icon={Target}
+          title={t('onboarding.goals.title')}
+          intro={t('onboarding.goals.intro')}
+        />
+      </Rise>
+      <Rise order={1} style={styles.body}>
+        {goals.map((goal) => {
+          const monthly = goalMonthly(goal, currentMonth);
+          return (
+            <Card key={goal.key} style={styles.goalRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('onboarding.goals.change', { name: goal.name })}
+                onPress={() => open({ ...goal, example: 500000 })}
+                style={styles.flex}
+              >
+                <AppText variant="bodyStrong">{goal.name}</AppText>
+                <AppText variant="caption" color="inkMuted">
+                  {t('onboarding.goals.rowDetail', {
+                    amount: formatMoney(goal.targetCents ?? 0, { whole: true }),
+                    month: formatMonth(goal.targetMonth, 'MMM yyyy'),
+                  })}
+                  {monthly > 0
+                    ? ` · ${t('common.aMonth', { amount: formatMoney(monthly, { whole: true }) })}`
+                    : ''}
+                </AppText>
+              </Pressable>
+              <IconButton
+                accessibilityLabel={t('common.remove', { name: goal.name })}
+                onPress={() => {
+                  setGoals((list) => list.filter((g) => g.key !== goal.key));
+                  if (form?.key === goal.key) setForm(null);
+                }}
+                icon={
+                  <X
+                    size={sizes.iconSmall}
+                    color={colors.inkMuted}
+                    strokeWidth={sizes.iconStroke}
+                  />
+                }
+              />
+            </Card>
+          );
+        })}
 
-      {goals.map((goal) => {
-        const monthly = goalMonthly(goal, currentMonth);
-        return (
-          <Card key={goal.key} style={styles.goalRow}>
+        {form ? (
+          <Card key={formKey} style={styles.form}>
+            {form.kind === 'pay_off' ? (
+              <AppText variant="bodyStrong">{form.name}</AppText>
+            ) : (
+              <TextField
+                label={t('onboarding.goals.goalName')}
+                placeholder={t('onboarding.goals.goalExample')}
+                value={form.name}
+                error={error === 'onboarding.goals.nameMissing'}
+                maxLength={40}
+                autoCapitalize="sentences"
+                onChangeText={(name) => {
+                  setForm({ ...form, name });
+                  setError(null);
+                }}
+              />
+            )}
+            <View style={styles.fieldRow}>
+              <View style={styles.flex}>
+                <AppText variant="label" color="inkMuted">
+                  {t(
+                    form.kind === 'pay_off'
+                      ? 'onboarding.goals.balance'
+                      : 'onboarding.goals.howMuch',
+                  )}
+                </AppText>
+                {form.kind === 'pay_off' ? (
+                  <View style={styles.valueBox}>
+                    <AppText>{formatMoney(form.targetCents ?? 0, { whole: true })}</AppText>
+                  </View>
+                ) : (
+                  <MoneyInput
+                    size="field"
+                    placeholder={form.example ?? undefined}
+                    cents={form.targetCents}
+                    onChange={(targetCents) => {
+                      setForm({ ...form, targetCents });
+                      setError(null);
+                    }}
+                    error={error === 'onboarding.goals.amountMissing'}
+                    accessibilityLabel={t('onboarding.goals.goalAmount')}
+                  />
+                )}
+              </View>
+              <View style={styles.flex}>
+                <MonthField
+                  label={t('onboarding.goals.byWhen')}
+                  value={form.targetMonth}
+                  min={addMonthsToKey(currentMonth, 1)}
+                  max={addMonthsToKey(currentMonth, MAX_MONTHS)}
+                  onChange={(targetMonth) => setForm({ ...form, targetMonth })}
+                />
+              </View>
+            </View>
+            {pace > 0 ? (
+              <AppText variant="caption" color="evergreen">
+                {t('onboarding.goals.pace', { amount: formatMoney(pace, { whole: true }) })}
+              </AppText>
+            ) : form.kind === 'pay_off' ? (
+              <AppText variant="caption" color="inkMuted">
+                {t('onboarding.goals.payOffNote')}
+              </AppText>
+            ) : null}
+            {error ? (
+              <AppText variant="caption" color="overInk" accessibilityLiveRegion="polite">
+                {t(error)}
+              </AppText>
+            ) : null}
+            <View style={styles.fieldRow}>
+              <Button
+                variant="dangerSecondary"
+                label={t('common.cancel')}
+                onPress={() =>
+                  typedForm
+                    ? askToSave(saveForm, closeForm, { title: t('onboarding.goals.saveThis') })
+                    : closeForm()
+                }
+                style={styles.flex}
+              />
+              <Button
+                label={t(form.key ? 'onboarding.goals.saveGoal' : 'onboarding.goals.addGoal')}
+                onPress={saveForm}
+                style={styles.flex}
+              />
+            </View>
+          </Card>
+        ) : (
+          <>
+            {suggestions.length > 0 ? (
+              <View style={styles.suggestions}>
+                <AppText variant="caption" color="inkMuted">
+                  {t('onboarding.goals.ideas')}
+                </AppText>
+                <SuggestionTiles
+                  missing={needAnswer}
+                  tiles={suggestions.map((suggestion) => {
+                    const debt = suggestion.debtKey ? debtsByKey[suggestion.debtKey] : undefined;
+                    return {
+                      key: suggestion.id,
+                      label: suggestion.name,
+                      accessibilityLabel: t('common.addName', { name: suggestion.name }),
+                      icon: debt ? (
+                        <CategoryIcon
+                          name={debt.name}
+                          type="debt_payment"
+                          accountType={debt.type}
+                        />
+                      ) : (
+                        <CategoryIcon icon={ICONS[suggestion.id]} type="savings_deposit" />
+                      ),
+                      onPress: () => openSuggestion(suggestion),
+                    };
+                  })}
+                />
+              </View>
+            ) : null}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={t('onboarding.goals.change', { name: goal.name })}
-              onPress={() => open({ ...goal, example: 500000 })}
-              style={styles.flex}
+              accessibilityLabel={t('onboarding.goals.addAnother')}
+              onPress={openNew}
+              style={({ pressed }) => [
+                styles.dashed,
+                needAnswer && styles.dashedMissing,
+                pressed && styles.pressed,
+              ]}
             >
-              <AppText variant="bodyStrong">{goal.name}</AppText>
-              <AppText variant="caption" color="inkMuted">
-                {t('onboarding.goals.rowDetail', {
-                  amount: formatMoney(goal.targetCents ?? 0, { whole: true }),
-                  month: formatMonth(goal.targetMonth, 'MMM yyyy'),
-                })}
-                {monthly > 0
-                  ? ` · ${t('common.aMonth', { amount: formatMoney(monthly, { whole: true }) })}`
-                  : ''}
+              <AppText variant="label" color="evergreen">
+                {t('onboarding.goals.addAnotherButton')}
               </AppText>
             </Pressable>
-            <IconButton
-              accessibilityLabel={t('common.remove', { name: goal.name })}
-              onPress={() => {
-                setGoals((list) => list.filter((g) => g.key !== goal.key));
-                if (form?.key === goal.key) setForm(null);
-              }}
-              icon={
-                <X size={sizes.iconSmall} color={colors.inkMuted} strokeWidth={sizes.iconStroke} />
-              }
-            />
-          </Card>
-        );
-      })}
-
-      {form ? (
-        <Card key={formKey} style={styles.form}>
-          {form.kind === 'pay_off' ? (
-            <AppText variant="bodyStrong">{form.name}</AppText>
-          ) : (
-            <TextField
-              label={t('onboarding.goals.goalName')}
-              placeholder={t('onboarding.goals.goalExample')}
-              value={form.name}
-              error={error === 'onboarding.goals.nameMissing'}
-              maxLength={40}
-              autoCapitalize="sentences"
-              onChangeText={(name) => {
-                setForm({ ...form, name });
-                setError(null);
-              }}
-            />
-          )}
-          <View style={styles.fieldRow}>
-            <View style={styles.flex}>
-              <AppText variant="label" color="inkMuted">
-                {t(
-                  form.kind === 'pay_off' ? 'onboarding.goals.balance' : 'onboarding.goals.howMuch',
-                )}
-              </AppText>
-              {form.kind === 'pay_off' ? (
-                <View style={styles.valueBox}>
-                  <AppText>{formatMoney(form.targetCents ?? 0, { whole: true })}</AppText>
-                </View>
-              ) : (
-                <MoneyInput
-                  size="field"
-                  placeholder={form.example ?? undefined}
-                  cents={form.targetCents}
-                  onChange={(targetCents) => {
-                    setForm({ ...form, targetCents });
-                    setError(null);
-                  }}
-                  error={error === 'onboarding.goals.amountMissing'}
-                  accessibilityLabel={t('onboarding.goals.goalAmount')}
-                />
-              )}
-            </View>
-            <View style={styles.flex}>
-              <MonthField
-                label={t('onboarding.goals.byWhen')}
-                value={form.targetMonth}
-                min={addMonthsToKey(currentMonth, 1)}
-                max={addMonthsToKey(currentMonth, MAX_MONTHS)}
-                onChange={(targetMonth) => setForm({ ...form, targetMonth })}
-              />
-            </View>
-          </View>
-          {pace > 0 ? (
-            <AppText variant="caption" color="evergreen">
-              {t('onboarding.goals.pace', { amount: formatMoney(pace, { whole: true }) })}
-            </AppText>
-          ) : form.kind === 'pay_off' ? (
-            <AppText variant="caption" color="inkMuted">
-              {t('onboarding.goals.payOffNote')}
-            </AppText>
-          ) : null}
-          {error ? (
-            <AppText variant="caption" color="overInk" accessibilityLiveRegion="polite">
-              {t(error)}
-            </AppText>
-          ) : null}
-          <View style={styles.fieldRow}>
-            <Button
-              variant="dangerSecondary"
-              label={t('common.cancel')}
-              onPress={() =>
-                typedForm
-                  ? askToSave(saveForm, closeForm, { title: t('onboarding.goals.saveThis') })
-                  : closeForm()
-              }
-              style={styles.flex}
-            />
-            <Button
-              label={t(form.key ? 'onboarding.goals.saveGoal' : 'onboarding.goals.addGoal')}
-              onPress={saveForm}
-              style={styles.flex}
-            />
-          </View>
-        </Card>
-      ) : (
-        <>
-          {suggestions.length > 0 ? (
-            <View style={styles.suggestions}>
-              <AppText variant="caption" color="inkMuted">
-                {t('onboarding.goals.ideas')}
-              </AppText>
-              <SuggestionTiles
+            {/* The other answer, until a goal is added. */}
+            {goals.length === 0 ? (
+              <NoneChoice
+                label={t('onboarding.goals.none')}
+                checked={noGoals}
                 missing={needAnswer}
-                tiles={suggestions.map((suggestion) => {
-                  const debt = suggestion.debtKey ? debtsByKey[suggestion.debtKey] : undefined;
-                  return {
-                    key: suggestion.id,
-                    label: suggestion.name,
-                    accessibilityLabel: t('common.addName', { name: suggestion.name }),
-                    icon: debt ? (
-                      <CategoryIcon name={debt.name} type="debt_payment" accountType={debt.type} />
-                    ) : (
-                      <CategoryIcon icon={ICONS[suggestion.id]} type="savings_deposit" />
-                    ),
-                    onPress: () => openSuggestion(suggestion),
-                  };
-                })}
+                onToggle={() => setNoGoals((on) => !on)}
               />
-            </View>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('onboarding.goals.addAnother')}
-            onPress={openNew}
-            style={({ pressed }) => [
-              styles.dashed,
-              needAnswer && styles.dashedMissing,
-              pressed && styles.pressed,
-            ]}
-          >
-            <AppText variant="label" color="evergreen">
-              {t('onboarding.goals.addAnotherButton')}
-            </AppText>
-          </Pressable>
-          {/* The other answer, until a goal is added. */}
-          {goals.length === 0 ? (
-            <NoneChoice
-              label={t('onboarding.goals.none')}
-              checked={noGoals}
-              missing={needAnswer}
-              onToggle={() => setNoGoals((on) => !on)}
-            />
-          ) : null}
-        </>
-      )}
+            ) : null}
+          </>
+        )}
+      </Rise>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  intro: { gap: space.sm },
+  body: { gap: space.lg },
   flex: { flex: 1, gap: space.xs + 2 },
   goalRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingRight: space.sm },
   form: { gap: space.md },

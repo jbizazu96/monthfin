@@ -1,14 +1,17 @@
-import { Check } from 'lucide-react-native';
+import { Check, Ticket } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Card, Logo, NavHeader, Screen, TextField } from '@/components';
+import { AppText, Button, Card, NavHeader, Screen, TextField } from '@/components';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import { FunctionError, joinHousehold } from '@/lib/firebase';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { goBack } from '@/lib/navigation';
 import { useSession } from '@/lib/session';
 import { colors, sizes, space } from '@/theme';
 
+import { OnboardingHero } from '@/features/onboarding/OnboardingHero';
 import { CodeBoxes } from './CodeBoxes';
 import { CODE_LENGTH } from './logic';
 import { t, useT, type TextKey } from '@/lib/i18n';
@@ -59,68 +62,73 @@ export function JoinHouseholdScreen() {
   }
 
   return (
-    <Screen footer={<Button label={t('join.button')} onPress={join} loading={busy} />}>
+    <Screen
+      backdrop={<WashBackdrop color={colors.mintWash} />}
+      floatFooter
+      footer={<Button label={t('join.button')} onPress={join} loading={busy} />}
+    >
       <NavHeader left={{ label: t('common.back'), onPress: () => goBack('/household') }} />
-      <Logo size={56} />
-      <View style={styles.intro}>
-        <AppText variant="h1" accessibilityRole="header">
-          {t('join.title')}
-        </AppText>
-        <AppText color="inkMuted">{t('join.intro')}</AppText>
-      </View>
+      <Rise order={0}>
+        <OnboardingHero icon={Ticket} title={t('join.title')} intro={t('join.intro')} />
+      </Rise>
+      <Rise order={1} style={styles.body}>
+        <View style={styles.codeField}>
+          <AppText variant="label" color="inkMuted">
+            {t('join.code')}
+          </AppText>
+          <CodeBoxes
+            autoFocus
+            value={code}
+            onChange={(typed) => {
+              setCode(typed);
+              setError(null);
+            }}
+            error={error !== null && code.length !== CODE_LENGTH}
+          />
+          <AppText variant="caption" color="inkMuted">
+            {t('join.codeExample')}
+          </AppText>
+        </View>
 
-      <View style={styles.codeField}>
-        <AppText variant="label" color="inkMuted">
-          {t('join.code')}
-        </AppText>
-        <CodeBoxes
-          autoFocus
-          value={code}
-          onChange={(typed) => {
-            setCode(typed);
+        <Card style={styles.share}>
+          <AppText variant="bodyStrong">{t('join.share')}</AppText>
+          {SHARED.map((line) => (
+            <View key={line} style={styles.shareLine}>
+              <Check
+                size={sizes.iconSmall}
+                color={colors.evergreen}
+                strokeWidth={sizes.iconStroke}
+              />
+              <AppText style={styles.flex}>{t(line)}</AppText>
+            </View>
+          ))}
+        </Card>
+
+        <TextField
+          label={t('join.name')}
+          placeholder={t('join.firstName')}
+          value={name}
+          error={error === t('join.nameMissing')}
+          onChangeText={(text) => {
+            setName(text);
             setError(null);
           }}
-          error={error !== null && code.length !== CODE_LENGTH}
+          autoCapitalize="words"
+          autoComplete="given-name"
+          maxLength={40}
         />
-        <AppText variant="caption" color="inkMuted">
-          {t('join.codeExample')}
-        </AppText>
-      </View>
-
-      <Card style={styles.share}>
-        <AppText variant="bodyStrong">{t('join.share')}</AppText>
-        {SHARED.map((line) => (
-          <View key={line} style={styles.shareLine}>
-            <Check size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-            <AppText style={styles.flex}>{t(line)}</AppText>
-          </View>
-        ))}
-      </Card>
-
-      <TextField
-        label={t('join.name')}
-        placeholder={t('join.firstName')}
-        value={name}
-        error={error === t('join.nameMissing')}
-        onChangeText={(text) => {
-          setName(text);
-          setError(null);
-        }}
-        autoCapitalize="words"
-        autoComplete="given-name"
-        maxLength={40}
-      />
-      {error ? (
-        <AppText color="overInk" accessibilityLiveRegion="polite">
-          {error}
-        </AppText>
-      ) : null}
+        {error ? (
+          <AppText color="overInk" accessibilityLiveRegion="polite">
+            {error}
+          </AppText>
+        ) : null}
+      </Rise>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  intro: { gap: space.sm },
+  body: { gap: space.lg },
   codeField: { gap: space.xs + 2 },
   flex: { flex: 1 },
   share: { gap: space.md },

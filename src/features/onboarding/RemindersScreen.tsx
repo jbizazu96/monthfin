@@ -1,14 +1,24 @@
 import { router } from 'expo-router';
-import { Bell } from 'lucide-react-native';
+import {
+  Bell,
+  CalendarCheck,
+  ClipboardCheck,
+  Receipt,
+  ShieldCheck,
+  Wallet,
+} from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
-import { AppText, Button, Card, CheckRow, NavHeader, Screen } from '@/components';
+import { AppText, Button, Card, CheckRow, NavHeader, RowIcon, Screen } from '@/components';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import { useT } from '@/lib/i18n';
 import { requestNotificationPermission } from '@/lib/notifications';
-import { colors, radius, sizes, space } from '@/theme';
+import { colors, sizes, space } from '@/theme';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 
+import { OnboardingHero } from './OnboardingHero';
 import { useOnboarding } from './OnboardingContext';
 import { useStepChanged } from './useStepChanged';
 
@@ -46,6 +56,8 @@ export function RemindersScreen() {
 
   return (
     <Screen
+      backdrop={<WashBackdrop color={colors.mintWash} />}
+      floatFooter
       footer={
         <>
           <Button
@@ -59,59 +71,65 @@ export function RemindersScreen() {
       }
     >
       <NavHeader left={{ label: t('common.back'), onPress: () => router.back() }} />
-      <View style={styles.bell}>
-        <Bell size={sizes.icon} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
-      </View>
-      <View style={styles.intro}>
-        <AppText variant="h1" accessibilityRole="header">
-          {t('onboarding.reminders.title')}
-        </AppText>
-        <AppText color="inkMuted">{t('onboarding.reminders.intro')}</AppText>
-      </View>
-      <Card flush>
-        <CheckRow
-          title={t('onboarding.reminders.daily')}
-          subtitle={t('onboarding.reminders.dailySub')}
-          checked={settings.daily}
-          onToggle={() => toggle('daily')}
+      <Rise order={0}>
+        <OnboardingHero
+          icon={Bell}
+          title={t('onboarding.reminders.title')}
+          intro={t('onboarding.reminders.intro')}
         />
-        <CheckRow
-          divider
-          title={t('onboarding.reminders.paydays')}
-          subtitle={t('onboarding.reminders.paydaysSub')}
-          checked={settings.paydays}
-          onToggle={() => toggle('paydays')}
-        />
-        <CheckRow
-          divider
-          title={t('onboarding.reminders.bills')}
-          subtitle={t('onboarding.reminders.billsSub')}
-          checked={settings.bills}
-          onToggle={() => toggle('bills')}
-        />
-        <CheckRow
-          divider
-          title={t('onboarding.reminders.checkin')}
-          subtitle={t('onboarding.reminders.checkinSub')}
-          checked={settings.checkin}
-          onToggle={() => toggle('checkin')}
-        />
-      </Card>
-      <AppText variant="caption" color="inkMuted">
-        {t('onboarding.reminders.private')}
-      </AppText>
+      </Rise>
+      <Rise order={1}>
+        <Card flush>
+          <CheckRow
+            left={<RowIcon icon={CalendarCheck} tint="green" />}
+            title={t('onboarding.reminders.daily')}
+            subtitle={t('onboarding.reminders.dailySub')}
+            checked={settings.daily}
+            onToggle={() => toggle('daily')}
+          />
+          <CheckRow
+            divider
+            left={<RowIcon icon={Wallet} tint="teal" />}
+            title={t('onboarding.reminders.paydays')}
+            subtitle={t('onboarding.reminders.paydaysSub')}
+            checked={settings.paydays}
+            onToggle={() => toggle('paydays')}
+          />
+          <CheckRow
+            divider
+            left={<RowIcon icon={Receipt} tint="amber" />}
+            title={t('onboarding.reminders.bills')}
+            subtitle={t('onboarding.reminders.billsSub')}
+            checked={settings.bills}
+            onToggle={() => toggle('bills')}
+          />
+          <CheckRow
+            divider
+            left={<RowIcon icon={ClipboardCheck} tint="blue" />}
+            title={t('onboarding.reminders.checkin')}
+            subtitle={t('onboarding.reminders.checkinSub')}
+            checked={settings.checkin}
+            onToggle={() => toggle('checkin')}
+          />
+        </Card>
+      </Rise>
+      <Rise order={2}>
+        <Card tone="mint" style={styles.note}>
+          <ShieldCheck
+            size={sizes.iconSmall}
+            color={colors.evergreen}
+            strokeWidth={sizes.iconStroke}
+          />
+          <AppText variant="caption" color="inkMuted" style={styles.flex}>
+            {t('onboarding.reminders.private')}
+          </AppText>
+        </Card>
+      </Rise>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  bell: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    backgroundColor: colors.amberWash,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  intro: { gap: space.sm },
+  note: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  flex: { flex: 1 },
 });

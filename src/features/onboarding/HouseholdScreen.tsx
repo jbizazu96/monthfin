@@ -1,15 +1,19 @@
+import { House } from 'lucide-react-native';
 import { router, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Chip, NavHeader, Screen, TextField } from '@/components';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import { createHousehold, reportWriteError, signOutUser, updateHousehold } from '@/lib/firebase';
 import { possessive, useT, type TextKey } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 
+import { OnboardingHero } from './OnboardingHero';
 import { useOnboarding } from './OnboardingContext';
 import { RemovedNotice } from './RemovedNotice';
-import { space } from '@/theme';
+import { colors, space } from '@/theme';
 import type { HouseholdAudience } from '@/types';
 
 const AUDIENCES: { value: HouseholdAudience; title: TextKey; subtitle: TextKey }[] = [
@@ -117,73 +121,80 @@ export function HouseholdScreen() {
   }
 
   return (
-    <Screen footer={<Button label={t('common.continue')} onPress={submit} loading={busy} />}>
+    <Screen
+      backdrop={<WashBackdrop color={colors.mintWash} />}
+      floatFooter
+      footer={<Button label={t('common.continue')} onPress={submit} loading={busy} />}
+    >
       <NavHeader left={{ label: t('common.logOut'), onPress: () => signOutUser() }} />
-      <View style={styles.intro}>
-        <AppText variant="h1" accessibilityRole="header">
-          {t('onboarding.household.title')}
-        </AppText>
-        <AppText color="inkMuted">{t('onboarding.household.canChange')}</AppText>
-      </View>
-      <View style={styles.options} accessibilityRole="radiogroup">
-        {AUDIENCES.map((option) => (
-          <Chip
-            key={option.value}
-            shape="tile"
-            label={t(option.title)}
-            subtitle={t(option.subtitle)}
-            selected={audience === option.value}
-            onPress={() => setAudience(option.value)}
+      <Rise order={0}>
+        <OnboardingHero
+          icon={House}
+          title={t('onboarding.household.title')}
+          intro={t('onboarding.household.canChange')}
+        />
+      </Rise>
+      <Rise order={1} style={styles.body}>
+        <View style={styles.options} accessibilityRole="radiogroup">
+          {AUDIENCES.map((option) => (
+            <Chip
+              key={option.value}
+              shape="tile"
+              label={t(option.title)}
+              subtitle={t(option.subtitle)}
+              selected={audience === option.value}
+              onPress={() => setAudience(option.value)}
+            />
+          ))}
+        </View>
+        {knownName ? null : (
+          <TextField
+            label={t('onboarding.household.yourFirstName')}
+            value={typedName}
+            error={error === NAME_MISSING}
+            onChangeText={(text) => {
+              setTypedName(text);
+              setError(null);
+            }}
+            autoComplete="given-name"
+            textContentType="givenName"
+            autoCapitalize="words"
+            maxLength={MAX_NAME}
+            placeholder={t('auth.firstNameExample')}
           />
-        ))}
-      </View>
-      {knownName ? null : (
+        )}
         <TextField
-          label={t('onboarding.household.yourFirstName')}
-          value={typedName}
-          error={error === NAME_MISSING}
+          label={t('onboarding.household.budgetName')}
+          value={shownHousehold}
+          error={error === BUDGET_NAME_MISSING}
           onChangeText={(text) => {
-            setTypedName(text);
             setError(null);
+            setHouseholdEdited(true);
+            setHouseholdName(text);
           }}
-          autoComplete="given-name"
-          textContentType="givenName"
           autoCapitalize="words"
           maxLength={MAX_NAME}
-          placeholder={t('auth.firstNameExample')}
+          placeholder={t('onboarding.household.budgetNameExample')}
         />
-      )}
-      <TextField
-        label={t('onboarding.household.budgetName')}
-        value={shownHousehold}
-        error={error === BUDGET_NAME_MISSING}
-        onChangeText={(text) => {
-          setError(null);
-          setHouseholdEdited(true);
-          setHouseholdName(text);
-        }}
-        autoCapitalize="words"
-        maxLength={MAX_NAME}
-        placeholder={t('onboarding.household.budgetNameExample')}
-      />
-      {error ? (
-        <AppText color="overInk" accessibilityLiveRegion="polite">
-          {t(error)}
-        </AppText>
-      ) : null}
-      {household ? null : (
-        <Button
-          variant="text"
-          label={t('onboarding.household.inviteCode')}
-          accessibilityHint={t('onboarding.household.inviteCodeHint')}
-          onPress={() => router.push('/join')}
-        />
-      )}
+        {error ? (
+          <AppText color="overInk" accessibilityLiveRegion="polite">
+            {t(error)}
+          </AppText>
+        ) : null}
+        {household ? null : (
+          <Button
+            variant="text"
+            label={t('onboarding.household.inviteCode')}
+            accessibilityHint={t('onboarding.household.inviteCodeHint')}
+            onPress={() => router.push('/join')}
+          />
+        )}
+      </Rise>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  intro: { gap: space.sm },
+  body: { gap: space.lg },
   options: { gap: space.sm },
 });

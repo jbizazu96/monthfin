@@ -1,13 +1,18 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { Stack, router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { Text } from 'react-native';
 
 import { joinHousehold } from '@/lib/firebase';
 
 import { JoinHouseholdScreen } from '../JoinHouseholdScreen';
 
+jest.mock('@/features/home/Rise', () => ({
+  Rise: ({ children }: { children: ReactNode }) => children,
+}));
+jest.mock('@/features/home/HeroGradient', () => ({ HeroGradient: () => null }));
+jest.mock('@/features/purchase/WashBackdrop', () => ({ WashBackdrop: () => null }));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('@/lib/session', () => ({ useSession: () => ({ profile: { name: 'Ana' } }) }));
 jest.mock('@/lib/firebase', () => {
