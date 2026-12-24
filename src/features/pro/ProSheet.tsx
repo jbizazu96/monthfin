@@ -317,5 +317,5 @@ const styles = StyleSheet.create({
   feature: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   links: { flexDirection: 'row', justifyContent: 'space-between' },
   legal: { flexDirection: 'row', justifyContent: 'center', gap: space.lg },
-  link: { paddingHorizontal: 0 },
+  link: { paddingHorizontal: space.lg },
 });

@@ -736,7 +736,7 @@ const styles = StyleSheet.create({
   },
   capText: { flex: 1, gap: space.xs },
   problem: { backgroundColor: colors.amberWash, borderRadius: radius.lg, padding: space.md },
-  retry: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  retry: { alignSelf: 'flex-start', paddingHorizontal: space.lg },
   inputArea: { gap: space.xs },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   input: {

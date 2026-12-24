@@ -73,9 +73,10 @@ export function Button({
   // Floating over a page: a see-through fill, so the page shows under it (green for primary,
   // yellow for celebration). Text buttons get Apple's clear glass on iOS 26. Josue's choice: the
   // same see-through green on iPhone as on Android (tinted glass came out almost solid).
+  // Text buttons (only a name) are always a glass pill (Josue's rule, everywhere): Apple's
+  // clear glass on iOS 26, else see-through white with a thin edge.
   const floatStyle = useContext(FloatingFooterContext) ? floatStyles[variant] : undefined;
-  const floating = floatStyle !== undefined;
-  const glass = useGlass() && floating && (variant === 'text' || variant === 'dangerText');
+  const glass = useGlass() && (variant === 'text' || variant === 'dangerText');
   return (
     <Pressable
       accessibilityRole="button"
@@ -87,7 +88,7 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         styles[variant],
-        floatStyle && (glass ? styles.clear : floatStyle),
+        glass ? styles.clear : floatStyle,
         pressed && styles.pressed,
         inactive && styles.disabled,
         style,
@@ -142,9 +143,24 @@ const styles = StyleSheet.create({
   dark: { backgroundColor: colors.ink },
   // Delete and other things that can't be undone (white on overInk is 6.5:1).
   danger: { backgroundColor: colors.overInk },
-  text: { minHeight: sizes.touchTarget, backgroundColor: 'transparent' },
-  dangerText: { minHeight: sizes.touchTarget, backgroundColor: 'transparent' },
-  textOnGreen: { minHeight: sizes.touchTarget, backgroundColor: 'transparent' },
+  text: {
+    minHeight: sizes.touchTarget,
+    backgroundColor: colors.cardGlass,
+    borderWidth: 1,
+    borderColor: colors.glassEdge,
+  },
+  dangerText: {
+    minHeight: sizes.touchTarget,
+    backgroundColor: colors.cardGlass,
+    borderWidth: 1,
+    borderColor: colors.glassEdge,
+  },
+  textOnGreen: {
+    minHeight: sizes.touchTarget,
+    backgroundColor: colors.onGreenGlass,
+    borderWidth: 1,
+    borderColor: colors.onGreenGlassEdge,
+  },
   pressed: { opacity: 0.85 },
   disabled: { opacity: 0.5 },
 });

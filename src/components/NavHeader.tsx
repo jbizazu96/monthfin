@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { t } from '@/lib/i18n';
-import { sizes } from '@/theme';
+import { sizes, space } from '@/theme';
 
 import { AppText } from './AppText';
 import { Button } from './Button';
@@ -69,5 +69,5 @@ const styles = StyleSheet.create({
   side: { flex: 1, alignItems: 'flex-start' },
   right: { alignItems: 'flex-end' },
   title: { flex: 2 },
-  action: { paddingHorizontal: 0, minHeight: sizes.touchTarget },
+  action: { paddingHorizontal: space.lg, minHeight: sizes.touchTarget },
 });

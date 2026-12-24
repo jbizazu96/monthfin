@@ -5,7 +5,10 @@ export const colors = {
   evergreenDark: '#174A39',
   evergreenGlass: 'rgba(31, 95, 74, 0.86)', // primary button floating over a page (Screen floatFooter)
   harvestGlass: 'rgba(242, 181, 68, 0.88)', // celebration button floating over a page
-  cardGlass: 'rgba(255, 255, 255, 0.82)', // text button floating over a page
+  cardGlass: 'rgba(255, 255, 255, 0.82)', // text buttons: a see-through white pill (glass)
+  glassEdge: 'rgba(28, 36, 33, 0.08)', // thin edge of a glass text button, seen on white too
+  onGreenGlass: 'rgba(255, 255, 255, 0.14)', // text button on a green page
+  onGreenGlassEdge: 'rgba(255, 255, 255, 0.3)',
   tabBarGlass: 'rgba(255, 255, 255, 0.92)', // Android's floating tab bar: the page shows faintly under it
   evergreen700: '#2A6E57', // chips on green backgrounds
   harvest: '#F2B544', // progress, highlights, celebration CTA

@@ -3,7 +3,6 @@ import { Lock, UserPlus } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { FloatingFooterContext } from '@/components/Button';
 import { AppText, Button, Card, Logo, Screen, TextField } from '@/components';
 import { HeroGradient } from '@/features/home/HeroGradient';
 import { Rise } from '@/features/home/Rise';
@@ -140,15 +139,11 @@ export function SignInScreen() {
               label={t('auth.createAccount')}
               onPress={() => router.push('/sign-up')}
             />
-            {/* Clear glass like the floating text buttons (Josue's request). */}
-            <FloatingFooterContext.Provider value>
-              <Button
-                variant="text"
-                label={t('auth.haveCode')}
-                onPress={() => router.push('/join')}
-                style={styles.codeGlass}
-              />
-            </FloatingFooterContext.Provider>
+            <Button
+              variant="text"
+              label={t('auth.haveCode')}
+              onPress={() => router.push('/join')}
+            />
           </View>
         </Card>
       </Rise>
@@ -189,7 +184,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   links: { gap: space.sm, paddingVertical: space.md },
   linkButtons: { gap: space.sm },
-  codeGlass: { borderWidth: 1, borderColor: colors.white },
   intro2: { lineHeight: 18 },
-  forgot: { alignSelf: 'flex-end', paddingHorizontal: 0, marginVertical: -space.md },
+  forgot: { alignSelf: 'flex-end', paddingHorizontal: space.lg },
 });

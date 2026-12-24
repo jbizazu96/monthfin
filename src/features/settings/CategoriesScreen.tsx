@@ -816,7 +816,7 @@ function RenameBody({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  left: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  left: { alignSelf: 'flex-start', paddingHorizontal: space.lg },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

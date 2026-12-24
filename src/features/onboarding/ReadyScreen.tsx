@@ -164,7 +164,7 @@ export function ReadyScreen() {
 }
 
 const styles = StyleSheet.create({
-  back: { alignSelf: 'flex-start', paddingHorizontal: 0 },
+  back: { alignSelf: 'flex-start', paddingHorizontal: space.lg },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   line: {
     flexDirection: 'row',
