@@ -6,6 +6,7 @@ import {
   lockedWins,
   longestRun,
   newWins,
+  nextStreakGoal,
   sortByEarned,
   type WinsInput,
 } from '../logic';
@@ -128,5 +129,17 @@ describe('wins', () => {
     const step = newWins(later, { 'streak-7': '2026-12-17' }, '2026-12-20');
     expect(step.fresh.map((w) => w.id)).toEqual(['streak-30']);
     expect(sortByEarned(later, step.earned).map((w) => w.id)).toEqual(['streak-30', 'streak-7']);
+  });
+});
+
+describe('nextStreakGoal', () => {
+  it('points to the next streak win', () => {
+    expect(nextStreakGoal(0)).toEqual({ target: 7, left: 7, share: 0 });
+    expect(nextStreakGoal(3)).toEqual({ target: 7, left: 4, share: 3 / 7 });
+    expect(nextStreakGoal(7)).toEqual({ target: 30, left: 23, share: 7 / 30 });
+  });
+  it('is null past the last one', () => {
+    expect(nextStreakGoal(100)).toBeNull();
+    expect(nextStreakGoal(140)).toBeNull();
   });
 });

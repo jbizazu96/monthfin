@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components';
 import { useLargeText } from '@/lib/hooks/useLargeText';
-import { colors, radius, sizes, space } from '@/theme';
+import { colors, sizes, space } from '@/theme';
 
 import type { Win, WinIcon } from './logic';
 import { t } from '@/lib/i18n';
@@ -26,31 +26,19 @@ const BACKGROUNDS: Record<WinIcon, string> = {
   star: colors.mintWash,
 };
 
-/** A badge: icon in a soft square, title under it. Locked ones are greyed out. */
-export function WinTile({ win, locked }: { win: Win; locked?: boolean }) {
-  const Icon = ICONS[win.icon];
+/**
+ * A badge: icon in a soft circle, title under it. Locked ones are greyed out. `date`: when it
+ * was earned (short), shown under the title.
+ */
+export function WinTile({ win, locked, date }: { win: Win; locked?: boolean; date?: string }) {
   const large = useLargeText();
   return (
     <View
       style={[styles.tile, large && styles.tileLarge]}
       accessible
-      accessibilityLabel={`${win.title}${locked ? t('wins.notWonYet') : ''}. ${win.body}`}
+      accessibilityLabel={`${win.title}${locked ? t('wins.notWonYet') : ''}. ${win.body}${date ? `. ${date}` : ''}`}
     >
-      <View
-        style={[styles.icon, { backgroundColor: locked ? colors.track : BACKGROUNDS[win.icon] }]}
-      >
-        <Icon
-          size={sizes.icon}
-          color={
-            locked
-              ? colors.inkMuted
-              : win.icon === 'flame' || win.icon === 'trophy'
-                ? colors.amberInk
-                : colors.evergreen
-          }
-          strokeWidth={sizes.iconStroke}
-        />
-      </View>
+      <WinIconCircle icon={win.icon} locked={locked} />
       <AppText
         variant="small"
         align="center"
@@ -59,6 +47,47 @@ export function WinTile({ win, locked }: { win: Win; locked?: boolean }) {
       >
         {win.title}
       </AppText>
+      {date ? (
+        <AppText variant="small" align="center" color="inkMuted">
+          {date}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
+/** The badge's icon in its soft circle (grey while not won yet). Decorative. */
+export function WinIconCircle({
+  icon,
+  locked,
+  small,
+}: {
+  icon: WinIcon;
+  locked?: boolean;
+  small?: boolean;
+}) {
+  const Icon = ICONS[icon];
+  return (
+    <View
+      style={[
+        styles.icon,
+        small && styles.iconSmall,
+        { backgroundColor: locked ? colors.track : BACKGROUNDS[icon] },
+      ]}
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+    >
+      <Icon
+        size={small ? sizes.iconSmall : sizes.icon}
+        color={
+          locked
+            ? colors.inkMuted
+            : icon === 'flame' || icon === 'trophy'
+              ? colors.amberInk
+              : colors.evergreen
+        }
+        strokeWidth={sizes.iconStroke}
+      />
     </View>
   );
 }
@@ -69,8 +98,9 @@ const styles = StyleSheet.create({
   icon: {
     width: 48,
     height: 48,
-    borderRadius: radius.md,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  iconSmall: { width: 40, height: 40, borderRadius: 20 },
 });

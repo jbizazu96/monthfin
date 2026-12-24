@@ -174,7 +174,9 @@ export function AddScreen() {
   }, [done, reduceMotion]);
 
   const amountCents = amountTextToCents(amount);
-  const unsaved = amountCents > 0;
+  // A typed amount or note is something to keep: switching kinds or leaving asks first, so a
+  // note never carries over to another kind by itself.
+  const unsaved = amountCents > 0 || note.trim() !== '';
 
   const choices: Choice[] =
     kind === 'expense' || kind === 'income'
@@ -321,11 +323,14 @@ export function AddScreen() {
     setError(null);
   }
 
-  /** YES / NO before losing a typed amount. `then` runs after saving (YES) or clearing (NO). */
+  /** YES / NO before losing a typed amount or note. `then` runs after saving (YES) or clearing (NO). */
   function askToSave(then: () => void) {
     askYesNo({
       title: t('add.saveEntry'),
-      message: t('add.typed', { amount: formatMoney(amountCents), kind: kindLabel }),
+      message:
+        amountCents > 0
+          ? t('add.typed', { amount: formatMoney(amountCents), kind: kindLabel })
+          : t('add.typedNote', { kind: kindLabel }),
       onNo: () => {
         clear();
         then();
@@ -338,7 +343,7 @@ export function AddScreen() {
     });
   }
 
-  // Cancel, swipe down, Android back: ask first when an amount is typed.
+  // Cancel, swipe down, Android back: ask first when an amount or a note is typed.
   const allowLeaving = usePreventRemove(unsaved, ({ repeat }) => askToSave(repeat));
 
   function switchTo(next: Kind) {

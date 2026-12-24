@@ -285,3 +285,15 @@ export function sortByEarned(wins: Win[], earned: Record<string, string>): Win[]
     .sort((a, b) => b.day.localeCompare(a.day) || b.index - a.index)
     .map(({ win }) => win);
 }
+
+/**
+ * The next streak win from today's streak: its length, the days still to log and how far along
+ * the streak is (0 to 1). Null once every streak win is behind.
+ */
+export function nextStreakGoal(
+  liveDays: number,
+): { target: number; left: number; share: number } | null {
+  const target = STREAK_MILESTONES.find((days) => days > liveDays);
+  if (target === undefined) return null;
+  return { target, left: target - liveDays, share: Math.max(0, liveDays) / target };
+}

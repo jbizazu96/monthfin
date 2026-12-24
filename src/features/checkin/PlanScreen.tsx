@@ -235,6 +235,7 @@ function PlanForm({
   return (
     <Screen
       backdrop={<WashBackdrop color={colors.mintWash} />}
+      floatFooter
       footer={
         <>
           <StepDots step={2} />
