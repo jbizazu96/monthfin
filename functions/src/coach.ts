@@ -16,7 +16,7 @@ export interface CoachLimits {
   /** 30 questions a day for everyone (keeps the Anthropic bill safe while the paywall is off). */
   dailyCap: boolean;
 }
-export const COACH_LIMITS: CoachLimits = { paywall: false, dailyCap: true };
+export const COACH_LIMITS: CoachLimits = { paywall: true, dailyCap: true };
 export const COACH_QUESTION_MAX_CHARS = 500;
 export const COACH_SUMMARY_MAX_CHARS = 3000;
 /** Earlier messages of the chat sent along with a question. */

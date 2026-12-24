@@ -51,6 +51,7 @@ Fonctionnement :
 
 - **Facturation :** vous achetez MonthFin Pro via l’App Store (Apple) ou Google Play. Leurs conditions et moyens de paiement s’appliquent, et ce sont eux qui facturent. Le prix est affiché dans l’application avant l’achat, dans votre devise locale.
 - **Pas d’essai gratuit :** les 3 questions gratuites à Coach chaque mois vous permettent d’essayer Coach d’abord.
+- **Historique :** MonthFin Free ouvre les 12 derniers mois (ce mois-ci compris) ; MonthFin Pro ouvre tous les mois. Rien n’est supprimé : les mois plus anciens comptent toujours dans vos totaux, vos soldes et l’export CSV, et s’ouvrent de nouveau avec MonthFin Pro.
 - **Renouvellement :** les abonnements se renouvellent automatiquement à la fin de chaque période (mensuelle ou annuelle) au prix affiché lors de l’achat, jusqu’à ce que vous les résiliiez.
 - **Résiliation :** résiliez à tout moment dans les réglages de votre compte App Store ou Google Play (dans MonthFin : Profil → Ma formule → Gérer l’abonnement), au moins 24 heures avant la fin de la période. Vous gardez MonthFin Pro jusqu’à la fin de la période payée. Votre budget et vos opérations restent ; vous continuez avec la formule gratuite.
 - **Quand une formule Couple se termine :** le partenaire reçoit un e-mail et un avis dans l’application, et garde MonthFin Pro et le budget partagé pendant 7 jours de plus. Ensuite, le partenaire continue avec son propre budget gratuit. Les opérations qu’il a saisies restent dans le foyer.

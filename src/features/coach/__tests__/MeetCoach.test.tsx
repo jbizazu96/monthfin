@@ -22,7 +22,7 @@ describe('Meet Coach', () => {
     await open(onAgree);
     expect(screen.getByText(/amount and note/)).toBeTruthy();
     expect(screen.queryByRole('checkbox')).toBeNull();
-    await fireEvent.press(screen.getByText('Start with Coach'));
+    await fireEvent.press(screen.getByText('Try 3 free questions a month'));
     expect(onAgree).toHaveBeenCalled();
   });
 });

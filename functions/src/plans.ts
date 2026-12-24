@@ -1,8 +1,8 @@
 // MonthFin Pro on the server: who has Pro and what happens when a Couple plan ends. Pure (no
 // Firebase), so it can be tested. Same rules as src/lib/plans in the app (a separate package).
 
-/** Off until RevenueCat is in: Pro checks are skipped. Same as SUBSCRIPTIONS_LIVE in the app. */
-export const PRO_LIVE = false;
+/** On since RevenueCat is in; off skips the Pro checks. Same as SUBSCRIPTIONS_LIVE in the app. */
+export const PRO_LIVE = true;
 
 /** Days the partner keeps Pro and the shared budget after the owner's Couple plan ends. */
 export const COUPLE_GRACE_DAYS = 7;

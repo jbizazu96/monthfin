@@ -8,10 +8,10 @@ import type { TextKey } from '@/lib/i18n';
 export const PRO_NAME = 'MonthFin Pro';
 
 /**
- * Off until RevenueCat is in: the screens exist, but buying shows "Coming soon" and every
- * limit that needs a subscription stays open.
+ * On since RevenueCat is in (Dec 24, 2026): limits that need a subscription apply. Turned off,
+ * buying shows "Coming soon" and every limit stays open.
  */
-export const SUBSCRIPTIONS_LIVE = false;
+export const SUBSCRIPTIONS_LIVE = true;
 
 /**
  * After the owner's Couple plan ends, the partner keeps Pro and the shared budget this many

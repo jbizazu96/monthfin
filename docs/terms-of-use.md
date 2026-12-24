@@ -49,6 +49,7 @@ How it works:
 
 - **Billing:** you buy MonthFin Pro through the App Store (Apple) or Google Play. Their terms and payment methods apply, and they handle charges. The price is shown in the app before you buy, in your local currency.
 - **No free trial:** the 3 free Coach questions each month let you try Coach first.
+- **History:** MonthFin Free opens the last 12 months (this month included); MonthFin Pro opens every month. Nothing is deleted: older months still count in your totals, balances and CSV export, and open again with MonthFin Pro.
 - **Renewal:** subscriptions renew automatically at the end of each period (monthly or yearly) at the price shown when you bought them, until you cancel.
 - **Cancelling:** cancel any time in your App Store or Google Play account settings (in MonthFin: Profile → Your plan → Manage subscription), at least 24 hours before the period ends. You keep MonthFin Pro until the end of the period you paid for. Your budget and entries stay; you continue on the free plan.
 - **When a Couple plan ends:** the partner gets an email and a notice in the app, and keeps MonthFin Pro and the shared budget for 7 more days. After that the partner continues on their own free budget. The entries they logged stay with the household.

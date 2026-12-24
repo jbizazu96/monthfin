@@ -14,7 +14,7 @@ export interface CoachLimits {
   dailyCap: boolean;
 }
 /** Must match COACH_LIMITS in functions/src/coach.ts (the function is what enforces them). */
-export const COACH_LIMITS: CoachLimits = { paywall: false, dailyCap: true };
+export const COACH_LIMITS: CoachLimits = { paywall: true, dailyCap: true };
 /** With only the daily cap on, the pill shows up once this few questions are left today. */
 export const COACH_FEW_LEFT = 5;
 

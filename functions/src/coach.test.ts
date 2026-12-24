@@ -117,7 +117,10 @@ test('the daily cap alone stops everyone at 30 a day, free or Pro', () => {
   assert.ok(reserveQuestion({ ...freeFull, dayCount: 29 }, day, CAP_ONLY).ok);
   assert.ok(reserveQuestion({ ...free, freeUsed: 12 }, day, CAP_ONLY).ok);
   assert.ok(reserveQuestion(freeFull, '2026-12-19', CAP_ONLY).ok);
-  assert.deepEqual(COACH_LIMITS, CAP_ONLY);
+});
+
+test('both limits are on now that MonthFin Pro is live', () => {
+  assert.deepEqual(COACH_LIMITS, ALL);
 });
 
 test('Pro gets 30 a day, and a new day starts at 0', () => {
