@@ -12,16 +12,25 @@ import { colors } from '@/theme';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-const SIZE = 56;
-const STROKE = 5;
-const R = (SIZE - STROKE) / 2;
-const CIRCUMFERENCE = 2 * Math.PI * R;
-
 /**
  * A round progress ring for a Home goal, with the goal's icon in the middle. It fills to the
- * share when it first shows (Reduce motion: already filled).
+ * share when it first shows (Reduce motion: already filled). `size` and `track` let other pages
+ * use a bigger ring on a white card (the debt page's "Paid off so far").
  */
-export function GoalRing({ share, children }: { share: number; children: ReactNode }) {
+export function GoalRing({
+  share,
+  children,
+  size: SIZE = 56,
+  track = colors.card,
+}: {
+  share: number;
+  children: ReactNode;
+  size?: number;
+  track?: string;
+}) {
+  const STROKE = SIZE >= 72 ? 7 : 5;
+  const R = (SIZE - STROKE) / 2;
+  const CIRCUMFERENCE = 2 * Math.PI * R;
   const reduceMotion = useReducedMotion();
   const target = Math.min(1, Math.max(0, share));
   const filled = useSharedValue(reduceMotion ? target : 0);
@@ -33,16 +42,12 @@ export function GoalRing({ share, children }: { share: number; children: ReactNo
     strokeDashoffset: CIRCUMFERENCE * (1 - filled.value),
   }));
   return (
-    <View style={styles.wrap} importantForAccessibility="no-hide-descendants">
+    <View
+      style={[styles.wrap, { width: SIZE, height: SIZE }]}
+      importantForAccessibility="no-hide-descendants"
+    >
       <Svg width={SIZE} height={SIZE} style={styles.svg}>
-        <Circle
-          cx={SIZE / 2}
-          cy={SIZE / 2}
-          r={R}
-          stroke={colors.card}
-          strokeWidth={STROKE}
-          fill="none"
-        />
+        <Circle cx={SIZE / 2} cy={SIZE / 2} r={R} stroke={track} strokeWidth={STROKE} fill="none" />
         <AnimatedCircle
           cx={SIZE / 2}
           cy={SIZE / 2}
@@ -63,6 +68,6 @@ export function GoalRing({ share, children }: { share: number; children: ReactNo
 }
 
 const styles = StyleSheet.create({
-  wrap: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' },
+  wrap: { alignItems: 'center', justifyContent: 'center' },
   svg: { position: 'absolute' },
 });

@@ -1,5 +1,15 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import {
+  CalendarCheck,
+  CircleCheck,
+  CreditCard,
+  Flag,
+  Landmark,
+  Target,
+  TrendingDown,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -9,7 +19,6 @@ import {
   LoadingScreen,
   Money,
   NavHeader,
-  ProgressBar,
   Screen,
   ViewMore,
 } from '@/components';
@@ -31,8 +40,14 @@ import {
   toMonthKey,
 } from '@/lib/money';
 import { AskCoachButton } from '@/features/coach/AskCoachButton';
+import { CountUpMoney } from '@/features/home/CountUpMoney';
+import { GoalRing } from '@/features/home/GoalRing';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import { useHousehold } from '@/lib/session';
-import { colors, radius, space } from '@/theme';
+import { colors, radius, sizes, space } from '@/theme';
 
 import { debtInPlan, payoffQuestions, runStrategy, strategyInfo } from '@/features/debtPlan/logic';
 import { useDebtPlanData } from '@/features/debtPlan/useDebtPlanData';
@@ -64,6 +79,10 @@ export function DebtScreen() {
   const [extra, setExtra] = useState<number | null>(null);
   // Payments, newest first: 10 at a time.
   const [pages, setPages] = useState(1);
+  const large = useLargeText();
+  // Each time the page comes into view, the balance counts up again (like Home and Activity).
+  const [visits, setVisits] = useState(0);
+  useFocusEffect(useCallback(() => setVisits((n) => n + 1), []));
 
   if (!session) return null;
   if (!accounts || !entries || !planData) return <LoadingScreen />;
@@ -124,10 +143,12 @@ export function DebtScreen() {
   const sinceLabel = since.endsWith('-01-01')
     ? t('debt.sinceJanuary')
     : monthInText(toMonthKey(parseDateKey(since)), 'MMMM');
+  const DebtIcon = account.type === 'credit_card' ? CreditCard : Landmark;
 
   return (
     <Screen
       floatFooter
+      backdrop={<WashBackdrop color={colors.mintWash} />}
       floating={
         <AskCoachButton
           title={t('debtPlan.askCoachDebt')}
@@ -159,282 +180,392 @@ export function DebtScreen() {
         }}
       />
 
-      <View style={styles.header}>
-        <AppText color="inkMuted">
-          {account.name}
-          {account.interestRate
-            ? t('debt.interest', { rate: String(account.interestRate).replace('.', decimalMark()) })
-            : ''}
-        </AppText>
-        <Money
-          cents={balance}
-          variant="display"
-          accessibilityLabel={t('debt.left', { amount: formatMoney(balance) })}
-        />
-        {paid > 0 ? (
-          <AppText variant="label" color="evergreen">
-            {t('debt.paidSince', { amount: formatMoney(paid, { whole: true }), month: sinceLabel })}
-          </AppText>
-        ) : null}
-      </View>
+      <Rise order={0}>
+        <Card tone="green" style={styles.hero}>
+          <HeroGradient />
+          <View style={styles.heroTop}>
+            <View style={styles.heroIcon} importantForAccessibility="no-hide-descendants">
+              <DebtIcon size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+            </View>
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong" color="white" accessibilityRole="header">
+                {account.name}
+              </AppText>
+              {account.interestRate ? (
+                <AppText variant="caption" color="onGreenMuted">
+                  {t('debt.rate', {
+                    rate: String(account.interestRate).replace('.', decimalMark()),
+                  })}
+                </AppText>
+              ) : null}
+            </View>
+          </View>
+          <View>
+            <AppText variant="caption" color="onGreenMuted">
+              {t('debt.leftToPay')}
+            </AppText>
+            <CountUpMoney
+              key={visits}
+              cents={balance}
+              variant="display"
+              color="white"
+              accessibilityLabel={t('debt.left', { amount: formatMoney(balance) })}
+            />
+          </View>
+          {paid > 0 ? (
+            <View style={styles.paidChip}>
+              <TrendingDown
+                size={sizes.iconSmall}
+                color={colors.evergreen}
+                strokeWidth={sizes.iconStroke}
+              />
+              <AppText variant="label" color="evergreen" style={styles.shrink}>
+                {t('debt.paidSince', {
+                  amount: formatMoney(paid, { whole: true }),
+                  month: sinceLabel,
+                })}
+              </AppText>
+            </View>
+          ) : null}
+        </Card>
+      </Rise>
 
       {original > 0 ? (
-        <Card style={styles.progressCard}>
-          <View style={styles.row}>
-            <AppText variant="h2" style={styles.flex}>
-              {t('debt.progress')}
-            </AppText>
-            <AppText variant="h2" color="evergreen">
-              {percent}%
-            </AppText>
-          </View>
-          <ProgressBar value={share} accessibilityLabel={t('debt.percentPaidOff', { percent })} />
-          <AppText variant="caption" color="inkMuted">
-            {t('debt.paidOfTotal', {
-              paid: formatMoney(Math.max(0, original - balance), { whole: true }),
-              total: formatMoney(original, { whole: true }),
-            })}
-            {' · '}
-            {milestone
-              ? t('debt.nextMilestone', {
-                  percent: milestone.percent,
-                  amount: formatMoney(milestone.awayCents, { whole: true }),
-                })
-              : t('debt.allPaidOff')}
-          </AppText>
-        </Card>
+        <Rise order={1}>
+          <Card style={[styles.progressCard, large && styles.progressStacked]}>
+            <GoalRing share={share} size={76} track={colors.track}>
+              <AppText variant="bodyStrong" color="evergreen">
+                {percent}%
+              </AppText>
+            </GoalRing>
+            <View
+              style={large ? styles.progressText : [styles.flex, styles.progressText]}
+              accessible
+              accessibilityLabel={`${t('debt.progress')}. ${t('debt.percentPaidOff', { percent })}`}
+            >
+              <AppText variant="h2">{t('debt.progress')}</AppText>
+              <AppText variant="caption" color="inkMuted">
+                {t('debt.paidOfTotal', {
+                  paid: formatMoney(Math.max(0, original - balance), { whole: true }),
+                  total: formatMoney(original, { whole: true }),
+                })}
+              </AppText>
+              <View style={[styles.milestone, !milestone && styles.milestoneDone]}>
+                <Flag
+                  size={14}
+                  color={milestone ? colors.amberInk : colors.evergreen}
+                  strokeWidth={sizes.iconStroke}
+                />
+                <AppText
+                  variant="caption"
+                  color={milestone ? 'amberInk' : 'evergreen'}
+                  style={styles.shrink}
+                >
+                  {milestone
+                    ? t('debt.nextMilestone', {
+                        percent: milestone.percent,
+                        amount: formatMoney(milestone.awayCents, { whole: true }),
+                      })
+                    : t('debt.allPaidOff')}
+                </AppText>
+              </View>
+            </View>
+          </Card>
+        </Rise>
       ) : null}
 
-      <Card style={styles.chartCard}>
-        <View style={styles.row}>
-          <AppText variant="h2" style={styles.flex}>
-            {ahead.length > 0 ? t('debt.balanceAhead') : t('debt.balanceYear')}
-          </AppText>
-          <AppText variant="caption" color="inkMuted">
-            {t('debt.fromTo', {
-              from: formatMonth(months[0], ahead.length > 0 ? 'MMM yyyy' : 'MMM'),
-              to:
-                ahead.length > 0 && endMonth
-                  ? monthInText(endMonth, 'MMM yyyy')
-                  : monthInText(currentMonth, 'MMM'),
-            })}
-          </AppText>
-        </View>
-        {ahead.length > 0 && endMonth ? (
-          <>
-            <BalanceChart
-              balances={history}
-              ahead={ahead}
-              label={t('debt.chartLabel', { name: account.name })}
-              endText={t('debt.zeroBy', {
-                amount: formatMoney(0, { whole: true }),
-                month: formatMonth(endMonth, 'MMM yyyy'),
-              })}
-              accessibilityText={
-                followPlan
-                  ? t('debt.aheadPlanLabel', {
-                      name: account.name,
-                      first: formatMoney(history[0] ?? 0, { whole: true }),
-                      from: monthInText(months[0], 'MMMM yyyy'),
-                      now: formatMoney(balance, { whole: true }),
-                      plan: planName,
-                      month: monthInText(endMonth, 'MMMM yyyy'),
-                    })
-                  : t('debt.aheadChartLabel', {
-                      name: account.name,
-                      first: formatMoney(history[0] ?? 0, { whole: true }),
-                      from: monthInText(months[0], 'MMMM yyyy'),
-                      now: formatMoney(balance, { whole: true }),
-                      amount: formatMoney(chosen.monthlyCents, { whole: true }),
-                      month: monthInText(endMonth, 'MMMM yyyy'),
-                    })
-              }
-            />
-            <View style={styles.legend} importantForAccessibility="no-hide-descendants">
-              {history.length >= 2 ? (
+      <Rise order={2}>
+        <Card style={styles.chartCard}>
+          <View style={styles.row}>
+            <RoundIcon icon={TrendingDown} />
+            {/* The months go under the title, so a long title never gets squeezed. */}
+            <View style={styles.flex}>
+              <AppText variant="h2">
+                {ahead.length > 0 ? t('debt.balanceAhead') : t('debt.balanceYear')}
+              </AppText>
+              <AppText variant="caption" color="inkMuted">
+                {t('debt.fromTo', {
+                  from: formatMonth(months[0], ahead.length > 0 ? 'MMM yyyy' : 'MMM'),
+                  to:
+                    ahead.length > 0 && endMonth
+                      ? monthInText(endMonth, 'MMM yyyy')
+                      : monthInText(currentMonth, 'MMM'),
+                })}
+              </AppText>
+            </View>
+          </View>
+          {ahead.length > 0 && endMonth ? (
+            <>
+              <BalanceChart
+                balances={history}
+                ahead={ahead}
+                label={t('debt.chartLabel', { name: account.name })}
+                endText={t('debt.zeroBy', {
+                  amount: formatMoney(0, { whole: true }),
+                  month: formatMonth(endMonth, 'MMM yyyy'),
+                })}
+                accessibilityText={
+                  followPlan
+                    ? t('debt.aheadPlanLabel', {
+                        name: account.name,
+                        first: formatMoney(history[0] ?? 0, { whole: true }),
+                        from: monthInText(months[0], 'MMMM yyyy'),
+                        now: formatMoney(balance, { whole: true }),
+                        plan: planName,
+                        month: monthInText(endMonth, 'MMMM yyyy'),
+                      })
+                    : t('debt.aheadChartLabel', {
+                        name: account.name,
+                        first: formatMoney(history[0] ?? 0, { whole: true }),
+                        from: monthInText(months[0], 'MMMM yyyy'),
+                        now: formatMoney(balance, { whole: true }),
+                        amount: formatMoney(chosen.monthlyCents, { whole: true }),
+                        month: monthInText(endMonth, 'MMMM yyyy'),
+                      })
+                }
+              />
+              <View style={styles.legend} importantForAccessibility="no-hide-descendants">
+                {history.length >= 2 ? (
+                  <View style={styles.legendItem}>
+                    <View style={styles.solid} />
+                    <AppText variant="caption" color="inkMuted">
+                      {t('debt.soFar')}
+                    </AppText>
+                  </View>
+                ) : null}
                 <View style={styles.legendItem}>
-                  <View style={styles.solid} />
+                  <View style={styles.dashes}>
+                    <View style={styles.dash} />
+                    <View style={styles.dash} />
+                    <View style={styles.dash} />
+                  </View>
                   <AppText variant="caption" color="inkMuted">
-                    {t('debt.soFar')}
+                    {followPlan
+                      ? t('debt.withPlan', { plan: planName })
+                      : t('debt.atAMonth', {
+                          amount: formatMoney(chosen.monthlyCents, { whole: true }),
+                        })}
                   </AppText>
                 </View>
-              ) : null}
-              <View style={styles.legendItem}>
-                <View style={styles.dashes}>
-                  <View style={styles.dash} />
-                  <View style={styles.dash} />
-                  <View style={styles.dash} />
-                </View>
-                <AppText variant="caption" color="inkMuted">
-                  {followPlan
-                    ? t('debt.withPlan', { plan: planName })
-                    : t('debt.atAMonth', {
-                        amount: formatMoney(chosen.monthlyCents, { whole: true }),
-                      })}
-                </AppText>
               </View>
-            </View>
-          </>
-        ) : history.length >= 2 ? (
-          <BalanceChart balances={history} label={t('debt.chartLabel', { name: account.name })} />
-        ) : (
-          <AppText variant="caption" color="inkMuted">
-            {t('debt.lineStartsNext')}
-          </AppText>
-        )}
-      </Card>
-
-      <Card tone="green" style={styles.freeCard}>
-        {balance <= 0 ? (
-          <AppText variant="h2" color="white">
-            {t('debt.paidOffWell')}
-          </AppText>
-        ) : (
-          <>
-            <View style={styles.row}>
-              <AppText color="onGreenMuted" style={styles.flex}>
-                {followPlan ? t('debt.withPlan', { plan: planName }) : t('debt.freeDate')}
-              </AppText>
-              <AppText variant="h1" color="white">
-                {endMonth ? formatMonth(endMonth, 'MMM yyyy') : t('debt.notYet')}
-              </AppText>
-            </View>
-            <AppText color="white">
-              {followPlan
-                ? inPlan.afterName === null
-                  ? t('debt.planFirst', {
-                      amount: formatMoney(inPlan.nowCents, { whole: true }),
-                    })
-                  : t('debt.planLater', {
-                      place: inPlan.place,
-                      amount: formatMoney(inPlan.nowCents, { whole: true }),
-                      name: inPlan.afterName,
-                    })
-                : freeText(chosen, options[0].monthlyCents, pace.real)}
+            </>
+          ) : history.length >= 2 ? (
+            <BalanceChart balances={history} label={t('debt.chartLabel', { name: account.name })} />
+          ) : (
+            <AppText variant="caption" color="inkMuted">
+              {t('debt.lineStartsNext')}
             </AppText>
-            {!followPlan && pace.real && monthly > 0 ? (
-              <AppText variant="caption" color="onGreenMuted">
-                {t('debt.paceNote')}
+          )}
+        </Card>
+      </Rise>
+
+      <Rise order={3}>
+        <Card tone="green" style={styles.freeCard}>
+          <HeroGradient />
+          {balance <= 0 ? (
+            <View style={styles.heroTop}>
+              <View style={styles.heroIcon} importantForAccessibility="no-hide-descendants">
+                <CircleCheck
+                  size={sizes.icon}
+                  color={colors.evergreen}
+                  strokeWidth={sizes.iconStroke}
+                />
+              </View>
+              <AppText variant="h2" color="white" style={styles.flex}>
+                {t('debt.paidOffWell')}
               </AppText>
-            ) : null}
-            {inPlan ? (
-              <Pressable
-                accessibilityRole="radio"
-                accessibilityState={{ checked: followPlan }}
-                accessibilityLabel={t('debt.withPlan', { plan: planName })}
-                onPress={() => setExtra(null)}
-                style={({ pressed }) => [
-                  styles.chip,
-                  styles.planChip,
-                  followPlan && styles.chipSelected,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <AppText variant="label" color="white">
-                  {t('debt.withPlan', { plan: planName })}
+            </View>
+          ) : (
+            <>
+              <View style={large ? styles.freeTopStacked : styles.heroTop}>
+                <View style={styles.heroIcon} importantForAccessibility="no-hide-descendants">
+                  <CalendarCheck
+                    size={sizes.icon}
+                    color={colors.evergreen}
+                    strokeWidth={sizes.iconStroke}
+                  />
+                </View>
+                <View style={large ? undefined : styles.flex}>
+                  <AppText variant="caption" color="onGreenMuted">
+                    {followPlan ? t('debt.withPlan', { plan: planName }) : t('debt.freeDate')}
+                  </AppText>
+                  <AppText variant="h1" color="white">
+                    {endMonth ? formatMonth(endMonth, 'MMM yyyy') : t('debt.notYet')}
+                  </AppText>
+                </View>
+              </View>
+              <AppText color="white">
+                {followPlan
+                  ? inPlan.afterName === null
+                    ? t('debt.planFirst', {
+                        amount: formatMoney(inPlan.nowCents, { whole: true }),
+                      })
+                    : t('debt.planLater', {
+                        place: inPlan.place,
+                        amount: formatMoney(inPlan.nowCents, { whole: true }),
+                        name: inPlan.afterName,
+                      })
+                  : freeText(chosen, options[0].monthlyCents, pace.real)}
+              </AppText>
+              {!followPlan && pace.real && monthly > 0 ? (
+                <AppText variant="caption" color="onGreenMuted">
+                  {t('debt.paceNote')}
                 </AppText>
-              </Pressable>
-            ) : null}
-            {inPlan && options[0].monthlyCents > 0 ? (
-              <AppText variant="caption" color="onGreenMuted">
-                {t('debt.orAlone')}
-              </AppText>
-            ) : null}
-            {options[0].monthlyCents > 0 ? (
-              <View style={styles.chips} accessibilityRole="radiogroup">
-                {options.map((option) => {
-                  const selected = !followPlan && option.extraCents === chosen.extraCents;
-                  return (
-                    <Pressable
-                      key={option.extraCents}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: selected }}
-                      accessibilityLabel={t('debt.aMonth', {
-                        amount: formatMoney(option.monthlyCents, { whole: true }),
-                      })}
-                      onPress={() => setExtra(option.extraCents)}
-                      style={({ pressed }) => [
-                        styles.chip,
-                        selected && styles.chipSelected,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <AppText variant="label" color="white">
-                        {t('debt.perMonth', {
+              ) : null}
+              {inPlan ? (
+                <Pressable
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: followPlan }}
+                  accessibilityLabel={t('debt.withPlan', { plan: planName })}
+                  onPress={() => setExtra(null)}
+                  style={({ pressed }) => [
+                    styles.chip,
+                    styles.planChip,
+                    followPlan && styles.chipSelected,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <AppText variant="label" color="white">
+                    {t('debt.withPlan', { plan: planName })}
+                  </AppText>
+                </Pressable>
+              ) : null}
+              {inPlan && options[0].monthlyCents > 0 ? (
+                <AppText variant="caption" color="onGreenMuted">
+                  {t('debt.orAlone')}
+                </AppText>
+              ) : null}
+              {options[0].monthlyCents > 0 ? (
+                <View
+                  style={[styles.chips, large && styles.chipsStacked]}
+                  accessibilityRole="radiogroup"
+                >
+                  {options.map((option) => {
+                    const selected = !followPlan && option.extraCents === chosen.extraCents;
+                    return (
+                      <Pressable
+                        key={option.extraCents}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: selected }}
+                        accessibilityLabel={t('debt.aMonth', {
                           amount: formatMoney(option.monthlyCents, { whole: true }),
                         })}
-                      </AppText>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : null}
-          </>
-        )}
-      </Card>
-
-      {payments.length > 0 ? (
-        <Card flush>
-          {payments.map((entry, index) => (
-            <Pressable
-              key={entry.id}
-              accessibilityRole="button"
-              accessibilityLabel={t('debt.paymentLabel', {
-                date: shortDate(entry.date),
-                amount: formatMoney(entry.amountCents),
-              })}
-              accessibilityHint={t('debt.paymentHint')}
-              onPress={() => router.push({ pathname: '/entry/[id]', params: { id: entry.id } })}
-              style={({ pressed }) => [
-                styles.payment,
-                index > 0 && styles.divider,
-                pressed && styles.rowPressed,
-              ]}
-            >
-              <AppText style={styles.flex}>
-                {t('debt.payment', { date: shortDate(entry.date) })}
-              </AppText>
-              <Money cents={-entry.amountCents} signed />
-            </Pressable>
-          ))}
-          <ViewMore
-            hidden={allPayments.length - payments.length}
-            onPress={() => setPages(pages + 1)}
-          />
+                        onPress={() => setExtra(option.extraCents)}
+                        style={({ pressed }) => [
+                          styles.chip,
+                          large && styles.chipStacked,
+                          selected && styles.chipSelected,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <AppText variant="label" color="white">
+                          {t('debt.perMonth', {
+                            amount: formatMoney(option.monthlyCents, { whole: true }),
+                          })}
+                        </AppText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+            </>
+          )}
         </Card>
-      ) : (
-        <AppText variant="caption" color="inkMuted" align="center">
-          {t('debt.noPayments')}
-        </AppText>
-      )}
+      </Rise>
 
-      {goal ? (
-        <Card style={styles.goal}>
-          <View style={styles.flex}>
-            <AppText variant="bodyStrong">{t('debt.payOffGoal')}</AppText>
-            <AppText variant="caption" color="inkMuted">
-              {t('debt.goalBy', {
-                name: goal.name,
-                month: monthInText(goal.targetDate, 'MMM yyyy'),
-              })}
+      <Rise order={4}>
+        <View style={styles.section}>
+          <View style={styles.row}>
+            <RoundIcon icon={CircleCheck} />
+            <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
+              {t('debt.payments')}
             </AppText>
           </View>
-          <Button
-            variant="dangerText"
-            label={t('debt.deleteGoal')}
-            accessibilityHint={t('debt.deleteGoalHint')}
-            onPress={() =>
-              confirmDeleteGoal(hid, goal, {
-                goals: goals ?? [],
-                accounts,
-                entries,
-                recurring: recurring ?? [],
-              })
-            }
-          />
-        </Card>
+          {payments.length > 0 ? (
+            <Card flush>
+              {payments.map((entry, index) => (
+                <Pressable
+                  key={entry.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('debt.paymentLabel', {
+                    date: shortDate(entry.date),
+                    amount: formatMoney(entry.amountCents),
+                  })}
+                  accessibilityHint={t('debt.paymentHint')}
+                  onPress={() => router.push({ pathname: '/entry/[id]', params: { id: entry.id } })}
+                  style={({ pressed }) => [
+                    styles.payment,
+                    index > 0 && styles.divider,
+                    pressed && styles.rowPressed,
+                  ]}
+                >
+                  <View style={styles.payDot} importantForAccessibility="no-hide-descendants">
+                    <CircleCheck
+                      size={sizes.iconSmall}
+                      color={colors.evergreen}
+                      strokeWidth={sizes.iconStroke}
+                    />
+                  </View>
+                  <AppText style={styles.flex}>
+                    {t('debt.payment', { date: shortDate(entry.date) })}
+                  </AppText>
+                  <Money cents={-entry.amountCents} signed />
+                </Pressable>
+              ))}
+              <ViewMore
+                hidden={allPayments.length - payments.length}
+                onPress={() => setPages(pages + 1)}
+              />
+            </Card>
+          ) : (
+            <Card style={styles.empty}>
+              <AppText variant="caption" color="inkMuted" align="center">
+                {t('debt.noPayments')}
+              </AppText>
+            </Card>
+          )}
+        </View>
+      </Rise>
+
+      {goal ? (
+        <Rise order={5}>
+          <Card style={[styles.goal, large && styles.goalStacked]}>
+            {large ? null : <RoundIcon icon={Target} />}
+            <View style={large ? undefined : styles.flex}>
+              <AppText variant="bodyStrong">{t('debt.payOffGoal')}</AppText>
+              <AppText variant="caption" color="inkMuted">
+                {t('debt.goalBy', {
+                  name: goal.name,
+                  month: monthInText(goal.targetDate, 'MMM yyyy'),
+                })}
+              </AppText>
+            </View>
+            <Button
+              variant="dangerText"
+              label={t('debt.deleteGoal')}
+              accessibilityHint={t('debt.deleteGoalHint')}
+              onPress={() =>
+                confirmDeleteGoal(hid, goal, {
+                  goals: goals ?? [],
+                  accounts,
+                  entries,
+                  recurring: recurring ?? [],
+                })
+              }
+            />
+          </Card>
+        </Rise>
       ) : null}
     </Screen>
+  );
+}
+
+/** A small round icon at the start of a card's title, like Activity's. */
+function RoundIcon({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <View style={styles.roundIcon} importantForAccessibility="no-hide-descendants">
+      <Icon size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+    </View>
   );
 }
 
@@ -458,11 +589,64 @@ function freeText(
 
 const styles = StyleSheet.create({
   goal: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  header: { gap: space.xs },
+  goalStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  hero: { gap: space.md },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  freeTopStacked: { gap: space.sm },
+  heroIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.harvest,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  paidChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: space.xs,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs + 2,
+    borderRadius: radius.pill,
+    backgroundColor: colors.mintWash,
+  },
+  shrink: { flexShrink: 1 },
+  progressStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  progressText: { gap: space.xs },
+  milestone: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: space.xs,
+    paddingHorizontal: space.sm,
+    paddingVertical: 3,
+    borderRadius: radius.sm,
+    backgroundColor: colors.amberWash,
+  },
+  milestoneDone: { backgroundColor: colors.mintWash },
+  section: { gap: space.sm },
+  empty: { paddingVertical: space.lg },
+  roundIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.mintWash,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  payDot: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.mintWash,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   flex: { flex: 1 },
   chartCard: { gap: space.md },
-  progressCard: { gap: space.sm },
+  progressCard: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   solid: { width: 18, height: 3, borderRadius: 2, backgroundColor: colors.evergreen },
@@ -470,6 +654,8 @@ const styles = StyleSheet.create({
   dash: { width: 4, height: 2, backgroundColor: colors.evergreen },
   freeCard: { gap: space.md },
   chips: { flexDirection: 'row', gap: space.sm },
+  chipsStacked: { flexDirection: 'column' },
+  chipStacked: { flex: 0, paddingVertical: space.sm },
   chip: {
     flex: 1,
     minHeight: 44,
@@ -486,9 +672,10 @@ const styles = StyleSheet.create({
   payment: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: space.md,
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
-    minHeight: 48,
+    minHeight: 52,
   },
   divider: { borderTopWidth: 1, borderTopColor: colors.divider },
   rowPressed: { backgroundColor: colors.mintWash },
