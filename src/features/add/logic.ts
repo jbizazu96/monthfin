@@ -9,7 +9,7 @@ import {
   toDateKey,
   type BalanceEntry,
 } from '@/lib/money';
-import type { Account, Cents, DateKey, EntryType } from '@/types';
+import type { Account, Category, Cents, DateKey, EntryType } from '@/types';
 import { t } from '@/lib/i18n';
 
 /** The four tabs of Quick add. */
@@ -28,6 +28,27 @@ export interface Choice {
 export const PER_ROW = 4;
 
 /** The entry type to save for a tab and, for Debt and Savings, the direction picked. */
+/** The icon of the default "Other income" category (its name follows the language). */
+export const OTHER_INCOME_ICON = 'plus';
+/** Its default names, English and French, for older categories saved with another icon. */
+const OTHER_INCOME_NAMES = ['other income', 'autres revenus', 'autre revenu'];
+
+/**
+ * Whether an entry needs a note before it saves (Josue's rules): every expense, so it's clear
+ * later what the money went on, and income in "Other income", so it's clear where it came from.
+ */
+export function needsNote(
+  type: EntryType,
+  category: Pick<Category, 'kind' | 'icon' | 'name'> | undefined,
+): boolean {
+  if (type === 'expense') return true;
+  if (type !== 'income' || category?.kind !== 'income') return false;
+  return (
+    category.icon === OTHER_INCOME_ICON ||
+    OTHER_INCOME_NAMES.includes(category.name.trim().toLowerCase())
+  );
+}
+
 export function entryTypeFor(kind: Kind, direction: EntryType | null): EntryType {
   switch (kind) {
     case 'expense':

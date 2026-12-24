@@ -568,6 +568,7 @@ export const fr: Texts = {
     note: 'Note',
     noteExpense: 'Note : ex. Courses chez Carrefour',
     noteOptional: 'Note (facultatif)',
+    noteOtherIncome: 'Note : ex. Cadeau d’anniversaire de maman',
     countsAs: 'Compte comme le paiement du {date}. Le suivant passe au mois d’après.',
     repeats: 'Revient chaque mois, prochain le {date}.',
     repeatMonthly: 'Répéter chaque mois',

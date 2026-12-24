@@ -1,4 +1,6 @@
 import {
+  needsNote,
+  OTHER_INCOME_ICON,
   budgetImpact,
   categoryTiles,
   dateChipLabel,
@@ -10,6 +12,29 @@ import {
 } from '../logic';
 
 const c = (id: string, quick = true): Choice => ({ id, label: id, quick });
+
+describe('needsNote', () => {
+  it('needs a note on every expense', () => {
+    expect(needsNote('expense', undefined)).toBe(true);
+  });
+  it('needs a note on income in Other income only', () => {
+    const other = { kind: 'income' as const, icon: OTHER_INCOME_ICON, name: 'Bonus' };
+    expect(needsNote('income', other)).toBe(true);
+    expect(needsNote('income', { kind: 'income', icon: 'banknote', name: 'Autres revenus' })).toBe(
+      true,
+    );
+    expect(needsNote('income', { kind: 'income', icon: 'briefcase', name: 'Paycheck' })).toBe(
+      false,
+    );
+    expect(needsNote('income', undefined)).toBe(false);
+  });
+  it('never needs one for debt or savings', () => {
+    expect(
+      needsNote('debt_payment', { kind: 'income', icon: OTHER_INCOME_ICON, name: 'Other income' }),
+    ).toBe(false);
+    expect(needsNote('savings_deposit', undefined)).toBe(false);
+  });
+});
 
 describe('entryTypeFor', () => {
   it('maps tabs and directions to entry types', () => {

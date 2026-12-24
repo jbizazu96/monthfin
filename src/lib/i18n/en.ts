@@ -548,6 +548,7 @@ export const en = {
     note: 'Note',
     noteExpense: 'Note: e.g. Groceries at Costco',
     noteOptional: 'Note (optional)',
+    noteOtherIncome: 'Note: e.g. Birthday gift from Mom',
     countsAs: 'Counts as the {date} payment. The next one moves to the month after.',
     repeats: 'Repeats every month, next on {date}.',
     repeatMonthly: 'Repeat every month',

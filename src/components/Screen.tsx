@@ -145,7 +145,8 @@ export function Screen({
         endRoom ? { paddingBottom: space.xxl + endRoom } : null,
       ]}
       keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="interactive"
+      // Scrolling closes the phone's keyboard (both phones), so the main button under it shows.
+      keyboardDismissMode="on-drag"
       showsVerticalScrollIndicator={false}
     >
       {children}

@@ -1,7 +1,14 @@
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { CalendarDays, UserRound } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import {
+  Keyboard,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import {
@@ -68,6 +75,7 @@ import {
   dateChipLabel,
   debtImpact,
   entryTypeFor,
+  needsNote,
   savingsImpact,
   TILE_COUNT,
   visibleChoices,
@@ -154,6 +162,9 @@ export function AddScreen() {
   // Where the note box is in the middle list, to scroll to it when it's missing.
   const [noteY, setNoteY] = useState(0);
   const middleRef = useRef<ScrollViewInstance>(null);
+  // While the phone's keyboard is up (typing the note), the number pad steps aside, so the
+  // note stays in view instead of being pushed off the screen.
+  const keyboardUp = useKeyboardUp();
   // Just saved: "Saved" (and the streak) shows a moment, then Quick add closes.
   const [done, setDone] = useState<{ cents: Cents; streak: number } | null>(null);
   useEffect(() => {
@@ -222,6 +233,10 @@ export function AddScreen() {
       : undefined;
   // Rent, phone, a subscription: an expense can become a monthly bill here, unless it already
   // pays one or that category already has this bill (same name or about the same amount).
+  const noteNeeded = needsNote(
+    type,
+    categories.find((c) => c.id === selectedId),
+  );
   const canRepeatExpense =
     kind === 'expense' &&
     !!selectedId &&
@@ -236,8 +251,8 @@ export function AddScreen() {
       return choices.length > 0 ? 'add.pickDebt' : 'add.addDebtFirst';
     }
     if (kind === 'savings' && !selectedId && choices.length > 0) return 'add.pickSavings';
-    // Only expenses need a note (Josue's rule), so it's clear later what the money went on.
-    if (kind === 'expense' && !note.trim()) return NOTE_MISSING;
+    // Expenses and "Other income" need a note (Josue's rules): see `needsNote`.
+    if (noteNeeded && !note.trim()) return NOTE_MISSING;
     return null;
   }
 
@@ -537,6 +552,7 @@ export function AddScreen() {
         style={styles.middle}
         contentContainerStyle={styles.middleContent}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
         {directions ? (
@@ -614,11 +630,28 @@ export function AddScreen() {
           <TextField
             label={t('add.note')}
             hideLabel
-            placeholder={t(kind === 'expense' ? 'add.noteExpense' : 'add.noteOptional')}
+            placeholder={t(
+              kind === 'expense'
+                ? 'add.noteExpense'
+                : noteNeeded
+                  ? 'add.noteOtherIncome'
+                  : 'add.noteOptional',
+            )}
             value={note}
             error={error === NOTE_MISSING}
             maxLength={120}
             returnKeyType="done"
+            // Once the keyboard is up and the pad has stepped aside, bring the note into view.
+            onFocus={() =>
+              setTimeout(
+                () =>
+                  middleRef.current?.scrollTo({
+                    y: Math.max(0, noteY - space.md),
+                    animated: true,
+                  }),
+                300,
+              )
+            }
             onChangeText={(text) => {
               setNote(text);
               setError(null);
@@ -713,7 +746,7 @@ export function AddScreen() {
         ) : null}
       </ScrollView>
 
-      <View style={styles.pad}>
+      <View style={[styles.pad, keyboardUp && styles.padAway]}>
         <AmountPad
           value={amount}
           onChange={(value) => {
@@ -724,6 +757,25 @@ export function AddScreen() {
       </View>
     </Screen>
   );
+}
+
+/** Whether the phone's keyboard is up (iOS says it a moment earlier, Android once it's up). */
+function useKeyboardUp(): boolean {
+  const [up, setUp] = useState(false);
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () =>
+      setUp(true),
+    );
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () =>
+      setUp(false),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return up;
 }
 
 // Each message outlines its own field in red, so the eye goes straight to what's missing.
@@ -737,6 +789,8 @@ const styles = StyleSheet.create({
   section: { gap: space.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   pad: { flexShrink: 0 },
+  // Kept mounted (what was typed stays), just out of the way while the keyboard is up.
+  padAway: { display: 'none' },
   repeat: {
     backgroundColor: colors.card,
     borderWidth: 1,

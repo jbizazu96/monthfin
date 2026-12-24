@@ -91,7 +91,9 @@ export function PickTiles({ tiles, selectedId, onPick, more, missing, accessibil
     </View>
   );
   return (
-    <MissingBox missing={!!missing}>
+    // The red outline sits inside the list (no negative margin), so its top and sides aren't
+    // cut off by the scrolling page around it. While it shows, the row stays inside it.
+    <MissingBox missing={!!missing} style={styles.box}>
       {large ? (
         content
       ) : (
@@ -99,8 +101,8 @@ export function PickTiles({ tiles, selectedId, onPick, more, missing, accessibil
           ref={rowRef}
           horizontal
           showsHorizontalScrollIndicator={false}
-          style={styles.scroller}
-          contentContainerStyle={styles.scrollerContent}
+          style={missing ? styles.scrollerInside : styles.scroller}
+          contentContainerStyle={missing ? undefined : styles.scrollerContent}
         >
           {content}
         </ScrollView>
@@ -175,7 +177,10 @@ const styles = StyleSheet.create({
   // A bit narrower than a quarter of the screen, so the fifth tile shows the row scrolls.
   fixed: { width: 84, padding: space.xs / 2 },
   // Runs to the screen's edges (Quick add's middle list does too), so tiles slide out at the side.
-  scroller: { marginHorizontal: -screenPadding },
+  box: { margin: 0 },
+  // The box's padding and border are added back, so the row still reaches the screen's edges.
+  scroller: { marginHorizontal: -(screenPadding + space.xs + sizes.errorBorder) },
+  scrollerInside: { marginHorizontal: 0 },
   scrollerContent: { paddingHorizontal: screenPadding - space.xs / 2 },
   third: { width: '33.33%', padding: space.xs / 2 },
   tile: {

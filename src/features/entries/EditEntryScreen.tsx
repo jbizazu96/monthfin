@@ -29,6 +29,7 @@ import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Account, Category, DateKey, Entry, EntryType } from '@/types';
 import { CategoryField } from '@/features/categories/CategoryField';
+import { needsNote } from '@/features/add/logic';
 import { t, type TextKey, useT } from '@/lib/i18n';
 
 const TYPE_NAMES: Record<EntryType, TextKey> = {
@@ -126,7 +127,13 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
       setError(t('add.pickCategory'));
       return false;
     }
-    if (entry.type === 'expense' && !note.trim()) {
+    if (
+      needsNote(
+        entry.type,
+        categories.find((c) => c.id === categoryId),
+      ) &&
+      !note.trim()
+    ) {
       setError(t('add.noteMissing'));
       return false;
     }
