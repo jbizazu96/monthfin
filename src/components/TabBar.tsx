@@ -1,6 +1,15 @@
 import { ChartNoAxesColumn, House, MessageCircle, User } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  AccessibilityInfo,
+  Keyboard,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 
@@ -30,6 +39,62 @@ interface Props extends BottomTabBarProps {
   onAdd: () => void;
 }
 
+// The bar floats over the tab pages, which scroll under it (so iOS's glass has something to
+// show). Its height (with the + button) is shared here, so pages leave that much room at
+// the bottom: useTabBarSpace().
+let barHeight = 0;
+const listeners = new Set<() => void>();
+function setBarHeight(height: number) {
+  const rounded = Math.round(height);
+  if (rounded === barHeight) return;
+  barHeight = rounded;
+  listeners.forEach((listener) => listener());
+}
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** The room the floating tab bar takes at the bottom of a tab page (0 outside the tabs). */
+export function useTabBarSpace(): number {
+  return useSyncExternalStore(subscribe, () => barHeight);
+}
+
+/** iOS 26's Liquid Glass, unless "Reduce Transparency" is on (then the white pill). */
+function useGlass(): boolean {
+  const available = Platform.OS === 'ios' && isLiquidGlassAvailable();
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    if (!available) return;
+    AccessibilityInfo.isReduceTransparencyEnabled().then(setReduce, () => undefined);
+    const sub = AccessibilityInfo.addEventListener('reduceTransparencyChanged', setReduce);
+    return () => sub.remove();
+  }, [available]);
+  return available && !reduce;
+}
+
+/** The pill: glass on iOS 26, white elsewhere. */
+function Pill({ glass, children }: { glass: boolean; children: ReactNode }) {
+  if (glass) {
+    return (
+      <GlassView
+        glassEffectStyle="regular"
+        isInteractive
+        colorScheme="light"
+        style={[styles.bar, styles.barGlass]}
+        accessibilityRole="tablist"
+      >
+        {children}
+      </GlassView>
+    );
+  }
+  return (
+    <View style={[styles.bar, styles.barWhite]} accessibilityRole="tablist">
+      {children}
+    </View>
+  );
+}
+
 /** Android's keyboard pushes the window up: hide the bar while it is open on Coach. */
 function useKeyboardOpen(): boolean {
   const [open, setOpen] = useState(false);
@@ -46,25 +111,34 @@ function useKeyboardOpen(): boolean {
 }
 
 /**
- * Home / Activity / Coach / Profile, as a floating white pill above the bottom edge (the
- * selected tab has a light green pill), with the + button floating above it on every tab
- * except Coach (its question box sits there). The bar keeps its own space, so screens never
- * hide content behind it.
+ * Home / Activity / Coach / Profile, as a floating pill above the bottom edge (glass on
+ * iOS 26, white elsewhere; the selected tab has a light green pill), with the + button above
+ * it on every tab except Coach (its question box sits there). It floats over the pages, which
+ * scroll under it and leave room for it at the bottom (useTabBarSpace).
  */
 export function TabBar({ state, emitter, navigateToTab, onAdd }: Props) {
   const t = useT();
   const insets = useSafeAreaInsets();
   const keyboardOpen = useKeyboardOpen();
+  const glass = useGlass();
   const onCoach = state.routes[state.index]?.name === 'coach';
-  if (onCoach && keyboardOpen) return null;
+  const hidden = onCoach && keyboardOpen;
+  useEffect(() => {
+    if (hidden) setBarHeight(0);
+  }, [hidden]);
+  if (hidden) return null;
   return (
-    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
+    <View
+      style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, space.md) }]}
+      pointerEvents="box-none"
+      onLayout={(event: LayoutChangeEvent) => setBarHeight(event.nativeEvent.layout.height)}
+    >
       {onCoach ? null : (
         <View style={styles.fab} pointerEvents="box-none">
           <Fab onPress={onAdd} />
         </View>
       )}
-      <View style={styles.bar} accessibilityRole="tablist">
+      <Pill glass={glass}>
         {state.routes.map((route, index) => {
           if (!isTabName(route.name)) return null;
           const focused = state.index === index;
@@ -94,27 +168,39 @@ export function TabBar({ state, emitter, navigateToTab, onAdd }: Props) {
             </Pressable>
           );
         })}
-      </View>
+      </Pill>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: colors.linen, paddingHorizontal: screenPadding, paddingTop: space.sm },
-  fab: { position: 'absolute', right: screenPadding, top: -(sizes.fab + space.md), zIndex: 1 },
+  // Floats over the page (absolute); the + button sits in it, above the pill, so its taps
+  // land on Android too (taps outside a parent's box are lost there).
+  wrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: screenPadding,
+    paddingTop: space.sm,
+  },
+  fab: { alignSelf: 'flex-end', marginBottom: space.md },
   bar: {
     flexDirection: 'row',
+    borderRadius: radius.pill,
+    padding: space.xs + 2,
+  },
+  barWhite: {
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.pill,
-    padding: space.xs + 2,
     shadowColor: colors.black,
     shadowOpacity: 0.08,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 },
     elevation: 4,
   },
+  barGlass: { overflow: 'hidden' },
   tab: {
     flex: 1,
     alignItems: 'center',

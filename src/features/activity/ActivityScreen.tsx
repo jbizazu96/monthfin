@@ -152,7 +152,7 @@ export function ActivityScreen() {
   });
 
   return (
-    <Screen startOnTop edges={['top']} contentStyle={styles.content}>
+    <Screen startOnTop underTabBar edges={['top']} contentStyle={styles.content}>
       <SegmentedControl
         accessibilityLabel={t('activity.viewSwitch')}
         options={[

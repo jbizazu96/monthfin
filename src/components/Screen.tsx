@@ -1,7 +1,8 @@
 import { useNavigation } from 'expo-router';
 import type { BottomTabNavigationProp } from 'expo-router/js-tabs';
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -16,6 +17,7 @@ import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { colors, screenPadding, space } from '@/theme';
 
 import { ScreenDialogHost } from './DialogHost';
+import { useTabBarSpace } from './TabBar';
 
 export interface ScreenProps {
   children: ReactNode;
@@ -36,6 +38,26 @@ export interface ScreenProps {
    * at the top, not where it was left. Coming back from a page opened on top keeps the place.
    */
   startOnTop?: boolean;
+  /**
+   * Tab pages (Home, Activity, Coach, Profile): the tab bar floats over the bottom, so the
+   * page scrolls under it and leaves that much room at the end (and under the footer).
+   */
+  underTabBar?: boolean;
+}
+
+/** iOS: whether the keyboard is up (it covers the tab bar, so no room is needed then). */
+function useKeyboardUp(enabled: boolean): boolean {
+  const [up, setUp] = useState(false);
+  useEffect(() => {
+    if (!enabled) return;
+    const show = Keyboard.addListener('keyboardWillShow', () => setUp(true));
+    const hide = Keyboard.addListener('keyboardWillHide', () => setUp(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [enabled]);
+  return up;
 }
 
 /** Page wrapper: safe areas, linen background, 20pt side padding, keyboard handling, popups. */
@@ -48,13 +70,21 @@ export function Screen({
   contentStyle,
   popups = true,
   startOnTop = false,
+  underTabBar = false,
 }: ScreenProps) {
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const barSpace = useTabBarSpace();
+  const keyboardUp = useKeyboardUp(underTabBar && Platform.OS === 'ios');
+  const room = underTabBar && !keyboardUp ? barSpace : 0;
   const background = tone === 'green' ? colors.evergreen : colors.linen;
   const body = scroll ? (
     <ScrollView
       ref={scrollRef}
-      contentContainerStyle={[styles.content, contentStyle]}
+      contentContainerStyle={[
+        styles.content,
+        contentStyle,
+        room && !footer ? { paddingBottom: space.xxl + room } : null,
+      ]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
       showsVerticalScrollIndicator={false}
@@ -62,7 +92,16 @@ export function Screen({
       {children}
     </ScrollView>
   ) : (
-    <View style={[styles.content, styles.fill, contentStyle]}>{children}</View>
+    <View
+      style={[
+        styles.content,
+        styles.fill,
+        contentStyle,
+        room && !footer ? { paddingBottom: space.xxl + room } : null,
+      ]}
+    >
+      {children}
+    </View>
   );
 
   return (
@@ -75,7 +114,11 @@ export function Screen({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {body}
-        {footer ? <View style={styles.footer}>{footer}</View> : null}
+        {footer ? (
+          <View style={[styles.footer, room ? { paddingBottom: space.md + room } : null]}>
+            {footer}
+          </View>
+        ) : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

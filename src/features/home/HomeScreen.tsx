@@ -156,7 +156,7 @@ export function HomeScreen() {
   const doneToday = loggedToday(streak, today);
 
   return (
-    <Screen startOnTop edges={['top']} contentStyle={styles.content}>
+    <Screen startOnTop underTabBar edges={['top']} contentStyle={styles.content}>
       {/* With large text the streak tag goes under the month, so "December" never breaks. */}
       <View style={large ? styles.headerStack : styles.headerRow}>
         <View style={large ? undefined : styles.flex}>

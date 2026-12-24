@@ -180,7 +180,7 @@ export function ProfileScreen() {
   }
 
   return (
-    <Screen startOnTop edges={['top']}>
+    <Screen startOnTop underTabBar edges={['top']}>
       <View style={styles.header}>
         <View
           style={styles.avatar}

@@ -300,6 +300,7 @@ function CoachChat({
 
   return (
     <Screen
+      underTabBar
       edges={['top']}
       scroll={false}
       contentStyle={styles.page}

@@ -16,6 +16,7 @@ export function MeetCoach({ onAgree, onNotNow }: { onAgree: () => void; onNotNow
   useT();
   return (
     <Screen
+      underTabBar
       edges={['top']}
       footer={
         <>
