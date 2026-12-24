@@ -18,6 +18,8 @@ interface Props {
   returnKeyType?: 'go' | 'next';
   /** Example text shown while empty. */
   placeholder?: string;
+  /** No label above the box (screen readers still get it); the placeholder names it. */
+  hideLabel?: boolean;
 }
 
 /** Password input with a show/hide button. Uses the OS password manager hints. */
@@ -31,6 +33,7 @@ export function PasswordField({
   onSubmitEditing,
   returnKeyType = 'go',
   placeholder,
+  hideLabel,
 }: Props) {
   const t = useT();
   const shown = label ?? t('auth.password');
@@ -40,6 +43,7 @@ export function PasswordField({
     <View>
       <TextField
         label={shown}
+        hideLabel={hideLabel}
         placeholder={placeholder}
         value={value}
         onChangeText={onChangeText}
@@ -53,7 +57,7 @@ export function PasswordField({
         error={error}
         hint={hint}
       />
-      <View style={styles.toggle}>
+      <View style={[styles.toggle, hideLabel && styles.toggleNoLabel]}>
         <IconButton
           accessibilityLabel={t(visible ? 'auth.hidePassword' : 'auth.showPassword', {
             label: shown.toLowerCase(),
@@ -71,4 +75,5 @@ export function PasswordField({
 const styles = StyleSheet.create({
   // Sits inside the input box, under the label.
   toggle: { position: 'absolute', right: 4, top: 26 },
+  toggleNoLabel: { top: 4 },
 });

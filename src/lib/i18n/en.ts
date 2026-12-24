@@ -90,7 +90,10 @@ export const en = {
     intro:
       'See what’s left, watch your debt go down and your savings go up. Log in to see your monthly budget.',
     noBank: 'No bank connection needed',
-    yourPassword: 'Your password',
+    newHere: 'New to MonthFin?',
+    aboutYou: 'About you',
+    loginDetails: 'How you’ll log in',
+    signUpPerks: 'Free · No bank connection · Your data stays yours',
     forgot: 'Forgot password?',
     logIn: 'Log in',
     createAccount: 'Create an account',

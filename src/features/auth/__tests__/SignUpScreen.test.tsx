@@ -1,11 +1,17 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Stack } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
+import type { ReactNode } from 'react';
 
 import { resetDialogs, shownDialogs } from '@/lib/dialog';
 
 import { SignUpScreen } from '../SignUpScreen';
 
+jest.mock('@/features/home/Rise', () => ({
+  Rise: ({ children }: { children: ReactNode }) => children,
+}));
+jest.mock('@/features/home/HeroGradient', () => ({ HeroGradient: () => null }));
+jest.mock('@/features/purchase/WashBackdrop', () => ({ WashBackdrop: () => null }));
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 
 const mockSignUp = jest.fn<Promise<{ emailSent: boolean }>, [unknown]>();

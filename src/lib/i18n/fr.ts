@@ -87,7 +87,10 @@ export const fr: Texts = {
     intro:
       'Voyez ce qu’il vous reste, regardez vos dettes baisser et votre épargne grandir. Connectez-vous pour voir votre budget du mois.',
     noBank: 'Aucune connexion bancaire',
-    yourPassword: 'Votre mot de passe',
+    newHere: 'Nouveau sur MonthFin ?',
+    aboutYou: 'Vous',
+    loginDetails: 'Vos identifiants',
+    signUpPerks: 'Gratuit · Sans connexion bancaire · Vos données restent à vous',
     forgot: 'Mot de passe oublié ?',
     logIn: 'Se connecter',
     createAccount: 'Créer un compte',

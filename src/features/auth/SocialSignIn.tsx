@@ -11,7 +11,7 @@ import {
   type SocialResult,
 } from '@/lib/firebase';
 import { useT } from '@/lib/i18n';
-import { colors, radius, sizes, space } from '@/theme';
+import { colors, radius, space } from '@/theme';
 
 import { AppleMark } from './AppleMark';
 import { GoogleMark } from './GoogleMark';
@@ -108,13 +108,13 @@ function LogoButton({ label, busy, disabled, onPress, children }: LogoButtonProp
 }
 
 const styles = StyleSheet.create({
-  container: { gap: space.lg },
+  container: { gap: space.sm },
   orRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   line: { flex: 1, height: 1, backgroundColor: colors.border },
   buttons: { flexDirection: 'row', gap: space.md },
   logoButton: {
     flex: 1,
-    height: sizes.buttonHeight,
+    height: 50,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
