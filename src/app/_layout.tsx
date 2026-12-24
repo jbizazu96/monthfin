@@ -15,6 +15,7 @@ import { isOlder, useAppConfig } from '@/lib/appConfig';
 import { appVersion } from '@/lib/device/current';
 import { DeviceSync } from '@/lib/device/DeviceSync';
 import { PurchasesSync } from '@/lib/purchases/PurchasesSync';
+import { useLanguage } from '@/lib/i18n';
 import { LanguageSync } from '@/lib/i18n/LanguageSync';
 import { SessionProvider, useSession } from '@/lib/session';
 import { colors, fontAssets } from '@/theme';
@@ -65,11 +66,22 @@ function UpdateGate({ ready, children }: { ready: boolean; children: ReactNode }
  */
 function RootNavigator({ ready }: { ready: boolean }) {
   const { status: liveStatus } = useSession();
+  const language = useLanguage();
   // After the first load, keep showing the last known screens while a change loads
   // (for example, the new household right after "Continue"). Unmounting the whole stack
   // for that split second made the screen blink and jump back to the first page.
   const [status, setStatus] = useState(liveStatus);
   if (liveStatus !== 'loading' && liveStatus !== status) setStatus(liveStatus);
+  // A new language (Profile → Language) builds every page again, as if MonthFin restarted, on
+  // the same pages. Android drops the new words sent to pages hidden under the Language page
+  // (Profile, the other tabs), even when they are redrawn later; only new pages show them.
+  // Not before the app is open: Log in's English · Français switch keeps what was typed.
+  const [pagesKey, setPagesKey] = useState(0);
+  const [pagesLanguage, setPagesLanguage] = useState(language);
+  if (language !== pagesLanguage) {
+    setPagesLanguage(language);
+    if (status === 'ready') setPagesKey((key) => key + 1);
+  }
   const loading = !ready || status === 'loading';
 
   // No household on this phone anymore (for example, removed from one): its reminders stop.
@@ -84,7 +96,10 @@ function RootNavigator({ ready }: { ready: boolean }) {
   if (loading) return null;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.linen } }}>
+    <Stack
+      key={pagesKey}
+      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.linen } }}
+    >
       <Stack.Protected guard={status === 'ready'}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="add" options={{ presentation: 'modal' }} />
