@@ -1,6 +1,7 @@
 import { loanType, termLabel, type LoanKind } from '@/features/loan/logic';
 import {
   type AffordLevel,
+  decimalMark,
   formatMoney,
   formatMonth,
   loanPayment,
@@ -16,6 +17,7 @@ import type {
   PurchaseKind,
   PurchasePay,
   PurchasePlan,
+  RecurringItem,
 } from '@/types';
 import { t } from '@/lib/i18n';
 
@@ -38,6 +40,11 @@ const KIND_DATA: { kind: PurchaseKind; loanKind: LoanKind; running: boolean }[] 
   {
     kind: 'car',
     loanKind: 'car',
+    running: true,
+  },
+  {
+    kind: 'home',
+    loanKind: 'home',
     running: true,
   },
   {
@@ -71,7 +78,13 @@ export function purchaseKinds(): PurchaseKindOption[] {
     // "Other" has no name to suggest.
     defaultName: kind === 'other' ? '' : t(`purchase.${kind}Name`),
     runningLabel: running
-      ? t(kind === 'car' ? 'purchase.carRunning' : 'purchase.otherRunning')
+      ? t(
+          kind === 'car'
+            ? 'purchase.carRunning'
+            : kind === 'home'
+              ? 'purchase.homeRunning'
+              : 'purchase.otherRunning',
+        )
       : null,
   }));
 }
@@ -98,6 +111,89 @@ export function loanDefaults(kind: PurchaseKind): { apr: number; termMonths: num
 /** The loan lengths offered as chips for a kind, shortest first. */
 export function termChoices(kind: PurchaseKind): number[] {
   return [...loanType(purchaseKind(kind).loanKind).terms].sort((a, b) => a - b);
+}
+
+/**
+ * The rent paid now, to fill in "Rent or mortgage you'll stop paying" for a home: the monthly
+ * bill in the rent category (the spending category with the house icon, as onboarding makes
+ * it), else that category's plan. Null when there is neither.
+ */
+export function currentRent(
+  categories: Pick<Category, 'id' | 'kind' | 'icon' | 'archived'>[],
+  recurring: Pick<RecurringItem, 'template' | 'frequency'>[],
+  plan: Record<string, Cents>,
+): Cents | null {
+  const rent = categories.find((c) => c.kind === 'expense' && !c.archived && c.icon === 'house');
+  if (!rent) return null;
+  const bill = recurring.find(
+    (r) =>
+      r.frequency === 'monthly' &&
+      r.template.type === 'expense' &&
+      r.template.categoryId === rent.id &&
+      r.template.amountCents > 0,
+  );
+  if (bill) return bill.template.amountCents;
+  return (plan[rent.id] ?? 0) > 0 ? plan[rent.id] : null;
+}
+
+/**
+ * How a home's rent changes the verdict, said plainly (Josue's request): the rent stops when
+ * they move, so it and the usual money left pay for the new home. Null when no rent stops.
+ */
+export function freedLine(input: {
+  freedCents: Cents;
+  availableAfterCents: Cents;
+  afterCents: Cents;
+  leftAfterCents: Cents;
+}): string | null {
+  const { freedCents, availableAfterCents, afterCents, leftAfterCents } = input;
+  if (freedCents <= 0) return null;
+  const money = (c: Cents) => formatMoney(c, { whole: true });
+  const start = t('purchase.freedStops', {
+    rent: money(freedCents),
+    free: money(Math.max(0, availableAfterCents)),
+    cost: money(afterCents),
+  });
+  const end =
+    leftAfterCents >= 0
+      ? t('purchase.freedSpare', { amount: money(leftAfterCents) })
+      : t('purchase.freedShort', { amount: money(-leftAfterCents) });
+  return `${start} ${end}`;
+}
+
+/**
+ * The purchase in a sentence for Coach (its summary doesn't hold the plan): how it's paid, the
+ * loan payment, the monthly costs and, for a home, the rent that stops. Empty until a way to pay
+ * is picked.
+ */
+export function purchaseFacts(plan: PurchasePlan | undefined, rateTyped = true): string {
+  if (!plan || plan.priceCents <= 0) return '';
+  const money = (c: Cents) => formatMoney(c, { whole: true });
+  const numbers = purchaseNumbers(plan);
+  const parts: string[] = [];
+  if (plan.pay === 'cash') parts.push(t('purchase.factCash'));
+  if (plan.pay !== 'cash' && plan.termMonths > 0) {
+    const loan =
+      rateTyped && numbers.paymentCents > 0
+        ? t('purchase.factLoan', {
+            amount: money(numbers.paymentCents),
+            rate: String(plan.rateBps / 100).replace('.', decimalMark()),
+            length: termLabel(plan.termMonths),
+          })
+        : t('purchase.factLoanNoRate', { length: termLabel(plan.termMonths) });
+    parts.push(
+      plan.pay === 'mix'
+        ? t('purchase.factDown', { down: money(numbers.saveCents), loan })
+        : t('purchase.factBorrow', { loan }),
+    );
+  }
+  if (plan.runningCents > 0) {
+    parts.push(t('purchase.factRun', { amount: money(plan.runningCents) }));
+  }
+  if ((plan.freedCents ?? 0) > 0) {
+    parts.push(t('purchase.factFreed', { amount: money(plan.freedCents ?? 0) }));
+  }
+  return parts.join(' ');
 }
 
 export interface PurchaseNumbers {
@@ -290,7 +386,7 @@ export interface PurchaseDraft {
 }
 
 export type PurchaseParams = Record<
-  'name' | 'month' | 'kind' | 'price' | 'pay' | 'down' | 'rate' | 'term' | 'running',
+  'name' | 'month' | 'kind' | 'price' | 'pay' | 'down' | 'rate' | 'term' | 'running' | 'freed',
   string
 >;
 
@@ -306,6 +402,7 @@ export function draftToParams(draft: PurchaseDraft): PurchaseParams {
     rate: String(plan.rateBps),
     term: String(plan.termMonths),
     running: String(plan.runningCents),
+    freed: String(plan.freedCents ?? 0),
   };
 }
 
@@ -335,6 +432,7 @@ export function draftFromParams(params: Partial<PurchaseParams>): PurchaseDraft 
       rateBps: whole(params.rate),
       termMonths: whole(params.term),
       runningCents: whole(params.running),
+      ...(kind === 'home' ? { freedCents: whole(params.freed) } : {}),
     },
   };
 }
@@ -355,6 +453,9 @@ export function purchaseQuestions(
     month?: MonthKey;
     pay?: PurchasePay;
     monthlyCents?: Cents;
+    /** The whole plan, so Coach gets the loan, costs and a home's rent (`purchaseFacts`). */
+    plan?: PurchasePlan;
+    rateTyped?: boolean;
   },
 ): string[] {
   const whole = (cents: Cents) => formatMoney(cents, { whole: true });
@@ -364,7 +465,8 @@ export function purchaseQuestions(
   if (!price || !month) {
     return [t('purchase.qHowPlan'), t('purchase.qCashOrLoan'), t('purchase.qHowMuchSave')];
   }
-  const afford = t('purchase.qAfford', { name, price, month });
+  const facts = purchaseFacts(info.plan, info.rateTyped ?? true);
+  const afford = [t('purchase.qAfford', { name, price, month }), facts].filter(Boolean).join(' ');
   const sooner = t('purchase.qSooner', { name, price });
   const loan =
     info.pay === 'cash'
@@ -382,7 +484,7 @@ export function purchaseQuestions(
 
 /** One line of step 1's live "Your plan" card. */
 export interface PreviewLine {
-  kind: 'save' | 'loan' | 'rate' | 'run';
+  kind: 'save' | 'loan' | 'rate' | 'run' | 'freed';
   text: string;
 }
 
@@ -428,6 +530,12 @@ export function previewLines(
     lines.push({
       kind: 'run',
       text: t('purchase.previewRun', { amount: money(plan.runningCents) }),
+    });
+  }
+  if ((plan.freedCents ?? 0) > 0) {
+    lines.push({
+      kind: 'freed',
+      text: t('purchase.previewFreed', { amount: money(plan.freedCents ?? 0) }),
     });
   }
   return lines;

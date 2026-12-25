@@ -96,6 +96,11 @@ export interface AffordInput {
   paymentCents: Cents;
   /** New monthly costs after buying (insurance, gas...). */
   runningCents: Cents;
+  /**
+   * What stops being paid once it's bought (a home: the rent or mortgage paid now). It is free
+   * for the new costs after buying, never while saving for it (the rent is still paid then).
+   */
+  freedCents?: Cents;
 }
 
 export interface Affordability {
@@ -106,26 +111,39 @@ export interface Affordability {
   /** The bigger of saving now and paying after, as a share of what's available. */
   share: number;
   level: AffordLevel;
-  /** Usual money left once it's bought: available minus the payment and new costs. */
+  /** Usual money left once it's bought: available plus what stops, minus the new costs. */
   leftAfterCents: Cents;
+  /** Free each month once it's bought (available plus what stops being paid). */
+  availableAfterCents: Cents;
+}
+
+/** `part` as a share of `whole`; nothing to pay is 0, something with nothing free is Infinity. */
+function shareOf(part: Cents, whole: Cents): number {
+  if (part <= 0) return 0;
+  return whole > 0 ? part / whole : Infinity;
 }
 
 /**
  * The verdict: how much of the usual money left the purchase takes, while saving for it and
- * after buying it (loan payment plus new costs), with other goals counted first.
+ * after buying it (loan payment plus new costs, against the money left plus what stops being
+ * paid, like a rent), with other goals counted first. The harder of the two decides.
  */
 export function checkAffordability(input: AffordInput): Affordability {
   const monthlyCents = monthlyToSave(input.saveCents, input.months);
   const availableCents = input.usualLeftCents - input.committedCents;
+  const availableAfterCents = availableCents + Math.max(0, input.freedCents ?? 0);
   const after = input.paymentCents + input.runningCents;
-  const biggest = Math.max(monthlyCents, after);
-  const share = availableCents > 0 ? biggest / availableCents : biggest > 0 ? Infinity : 0;
+  const share = Math.max(
+    shareOf(monthlyCents, availableCents),
+    shareOf(after, availableAfterCents),
+  );
   return {
     monthlyCents,
     availableCents,
     share,
     level: affordLevel(share),
-    leftAfterCents: availableCents - after,
+    leftAfterCents: availableAfterCents - after,
+    availableAfterCents,
   };
 }
 

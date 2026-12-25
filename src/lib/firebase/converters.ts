@@ -191,7 +191,7 @@ export const goalConverter = makeConverter<Goal>((d, id) => ({
   purchase: asPurchase(d.purchase),
 }));
 
-const PURCHASE_KINDS: PurchaseKind[] = ['car', 'home_repair', 'trip', 'furniture', 'other'];
+const PURCHASE_KINDS: PurchaseKind[] = ['car', 'home', 'home_repair', 'trip', 'furniture', 'other'];
 const PURCHASE_PAYS: PurchasePay[] = ['cash', 'loan', 'mix'];
 
 /** The Big purchase plan stored on a goal, or undefined for other goals. */
@@ -206,6 +206,7 @@ function asPurchase(value: unknown): PurchasePlan | undefined {
     rateBps: asNumber(p.rateBps),
     termMonths: asNumber(p.termMonths),
     runningCents: asNumber(p.runningCents),
+    ...(typeof p.freedCents === 'number' ? { freedCents: asNumber(p.freedCents) } : {}),
   };
 }
 

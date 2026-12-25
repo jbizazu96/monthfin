@@ -1,6 +1,7 @@
 import {
   Car,
   Hammer,
+  House,
   PiggyBank,
   Plane,
   ShoppingBag,
@@ -15,6 +16,7 @@ import type { Goal, PurchaseKind } from '@/types';
 /** What a Big purchase goal is for. */
 const PURCHASE_ICONS: Record<PurchaseKind, LucideIcon> = {
   car: Car,
+  home: House,
   home_repair: Hammer,
   trip: Plane,
   furniture: Sofa,

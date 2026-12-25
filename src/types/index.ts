@@ -173,7 +173,7 @@ export interface DebtPlan {
   startedOn: DateKey;
 }
 
-export type PurchaseKind = 'car' | 'home_repair' | 'trip' | 'furniture' | 'other';
+export type PurchaseKind = 'car' | 'home' | 'home_repair' | 'trip' | 'furniture' | 'other';
 /** Cash: save the whole price. Loan: borrow all of it. Mix: save a down payment, borrow the rest. */
 export type PurchasePay = 'cash' | 'loan' | 'mix';
 
@@ -189,6 +189,8 @@ export interface PurchasePlan {
   termMonths: number;
   /** New monthly costs once bought (insurance, gas...), an estimate. */
   runningCents: Cents;
+  /** Home: the rent or mortgage paid now, which stops after moving (free for the new costs). */
+  freedCents?: Cents;
 }
 
 export interface Goal {

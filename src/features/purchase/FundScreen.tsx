@@ -70,6 +70,7 @@ export function FundScreen() {
           committedCents: money.committedCents,
           paymentCents: numbers.paymentCents,
           runningCents: draft.plan.runningCents,
+          freedCents: draft.plan.freedCents ?? 0,
         })
       : null;
   const sources =
@@ -162,6 +163,7 @@ export function FundScreen() {
               month: draft.month,
               pay: draft.plan.pay,
               monthlyCents: monthly,
+              plan: draft.plan,
             })}
           />
         ) : null

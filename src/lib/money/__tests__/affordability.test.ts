@@ -86,6 +86,34 @@ describe('affordLevel', () => {
 describe('checkAffordability', () => {
   const base = { usualLeftCents: 194000, committedCents: 0, paymentCents: 0, runningCents: 0 };
 
+  it('counts the rent that stops after buying a home, but not while saving', () => {
+    // $700 left a month, $1,000 rent now, a $1,500 home payment after moving.
+    const home = {
+      usualLeftCents: 70000,
+      committedCents: 0,
+      saveCents: 0,
+      months: 12,
+      paymentCents: 150000,
+      runningCents: 0,
+    };
+    expect(checkAffordability(home).share).toBeGreaterThan(1);
+    const freed = checkAffordability({ ...home, freedCents: 100000 });
+    expect(freed.availableAfterCents).toBe(170000);
+    expect(freed.leftAfterCents).toBe(20000);
+    expect(freed.share).toBeCloseTo(150000 / 170000, 5);
+    expect(freed.level).toBe('tight');
+    // Saving the down payment happens while the rent is still paid.
+    const saving = checkAffordability({ ...home, saveCents: 600000, freedCents: 100000 });
+    expect(saving.monthlyCents).toBe(50000);
+    expect(saving.share).toBeCloseTo(150000 / 170000, 5);
+    const bigSave = checkAffordability({ ...home, saveCents: 960000, freedCents: 100000 });
+    expect(bigSave.share).toBeCloseTo(80000 / 70000, 5);
+    // Nothing free at all.
+    expect(checkAffordability({ ...home, usualLeftCents: -100000, freedCents: 50000 }).share).toBe(
+      Infinity,
+    );
+  });
+
   it('matches the mockup: $6,000 down by June is doable at $1,000 a month', () => {
     const result = checkAffordability({
       ...base,

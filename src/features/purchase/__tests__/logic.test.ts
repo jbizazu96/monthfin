@@ -2,7 +2,10 @@ import { emptySummary } from '@/lib/money';
 import type { MonthSummary, PurchasePlan } from '@/types';
 
 import {
+  currentRent,
   draftFromParams,
+  freedLine,
+  purchaseFacts,
   draftToParams,
   loanDefaults,
   monthlyFromSources,
@@ -223,5 +226,85 @@ describe('purchaseQuestions', () => {
       'How will saving $450 a month change my budget?',
     ]);
     expect(purchaseQuestions('plan', { ...car, monthlyCents: 0 })).toHaveLength(3);
+  });
+});
+
+const home: PurchasePlan = {
+  kind: 'home',
+  priceCents: 25000000,
+  pay: 'mix',
+  downPaymentCents: 5000000,
+  rateBps: 650,
+  termMonths: 360,
+  runningCents: 40000,
+  freedCents: 100000,
+};
+
+describe('a home and the rent that stops', () => {
+  const categories = [
+    { id: 'rent', kind: 'expense' as const, icon: 'house', archived: false },
+    { id: 'food', kind: 'expense' as const, icon: 'shopping-cart', archived: false },
+  ];
+  const bill = (categoryId: string, amountCents: number) => ({
+    frequency: 'monthly' as const,
+    template: { type: 'expense' as const, amountCents, categoryId, memberId: 'u' },
+  });
+
+  it('finds the rent from the Rent bill, else its plan', () => {
+    expect(currentRent(categories, [bill('food', 5000), bill('rent', 100000)], {})).toBe(100000);
+    expect(currentRent(categories, [], { rent: 75000 })).toBe(75000);
+    expect(currentRent(categories, [], {})).toBeNull();
+    expect(currentRent([categories[1]], [bill('food', 5000)], {})).toBeNull();
+  });
+
+  it('says how the rent pays for the home', () => {
+    expect(
+      freedLine({
+        freedCents: 100000,
+        availableAfterCents: 170000,
+        afterCents: 150000,
+        leftAfterCents: 20000,
+      }),
+    ).toBe(
+      'Your $1,000 rent stops when you move, so about $1,700 a month is free for the home’s $1,500 a month. That leaves about $200 a month.',
+    );
+    expect(
+      freedLine({
+        freedCents: 100000,
+        availableAfterCents: 170000,
+        afterCents: 200000,
+        leftAfterCents: -30000,
+      }),
+    ).toContain('still about $300 a month more than is free');
+    expect(
+      freedLine({ freedCents: 0, availableAfterCents: 1, afterCents: 1, leftAfterCents: 0 }),
+    ).toBeNull();
+  });
+
+  it('keeps the rent through the route params, for a home only', () => {
+    const draft = { name: 'Our new home', month: '2028-08', plan: home };
+    expect(draftFromParams(draftToParams(draft))).toEqual(draft);
+  });
+
+  it('tells Coach the whole plan', () => {
+    expect(purchaseFacts(home)).toBe(
+      'I’d put $50,000 down and borrow the rest: $1,264 a month at 6.5% for 30 years. Plus about $400 a month to run it. My $1,000 rent stops when I move.',
+    );
+    expect(purchaseFacts({ ...home, pay: 'cash', freedCents: 0, runningCents: 0 })).toBe(
+      'I’d pay cash.',
+    );
+    expect(purchaseFacts({ ...home, pay: 'loan' }, false)).toContain(
+      'I’d borrow all of it: a loan for 30 years.',
+    );
+    expect(purchaseFacts(undefined)).toBe('');
+    expect(
+      purchaseQuestions('check', {
+        name: 'Our new home',
+        priceCents: home.priceCents,
+        month: '2028-08',
+        pay: 'mix',
+        plan: home,
+      })[0],
+    ).toContain('My $1,000 rent stops when I move.');
   });
 });

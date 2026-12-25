@@ -4,6 +4,7 @@ import {
   Check,
   Hourglass,
   Info,
+  KeyRound,
   Landmark,
   Smile,
   Wallet,
@@ -35,6 +36,7 @@ import { categoryColors, colors, radius, sizes, space } from '@/theme';
 import {
   draftFromParams,
   draftToParams,
+  freedLine,
   purchaseKind,
   purchaseNumbers,
   purchaseQuestions,
@@ -88,6 +90,7 @@ export function AffordScreen() {
     committedCents: money.committedCents,
     paymentCents: numbers.paymentCents,
     runningCents: plan.runningCents,
+    freedCents: plan.freedCents ?? 0,
   };
   const result = checkAffordability({
     ...input,
@@ -118,6 +121,14 @@ export function AffordScreen() {
   const runningLabel = purchaseKind(plan.kind).runningLabel ?? t('purchase.otherRunning');
   const monthChoices = OTHER_MONTHS.map((n) => addMonthsToKey(draft.month, n));
   const saving = numbers.saveCents > 0;
+  // A home: the rent that stops after moving pays for it too, said plainly (Josue's request).
+  const freedCents = plan.freedCents ?? 0;
+  const freedText = freedLine({
+    freedCents,
+    availableAfterCents: result.availableAfterCents,
+    afterCents: numbers.paymentCents + plan.runningCents,
+    leftAfterCents: result.leftAfterCents,
+  });
 
   function makeItHappen() {
     if (!draft) return;
@@ -139,6 +150,7 @@ export function AffordScreen() {
             priceCents: plan.priceCents,
             month,
             pay: plan.pay,
+            plan,
           })}
         />
       }
@@ -183,6 +195,18 @@ export function AffordScreen() {
           <AppText variant="caption" color="onGreenMuted">
             {shareText}
           </AppText>
+          {freedText ? (
+            <View style={styles.freed}>
+              <KeyRound
+                size={sizes.iconSmall}
+                color={colors.harvest}
+                strokeWidth={sizes.iconStroke}
+              />
+              <AppText color="white" style={styles.flex}>
+                {freedText}
+              </AppText>
+            </View>
+          ) : null}
         </Card>
       </Rise>
 
@@ -221,6 +245,14 @@ export function AffordScreen() {
               tint={categoryColors.olive}
               label={t('purchase.estimate', { what: runningLabel })}
               value={t('purchase.perMonth', { amount: whole(plan.runningCents) })}
+            />
+          ) : null}
+          {freedCents > 0 ? (
+            <Line
+              icon={KeyRound}
+              tint={categoryColors.green}
+              label={t('purchase.rentStops')}
+              value={`+${t('purchase.perMonth', { amount: whole(freedCents) })}`}
             />
           ) : null}
           {numbers.paymentCents === 0 && plan.runningCents === 0 ? (
@@ -333,4 +365,12 @@ const styles = StyleSheet.create({
     paddingTop: space.sm,
   },
   note: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  freed: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: space.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.onGreenGlassEdge,
+    paddingTop: space.md,
+  },
 });
