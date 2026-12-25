@@ -18,13 +18,22 @@ interface Props {
   earliest?: DateKey;
   /** The form's message: the box it is about gets a red outline. */
   error?: string | null;
+  /** The interest rate is required (onboarding): its label drops "(optional)". */
+  rateRequired?: boolean;
 }
 
 /**
  * The debt fields, the same in onboarding (mockup 5) and when adding a debt later: name, loan
  * or credit card, left to pay, monthly payment, interest and the next due date.
  */
-export function DebtFields({ form, onChange, today, earliest = today, error }: Props) {
+export function DebtFields({
+  form,
+  onChange,
+  today,
+  earliest = today,
+  error,
+  rateRequired = false,
+}: Props) {
   const t = useT();
   const missing = (key: keyof typeof DEBT_FORM_ERRORS) => error === t(DEBT_FORM_ERRORS[key]);
   return (
@@ -79,11 +88,11 @@ export function DebtFields({ form, onChange, today, earliest = today, error }: P
         </View>
       </View>
       <TextField
-        label={t('debts.interest')}
+        label={t(rateRequired ? 'debts.interestRequired' : 'debts.interest')}
         placeholder={form.examples.rate.replace('.', decimalMark())}
         keyboardType="decimal-pad"
         value={form.rate}
-        error={missing('rate')}
+        error={missing('rate') || missing('rateMissing')}
         maxLength={6}
         onChangeText={(rate) => onChange({ ...form, rate })}
       />

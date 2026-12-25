@@ -19,6 +19,7 @@ function initialDraft(): OnboardingDraft {
     debts: [],
     noDebts: false,
     noGoals: false,
+    skippedPayOffs: [],
     categories: defaultCategories().map((category) => ({ ...category, key: newKey('cat') })),
     goals: [],
     reminders: { ...DEFAULT_REMINDERS, enabled: false },

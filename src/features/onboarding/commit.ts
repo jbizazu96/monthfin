@@ -139,7 +139,8 @@ export function commitOnboarding({ householdId: hid, uid, draft, today }: Commit
   }
 
   // Goals (any number). A pay-off goal points at its debt's account. A savings goal gets its
-  // own savings account (starting at $0), so money put in from Quick add counts toward it.
+  // own savings account, starting at what is already saved for it, so money put in from Quick
+  // add counts toward it.
   for (const goal of draft.goals) {
     if (!goal.targetCents) continue;
     let accountId = goal.debtKey ? accountIdByKey[goal.debtKey] : undefined;
@@ -150,7 +151,7 @@ export function commitOnboarding({ householdId: hid, uid, draft, today }: Commit
       batch.set(savings, {
         name: goal.name.trim(),
         type: 'savings',
-        openingBalanceCents: 0,
+        openingBalanceCents: goal.startCents ?? 0,
         openedOn: today,
       });
     }

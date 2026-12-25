@@ -1,4 +1,4 @@
-import { ChartPie } from 'lucide-react-native';
+import { ChartPie, Trash2 } from 'lucide-react-native';
 import { addMonths } from 'date-fns';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -8,8 +8,8 @@ import {
   AppText,
   Button,
   Card,
-  CheckRow,
   DateField,
+  IconButton,
   MissingBox,
   MoneyInput,
   Screen,
@@ -19,10 +19,12 @@ import {
 import { ordinal } from '@/features/bills/logic';
 import { Rise } from '@/features/home/Rise';
 import { WashBackdrop } from '@/features/purchase/WashBackdrop';
+import { confirmDanger } from '@/lib/dialog';
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import { useToday } from '@/lib/hooks/useToday';
-import { useT } from '@/lib/i18n';
+import { t as text, useT } from '@/lib/i18n';
 import { formatMoney, parseDateKey, toDateKey } from '@/lib/money';
-import { colors, space } from '@/theme';
+import { colors, sizes, space } from '@/theme';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 
 import { OnboardingHero } from './OnboardingHero';
@@ -40,6 +42,18 @@ export function BudgetScreen() {
   // Set by Continue: the message and red outlines stay until the step is complete.
   const [tried, setTried] = useState(false);
   const problem = tried ? budgetProblem(categories) : null;
+
+  const large = useLargeText();
+
+  /** Josue's rule: a red trash takes a spending kind off the plan (after asking), no checkboxes. */
+  function removeCategory(category: CategoryDraft) {
+    confirmDanger({
+      title: text('onboarding.budget.removeTitle', { name: category.label }),
+      message: text('onboarding.budget.removeBody'),
+      confirmLabel: text('onboarding.budget.removeConfirm'),
+      onConfirm: () => setCategories((list) => list.filter((c) => c.key !== category.key)),
+    });
+  }
 
   const change = (key: string, changes: Partial<CategoryDraft>) =>
     setCategories((list) => list.map((c) => (c.key === key ? { ...c, ...changes } : c)));
@@ -139,29 +153,53 @@ export function BudgetScreen() {
         {/* At least 3 ticked (Josue's rule): the list is outlined while there are fewer. */}
         <MissingBox missing={problem === 'few'}>
           <Card flush>
-            {categories.map((category, index) => (
-              <CheckRow
-                key={category.key}
-                checkboxSide="left"
-                divider={index > 0}
-                title={category.label}
-                checked={category.checked}
-                onToggle={() => change(category.key, { checked: !category.checked })}
-                right={
-                  category.checked ? (
-                    <MoneyInput
-                      cents={category.plannedCents}
-                      placeholder={category.example ?? 10000}
-                      onChange={(plannedCents) => change(category.key, { plannedCents })}
-                      error={problem === 'amounts' && !category.plannedCents}
-                      accessibilityLabel={t('onboarding.budget.amountLabel', {
-                        name: category.label,
-                      })}
+            {categories.map((category, index) => {
+              const amount = (
+                <MoneyInput
+                  cents={category.plannedCents}
+                  placeholder={category.example ?? 10000}
+                  onChange={(plannedCents) => change(category.key, { plannedCents })}
+                  error={problem === 'amounts' && !category.plannedCents}
+                  accessibilityLabel={t('onboarding.budget.amountLabel', {
+                    name: category.label,
+                  })}
+                />
+              );
+              const trash = (
+                <IconButton
+                  accessibilityLabel={t('common.remove', { name: category.label })}
+                  onPress={() => removeCategory(category)}
+                  icon={
+                    <Trash2
+                      size={sizes.iconSmall}
+                      color={colors.overInk}
+                      strokeWidth={sizes.iconStroke}
                     />
-                  ) : null
-                }
-              />
-            ))}
+                  }
+                />
+              );
+              return (
+                <View
+                  key={category.key}
+                  style={[styles.row, large && styles.rowLarge, index > 0 && styles.divider]}
+                >
+                  <AppText variant="bodyStrong" style={large ? undefined : styles.flex}>
+                    {category.label}
+                  </AppText>
+                  {large ? (
+                    <View style={styles.rowEnd}>
+                      <View style={styles.flex}>{amount}</View>
+                      {trash}
+                    </View>
+                  ) : (
+                    <>
+                      {amount}
+                      {trash}
+                    </>
+                  )}
+                </View>
+              );
+            })}
             <View style={styles.addRow}>
               <View style={styles.flex}>
                 <TextField
@@ -187,7 +225,7 @@ export function BudgetScreen() {
 
         {/* Rent is one payment a month: its due date (required) makes it a bill too. */}
         {categories
-          .filter((category) => category.bill && category.checked)
+          .filter((category) => category.bill)
           .map((category) => (
             <Card key={category.key} style={styles.due}>
               <DateField
@@ -241,7 +279,25 @@ export function BudgetScreen() {
 const styles = StyleSheet.create({
   body: { gap: space.lg },
   flex: { flex: 1 },
-  addRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingVertical: space.sm,
+    paddingLeft: space.lg,
+    paddingRight: space.xs,
+  },
+  rowLarge: { flexDirection: 'column', alignItems: 'stretch' },
+  rowEnd: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  divider: { borderTopWidth: 1, borderTopColor: colors.divider },
+  addRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    padding: space.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+  },
   total: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   due: { gap: space.sm },
 });

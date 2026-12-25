@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Lock, X, CreditCard } from 'lucide-react-native';
+import { CreditCard, Lock, Pencil, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -16,6 +16,7 @@ import {
 import { ordinal } from '@/features/bills/logic';
 import { DebtFields } from '@/features/debts/DebtFields';
 import {
+  DEFAULT_DEBT_EXAMPLES,
   debtSuggestions,
   debtFormFrom,
   readDebtForm,
@@ -24,9 +25,11 @@ import {
 } from '@/features/debts/debtForm';
 import { Rise } from '@/features/home/Rise';
 import { WashBackdrop } from '@/features/purchase/WashBackdrop';
+import { confirmDanger } from '@/lib/dialog';
+import { useLargeText } from '@/lib/hooks/useLargeText';
 import { useToday } from '@/lib/hooks/useToday';
-import { useT } from '@/lib/i18n';
-import { formatMoney } from '@/lib/money';
+import { t as text, useT } from '@/lib/i18n';
+import { decimalMark, formatMoney } from '@/lib/money';
 import { colors, radius, sizes, space } from '@/theme';
 import { askToSave, useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 
@@ -36,13 +39,30 @@ import { useOnboarding } from './OnboardingContext';
 import { NoneChoice, SuggestionTiles } from './SuggestionTiles';
 import { useStepChanged } from './useStepChanged';
 
+/** The form filled in from a debt already in the list, to change it. */
+function formFromDraft(debt: DebtDraft): DebtFormState {
+  return {
+    examples: DEFAULT_DEBT_EXAMPLES,
+    name: debt.name,
+    type: debt.type,
+    balanceCents: debt.balanceCents,
+    minPaymentCents: debt.minPaymentCents || null,
+    rate:
+      debt.interestRate !== undefined ? String(debt.interestRate).replace('.', decimalMark()) : '',
+    nextDue: debt.nextDue,
+  };
+}
+
 /** Mockup 5: What debts are you paying off? (step 2 of 4) */
 export function DebtsScreen() {
   const t = useT();
   const { draft, update } = useOnboarding();
   const today = useToday();
+  const large = useLargeText();
   const [debts, setDebts] = useState<DebtDraft[]>(draft.debts);
   const [form, setForm] = useState<DebtFormState | null>(null);
+  // The debt being changed (its key), or null while adding a new one.
+  const [editingKey, setEditingKey] = useState<string | null>(null);
   const [formKey, setFormKey] = useState(0);
   // How the open form started, so just opening it (or tapping a suggestion) isn't a change.
   const [formStart, setFormStart] = useState<string | null>(null);
@@ -53,15 +73,22 @@ export function DebtsScreen() {
   const needAnswer = tried && debts.length === 0 && !noDebts;
   const typedForm = form && JSON.stringify(form) !== formStart ? form : null;
 
-  /** The list with the open form's debt added, or null (reason shown) if it isn't complete. */
+  /**
+   * The list with the open form's debt in it (added, or in place of the one being changed, which
+   * keeps its key so a pay-off goal stays with it), or null (reason shown) if it isn't complete.
+   * Every box is required here (Josue's rule).
+   */
   function withForm(): DebtDraft[] | null {
     if (!form) return debts;
-    const result = readDebtForm(form);
+    const result = readDebtForm(form, { requireAll: true });
     if ('error' in result) {
       setError(result.error);
       return null;
     }
     setError(null);
+    if (editingKey) {
+      return debts.map((d) => (d.key === editingKey ? { ...result.debt, key: editingKey } : d));
+    }
     return [...debts, { ...result.debt, key: newKey('debt') }];
   }
 
@@ -70,16 +97,39 @@ export function DebtsScreen() {
     if (!list) return false;
     setDebts(list);
     setForm(null);
+    setEditingKey(null);
     return true;
+  }
+
+  function removeDebt(debt: DebtDraft) {
+    confirmDanger({
+      title: text('onboarding.debts.removeTitle', { name: debt.name }),
+      message: text('onboarding.debts.removeBody'),
+      confirmLabel: text('onboarding.debts.removeConfirm'),
+      onConfirm: () => {
+        setDebts((list) => list.filter((d) => d.key !== debt.key));
+        if (editingKey === debt.key) closeForm();
+      },
+    });
   }
 
   function closeForm() {
     setForm(null);
+    setEditingKey(null);
     setError(null);
   }
 
   function openForm(suggestion?: DebtSuggestion) {
-    const start = debtFormFrom(suggestion);
+    start(debtFormFrom(suggestion), null);
+  }
+
+  function openEdit(debt: DebtDraft) {
+    if (form) return; // finish the open form first
+    start(formFromDraft(debt), debt.key);
+  }
+
+  function start(start: DebtFormState, key: string | null) {
+    setEditingKey(key);
     setNoDebts(false);
     setError(null);
     setForm(start);
@@ -89,10 +139,23 @@ export function DebtsScreen() {
 
   /** Save the debts (and pay-off goals still pointing at one) to the draft. */
   function keep(list: DebtDraft[]) {
-    // Drop pay-off goals whose debt was removed here.
-    const goals = draft.goals.filter(
-      (goal) => !goal.debtKey || list.some((d) => d.key === goal.debtKey),
-    );
+    // Drop pay-off goals whose debt was removed here; a changed debt carries its balance (and,
+    // when the goal still has its own "Pay off …" name, the new name) into its goal.
+    const goals = draft.goals.flatMap((goal) => {
+      if (!goal.debtKey) return [goal];
+      const debt = list.find((d) => d.key === goal.debtKey);
+      if (!debt) return [];
+      const before = draft.debts.find((d) => d.key === goal.debtKey);
+      const ownName =
+        before && goal.name === text('onboarding.goals.payOff', { name: before.name });
+      return [
+        {
+          ...goal,
+          targetCents: debt.balanceCents,
+          name: ownName ? text('onboarding.goals.payOff', { name: debt.name }) : goal.name,
+        },
+      ];
+    });
     update({ debts: list, goals, noDebts: list.length === 0 && noDebts });
   }
 
@@ -147,32 +210,60 @@ export function DebtsScreen() {
         />
       </Rise>
       <Rise order={1} style={styles.body}>
-        {debts.map((debt) => (
-          <Card key={debt.key} style={styles.debtRow}>
-            <View style={styles.flex}>
-              <AppText variant="bodyStrong">{debt.name}</AppText>
-              <AppText variant="caption" color="inkMuted">
-                {t('onboarding.debts.rowDetail', {
-                  amount: formatMoney(debt.minPaymentCents, { whole: true }),
-                  day: ordinal(debt.dueDay),
-                })}
-                {debt.interestRate !== undefined ? ` · ${debt.interestRate}%` : ''}
-              </AppText>
-            </View>
-            <Money cents={debt.balanceCents} whole />
-            <IconButton
-              accessibilityLabel={t('common.remove', { name: debt.name })}
-              onPress={() => setDebts((list) => list.filter((d) => d.key !== debt.key))}
-              icon={
-                <X size={sizes.iconSmall} color={colors.inkMuted} strokeWidth={sizes.iconStroke} />
-              }
-            />
-          </Card>
-        ))}
+        {debts
+          .filter((debt) => debt.key !== editingKey)
+          .map((debt) => (
+            <Card key={debt.key} style={styles.debtRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('onboarding.debts.edit', { name: debt.name })}
+                onPress={() => openEdit(debt)}
+                style={styles.rowPress}
+              >
+                <View style={styles.flex}>
+                  <AppText variant="bodyStrong">{debt.name}</AppText>
+                  <AppText variant="caption" color="inkMuted">
+                    {t('onboarding.debts.rowDetail', {
+                      amount: formatMoney(debt.minPaymentCents, { whole: true }),
+                      day: ordinal(debt.dueDay),
+                    })}
+                    {debt.interestRate !== undefined
+                      ? ` · ${String(debt.interestRate).replace('.', decimalMark())}%`
+                      : ''}
+                  </AppText>
+                  {large ? <Money cents={debt.balanceCents} whole /> : null}
+                </View>
+                {large ? null : <Money cents={debt.balanceCents} whole />}
+              </Pressable>
+              <IconButton
+                accessibilityLabel={t('onboarding.debts.edit', { name: debt.name })}
+                onPress={() => openEdit(debt)}
+                icon={
+                  <Pencil
+                    size={sizes.iconSmall}
+                    color={colors.evergreen}
+                    strokeWidth={sizes.iconStroke}
+                  />
+                }
+              />
+              <IconButton
+                accessibilityLabel={t('common.remove', { name: debt.name })}
+                onPress={() => removeDebt(debt)}
+                icon={
+                  <Trash2
+                    size={sizes.iconSmall}
+                    color={colors.overInk}
+                    strokeWidth={sizes.iconStroke}
+                  />
+                }
+              />
+            </Card>
+          ))}
 
         {form ? (
           <Card key={formKey} style={styles.form}>
             <DebtFields
+              rateRequired
               form={form}
               error={error}
               onChange={(next) => {
@@ -192,12 +283,20 @@ export function DebtsScreen() {
                 label={t('common.cancel')}
                 onPress={() =>
                   typedForm
-                    ? askToSave(addDebt, closeForm, { title: t('onboarding.debts.addThis') })
+                    ? askToSave(addDebt, closeForm, {
+                        title: t(
+                          editingKey ? 'onboarding.debts.saveThis' : 'onboarding.debts.addThis',
+                        ),
+                      })
                     : closeForm()
                 }
                 style={styles.flex}
               />
-              <Button label={t('onboarding.debts.addDebt')} onPress={addDebt} style={styles.flex} />
+              <Button
+                label={t(editingKey ? 'onboarding.debts.saveDebt' : 'onboarding.debts.addDebt')}
+                onPress={addDebt}
+                style={styles.flex}
+              />
             </View>
           </Card>
         ) : (
@@ -259,6 +358,7 @@ export function DebtsScreen() {
 const styles = StyleSheet.create({
   body: { gap: space.lg },
   flex: { flex: 1, gap: space.xs + 2 },
+  rowPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   debtRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingRight: space.sm },
   form: { gap: space.md },
   suggestions: { gap: space.sm },

@@ -68,6 +68,11 @@ export interface GoalDraft {
   name: string;
   targetCents: Cents | null;
   targetMonth: MonthKey;
+  /**
+   * Savings goals: what is already put aside for it (required in onboarding, 0 is fine). It
+   * becomes the goal's savings account's starting balance, and only the rest is saved monthly.
+   */
+  startCents?: Cents | null;
   /** For "Pay off a debt": which debt (DebtDraft.key). */
   debtKey?: string;
 }
@@ -91,6 +96,11 @@ export interface OnboardingDraft {
   goals: GoalDraft[];
   /** "I don't have a goal yet" tapped on the goals step (it needs a goal or this answer). */
   noGoals: boolean;
+  /**
+   * Debts whose "Pay off …" card was removed on the goals step (DebtDraft.key): they move back to
+   * the ideas, so they can still be added.
+   */
+  skippedPayOffs: string[];
   reminders: ReminderSettings & { enabled: boolean };
 }
 

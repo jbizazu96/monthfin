@@ -129,14 +129,23 @@ export const DEBT_FORM_ERRORS = {
   balance: 'debts.errors.balance',
   payment: 'debts.errors.payment',
   rate: 'debts.errors.rate',
+  rateMissing: 'debts.errors.rateMissing',
   nextDue: 'debts.errors.nextDue',
 } as const satisfies Record<string, TextKey>;
 
-/** Turn the form into a debt, or explain what to fix. */
-export function readDebtForm(form: DebtFormState): { debt: DebtInput } | { error: string } {
+/**
+ * Turn the form into a debt, or explain what to fix. With `requireAll` (onboarding, Josue's rule)
+ * the monthly payment and the interest rate are required too (0% is a fine answer).
+ */
+export function readDebtForm(
+  form: DebtFormState,
+  { requireAll = false }: { requireAll?: boolean } = {},
+): { debt: DebtInput } | { error: string } {
   const name = form.name.trim();
   if (!name) return { error: t(DEBT_FORM_ERRORS.name) };
   if (!form.balanceCents) return { error: t(DEBT_FORM_ERRORS.balance) };
+  if (requireAll && !form.minPaymentCents) return { error: t(DEBT_FORM_ERRORS.payment) };
+  if (requireAll && form.rate.trim() === '') return { error: t(DEBT_FORM_ERRORS.rateMissing) };
   // "4,9" (French) and "4.9" both work.
   const rate =
     form.rate.trim() === '' ? undefined : Number(form.rate.replace('%', '').replace(',', '.'));

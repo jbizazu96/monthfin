@@ -58,6 +58,20 @@ describe('debt form', () => {
       error: 'Pick the next due date on the calendar.',
     });
   });
+
+  it('needs the payment and the rate too when every box is required (onboarding)', () => {
+    const all = { requireAll: true };
+    expect(readDebtForm({ ...filled, minPaymentCents: null }, all)).toEqual({
+      error: 'Add the monthly payment.',
+    });
+    expect(readDebtForm({ ...filled, rate: ' ' }, all)).toEqual({
+      error: 'Add the interest rate. Type 0 if there is none.',
+    });
+    expect(readDebtForm({ ...filled, rate: '0' }, all)).toMatchObject({
+      debt: { interestRate: 0 },
+    });
+    expect(readDebtForm(filled, all)).toEqual(readDebtForm(filled));
+  });
 });
 
 describe('editing a debt', () => {

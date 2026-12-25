@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { X, Target } from 'lucide-react-native';
+import { Pencil, Target, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -18,7 +18,8 @@ import {
 import type { IconKey } from '@/components/iconKeys';
 import { Rise } from '@/features/home/Rise';
 import { WashBackdrop } from '@/features/purchase/WashBackdrop';
-import { useT, type TextKey } from '@/lib/i18n';
+import { confirmDanger } from '@/lib/dialog';
+import { t as text, useT, type TextKey } from '@/lib/i18n';
 import { addMonthsToKey, formatMonth, formatMoney, toMonthKey } from '@/lib/money';
 import { colors, radius, sizes, space } from '@/theme';
 import { askToSave, useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
@@ -46,7 +47,10 @@ interface GoalForm {
   kind: GoalDraft['kind'];
   name: string;
   targetCents: number | null;
-  targetMonth: string;
+  /** Empty until picked (nothing is picked for the person, Josue's rule). */
+  targetMonth: string | null;
+  /** Savings goals: what is already saved for it; required, 0 is fine. */
+  startCents: number | null;
   debtKey?: string;
   /** Example amount shown in the empty box. */
   example: number | null;
@@ -74,10 +78,20 @@ export function GoalScreen() {
   const [tried, setTried] = useState(false);
   const needAnswer = tried && goals.length === 0 && !noGoals;
 
+  // Removed "Pay off …" cards: those debts go back to the ideas.
+  const [skipped, setSkipped] = useState<string[]>(draft.skippedPayOffs);
+
   const debtsByKey = Object.fromEntries(draft.debts.map((debt) => [debt.key, debt]));
-  const suggestions = goalSuggestions(draft.debts, goals);
+  const allSuggestions = goalSuggestions(draft.debts, goals);
+  // Each debt typed on the debts step shows as a card ready to add (Add / Remove), not an idea.
+  const pendingDebts = allSuggestions.filter((s) => s.debtKey && !skipped.includes(s.debtKey));
+  const suggestions = allSuggestions.filter((s) => !s.debtKey || skipped.includes(s.debtKey));
+  // Josue's rule: every debt card needs Add or Remove before Continue, even with a goal added
+  // or "I don't have a goal yet" ticked. Undecided cards get a red outline.
+  const needDebtChoice = tried && pendingDebts.length > 0;
 
   function open(next: GoalForm) {
+    if (form) return; // finish the open form first
     setNoGoals(false);
     setError(null);
     setForm(next);
@@ -92,7 +106,8 @@ export function GoalScreen() {
       name: suggestion.name,
       // Pay-off goals aim at the debt's balance; savings goals start empty.
       targetCents: debt ? debt.balanceCents : null,
-      targetMonth: addMonthsToKey(currentMonth, suggestion.months),
+      targetMonth: null,
+      startCents: null,
       debtKey: suggestion.debtKey,
       example: suggestion.example,
     });
@@ -103,7 +118,8 @@ export function GoalScreen() {
       kind: 'save',
       name: '',
       targetCents: null,
-      targetMonth: addMonthsToKey(currentMonth, 12),
+      targetMonth: null,
+      startCents: null,
       example: 300000,
     });
   }
@@ -119,12 +135,27 @@ export function GoalScreen() {
       setError('onboarding.goals.amountMissing');
       return null;
     }
+    // Every box is required (Josue's rule); a savings goal also asks what is already saved.
+    const saving = form.kind === 'save';
+    if (saving && form.startCents === null) {
+      setError('onboarding.goals.startMissing');
+      return null;
+    }
+    if (saving && (form.startCents ?? 0) >= form.targetCents) {
+      setError('onboarding.goals.startTooBig');
+      return null;
+    }
+    if (!form.targetMonth) {
+      setError('onboarding.goals.monthMissing');
+      return null;
+    }
     const goal: GoalDraft = {
       key: form.key ?? newKey('goal'),
       kind: form.kind,
       name: form.name.trim(),
       targetCents: form.targetCents,
       targetMonth: form.targetMonth,
+      ...(saving ? { startCents: form.startCents ?? 0 } : {}),
       ...(form.debtKey ? { debtKey: form.debtKey } : {}),
     };
     setError(null);
@@ -159,11 +190,11 @@ export function GoalScreen() {
   );
 
   function keep(list: GoalDraft[]) {
-    update({ goals: list, noGoals: list.length === 0 && noGoals });
+    update({ goals: list, noGoals: list.length === 0 && noGoals, skippedPayOffs: skipped });
   }
 
   function next() {
-    if (goals.length === 0 && !noGoals) {
+    if (pendingDebts.length > 0 || (goals.length === 0 && !noGoals)) {
       setTried(true);
       return;
     }
@@ -171,7 +202,21 @@ export function GoalScreen() {
     router.push('/reminders');
   }
 
-  const pace = form ? goalMonthly(form, currentMonth) : 0;
+  function removeGoal(goal: GoalDraft) {
+    confirmDanger({
+      title: text('onboarding.goals.removeTitle', { name: goal.name }),
+      confirmLabel: text('onboarding.goals.removeConfirm'),
+      onConfirm: () => {
+        setGoals((list) => list.filter((g) => g.key !== goal.key));
+        if (form?.key === goal.key) setForm(null);
+      },
+    });
+  }
+
+  const pace =
+    form && form.targetMonth && (form.kind === 'pay_off' || form.startCents !== null)
+      ? goalMonthly({ ...form, targetMonth: form.targetMonth }, currentMonth)
+      : 0;
 
   return (
     <Screen
@@ -179,9 +224,11 @@ export function GoalScreen() {
       floatFooter
       footer={
         <>
-          {needAnswer ? (
+          {needDebtChoice || needAnswer ? (
             <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
-              {t('onboarding.goals.needAnswer')}
+              {t(
+                needDebtChoice ? 'onboarding.goals.needDebtChoice' : 'onboarding.goals.needAnswer',
+              )}
             </AppText>
           ) : null}
           <Button label={t('common.continue')} onPress={next} disabled={form !== null} />
@@ -197,44 +244,61 @@ export function GoalScreen() {
         />
       </Rise>
       <Rise order={1} style={styles.body}>
-        {goals.map((goal) => {
-          const monthly = goalMonthly(goal, currentMonth);
-          return (
-            <Card key={goal.key} style={styles.goalRow}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('onboarding.goals.change', { name: goal.name })}
-                onPress={() => open({ ...goal, example: 500000 })}
-                style={styles.flex}
-              >
-                <AppText variant="bodyStrong">{goal.name}</AppText>
-                <AppText variant="caption" color="inkMuted">
-                  {t('onboarding.goals.rowDetail', {
-                    amount: formatMoney(goal.targetCents ?? 0, { whole: true }),
-                    month: formatMonth(goal.targetMonth, 'MMM yyyy'),
-                  })}
-                  {monthly > 0
-                    ? ` · ${t('common.aMonth', { amount: formatMoney(monthly, { whole: true }) })}`
-                    : ''}
-                </AppText>
-              </Pressable>
-              <IconButton
-                accessibilityLabel={t('common.remove', { name: goal.name })}
-                onPress={() => {
-                  setGoals((list) => list.filter((g) => g.key !== goal.key));
-                  if (form?.key === goal.key) setForm(null);
-                }}
-                icon={
-                  <X
-                    size={sizes.iconSmall}
-                    color={colors.inkMuted}
-                    strokeWidth={sizes.iconStroke}
-                  />
-                }
-              />
-            </Card>
-          );
-        })}
+        {goals
+          .filter((goal) => !form || goal.key !== form.key)
+          .map((goal) => {
+            const monthly = goalMonthly(goal, currentMonth);
+            return (
+              <Card key={goal.key} style={styles.goalRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('onboarding.goals.change', { name: goal.name })}
+                  onPress={() =>
+                    open({ ...goal, startCents: goal.startCents ?? null, example: 500000 })
+                  }
+                  style={styles.flex}
+                >
+                  <AppText variant="bodyStrong">{goal.name}</AppText>
+                  <AppText variant="caption" color="inkMuted">
+                    {t('onboarding.goals.rowDetail', {
+                      amount: formatMoney(goal.targetCents ?? 0, { whole: true }),
+                      month: formatMonth(goal.targetMonth, 'MMM yyyy'),
+                    })}
+                    {goal.startCents
+                      ? ` · ${t('onboarding.goals.rowSaved', { amount: formatMoney(goal.startCents, { whole: true }) })}`
+                      : ''}
+                    {monthly > 0
+                      ? ` · ${t('common.aMonth', { amount: formatMoney(monthly, { whole: true }) })}`
+                      : ''}
+                  </AppText>
+                </Pressable>
+                <IconButton
+                  accessibilityLabel={t('onboarding.goals.change', { name: goal.name })}
+                  onPress={() =>
+                    open({ ...goal, startCents: goal.startCents ?? null, example: 500000 })
+                  }
+                  icon={
+                    <Pencil
+                      size={sizes.iconSmall}
+                      color={colors.evergreen}
+                      strokeWidth={sizes.iconStroke}
+                    />
+                  }
+                />
+                <IconButton
+                  accessibilityLabel={t('common.remove', { name: goal.name })}
+                  onPress={() => removeGoal(goal)}
+                  icon={
+                    <Trash2
+                      size={sizes.iconSmall}
+                      color={colors.overInk}
+                      strokeWidth={sizes.iconStroke}
+                    />
+                  }
+                />
+              </Card>
+            );
+          })}
 
         {form ? (
           <Card key={formKey} style={styles.form}>
@@ -281,19 +345,48 @@ export function GoalScreen() {
                   />
                 )}
               </View>
-              <View style={styles.flex}>
-                <MonthField
-                  label={t('onboarding.goals.byWhen')}
-                  value={form.targetMonth}
-                  min={addMonthsToKey(currentMonth, 1)}
-                  max={addMonthsToKey(currentMonth, MAX_MONTHS)}
-                  onChange={(targetMonth) => setForm({ ...form, targetMonth })}
-                />
-              </View>
+              {form.kind === 'save' ? (
+                <View style={styles.flex}>
+                  <AppText variant="label" color="inkMuted">
+                    {t('onboarding.goals.savedSoFar')}
+                  </AppText>
+                  <MoneyInput
+                    size="field"
+                    placeholder={0}
+                    cents={form.startCents}
+                    onChange={(startCents) => {
+                      setForm({ ...form, startCents });
+                      setError(null);
+                    }}
+                    error={
+                      error === 'onboarding.goals.startMissing' ||
+                      error === 'onboarding.goals.startTooBig'
+                    }
+                    accessibilityLabel={t('onboarding.goals.savedSoFar')}
+                  />
+                </View>
+              ) : null}
             </View>
+            <MonthField
+              label={t('onboarding.goals.byWhen')}
+              value={form.targetMonth}
+              placeholder={t('components.pickMonth')}
+              error={error === 'onboarding.goals.monthMissing'}
+              min={addMonthsToKey(currentMonth, 1)}
+              max={addMonthsToKey(currentMonth, MAX_MONTHS)}
+              onChange={(targetMonth) => {
+                setForm({ ...form, targetMonth });
+                setError(null);
+              }}
+            />
             {pace > 0 ? (
               <AppText variant="caption" color="evergreen">
-                {t('onboarding.goals.pace', { amount: formatMoney(pace, { whole: true }) })}
+                {form.kind === 'save' && form.startCents && form.targetCents
+                  ? t('onboarding.goals.paceWithStart', {
+                      left: formatMoney(form.targetCents - form.startCents, { whole: true }),
+                      amount: formatMoney(pace, { whole: true }),
+                    })
+                  : t('onboarding.goals.pace', { amount: formatMoney(pace, { whole: true }) })}
               </AppText>
             ) : form.kind === 'pay_off' ? (
               <AppText variant="caption" color="inkMuted">
@@ -325,6 +418,44 @@ export function GoalScreen() {
           </Card>
         ) : (
           <>
+            {pendingDebts.map((suggestion) => {
+              const debt = debtsByKey[suggestion.debtKey ?? ''];
+              if (!debt) return null;
+              return (
+                <Card
+                  key={suggestion.id}
+                  style={[styles.form, needDebtChoice && styles.cardMissing]}
+                >
+                  <View style={styles.pendingTop}>
+                    <CategoryIcon name={debt.name} type="debt_payment" accountType={debt.type} />
+                    <View style={styles.flex}>
+                      <AppText variant="bodyStrong">{suggestion.name}</AppText>
+                      <AppText variant="caption" color="inkMuted">
+                        {t('onboarding.goals.debtLeft', {
+                          amount: formatMoney(debt.balanceCents, { whole: true }),
+                        })}
+                      </AppText>
+                    </View>
+                  </View>
+                  <View style={styles.fieldRow}>
+                    <Button
+                      variant="dangerSecondary"
+                      label={t('onboarding.goals.removeConfirm')}
+                      accessibilityHint={suggestion.name}
+                      onPress={() => setSkipped((list) => [...list, debt.key])}
+                      style={styles.flex}
+                    />
+                    <Button
+                      variant="secondary"
+                      label={t('common.add')}
+                      accessibilityHint={suggestion.name}
+                      onPress={() => openSuggestion(suggestion)}
+                      style={styles.flex}
+                    />
+                  </View>
+                </Card>
+              );
+            })}
             {suggestions.length > 0 ? (
               <View style={styles.suggestions}>
                 <AppText variant="caption" color="inkMuted">
@@ -389,6 +520,8 @@ const styles = StyleSheet.create({
   goalRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingRight: space.sm },
   form: { gap: space.md },
   fieldRow: { flexDirection: 'row', gap: space.md },
+  cardMissing: { borderColor: colors.overBar, borderWidth: sizes.errorBorder },
+  pendingTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   suggestions: { gap: space.sm },
   valueBox: {
     minHeight: sizes.inputHeight,

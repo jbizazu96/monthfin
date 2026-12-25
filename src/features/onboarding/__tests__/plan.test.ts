@@ -63,6 +63,7 @@ const draft: OnboardingDraft = {
   debts,
   noDebts: false,
   noGoals: false,
+  skippedPayOffs: [],
   categories: [98400, 19000, 55000, 25000, 20000, 60000].map((c) => category(c)),
   goals: [
     {
@@ -152,6 +153,13 @@ describe('onboarding plan', () => {
     expect(
       goalMonthly({ kind: 'save', targetCents: null, targetMonth: '2027-12' }, '2026-12'),
     ).toBe(0);
+  });
+
+  it('saves only what is still missing when something is already saved', () => {
+    const goal = { kind: 'save' as const, targetCents: 120000, targetMonth: '2027-12' };
+    expect(goalMonthly({ ...goal, startCents: 30000 }, '2026-12')).toBe(7500);
+    expect(goalMonthly({ ...goal, startCents: 0 }, '2026-12')).toBe(10000);
+    expect(goalMonthly({ ...goal, startCents: 120000 }, '2026-12')).toBe(0);
   });
 
   it('builds the month at a glance', () => {
