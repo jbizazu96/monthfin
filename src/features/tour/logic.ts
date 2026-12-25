@@ -64,16 +64,12 @@ export function appleBarSpot(
   return { x: centerX - size / 2, y: centerY - size / 2, width: size, height: size };
 }
 
-/** The tabs in Apple's tab bar (estimated on iPhone, see appleBarSpot). */
+/**
+ * The tabs: on iPhone they sit in Apple's tab bar (estimated, see appleBarSpot), so the tour
+ * points an arrow at them instead of a box (Josue's request), on both phones alike.
+ */
 export function inAppleBar(target: TourTarget | null): target is 'activity' | 'coach' | 'profile' {
   return target === 'activity' || target === 'coach' || target === 'profile';
-}
-
-/** Steps that point at the tab bar or the + (an arrow, no box: Josue's request). */
-export function inTabBar(
-  target: TourTarget | null,
-): target is 'add' | 'activity' | 'coach' | 'profile' {
-  return target === 'add' || target === 'activity' || target === 'coach' || target === 'profile';
 }
 
 /** The lit-up hole around a target: a little room around it, kept on screen. */

@@ -8,7 +8,7 @@ export interface FabProps {
   onPress: () => void;
 }
 
-/** The floating + button: 60x60, radius 20, evergreen, bottom-right above the tab bar. */
+/** The floating + button: 60x60, round, evergreen, bottom-right above the tab bar. */
 export function Fab({ onPress }: FabProps) {
   const t = useT();
   return (

@@ -1,4 +1,4 @@
-import { appleBarSpot, cardSide, inAppleBar, inTabBar, spotlight, tourSteps } from '../logic';
+import { appleBarSpot, cardSide, inAppleBar, spotlight, tourSteps } from '../logic';
 
 describe('tourSteps', () => {
   it('walks Home, the + and the tabs, leaving out what is not shown', () => {
@@ -43,14 +43,6 @@ describe('appleBarSpot', () => {
     expect(inAppleBar('activity')).toBe(true);
     expect(inAppleBar('add')).toBe(false);
     expect(inAppleBar(null)).toBe(false);
-  });
-});
-
-describe('inTabBar', () => {
-  it('is the + and the tabs, not places on Home', () => {
-    expect(['add', 'activity', 'coach', 'profile'].every((t) => inTabBar(t as never))).toBe(true);
-    expect(inTabBar('money')).toBe(false);
-    expect(inTabBar(null)).toBe(false);
   });
 });
 

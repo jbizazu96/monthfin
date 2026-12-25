@@ -113,7 +113,7 @@ export const sizes = {
   buttonHeight: 56,
   touchTarget: 44,
   fab: 60,
-  fabRadius: 20,
+  fabRadius: 30, // round (half of fab), Josue's choice
   tabBarHeight: 64,
   inputHeight: 52,
   /** Border of a field that is missing or wrong (red, colors.overBar). */

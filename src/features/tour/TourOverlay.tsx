@@ -8,23 +8,15 @@ import { AppText, Button } from '@/components';
 import { useT } from '@/lib/i18n';
 import { colors, radius, space } from '@/theme';
 
-import {
-  appleBarSpot,
-  cardSide,
-  inAppleBar,
-  inTabBar,
-  spotlight,
-  type Rect,
-  type TourStep,
-} from './logic';
+import { appleBarSpot, cardSide, inAppleBar, spotlight, type Rect, type TourStep } from './logic';
 import { measureTourTarget } from './store';
 
 /** Corner radius of the lit-up hole. */
 const HOLE_RADIUS = 18;
 
 /** A rounded rectangle as a path, drawn the other way round so it cuts a hole in the dim. */
-function holePath({ x, y, width: w, height: h }: Rect): string {
-  const r = Math.min(HOLE_RADIUS, w / 2, h / 2);
+function holePath({ x, y, width: w, height: h }: Rect, radius: number): string {
+  const r = Math.min(radius, w / 2, h / 2);
   return [
     `M${x + r},${y}`,
     `A${r},${r} 0 0 0 ${x},${y + r}`,
@@ -89,9 +81,10 @@ export function TourOverlay({
     const bottomInset = initialWindowMetrics?.insets.bottom ?? insets.bottom;
     spot = appleBarSpot(target, { ...size, bottomInset });
   } else spot = measured?.index === index ? measured.rect : undefined;
-  // Places on Home get a lit-up box; the tab bar and the + get an arrow pointing down at them.
-  const arrow = inTabBar(target) && spot ? spot : null;
+  // Places on Home and the + light up (a circle for the round +); the tabs get an arrow.
+  const arrow = inAppleBar(target) && spot ? spot : null;
   const hole = arrow ? null : spot && size ? spotlight(spot, size) : spot;
+  const holeRadius = target === 'add' && hole ? hole.width / 2 : HOLE_RADIUS;
   const arrowTop = arrow ? arrow.y - ARROW_LENGTH - space.xs : 0;
 
   useEffect(() => {
@@ -139,7 +132,7 @@ export function TourOverlay({
         {size ? (
           <Svg width={size.width} height={size.height} style={StyleSheet.absoluteFill}>
             <Path
-              d={`M0,0 H${size.width} V${size.height} H0 Z ${hole ? holePath(hole) : ''}`}
+              d={`M0,0 H${size.width} V${size.height} H0 Z ${hole ? holePath(hole, holeRadius) : ''}`}
               fill={colors.tourDim}
               fillRule="evenodd"
             />
@@ -149,7 +142,7 @@ export function TourOverlay({
                 y={hole.y}
                 width={hole.width}
                 height={hole.height}
-                rx={Math.min(HOLE_RADIUS, hole.width / 2, hole.height / 2)}
+                rx={Math.min(holeRadius, hole.width / 2, hole.height / 2)}
                 fill="none"
                 stroke={colors.harvest}
                 strokeWidth={3}
