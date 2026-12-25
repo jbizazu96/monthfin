@@ -1115,6 +1115,23 @@ export const fr: Texts = {
     byWhenLeft: { one: '{month} · 1 mois restant', other: '{month} · {count} mois restants' },
     needChip: '{amount} par mois jusqu’en {month}',
     afterThen: 'Puis {amount} par mois jusqu’en {month}',
+    changed: 'Modifié',
+    byWhenTitle: 'Passer à {month} ?',
+    byWhenBody:
+      'Pour atteindre {target} en {month}, vous épargneriez {amount} par mois au lieu de {before}.',
+    monthlySheet: 'Combien par mois ?',
+    monthlyTitle: 'Épargner environ {amount} par mois ?',
+    monthlyBody:
+      'Vous atteindriez {target} en {month} au lieu de {before}. Soit {monthly} par mois pendant {months}.',
+    monthsCount: { one: '1 mois', other: '{count} mois' },
+    noChange: 'C’est le même plan qu’aujourd’hui.',
+    tooLong: 'Cela prendrait plus de 10 ans. Essayez un montant plus élevé.',
+    changeIt: 'Changer',
+    saveChanges: 'Enregistrer vos modifications ?',
+    saveChangesBody: 'Vos modifications de {name} ne sont pas encore enregistrées.',
+    saveChangesToo: 'Enregistrer aussi vos modifications ?',
+    saveChangesTooBody: 'Vous avez aussi modifié le plan de {name}. L’enregistrer avec cet argent ?',
+    nothingToSave: 'Modifiez d’abord le montant épargné, Pour quand ou À épargner chaque mois.',
     addMoney: 'Ajouter de l’argent',
     tookOutTitle: 'Avez-vous retiré {amount} ?',
     tookOutBody:

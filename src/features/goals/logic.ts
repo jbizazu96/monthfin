@@ -177,6 +177,31 @@ export function replanChoices(
   return { keepDate: { monthlyCents }, keepMonthly: { month } };
 }
 
+/** How far out a goal's "By when" can go (10 years), like New goal. */
+export const GOAL_MAX_MONTHS = 120;
+
+/**
+ * A monthly amount typed on the goal's page ("Save each month"): the month it gets there, and
+ * the amount evened out over those months (Josue's choice: $6,370 at $1,000 takes 7 months,
+ * so $910 a month by Jul 2027). Null when nothing is left or nothing was typed.
+ */
+export function monthlyChange(
+  goal: Pick<Goal, 'targetCents'>,
+  savedCents: Cents,
+  typedCents: Cents,
+  currentMonth: MonthKey,
+): { month: MonthKey; months: number; monthlyCents: Cents } | null {
+  const left = goal.targetCents - savedCents;
+  if (left <= 0 || typedCents <= 0) return null;
+  const months = Math.ceil(left / typedCents);
+  const month = addMonthsToKey(currentMonth, months);
+  return {
+    month,
+    months,
+    monthlyCents: goalNeed({ ...goal, targetDate: month }, savedCents, currentMonth).monthlyCents,
+  };
+}
+
 /** Under "After this": what's still needed a month afterwards, or that it reaches the goal. */
 export function afterAddLine(
   goal: Pick<Goal, 'targetCents' | 'targetDate'>,

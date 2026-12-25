@@ -8,6 +8,7 @@ import {
   orphanSavings,
   replanChoices,
   goalNeed,
+  monthlyChange,
   afterAddLine,
   goalsMissingPlan,
   reachedLine,
@@ -183,6 +184,20 @@ describe('adding to a goal', () => {
     expect(replanChoices(goal, 400000, 20000, '2026-12')).toBeNull();
     expect(replanChoices(goal, 150000, 0, '2026-12')).toBeNull();
     expect(replanChoices(goal, 160000, 20000, '2026-12')).toBeNull();
+  });
+
+  it('evens out a typed monthly amount', () => {
+    const goal = { targetCents: 1000000 };
+    // $6,370 left at $1,000 a month: 7 months, so $910 a month by Jul 2027.
+    expect(monthlyChange(goal, 363000, 100000, '2026-12')).toEqual({
+      month: '2027-07',
+      months: 7,
+      monthlyCents: 91000,
+    });
+    expect(monthlyChange(goal, 363000, 0, '2026-12')).toBeNull();
+    expect(monthlyChange(goal, 1000000, 100000, '2026-12')).toBeNull();
+    // A tiny amount takes years; the page refuses past GOAL_MAX_MONTHS.
+    expect(monthlyChange(goal, 0, 1000, '2026-12')?.months).toBe(1000);
   });
 
   it('needs one amount a month, through the goal month', () => {

@@ -85,6 +85,24 @@ export function MonthField({ label, value, onChange, min, max, placeholder, erro
   );
 }
 
+/**
+ * The same year + month sheet without the box, for a row that opens it (a goal page's
+ * "By when").
+ */
+export function MonthPicker({ visible, ...sheet }: SheetProps & { visible: boolean }) {
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      statusBarTranslucent
+      onRequestClose={sheet.onClose}
+    >
+      {visible ? <MonthSheet {...sheet} /> : null}
+    </Modal>
+  );
+}
+
 interface SheetProps {
   title: string;
   value: MonthKey | null;
