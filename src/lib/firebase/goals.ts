@@ -32,10 +32,13 @@ export interface NewGoal {
   monthlyCents?: Cents;
   /** Big purchase planner: the plan behind a savings goal. */
   purchase?: PurchasePlan;
+  /** Savings goals: what is already saved for it, the savings account's starting balance. */
+  startCents?: Cents;
 }
 
 /**
- * Add a goal after onboarding. A savings goal gets its own savings account (starting at $0) in
+ * Add a goal after onboarding. A savings goal gets its own savings account (starting at what is
+ * already saved for it) in
  * the same batch, so money put toward it counts. Not awaited by screens.
  */
 export function createGoal(hid: string, goal: NewGoal, today: DateKey): Promise<void> {
@@ -52,7 +55,7 @@ function addGoalToBatch(batch: WriteBatch, hid: string, goal: NewGoal, today: Da
     batch.set(account, {
       name: name.slice(0, 40),
       type: 'savings',
-      openingBalanceCents: 0,
+      openingBalanceCents: goal.startCents ?? 0,
       openedOn: today,
     });
     accountId = account.id;
@@ -146,6 +149,14 @@ export async function readSavingsData(
   const goals = (await getDocs(refs.goals(hid))).docs.map((d) => d.data());
   const recurring = (await getDocs(refs.recurring(hid))).docs.map((d) => d.data());
   return { accounts, goals, recurring };
+}
+
+/**
+ * Change what a savings goal started with (its savings account's starting balance), from the
+ * goal's page. Deposits logged since stay. Not awaited by screens.
+ */
+export function setSavingsStart(hid: string, accountId: string, cents: Cents): Promise<void> {
+  return updateDoc(doc(db, paths.sub(hid, 'accounts'), accountId), { openingBalanceCents: cents });
 }
 
 /** Set a goal's planned monthly amount. Not awaited by screens. */

@@ -28,6 +28,8 @@ export interface AmountSheetProps {
   startCents?: Cents;
   /** A line under the amount, e.g. "Usually $1,200.00". */
   hint?: string;
+  /** $0 is a fine answer once typed (a goal's starting amount). */
+  allowZero?: boolean;
 }
 
 /**
@@ -42,6 +44,7 @@ export function AmountSheet({
   onCancel,
   startCents,
   hint,
+  allowZero,
 }: AmountSheetProps) {
   // Android's back button closes through the sheet, so it can ask before losing a typed amount.
   const leaveRef = useRef(onCancel);
@@ -62,6 +65,7 @@ export function AmountSheet({
             onCancel={onCancel}
             startCents={startCents}
             hint={hint}
+            allowZero={allowZero}
             leaveRef={leaveRef}
           />
           <DialogHost />
@@ -76,7 +80,7 @@ interface SheetProps extends Omit<AmountSheetProps, 'visible'> {
   leaveRef: MutableRefObject<() => void>;
 }
 
-function Sheet({ title, onSave, onCancel, startCents, hint, leaveRef }: SheetProps) {
+function Sheet({ title, onSave, onCancel, startCents, hint, allowZero, leaveRef }: SheetProps) {
   useT();
   const insets = useSafeAreaInsets();
   const [text, setText] = useState(startCents ? centsToInput(startCents) : '');
@@ -86,7 +90,9 @@ function Sheet({ title, onSave, onCancel, startCents, hint, leaveRef }: SheetPro
   const cents = amountTextToCents(text);
 
   function save(): boolean {
-    if (cents <= 0) {
+    // Without a starting amount, Save needs something typed; $0 only where it's allowed.
+    const kept = allowZero && fresh && startCents !== undefined;
+    if (allowZero ? text.trim() === '' && !kept : cents <= 0) {
       setError(true);
       return false;
     }

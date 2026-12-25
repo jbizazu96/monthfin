@@ -20,6 +20,7 @@ import {
   createEntry,
   createEntryForNewGoalSavings,
   reportWriteError,
+  setSavingsStart,
   useAccounts,
   useBalanceEntries,
   useGoals,
@@ -94,6 +95,8 @@ function DepositForm({ hid, uid, myName, goal, goals, accounts, entries, recurri
   const today = useToday();
   const [picked, setPicked] = useState<Cents | null>(null);
   const [other, setOther] = useState(false);
+  // Changing what the goal started with ("Started with" row).
+  const [editStart, setEditStart] = useState(false);
   const [date, setDate] = useState<DateKey | null>(null);
 
   const currentMonth = toMonthKey(new Date());
@@ -230,6 +233,14 @@ function DepositForm({ hid, uid, myName, goal, goals, accounts, entries, recurri
           title={t('goals.savedIn')}
           value={account?.name ?? t('goals.newSavings', { name: goal.name })}
         />
+        {account ? (
+          <ListRow
+            divider
+            title={t('goals.startedWith')}
+            value={formatMoney(account.openingBalanceCents)}
+            onPress={() => setEditStart(true)}
+          />
+        ) : null}
         <ListRow divider title={t('goals.addedBy')} value={myName} />
       </Card>
       <DateField label={t('goals.date')} value={day} max={today} onChange={setDate} />
@@ -238,6 +249,20 @@ function DepositForm({ hid, uid, myName, goal, goals, accounts, entries, recurri
         {t('goals.notSpending')}
       </AppText>
 
+      {account ? (
+        <AmountSheet
+          visible={editStart}
+          title={t('goals.startedWith')}
+          startCents={account.openingBalanceCents}
+          hint={t('goals.startedWithSheet')}
+          allowZero
+          onCancel={() => setEditStart(false)}
+          onSave={(cents) => {
+            setEditStart(false);
+            setSavingsStart(hid, account.id, cents).catch(reportWriteError('setSavingsStart'));
+          }}
+        />
+      ) : null}
       <AmountSheet
         visible={other}
         onCancel={() => setOther(false)}

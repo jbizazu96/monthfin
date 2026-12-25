@@ -66,10 +66,12 @@ export function NewGoalScreen() {
   const [name, setName] = useState('');
   const [example, setExample] = useState(500000);
   const [target, setTarget] = useState<Cents | null>(null);
-  const [month, setMonth] = useState(addMonthsToKey(currentMonth, 12));
+  // Nothing is picked for the person (Josue's rule): "By when?" starts empty.
+  const [month, setMonth] = useState<string | null>(null);
+  // Savings goals: what is already saved for it (required, $0 is fine).
+  const [start, setStart] = useState<Cents | null>(null);
   const [debtId, setDebtId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [startMonth] = useState(month);
 
   const taken = new Set(goals.map((g) => g.name.trim().toLowerCase()));
   const ideas = savingsSuggestions().filter((s) => !taken.has(s.name.toLowerCase()));
@@ -79,9 +81,12 @@ export function NewGoalScreen() {
     .map((a) => ({ account: a, balance: Math.max(0, debtBalance(a, entries)) }))
     .filter((d) => d.balance > 0 && !payingOff.has(d.account.id));
   const debt = debts.find((d) => d.account.id === debtId);
-  const months = monthsBetween(currentMonth, month);
   const amount = type === 'save' ? (target ?? 0) : (debt?.balance ?? 0);
-  const pace = type === 'save' && amount > 0 ? goalPace(amount, 0, months) : 0;
+  // The goal minus what is already saved, spread over the months left.
+  const pace =
+    type === 'save' && amount > 0 && month && start !== null
+      ? goalPace(amount, start, monthsBetween(currentMonth, month))
+      : 0;
 
   /** Show what's missing; always false. */
   function fail(message: string): false {
@@ -94,6 +99,9 @@ export function NewGoalScreen() {
     if (type === 'save' && !name.trim()) return fail(t('goals.noName'));
     if (type === 'pay_off' && !debt) return fail(t('goals.noDebt'));
     if (amount <= 0) return fail(t('goals.noAmount'));
+    if (type === 'save' && start === null) return fail(t('goals.noStart'));
+    if (type === 'save' && (start ?? 0) >= amount) return fail(t('goals.startTooBig'));
+    if (!month) return fail(t('goals.noMonth'));
     createGoal(
       hid,
       {
@@ -103,6 +111,7 @@ export function NewGoalScreen() {
         targetDate: month,
         accountId: type === 'pay_off' ? debt?.account.id : undefined,
         monthlyCents: type === 'save' ? pace : undefined,
+        startCents: type === 'save' ? (start ?? 0) : undefined,
       },
       today,
     ).catch(reportWriteError('createGoal'));
@@ -114,7 +123,8 @@ export function NewGoalScreen() {
     name.trim() !== '' ||
     target !== null ||
     debtId !== null ||
-    month !== startMonth;
+    start !== null ||
+    month !== null;
   const allowLeaving = useUnsavedChanges(dirty, write);
 
   function save() {
@@ -175,7 +185,6 @@ export function NewGoalScreen() {
                   onPress={() => {
                     setName(idea.name);
                     setExample(idea.example ?? 500000);
-                    setMonth(addMonthsToKey(currentMonth, idea.months));
                     setError(null);
                   }}
                 />
@@ -196,6 +205,22 @@ export function NewGoalScreen() {
                 setError(null);
               }}
               accessibilityLabel={t('goals.goalAmount')}
+            />
+          </View>
+          <View style={styles.field}>
+            <AppText variant="label" color="inkMuted">
+              {t('goals.savedSoFar')}
+            </AppText>
+            <MoneyInput
+              size="field"
+              placeholder={0}
+              cents={start}
+              error={error === t('goals.noStart') || error === t('goals.startTooBig')}
+              onChange={(cents) => {
+                setStart(cents);
+                setError(null);
+              }}
+              accessibilityLabel={t('goals.savedSoFar')}
             />
           </View>
         </>
@@ -228,14 +253,24 @@ export function NewGoalScreen() {
         <MonthField
           label={t('goals.byWhen')}
           value={month}
+          placeholder={t('components.pickMonth')}
+          error={error === t('goals.noMonth')}
           min={addMonthsToKey(currentMonth, 1)}
           max={addMonthsToKey(currentMonth, MAX_MONTHS)}
-          onChange={setMonth}
+          onChange={(value) => {
+            setMonth(value);
+            setError(null);
+          }}
         />
       </View>
       {pace > 0 ? (
         <AppText variant="caption" color="evergreen">
-          {t('goals.aMonth', { amount: formatMoney(pace, { whole: true }) })}
+          {start
+            ? t('goals.aMonthAfterStart', {
+                left: formatMoney(amount - start, { whole: true }),
+                amount: formatMoney(pace, { whole: true }),
+              })
+            : t('goals.aMonth', { amount: formatMoney(pace, { whole: true }) })}
         </AppText>
       ) : type === 'pay_off' && debt ? (
         <AppText variant="caption" color="inkMuted">

@@ -73,6 +73,7 @@ export {
   deleteSavingsAccounts,
   readSavingsData,
   setGoalMonthly,
+  setSavingsStart,
   startPurchaseFund,
   type NewGoal,
 } from './goals';
