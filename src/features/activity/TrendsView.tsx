@@ -32,7 +32,7 @@ import {
   totalSavingsHistory,
   type DatedBalanceEntry,
 } from '@/lib/money';
-import { firstOpenMonth, type HistoryLimits } from '@/lib/plans';
+import { firstDataMonth, type HistoryLimits } from '@/lib/plans';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Account, Budget, Category, MonthKey, MonthSummary, RecurringItem } from '@/types';
 
@@ -72,7 +72,7 @@ export function TrendsView({
 }) {
   const t = useT();
   const large = useLargeText();
-  const months = trendMonths(limits.current, firstOpenMonth(limits));
+  const months = trendMonths(limits.current, firstDataMonth(limits));
   const spendingCategories = categories.filter((c) => c.kind === 'expense');
   const [picked, setPicked] = useState<string | null>(null);
   // The green card counts up again each time Activity comes into view.

@@ -41,7 +41,10 @@ export function HistoryGateCard({
       </AppText>
       <AppText color="inkMuted" align="center">
         {before
-          ? t('history.beforeBody', { month: monthInText(limits.start) })
+          ? t('history.beforeBody', {
+              month: monthInText(limits.start),
+              first: monthInText(first),
+            })
           : t('history.proBody')}
       </AppText>
       {before ? null : <Button label={t('history.seePlans')} onPress={() => setPlans(true)} />}

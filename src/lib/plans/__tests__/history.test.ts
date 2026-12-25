@@ -1,5 +1,6 @@
 import {
   canGoBack,
+  firstDataMonth,
   firstOpenMonth,
   historyGate,
   oldestFreeMonth,
@@ -19,7 +20,20 @@ describe('history limits', () => {
   it('opens from the start, or from Free’s limit when it is later', () => {
     expect(firstOpenMonth(free)).toBe('2027-04');
     expect(firstOpenMonth(pro)).toBe('2027-01');
-    expect(firstOpenMonth({ ...free, start: '2027-09' })).toBe('2027-09');
+    expect(firstOpenMonth({ ...free, start: '2027-09' })).toBe('2027-04');
+    expect(firstOpenMonth({ ...free, start: '2028-02' })).toBe('2028-01');
+    expect(firstOpenMonth({ ...pro, start: '2027-06' })).toBe('2027-01');
+  });
+
+  it('opens back to January of the start year, but charts only from the start', () => {
+    const started = { current: '2028-03', start: '2028-02', pro: false };
+    expect(historyGate('2028-01', started)).toBeNull();
+    expect(historyGate('2027-12', started)).toBe('before-start');
+    expect(canGoBack('2028-01', started)).toBe(true);
+    expect(canGoBack('2027-12', started)).toBe(false);
+    expect(firstDataMonth(started)).toBe('2028-02');
+    expect(firstDataMonth(free)).toBe('2027-04');
+    expect(firstDataMonth(pro)).toBe('2027-01');
   });
 
   it('says why a month is closed', () => {

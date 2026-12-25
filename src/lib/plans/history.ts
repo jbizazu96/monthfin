@@ -24,15 +24,35 @@ export function oldestFreeMonth(current: MonthKey, pro: boolean): MonthKey | nul
   return pro ? null : addMonthsToKey(current, -(FREE_HISTORY_MONTHS - 1));
 }
 
-/** The oldest month that can be shown: the later of the start and Free's limit. */
+/**
+ * January of the year the person started (Josue's rule): someone who starts in February can go
+ * back to January and add what they remember, but not to an earlier year.
+ */
+export function openFromMonth(start: MonthKey): MonthKey {
+  return `${start.slice(0, 4)}-01`;
+}
+
+/**
+ * The oldest month that can be shown: the later of January of the start year and Free's limit.
+ */
 export function firstOpenMonth({ current, start, pro }: HistoryLimits): MonthKey {
+  const oldest = oldestFreeMonth(current, pro);
+  const from = openFromMonth(start);
+  return oldest && oldest > from ? oldest : from;
+}
+
+/**
+ * The oldest month with data to chart (Trends): the later of the real start and Free's limit,
+ * so the empty months before the start don't show as months of $0.
+ */
+export function firstDataMonth({ current, start, pro }: HistoryLimits): MonthKey {
   const oldest = oldestFreeMonth(current, pro);
   return oldest && oldest > start ? oldest : start;
 }
 
 /** Whether `month` can be shown, and if not, why. */
 export function historyGate(month: MonthKey, limits: HistoryLimits): HistoryGate {
-  if (month < limits.start) return 'before-start';
+  if (month < openFromMonth(limits.start)) return 'before-start';
   const oldest = oldestFreeMonth(limits.current, limits.pro);
   return oldest && month < oldest ? 'pro' : null;
 }

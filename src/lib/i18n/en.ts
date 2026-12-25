@@ -2367,7 +2367,8 @@ export const en = {
   },
   history: {
     beforeTitle: 'Nothing here yet',
-    beforeBody: 'You started with MonthFin in {month}, so there’s nothing to show before that.',
+    beforeBody:
+      'You started with MonthFin in {month}. You can go back to {first} to add what you remember, but not before.',
     proTitle: 'Older months come with MonthFin Pro',
     proBody:
       'MonthFin Free shows your last 12 months. With MonthFin Pro, you can look back at all your history. Nothing is deleted.',

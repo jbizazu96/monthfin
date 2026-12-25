@@ -2443,7 +2443,8 @@ export const fr: Texts = {
   },
   history: {
     beforeTitle: 'Rien ici pour l’instant',
-    beforeBody: 'Vous avez commencé avec MonthFin en {month}, il n’y a donc rien à afficher avant.',
+    beforeBody:
+      'Vous avez commencé avec MonthFin en {month}. Vous pouvez revenir jusqu’à {first} pour ajouter ce dont vous vous souvenez, mais pas avant.',
     proTitle: 'Les mois plus anciens sont inclus dans MonthFin Pro',
     proBody:
       'MonthFin Gratuit affiche vos 12 derniers mois. Avec MonthFin Pro, vous retrouvez tout votre historique. Rien n’est supprimé.',
