@@ -5,12 +5,14 @@ import {
   debtBalance,
   formatDate,
   formatMoney,
+  monthInText,
   parseDateKey,
   savingsBalance,
   toDateKey,
   type BalanceEntry,
 } from '@/lib/money';
 import { PAY_SOON_DAYS } from '@/features/bills/logic';
+import type { MonthProgress } from '@/features/goals/logic';
 import type { Account, Category, DateKey, Entry, EntryType, Goal, RecurringItem } from '@/types';
 
 /**
@@ -214,9 +216,25 @@ export interface GoalChip {
  */
 export function goalChip(
   goal: Pick<Goal, 'type'>,
-  status: { reached: boolean; onTrack: boolean; paceCents: number; plannedCents: number },
+  status: {
+    reached: boolean;
+    onTrack: boolean;
+    paceCents: number;
+    plannedCents: number;
+    progress?: Pick<MonthProgress, 'month' | 'addedCents' | 'dueCents'>;
+  },
 ): GoalChip {
   if (status.reached) return { tone: 'good', text: t('home.goalChipReached') };
+  if (status.onTrack && status.progress && status.progress.addedCents > 0) {
+    return {
+      tone: 'good',
+      text: t('goals.partAdded', {
+        added: formatMoney(status.progress.addedCents, { whole: true }),
+        amount: formatMoney(status.progress.dueCents, { whole: true }),
+        month: monthInText(status.progress.month, 'MMMM'),
+      }),
+    };
+  }
   if (status.onTrack) return { tone: 'good', text: t('home.goalChipOnTrack') };
   if (goal.type === 'save' && status.paceCents > status.plannedCents) {
     return {
@@ -245,4 +263,16 @@ export function goalsWithMoneyFirst<T extends { status: { doneCents: number } }>
     ...rows.filter((row) => row.status.doneCents > 0),
     ...rows.filter((row) => row.status.doneCents <= 0),
   ];
+}
+
+/**
+ * The goals Home shows (Josue's rule): savings goals whose amount for this month is already in
+ * leave Home (they stay on the Goals page); the rest, money first. `allCovered` when every goal
+ * was left out that way.
+ */
+export function homeGoals<
+  T extends { status: { doneCents: number; progress?: { covered: boolean } } },
+>(rows: T[]): { shown: T[]; allCovered: boolean } {
+  const shown = goalsWithMoneyFirst(rows.filter((row) => !row.status.progress?.covered));
+  return { shown, allCovered: rows.length > 0 && shown.length === 0 };
 }

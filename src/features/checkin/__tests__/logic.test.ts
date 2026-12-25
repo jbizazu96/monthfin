@@ -9,6 +9,7 @@ import {
   cleanPlan,
   debtChange,
   goalsMonthlyIn,
+  behindGoals,
   keptCents,
   nextCheckinLabel,
   planCategories,
@@ -410,6 +411,50 @@ describe('goalsMonthlyIn', () => {
     expect(goalsMonthlyIn([goal], [fund], [], '2027-07')).toBe(0);
     expect(goalsMonthlyIn([{ ...goal, type: 'pay_off' }], [fund], [], '2026-12')).toBe(0);
     expect(goalsMonthlyIn([{ ...goal, monthlyCents: undefined }], [fund], [], '2026-12')).toBe(0);
+  });
+});
+
+describe('behindGoals', () => {
+  const fund = { id: 'fund', openingBalanceCents: 0 };
+  const goal = {
+    id: 'g1',
+    name: 'Emergency fund',
+    type: 'save' as const,
+    targetCents: 1000000,
+    targetDate: '2027-09',
+    accountId: 'fund',
+    monthlyCents: 63700,
+  };
+  const deposit = (amountCents: number, date: string) => ({
+    type: 'savings_deposit' as const,
+    amountCents,
+    accountId: 'fund',
+    date,
+  });
+  const november = deposit(363000, '2026-11-15');
+
+  it('finds a goal that got less than its amount, with the two ways on', () => {
+    // $300 of $637 in December: $6,070 over Jan through Sep is $675, or Oct 2027 at $637.
+    const entries = [november, deposit(30000, '2026-12-05'), deposit(50000, '2027-01-03')];
+    expect(behindGoals([goal], [fund], entries, '2026-12')).toEqual([
+      {
+        goal,
+        dueCents: 63700,
+        addedCents: 30000,
+        keepDateCents: 67500,
+        keepMonthlyMonth: '2027-10',
+      },
+    ]);
+  });
+
+  it('leaves out goals on plan, reached, ending, without a plan or an account', () => {
+    const full = [november, deposit(63700, '2026-12-05')];
+    expect(behindGoals([goal], [fund], full, '2026-12')).toEqual([]);
+    expect(behindGoals([goal], [fund], [deposit(1000000, '2026-12-01')], '2026-12')).toEqual([]);
+    expect(behindGoals([{ ...goal, targetDate: '2026-12' }], [fund], [], '2026-12')).toEqual([]);
+    expect(behindGoals([{ ...goal, monthlyCents: undefined }], [fund], [], '2026-12')).toEqual([]);
+    expect(behindGoals([{ ...goal, type: 'pay_off' }], [fund], [], '2026-12')).toEqual([]);
+    expect(behindGoals([goal], [], [], '2026-12')).toEqual([]);
   });
 });
 

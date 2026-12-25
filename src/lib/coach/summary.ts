@@ -58,6 +58,9 @@ export interface CoachGoal {
   doneCents: Cents;
   targetCents: Cents;
   targetMonth: MonthKey;
+  /** Savings goals: this month's amount and what went in so far. */
+  monthDueCents?: Cents;
+  monthAddedCents?: Cents;
 }
 
 /** One expense of this month (the biggest of over-plan categories go in, with their note). */
@@ -341,7 +344,11 @@ function stepLine(step: CoachPlanStep, index: number): string {
 
 function goalLine(g: CoachGoal): string {
   const verb = g.type === 'save' ? 'saved' : 'paid off';
-  return `- ${name(g.name)}: ${money(g.doneCents)} of ${money(g.targetCents)} ${verb}, by ${monthName(g.targetMonth, 'MMM yyyy')}`;
+  const month =
+    g.monthDueCents && g.monthDueCents > 0
+      ? `; this month needs ${money(g.monthDueCents)}, ${money(g.monthAddedCents ?? 0)} added${(g.monthAddedCents ?? 0) >= g.monthDueCents ? ' (done for this month)' : ''}`
+      : '';
+  return `- ${name(g.name)}: ${money(g.doneCents)} of ${money(g.targetCents)} ${verb}, by ${monthName(g.targetMonth, 'MMM yyyy')}${month}`;
 }
 
 function pastLine({ month, summary }: CoachPastMonth): string {

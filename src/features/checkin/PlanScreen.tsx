@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Lightbulb, Trash2 } from 'lucide-react-native';
+import { Lightbulb, PiggyBank, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -13,6 +13,7 @@ import {
   Money,
   MoneyInput,
   NavHeader,
+  RowIcon,
   Screen,
 } from '@/components';
 import { confirmDanger } from '@/lib/dialog';
@@ -20,6 +21,8 @@ import {
   archiveCategory,
   reportWriteError,
   saveCheckin,
+  setGoalDate,
+  setGoalMonthly,
   useAccounts,
   useBalanceEntries,
   useBudgets,
@@ -51,6 +54,8 @@ import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import { NewCategorySheet } from '@/features/categories/NewCategorySheet';
 
 import {
+  behindGoals,
+  type BehindGoal,
   checkinMonth,
   cleanPlan,
   goalsMonthlyIn,
@@ -96,6 +101,8 @@ export function PlanScreen() {
       recurring={recurring}
       checkedIn={checkins.includes(month)}
       goalCents={goalsMonthlyIn(goals ?? [], accounts ?? [], balanceEntries ?? [], plannedMonth)}
+      behind={behindGoals(goals ?? [], accounts ?? [], balanceEntries ?? [], month)}
+      monthStillOpen={today.slice(0, 7) === month}
     />
   );
 }
@@ -110,6 +117,8 @@ function PlanForm({
   recurring,
   checkedIn,
   goalCents,
+  behind,
+  monthStillOpen,
 }: {
   hid: string;
   uid: string;
@@ -121,6 +130,10 @@ function PlanForm({
   checkedIn: boolean;
   /** What savings goals plan to put in next month. */
   goalCents: Cents;
+  /** Savings goals whose plan no longer reaches them by their month (a short month). */
+  behind: BehindGoal[];
+  /** The month checked in isn't over yet: "I'll add the rest" is offered. */
+  monthStillOpen: boolean;
 }) {
   const plannedMonth = addMonthsToKey(month, 1);
   useT();
@@ -143,15 +156,30 @@ function PlanForm({
   // Categories removed with the trash button (archived right away), hidden from the list.
   const [removedIds, setRemovedIds] = useState<string[]>([]);
 
+  // How each goal that's behind carries on (Josue's rule: nothing picked for the person; no
+  // pick leaves the goal as it is). Written with the plan.
+  const [goalPicks, setGoalPicks] = useState<Record<string, GoalPick>>({});
+
   // Once saved, leaving (Back to Home closes this screen too) asks nothing.
   const [finished, setFinished] = useState(false);
-  const dirty = !finished && JSON.stringify(cleanPlan(plan)) !== JSON.stringify(cleanPlan(initial));
+  const dirty =
+    !finished &&
+    (JSON.stringify(cleanPlan(plan)) !== JSON.stringify(cleanPlan(initial)) ||
+      Object.keys(goalPicks).length > 0);
+  // Keeping a goal's month raises what it puts in each month.
+  const goalRaise = behind.reduce(
+    (sum, row) =>
+      goalPicks[row.goal.id] === 'date'
+        ? sum + row.keepDateCents - (row.goal.monthlyCents ?? 0)
+        : sum,
+    0,
+  );
   const totals = planTotals({
     plan,
     recurring,
     month: plannedMonth,
     fallbackIncomeCents: summary.incomeCents,
-    goalCents,
+    goalCents: goalCents + goalRaise,
   });
   const suggestions = planSuggestions({
     categories,
@@ -167,6 +195,16 @@ function PlanForm({
    * on Done too, instead of also going back.
    */
   function finish(): boolean {
+    for (const row of behind) {
+      const pick = goalPicks[row.goal.id];
+      if (pick === 'date') {
+        setGoalMonthly(hid, row.goal.id, row.keepDateCents).catch(
+          reportWriteError('setGoalMonthly'),
+        );
+      } else if (pick === 'monthly') {
+        setGoalDate(hid, row.goal.id, row.keepMonthlyMonth).catch(reportWriteError('setGoalDate'));
+      }
+    }
     saveCheckin(hid, {
       month: checkedIn ? null : month,
       plannedMonth,
@@ -337,7 +375,73 @@ function PlanForm({
         </Rise>
       ))}
 
-      <Rise order={2 + suggestions.length}>
+      {behind.length > 0 ? (
+        <Rise order={2 + suggestions.length}>
+          <Card style={styles.goals}>
+            <View style={styles.goalsHead}>
+              <RowIcon icon={PiggyBank} tint="teal" />
+              <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
+                {t('checkin.planGoals')}
+              </AppText>
+            </View>
+            {behind.map((row, index) => {
+              const pick = goalPicks[row.goal.id];
+              const choose = (value: GoalPick) =>
+                setGoalPicks((current) => ({ ...current, [row.goal.id]: value }));
+              const short = row.addedCents < row.dueCents;
+              const options: { value: GoalPick; label: string }[] = [
+                {
+                  value: 'date',
+                  label: t('goals.keepDate', {
+                    month: monthInText(row.goal.targetDate, 'MMM yyyy'),
+                    amount: money(row.keepDateCents),
+                  }),
+                },
+                {
+                  value: 'monthly',
+                  label: t('goals.keepMonthly', {
+                    amount: money(row.goal.monthlyCents ?? 0),
+                    month: monthInText(row.keepMonthlyMonth, 'MMM yyyy'),
+                  }),
+                },
+                ...(monthStillOpen && short
+                  ? [{ value: 'later' as const, label: t('checkin.goalLater', { month: name }) }]
+                  : []),
+              ];
+              return (
+                <View key={row.goal.id} style={[styles.goalRow, index > 0 && styles.divider]}>
+                  <AppText>
+                    {short
+                      ? t('checkin.goalShort', {
+                          name: row.goal.name,
+                          added: money(row.addedCents),
+                          amount: money(row.dueCents),
+                          month: name,
+                          left: money(row.dueCents - row.addedCents),
+                        })
+                      : t('checkin.goalBehind', {
+                          name: row.goal.name,
+                          target: money(row.goal.targetCents),
+                          month: monthInText(row.goal.targetDate, 'MMM yyyy'),
+                          amount: money(row.keepDateCents),
+                        })}
+                  </AppText>
+                  {options.map((option) => (
+                    <Button
+                      key={option.value}
+                      variant={pick === option.value ? 'primary' : 'secondary'}
+                      label={option.label}
+                      onPress={() => choose(option.value)}
+                    />
+                  ))}
+                </View>
+              );
+            })}
+          </Card>
+        </Rise>
+      ) : null}
+
+      <Rise order={3 + suggestions.length}>
         {visible.length === 0 ? (
           <Card>
             <AppText color="inkMuted">{t('checkin.noCategories')}</AppText>
@@ -433,6 +537,9 @@ function HeroLine({ label, cents, large }: { label: string; cents: Cents; large:
 }
 
 const styles = StyleSheet.create({
+  goals: { gap: space.md },
+  goalsHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  goalRow: { gap: space.sm, paddingTop: space.md },
   lines: { gap: space.xs },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   lineStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
@@ -474,3 +581,6 @@ const styles = StyleSheet.create({
   },
   divider: { borderTopWidth: 1, borderTopColor: colors.divider },
 });
+
+/** How a goal that's behind carries on: keep its month, its monthly amount, or add the rest. */
+type GoalPick = 'date' | 'monthly' | 'later';

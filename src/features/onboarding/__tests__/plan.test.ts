@@ -135,9 +135,9 @@ describe('onboarding plan', () => {
     expect(monthlyDebtPayments(debts)).toBe(53000);
   });
 
-  it('spreads a savings goal over the months left, and ignores pay-off goals', () => {
-    expect(goalMonthly(draft.goals[0], '2026-12')).toBe(41667);
-    expect(goalsMonthly(draft.goals, '2026-12')).toBe(41667);
+  it('spreads a savings goal over this month through its month, and ignores pay-off goals', () => {
+    expect(goalMonthly(draft.goals[0], '2026-12')).toBe(38500);
+    expect(goalsMonthly(draft.goals, '2026-12')).toBe(38500);
     expect(
       goalsMonthly(
         [
@@ -146,7 +146,7 @@ describe('onboarding plan', () => {
         ],
         '2026-12',
       ),
-    ).toBe(41667 + 10000);
+    ).toBe(38500 + 9300);
     expect(
       goalMonthly({ kind: 'pay_off', targetCents: 100, targetMonth: '2027-12' }, '2026-12'),
     ).toBe(0);
@@ -157,8 +157,8 @@ describe('onboarding plan', () => {
 
   it('saves only what is still missing when something is already saved', () => {
     const goal = { kind: 'save' as const, targetCents: 120000, targetMonth: '2027-12' };
-    expect(goalMonthly({ ...goal, startCents: 30000 }, '2026-12')).toBe(7500);
-    expect(goalMonthly({ ...goal, startCents: 0 }, '2026-12')).toBe(10000);
+    expect(goalMonthly({ ...goal, startCents: 30000 }, '2026-12')).toBe(7000);
+    expect(goalMonthly({ ...goal, startCents: 0 }, '2026-12')).toBe(9300);
     expect(goalMonthly({ ...goal, startCents: 120000 }, '2026-12')).toBe(0);
   });
 
@@ -167,8 +167,8 @@ describe('onboarding plan', () => {
       incomeCents: 891800,
       spendingCents: 277400,
       debtCents: 53000,
-      goalCents: 41667,
-      leftCents: 891800 - 277400 - 53000 - 41667,
+      goalCents: 38500,
+      leftCents: 891800 - 277400 - 53000 - 38500,
     });
   });
 

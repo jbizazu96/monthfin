@@ -51,6 +51,15 @@ describe('todayTotals and todayLine', () => {
 });
 
 describe('goalChip', () => {
+  it('says how much of this month is in', () => {
+    const due = { reached: false, onTrack: true, paceCents: 63700, plannedCents: 63700 };
+    expect(
+      goalChip(
+        { type: 'save' },
+        { ...due, progress: { month: '2026-12', addedCents: 30000, dueCents: 63700 } },
+      ),
+    ).toEqual({ tone: 'good', text: '$300 of $637 added in December' });
+  });
   const status = { reached: false, onTrack: true, paceCents: 10000, plannedCents: 10000 };
   it('says reached or on track in green', () => {
     expect(goalChip({ type: 'save' }, { ...status, reached: true })).toEqual({

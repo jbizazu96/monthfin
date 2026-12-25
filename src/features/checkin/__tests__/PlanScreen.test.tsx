@@ -7,7 +7,7 @@ import { Text } from 'react-native';
 
 import { pressDialogButton, resetDialogs, shownDialogs } from '@/lib/dialog';
 
-import { archiveCategory, saveCheckin } from '@/lib/firebase';
+import { archiveCategory, saveCheckin, setGoalDate, setGoalMonthly } from '@/lib/firebase';
 
 import { PlanScreen } from '../PlanScreen';
 
@@ -79,6 +79,8 @@ jest.mock('@/lib/firebase', () => ({
   }),
   useCheckins: () => mockCheckins,
   saveCheckin: jest.fn(() => Promise.resolve()),
+  setGoalMonthly: jest.fn(() => Promise.resolve()),
+  setGoalDate: jest.fn(() => Promise.resolve()),
   archiveCategory: jest.fn(() => Promise.resolve()),
   reportWriteError: () => () => undefined,
 }));
@@ -125,7 +127,8 @@ describe('Plan next month', () => {
     expect(screen.getByText('$1,525')).toBeTruthy();
     expect(screen.getByText('Spending categories')).toBeTruthy();
     expect(screen.getByText('$1,425')).toBeTruthy();
-    expect(screen.getByText('Savings goals')).toBeTruthy();
+    // In the totals and as the title of the behind goals card.
+    expect(screen.getAllByText('Savings goals')).toHaveLength(2);
     expect(screen.getByText('$100')).toBeTruthy();
     expect(screen.getByText('$4,000')).toBeTruthy();
     expect(screen.getByText('Left over')).toBeTruthy();
@@ -139,6 +142,23 @@ describe('Plan next month', () => {
       memberId: 'u1',
     });
     expect(screen.getByText('Done screen')).toBeTruthy();
+  });
+
+  it('offers two ways on for a goal that fell short, and saves the pick with the plan', async () => {
+    await openPlan();
+    // $3,000 by Jun 2027: November needed $375 (Nov through Jun), nothing went in.
+    expect(
+      screen.getByText(/Trip: \$0 of \$375 added in November\. \$375 still to go\./),
+    ).toBeTruthy();
+    // November is over: no "I'll add the rest".
+    expect(screen.queryByText(/I’ll add the rest/)).toBeNull();
+    expect(screen.getByText('Keep $100 a month: ready May 2029')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Keep Jun 2027: $429 a month'));
+    // The plan's savings goals line follows the pick.
+    expect(screen.getByText('$429')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Save December plan'));
+    expect(setGoalMonthly).toHaveBeenCalledWith('h1', 'g1', 42900);
+    expect(setGoalDate).not.toHaveBeenCalled();
   });
 
   it('asks before Back drops changed amounts; YES saves and finishes', async () => {

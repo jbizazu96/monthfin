@@ -41,6 +41,8 @@ const base: CoachSummaryInput = {
       doneCents: 100000,
       targetCents: 500000,
       targetMonth: '2027-12',
+      monthDueCents: 31000,
+      monthAddedCents: 10000,
     },
     {
       name: 'Pay off car',
@@ -72,8 +74,20 @@ describe('buildCoachSummary', () => {
     expect(text).toContain('Debt payoff plan: Snowball, +$200 a month');
     expect(text).toContain('- Car loan: $11,892 at 4.9%, set $350/mo');
     expect(text).toContain('Savings (total $1,000):');
-    expect(text).toContain('- Emergency fund: $1,000 of $5,000 saved, by Dec 2027');
+    expect(text).toContain(
+      '- Emergency fund: $1,000 of $5,000 saved, by Dec 2027; this month needs $310, $100 added',
+    );
     expect(text).toContain('- Pay off car: $700 of $12,592 paid off, by Dec 2028');
+    const done = buildCoachSummary({
+      ...base,
+      goals: [{ ...base.goals[0], monthDueCents: 31000, monthAddedCents: 40000 }],
+    });
+    expect(done).toContain('this month needs $310, $400 added (done for this month)');
+    const none = buildCoachSummary({
+      ...base,
+      goals: [{ ...base.goals[0], monthDueCents: 31000, monthAddedCents: undefined }],
+    });
+    expect(none).toContain('this month needs $310, $0 added');
     expect(text).toContain(
       '- Nov 2026: income $6,800, spending $4,961, saved $300, left over $1,839',
     );

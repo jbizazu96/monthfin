@@ -129,6 +129,8 @@ export function useCoachSummary(hid: string): string | undefined {
         doneCents: status.doneCents,
         targetCents: goal.targetCents,
         targetMonth: goal.targetDate,
+        monthDueCents: status.progress?.dueCents,
+        monthAddedCents: status.progress?.addedCents,
       };
     }),
     pastMonths: Object.entries(months)

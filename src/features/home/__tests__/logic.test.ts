@@ -9,6 +9,7 @@ import {
   signedAmount,
   spentShare,
   goalsWithMoneyFirst,
+  homeGoals,
 } from '../logic';
 
 const item = (over: Partial<RecurringItem>): RecurringItem => ({
@@ -171,5 +172,26 @@ describe('goalsWithMoneyFirst', () => {
         (r) => r.id,
       ),
     ).toEqual(['b', 'd', 'a', 'c']);
+  });
+});
+
+describe('homeGoals', () => {
+  const row = (id: string, doneCents: number, covered?: boolean) => ({
+    id,
+    status: { doneCents, progress: covered === undefined ? undefined : { covered } },
+  });
+
+  it('leaves out goals whose amount for this month is in', () => {
+    const result = homeGoals([row('a', 0, false), row('b', 500, true), row('c', 100)]);
+    expect(result.shown.map((r) => r.id)).toEqual(['c', 'a']);
+    expect(result.allCovered).toBe(false);
+  });
+
+  it('says when every goal is covered, and not when there are none', () => {
+    expect(homeGoals([row('a', 10, true), row('b', 20, true)])).toEqual({
+      shown: [],
+      allCovered: true,
+    });
+    expect(homeGoals([]).allCovered).toBe(false);
   });
 });

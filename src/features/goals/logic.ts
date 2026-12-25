@@ -3,7 +3,6 @@ import {
   debtBalance,
   formatMoney,
   goalOnTrack,
-  goalPace,
   monthInText,
   monthsBetween,
   payoffMonth,
@@ -31,6 +30,20 @@ export interface GoalStatus {
   plannedCents: Cents;
   /** Put in this month so far. */
   thisMonthCents: Cents;
+  /** Savings goals: this month's amount and what's in so far (none for pay-off goals). */
+  progress?: MonthProgress;
+}
+
+/** This month's share of a savings goal (Josue's rule: each month's amount gets ticked off). */
+export interface MonthProgress {
+  month: MonthKey;
+  /** What this month needs, set from what was saved when the month started; fixed all month. */
+  dueCents: Cents;
+  /** Put in this month: deposits minus withdrawals (never below 0); corrections don't count. */
+  addedCents: Cents;
+  /** Still to add this month (0 once covered). */
+  leftCents: Cents;
+  covered: boolean;
 }
 
 type DatedEntry = Pick<Entry, 'type' | 'amountCents' | 'accountId' | 'date'>;
@@ -48,6 +61,44 @@ export function goalStatus(
     : payOffStatus(goal, account, entries, recurring, currentMonth);
 }
 
+/** Deposits minus withdrawals to a savings account dated in `month` (corrections left out). */
+export function monthNet(
+  accountId: string | undefined,
+  entries: DatedEntry[],
+  month: MonthKey,
+): Cents {
+  if (!accountId) return 0;
+  return entries.reduce((sum, e) => {
+    if (e.accountId !== accountId || !e.date.startsWith(month)) return sum;
+    if (e.type === 'savings_deposit') return sum + e.amountCents;
+    if (e.type === 'savings_withdrawal') return sum - e.amountCents;
+    return sum;
+  }, 0);
+}
+
+/**
+ * This month's share of a savings goal: what's left when the month started (what's saved now
+ * minus what was put in this month; money taken out beyond that lowers the start) spread over
+ * this month through the goal's month (`goalNeed`), and what's in so far.
+ */
+export function monthProgress(
+  goal: Pick<Goal, 'targetCents' | 'targetDate'>,
+  savedCents: Cents,
+  netCents: Cents,
+  month: MonthKey,
+): MonthProgress {
+  const addedCents = Math.max(0, netCents);
+  const { monthlyCents: dueCents } = goalNeed(goal, savedCents - addedCents, month);
+  const reached = savedCents >= goal.targetCents;
+  return {
+    month,
+    dueCents,
+    addedCents,
+    leftCents: reached ? 0 : Math.max(0, dueCents - addedCents),
+    covered: !reached && dueCents > 0 && addedCents >= dueCents,
+  };
+}
+
 function saveStatus(
   goal: Goal,
   account: Account | undefined,
@@ -55,29 +106,33 @@ function saveStatus(
   currentMonth: MonthKey,
 ): GoalStatus {
   const saved = account ? Math.max(0, savingsBalance(account, entries)) : 0;
-  // The pace is set from what was saved before this month, so it holds still all month.
-  // Corrections to the saved amount (adjustments, "Edit amount") count right away.
-  const before = account
-    ? Math.max(
-        0,
-        savingsBalance(
-          account,
-          entries.filter((e) => e.date < `${currentMonth}-01` || e.type === 'adjustment'),
-        ),
-      )
-    : 0;
-  const pace = goalPace(goal.targetCents, before, monthsBetween(currentMonth, goal.targetDate));
+  // The month's amount is set from what was saved when the month started, so it holds still
+  // all month. Corrections to the saved amount ("Edit amount") count right away.
+  const progress = monthProgress(
+    goal,
+    saved,
+    monthNet(account?.id, entries, currentMonth),
+    currentMonth,
+  );
+  const pace = progress.dueCents;
   const planned = goal.monthlyCents ?? pace;
   const reached = saved >= goal.targetCents;
   const onTrack = reached || goalOnTrack(planned, pace);
+  const monthName = monthInText(currentMonth, 'MMMM');
+  const due = formatMoney(pace, { whole: true });
   const line = reached
     ? t('goals.reached')
-    : onTrack
-      ? // The same amount the goal's page shows: what's still needed a month from what's saved.
-        t('goals.onTrack', {
-          amount: formatMoney(goalNeed(goal, saved, currentMonth).monthlyCents, { whole: true }),
-        })
-      : t('goals.behindAdd', { amount: formatMoney(pace - planned, { whole: true }) });
+    : progress.covered
+      ? t('goals.monthIn', { month: monthName, amount: due })
+      : !onTrack
+        ? t('goals.behindAdd', { amount: formatMoney(pace - planned, { whole: true }) })
+        : progress.addedCents > 0
+          ? t('goals.partAdded', {
+              added: formatMoney(progress.addedCents, { whole: true }),
+              amount: due,
+              month: monthName,
+            })
+          : t('goals.onTrack', { amount: due });
   return {
     doneCents: Math.min(saved, goal.targetCents),
     targetCents: goal.targetCents,
@@ -91,7 +146,8 @@ function saveStatus(
     onTrack,
     paceCents: pace,
     plannedCents: planned,
-    thisMonthCents: Math.max(0, saved - before),
+    thisMonthCents: progress.addedCents,
+    progress,
   };
 }
 
@@ -142,17 +198,22 @@ export function suggestedDeposit(status: GoalStatus): Cents {
   return left > 0 ? left : status.plannedCents;
 }
 
+/** Months to save in: this month through the goal's month (Josue's choice), at least 1. */
+export function savingMonths(currentMonth: MonthKey, targetMonth: MonthKey): number {
+  return Math.max(1, monthsBetween(currentMonth, targetMonth) + 1);
+}
+
 /**
- * What a savings goal still needs each month to be reached by its month (Josue's rule: one
- * number for the whole goal page): what's left over the months from next month through the
- * goal's month (at least 1), in whole dollars, rounded up so it gets there.
+ * What a savings goal needs each month to be reached by its month (Josue's rule: one number for
+ * the whole goal page): what's left over this month through the goal's month (at least 1), in
+ * whole dollars, rounded up so it gets there.
  */
 export function goalNeed(
   goal: Pick<Goal, 'targetCents' | 'targetDate'>,
   savedCents: Cents,
   currentMonth: MonthKey,
 ): { monthsLeft: number; monthlyCents: Cents } {
-  const monthsLeft = Math.max(1, monthsBetween(currentMonth, goal.targetDate));
+  const monthsLeft = savingMonths(currentMonth, goal.targetDate);
   const left = goal.targetCents - savedCents;
   if (left <= 0) return { monthsLeft, monthlyCents: 0 };
   return { monthsLeft, monthlyCents: Math.ceil(left / monthsLeft / 100) * 100 };
@@ -172,7 +233,8 @@ export function replanChoices(
   const left = goal.targetCents - savedCents;
   if (left <= 0 || monthlyBeforeCents <= 0) return null;
   const { monthlyCents } = goalNeed(goal, savedCents, currentMonth);
-  const month = addMonthsToKey(currentMonth, Math.max(1, Math.ceil(left / monthlyBeforeCents)));
+  // Paid every month from this one, the last payment lands in this month.
+  const month = addMonthsToKey(currentMonth, Math.ceil(left / monthlyBeforeCents) - 1);
   if (monthlyCents === monthlyBeforeCents && month === goal.targetDate) return null;
   return { keepDate: { monthlyCents }, keepMonthly: { month } };
 }
@@ -194,7 +256,7 @@ export function monthlyChange(
   const left = goal.targetCents - savedCents;
   if (left <= 0 || typedCents <= 0) return null;
   const months = Math.ceil(left / typedCents);
-  const month = addMonthsToKey(currentMonth, months);
+  const month = addMonthsToKey(currentMonth, months - 1);
   return {
     month,
     months,
@@ -202,17 +264,32 @@ export function monthlyChange(
   };
 }
 
-/** Under "After this": what's still needed a month afterwards, or that it reaches the goal. */
+/**
+ * Under "After this": what's still to add this month ("$337 more to finish December"), or,
+ * with this month's amount in, what each month after needs; or that it reaches the goal.
+ */
 export function afterAddLine(
   goal: Pick<Goal, 'targetCents' | 'targetDate'>,
+  progress: Pick<MonthProgress, 'dueCents' | 'addedCents'>,
   afterCents: Cents,
+  addingCents: Cents,
   currentMonth: MonthKey,
 ): string {
   if (afterCents >= goal.targetCents) return t('goals.reachesGoal');
-  const { monthlyCents } = goalNeed(goal, afterCents, currentMonth);
-  return t('goals.afterThen', {
-    amount: formatMoney(monthlyCents, { whole: true }),
-    month: monthInText(goal.targetDate, 'MMM yyyy'),
+  const monthName = monthInText(currentMonth, 'MMMM');
+  const stillDue = progress.dueCents - progress.addedCents - addingCents;
+  if (stillDue > 0) {
+    return t('goals.moreToFinish', {
+      amount: formatMoney(stillDue, { whole: stillDue % 100 === 0 }),
+      month: monthName,
+    });
+  }
+  const nextMonth = addMonthsToKey(currentMonth, 1);
+  if (nextMonth > goal.targetDate) return t('goals.monthDoneOnly', { month: monthName });
+  return t('goals.monthDone', {
+    month: monthName,
+    amount: formatMoney(goalNeed(goal, afterCents, nextMonth).monthlyCents, { whole: true }),
+    by: monthInText(goal.targetDate, 'MMM yyyy'),
   });
 }
 

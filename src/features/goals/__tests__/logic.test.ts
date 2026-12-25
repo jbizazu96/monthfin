@@ -10,6 +10,9 @@ import {
   goalNeed,
   monthlyChange,
   afterAddLine,
+  monthNet,
+  monthProgress,
+  savingMonths,
   goalsMissingPlan,
   reachedLine,
   suggestedDeposit,
@@ -66,12 +69,13 @@ describe('savings goal status', () => {
       share: 20000 / 120000,
       reached: false,
       onTrack: true,
-      paceCents: Math.ceil(100000 / 12),
+      paceCents: 7700,
       plannedCents: 10000,
       thisMonthCents: 0,
       kindLabel: 'Save · by Dec 2027',
-      // The line shows what's still needed a month ($1,000 over 12 months), like the goal page.
-      line: 'On track · $84 a month',
+      // The line shows this month's amount ($1,000 over Dec through Dec, 13 months), like the
+      // goal page.
+      line: 'On track · $77 a month',
     });
   });
 
@@ -83,10 +87,11 @@ describe('savings goal status', () => {
       [],
       '2026-12',
     );
-    expect(s.paceCents).toBe(20000);
+    // $1,200 over Dec through Jun (7 months), set from what was saved when December started.
+    expect(s.paceCents).toBe(17200);
     expect(s.thisMonthCents).toBe(5000);
     expect(s.onTrack).toBe(false);
-    expect(s.line).toBe('Behind · add $100 more a month to catch up');
+    expect(s.line).toBe('Behind · add $72 more a month to catch up');
   });
 
   it('uses the pace as the plan for goals without one, and handles no account', () => {
@@ -97,7 +102,7 @@ describe('savings goal status', () => {
       [],
       '2026-12',
     );
-    expect(s.plannedCents).toBe(10000);
+    expect(s.plannedCents).toBe(9300);
     expect(s.doneCents).toBe(0);
     expect(s.onTrack).toBe(true);
   });
@@ -105,6 +110,60 @@ describe('savings goal status', () => {
   it('says when it is reached', () => {
     const s = goalStatus(save, [fund], [deposit(130000, '2026-12-01')], [], '2026-12');
     expect(s).toMatchObject({ reached: true, share: 1, doneCents: 120000, line: 'Goal reached!' });
+  });
+
+  it('ticks off this month once its amount is in', () => {
+    const goal = { ...save, monthlyCents: 7700 };
+    const before = [deposit(20000, '2026-11-02')];
+    const part = goalStatus(goal, [fund], [...before, deposit(3000, '2026-12-05')], [], '2026-12');
+    expect(part.progress).toEqual({
+      month: '2026-12',
+      dueCents: 7700,
+      addedCents: 3000,
+      leftCents: 4700,
+      covered: false,
+    });
+    expect(part.line).toBe('$30 of $77 added in December');
+    const done = goalStatus(goal, [fund], [...before, deposit(8000, '2026-12-05')], [], '2026-12');
+    expect(done.progress?.covered).toBe(true);
+    expect(done.line).toBe('December’s $77 is in');
+  });
+
+  it('counts deposits and withdrawals of the month, never corrections', () => {
+    const entries: Dated[] = [
+      deposit(9000, '2026-12-02'),
+      { type: 'savings_withdrawal', amountCents: 4000, accountId: 'fund', date: '2026-12-10' },
+      { type: 'adjustment', amountCents: 50000, accountId: 'fund', date: '2026-12-11' },
+      deposit(7000, '2026-11-30'),
+      { ...deposit(1000, '2026-12-03'), accountId: 'other' },
+    ];
+    expect(monthNet('fund', entries, '2026-12')).toBe(5000);
+    expect(monthNet(undefined, entries, '2026-12')).toBe(0);
+  });
+
+  it('works out the month from what was saved when it started', () => {
+    const goal = { targetCents: 1000000, targetDate: '2027-09' as const };
+    // $3,000 saved by Dec 1, $630 added in December: $7,000 over 10 months = $700.
+    expect(monthProgress(goal, 363000, 63000, '2026-12')).toEqual({
+      month: '2026-12',
+      dueCents: 70000,
+      addedCents: 63000,
+      leftCents: 7000,
+      covered: false,
+    });
+    // Money taken out beyond what went in lowers the start; nothing counts as added.
+    expect(monthProgress(goal, 300000, -63000, '2026-12')).toMatchObject({
+      dueCents: 70000,
+      addedCents: 0,
+      covered: false,
+    });
+    // Reached: nothing left this month, and it's "reached", not "covered".
+    expect(monthProgress(goal, 1000000, 10000, '2026-12')).toMatchObject({
+      leftCents: 0,
+      covered: false,
+    });
+    // Its month is this month: everything left is due now.
+    expect(monthProgress(goal, 900000, 0, '2027-09').dueCents).toBe(100000);
   });
 
   it('counts a $0 target as done', () => {
@@ -170,27 +229,28 @@ describe('adding to a goal', () => {
 
   it('offers two ways on after the saved amount changes', () => {
     const goal = { targetCents: 400000, targetDate: '2027-12' as const };
-    // $4,000 by Dec 2027 at $200 a month, now down to $1,500: $2,500 left over 12 months.
-    expect(replanChoices(goal, 150000, 20000, '2026-12')).toEqual({
-      keepDate: { monthlyCents: 20900 },
-      keepMonthly: { month: '2028-01' },
+    // $4,000 by Dec 2027 at $200 a month, now down to $1,000: $3,000 over Dec through Dec
+    // (13 months), or 15 payments of $200 from December: Feb 2028.
+    expect(replanChoices(goal, 100000, 20000, '2026-12')).toEqual({
+      keepDate: { monthlyCents: 23100 },
+      keepMonthly: { month: '2028-02' },
     });
-    // Up to $2,500: less a month, or done sooner.
+    // Up to $2,500: less a month, or done sooner (8 payments, Dec through Jul).
     expect(replanChoices(goal, 250000, 20000, '2026-12')).toEqual({
-      keepDate: { monthlyCents: 12500 },
-      keepMonthly: { month: '2027-08' },
+      keepDate: { monthlyCents: 11600 },
+      keepMonthly: { month: '2027-07' },
     });
     // Nothing to choose: reached, no monthly amount, or the same either way.
     expect(replanChoices(goal, 400000, 20000, '2026-12')).toBeNull();
     expect(replanChoices(goal, 150000, 0, '2026-12')).toBeNull();
-    expect(replanChoices(goal, 160000, 20000, '2026-12')).toBeNull();
+    expect(replanChoices(goal, 140000, 20000, '2026-12')).toBeNull();
   });
 
   it('evens out a typed monthly amount', () => {
     const goal = { targetCents: 1000000 };
-    // $6,370 left at $1,000 a month: 7 months, so $910 a month by Jul 2027.
+    // $6,370 left at $1,000 a month: 7 payments from December, so $910 a month by Jun 2027.
     expect(monthlyChange(goal, 363000, 100000, '2026-12')).toEqual({
-      month: '2027-07',
+      month: '2027-06',
       months: 7,
       monthlyCents: 91000,
     });
@@ -201,14 +261,34 @@ describe('adding to a goal', () => {
   });
 
   it('needs one amount a month, through the goal month', () => {
-    // Josue's example: $10,000 by Sep 2027 with $3,630 saved in Dec 2026: $6,370 over 9 months.
+    // Josue's example: $10,000 by Sep 2027 with $3,630 saved in Dec 2026: $6,370 over Dec
+    // through Sep, 10 months (Josue's choice: this month counts).
     const goal = { targetCents: 1000000, targetDate: '2027-09' as const };
-    expect(goalNeed(goal, 363000, '2026-12')).toEqual({ monthsLeft: 9, monthlyCents: 70800 });
+    expect(savingMonths('2026-12', '2027-09')).toBe(10);
+    expect(goalNeed(goal, 363000, '2026-12')).toEqual({ monthsLeft: 10, monthlyCents: 63700 });
     expect(goalNeed(goal, 1000000, '2026-12').monthlyCents).toBe(0);
     // Past its month: all of it now.
     expect(goalNeed(goal, 900000, '2027-10')).toEqual({ monthsLeft: 1, monthlyCents: 100000 });
-    expect(afterAddLine(goal, 433800, '2026-12')).toBe('Then $630 a month until Sep 2027');
-    expect(afterAddLine(goal, 1000000, '2026-12')).toBe(afterAddLine(goal, 1200000, '2026-12'));
+    const december = { dueCents: 63700, addedCents: 0 };
+    expect(afterAddLine(goal, december, 393000, 30000, '2026-12')).toBe(
+      '$337 more to finish December',
+    );
+    expect(afterAddLine(goal, december, 363050, 50, '2026-12')).toBe(
+      '$636.50 more to finish December',
+    );
+    // $5,670 left after December's $700, over Jan through Sep: $630.
+    expect(afterAddLine(goal, december, 433000, 70000, '2026-12')).toBe(
+      'December done. Then $630 a month until Sep 2027',
+    );
+    expect(afterAddLine(goal, { dueCents: 100000, addedCents: 0 }, 950000, 50000, '2027-09')).toBe(
+      '$500 more to finish September',
+    );
+    expect(afterAddLine(goal, { dueCents: 10000, addedCents: 0 }, 950000, 50000, '2027-09')).toBe(
+      'September done',
+    );
+    expect(afterAddLine(goal, december, 1000000, 0, '2026-12')).toBe(
+      afterAddLine(goal, december, 1200000, 0, '2026-12'),
+    );
   });
 
   it('offers amounts around the suggestion, smaller when less is left', () => {
@@ -280,7 +360,7 @@ describe('goals saved without a monthly plan', () => {
   it('gets this month’s pace as its plan, for savings goals only', () => {
     const old = { ...save, id: 'old', monthlyCents: undefined };
     expect(goalsMissingPlan([save, old, payOff], [fund], [], '2026-12')).toEqual([
-      { id: 'old', monthlyCents: 10000 },
+      { id: 'old', monthlyCents: 9300 },
     ]);
   });
 });

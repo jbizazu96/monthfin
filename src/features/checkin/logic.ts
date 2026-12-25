@@ -26,6 +26,7 @@ import type {
 
 import { categoryRows, planForMonth, suggestedPlan } from '@/features/activity/logic';
 import { dueDatesInMonth } from '@/features/bills/logic';
+import { goalNeed, monthNet, monthProgress, replanChoices } from '@/features/goals/logic';
 import { t } from '@/lib/i18n';
 
 // The monthly check-in (mockups 15-17): look back at a month, then plan the next one.
@@ -400,6 +401,58 @@ export function planTotals(input: {
     incomeCents,
     leftCents: incomeCents - plannedCents,
   };
+}
+
+/** A savings goal whose plan no longer reaches it by its month, offered on the plan step. */
+export interface BehindGoal {
+  goal: Pick<Goal, 'id' | 'name' | 'targetCents' | 'targetDate' | 'monthlyCents'>;
+  /** The month checked in: its amount and what went in. */
+  dueCents: Cents;
+  addedCents: Cents;
+  /** Keep the month: what the planned month and after need. */
+  keepDateCents: Cents;
+  /** Keep the monthly amount: when it gets there. */
+  keepMonthlyMonth: MonthKey;
+}
+
+/**
+ * Savings goals behind their plan going into `plannedMonth` (Josue's rule: a short month is
+ * caught at the next month's planning): from what was saved by the end of `month`, the planned
+ * month needs more than the goal's monthly amount. Reached goals, goals ending before the
+ * planned month and goals without a monthly amount are left out.
+ */
+export function behindGoals(
+  goals: Pick<
+    Goal,
+    'id' | 'name' | 'type' | 'targetCents' | 'targetDate' | 'accountId' | 'monthlyCents'
+  >[],
+  accounts: Pick<Account, 'id' | 'openingBalanceCents'>[],
+  entries: (BalanceEntry & { date: DateKey })[],
+  month: MonthKey,
+): BehindGoal[] {
+  const plannedMonth = addMonthsToKey(month, 1);
+  const byMonthEnd = entries.filter((e) => e.date < `${plannedMonth}-01`);
+  return goals.flatMap((goal) => {
+    const planned = goal.monthlyCents;
+    if (goal.type !== 'save' || !planned || goal.targetDate < plannedMonth) return [];
+    const account = accounts.find((a) => a.id === goal.accountId);
+    if (!account) return [];
+    const saved = savingsBalance(account, byMonthEnd);
+    if (saved >= goal.targetCents) return [];
+    if (goalNeed(goal, saved, plannedMonth).monthlyCents <= planned) return [];
+    const ways = replanChoices(goal, saved, planned, plannedMonth);
+    if (!ways) return [];
+    const progress = monthProgress(goal, saved, monthNet(account.id, byMonthEnd, month), month);
+    return [
+      {
+        goal,
+        dueCents: progress.dueCents,
+        addedCents: progress.addedCents,
+        keepDateCents: ways.keepDate.monthlyCents,
+        keepMonthlyMonth: ways.keepMonthly.month,
+      },
+    ];
+  });
 }
 
 /**

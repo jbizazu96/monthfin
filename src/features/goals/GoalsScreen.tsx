@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { Target, Trash2 } from 'lucide-react-native';
+import { Check, Target, Trash2 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -195,6 +195,9 @@ function GoalCard({
           <AppText variant="label" color={behind ? 'amberInk' : 'evergreen'} style={styles.percent}>
             {`${Math.floor(status.share * 100)}%`}
           </AppText>
+          {status.progress?.covered ? (
+            <Check size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+          ) : null}
           <AppText variant="label" color={behind ? 'amberInk' : 'evergreen'} style={styles.flex}>
             {status.line}
           </AppText>

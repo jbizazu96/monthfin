@@ -3,6 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import {
   Banknote,
   Calculator,
+  Check,
   ChevronRight,
   Flame,
   Plus,
@@ -93,6 +94,7 @@ import {
   dueLabel,
   goalChip,
   goalsWithMoneyFirst,
+  homeGoals,
   greeting,
   heroBar,
   rotatingQuestion,
@@ -182,13 +184,18 @@ export function HomeScreen() {
     visits,
   );
   // Each goal's pace ("On track", "Needs $80 more a month"), as the Goals page works it out.
-  // Goals with money in them come first.
+  // Goals with money in them come first; those whose amount for this month is in leave Home.
   const goalRows = goalsWithMoneyFirst(
     (goals ?? []).map((goal) => ({
       goal,
       status: goalStatus(goal, accounts ?? [], balanceEntries ?? [], recurring ?? [], month),
     })),
   );
+  const homeGoalRows = homeGoals(goalRows);
+  const shownGoals = homeGoalRows.shown.slice(0, MAX_GOALS);
+  const hiddenGoals = goalRows
+    .filter((row) => !shownGoals.includes(row))
+    .map((row) => row.goal.name);
 
   return (
     <Screen startOnTop keepPlace underTabBar edges={['top']} contentStyle={styles.content}>
@@ -353,14 +360,17 @@ export function HomeScreen() {
         <Rise order={4}>
           <View style={styles.section}>
             <SectionHeader title={t('home.goals')} onSeeAll={() => router.push('/goals')} />
-            {goalRows.slice(0, MAX_GOALS).map(({ goal, status }) => (
+            {shownGoals.map(({ goal, status }) => (
               <GoalCard key={goal.id} goal={goal} status={status} />
             ))}
-            {goalRows.length > MAX_GOALS ? (
+            {homeGoalRows.allCovered ? (
               <AllGoalsCard
                 count={goalRows.length}
-                hidden={goalRows.slice(MAX_GOALS).map(({ goal }) => goal.name)}
+                hidden={hiddenGoals}
+                coveredMonth={monthInText(month, 'MMMM')}
               />
+            ) : hiddenGoals.length > 0 ? (
+              <AllGoalsCard count={goalRows.length} hidden={hiddenGoals} />
             ) : null}
           </View>
         </Rise>
@@ -587,14 +597,30 @@ function SectionHeader({
  * Under the first goals on Home: a card shaped like theirs that opens the Goals page, in glass
  * (Josue's request): Apple's clear glass on iOS 26, else see-through white with a thin edge.
  */
-function AllGoalsCard({ count, hidden }: { count: number; hidden: string[] }) {
+/**
+ * Opens the Goals page: "View all 6 goals" with the ones not shown, or, when every goal got its
+ * amount this month (`coveredMonth`), "All your goals are covered for December".
+ */
+function AllGoalsCard({
+  count,
+  hidden,
+  coveredMonth,
+}: {
+  count: number;
+  hidden: string[];
+  coveredMonth?: string;
+}) {
   const t = useT();
   const large = useLargeText();
   const glass = useGlass();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t('home.allGoals', { count })}
+      accessibilityLabel={
+        coveredMonth
+          ? t('goals.allCovered', { month: coveredMonth })
+          : t('home.allGoals', { count })
+      }
       accessibilityHint={t('home.opensGoals')}
       onPress={() => router.push('/goals')}
       style={({ pressed }) => pressed && styles.goalPressed}
@@ -608,14 +634,26 @@ function AllGoalsCard({ count, hidden }: { count: number; hidden: string[] }) {
           />
         ) : null}
         <View style={styles.allGoalsIcon}>
-          <Target size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+          {coveredMonth ? (
+            <Check size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+          ) : (
+            <Target size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+          )}
         </View>
         <View style={styles.goalText}>
           <AppText variant="bodyStrong" color="evergreen">
-            {t('home.allGoals', { count })}
+            {coveredMonth
+              ? t('goals.allCovered', { month: coveredMonth })
+              : t('home.allGoals', { count })}
           </AppText>
-          <AppText variant="caption" color="inkMuted" numberOfLines={large ? undefined : 1}>
-            {t('home.moreGoals', { count: hidden.length, names: hidden.join(', ') })}
+          <AppText
+            variant="caption"
+            color="inkMuted"
+            numberOfLines={large || coveredMonth ? undefined : 1}
+          >
+            {coveredMonth
+              ? t('goals.allCoveredBody')
+              : t('home.moreGoals', { count: hidden.length, names: hidden.join(', ') })}
           </AppText>
         </View>
         <ChevronRight

@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { CalendarClock, Pencil, PiggyBank, Plus, Target } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
+import { AlertTriangle, CalendarClock, Pencil, PiggyBank, Plus, Target } from 'lucide-react-native';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -53,9 +53,14 @@ import {
   GOAL_MAX_MONTHS,
   goalNeed,
   monthlyChange,
+  monthNet,
+  monthProgress,
   replanChoices,
 } from './logic';
 import { t, useT } from '@/lib/i18n';
+
+/** Goals whose "this month's amount is in" popup was shown, per month, while the app is open. */
+const coveredShown = new Set<string>();
 
 /**
  * A savings goal's page (mockup 22, redone at Josue's request): what's saved so far on top with
@@ -133,12 +138,15 @@ function GoalPage({
   const [pickingMonth, setPickingMonth] = useState(false);
   const [typingMonthly, setTypingMonthly] = useState(false);
   const [date, setDate] = useState<DateKey | null>(null);
+  const [addError, setAddError] = useState(false);
   // Changes to the goal, kept until Save (Josue's rule): the amount saved (and whether money
   // was taken out) and the "by when" month. Add only adds money.
   const [draft, setDraft] = useState<{
     savedCents?: Cents;
     takenOut?: boolean;
     targetDate?: MonthKey;
+    /** A choice made on the "Your plan needs a change" card, even if the month stays. */
+    replanned?: boolean;
   }>({});
   // Counts up again each time the page comes into view.
   const [visits, setVisits] = useState(0);
@@ -147,19 +155,59 @@ function GoalPage({
   const currentMonth = toMonthKey(new Date());
   const account = accounts.find((a) => a.id === goal.accountId);
   const saved = account ? savingsBalance(account, entries) : 0;
+  const net = monthNet(account?.id, entries, currentMonth);
   // What the page shows: the goal with the changes not saved yet.
   const liveSaved = draft.savedCents ?? saved;
   const liveMonth = draft.targetDate ?? goal.targetDate;
   const liveGoal = { ...goal, targetDate: liveMonth };
   const savedChanged = draft.savedCents !== undefined && draft.savedCents !== saved;
   const monthChanged = liveMonth !== goal.targetDate;
-  const changed = savedChanged || monthChanged;
-  // One number for the whole page (Josue's rule): what's needed a month to reach the goal by
-  // its month, from what's saved. The chip, the plan, the suggestion and "After this" use it.
-  const need = goalNeed(liveGoal, liveSaved, currentMonth);
-  const suggested = need.monthlyCents;
+  const changed = savedChanged || monthChanged || draft.replanned === true;
+  /** This month's share with a new saved amount: money taken out counts against this month. */
+  const progressWith = (total: Cents, takenOut: boolean, g = liveGoal) =>
+    monthProgress(g, total, takenOut ? net + (total - saved) : net, currentMonth);
+  // One number for the whole page (Josue's rule): this month's amount, set from what was saved
+  // when the month started, over this month through the goal's month. The chip, the plan, the
+  // suggestion and "After this" use it.
+  const progress = progressWith(liveSaved, draft.takenOut === true);
+  const start = liveSaved - progress.addedCents;
+  const need = goalNeed(liveGoal, start, currentMonth);
+  const reached = liveSaved >= goal.targetCents;
+  // This month's amount already in: nothing is suggested, the person types what they add.
+  const covered = progress.covered;
+  const suggested = reached || covered ? 0 : progress.leftCents;
   const amount = picked ?? suggested;
-  const choices = depositChoices(suggested);
+  const choices = suggested > 0 ? depositChoices(suggested) : [];
+  // The plan saved on the goal no longer reaches it by its month (a short month, money taken
+  // out): offer to keep the month (more a month) or the monthly amount (more months).
+  const planned = goal.monthlyCents;
+  const behind =
+    !changed && !reached && planned !== undefined && planned > 0 && need.monthlyCents > planned;
+  const behindWays = behind ? replanChoices(goal, start, planned, currentMonth) : null;
+
+  // Opening a goal whose month is covered says so once a month (Josue's request).
+  useEffect(() => {
+    const key = `${goal.id}|${currentMonth}`;
+    if (!progress.covered || draft.savedCents !== undefined || coveredShown.has(key)) return;
+    coveredShown.add(key);
+    showNotice({
+      tone: 'info',
+      title: t('goals.coveredTitle', { month: monthInText(currentMonth, 'MMMM') }),
+      message: t('goals.coveredBody', {
+        added: formatMoney(progress.addedCents, { whole: true }),
+        amount: formatMoney(progress.dueCents, { whole: true }),
+        name: goal.name,
+      }),
+    });
+  }, [
+    goal.id,
+    goal.name,
+    currentMonth,
+    progress.covered,
+    progress.dueCents,
+    progress.addedCents,
+    draft.savedCents,
+  ]);
   const isOther = !choices.includes(amount);
   const day = date ?? today;
   const amountText = formatMoney(amount, { whole: amount % 100 === 0 });
@@ -238,7 +286,10 @@ function GoalPage({
   }
 
   function add() {
-    if (amount <= 0) return;
+    if (amount <= 0) {
+      setAddError(true);
+      return;
+    }
     const finish = (base: Cents) => {
       writeDeposit();
       allowLeaving();
@@ -289,7 +340,8 @@ function GoalPage({
   /** After the saved amount changes: keep the month (new monthly amount) or the monthly amount. */
   function askAboutPlan(newTotal: Cents, down: boolean, takenOut: boolean) {
     const keep = (targetDate: MonthKey) => setDraft({ savedCents: newTotal, takenOut, targetDate });
-    const ways = replanChoices(liveGoal, newTotal, need.monthlyCents, currentMonth);
+    const newStart = newTotal - progressWith(newTotal, takenOut).addedCents;
+    const ways = replanChoices(liveGoal, newStart, need.monthlyCents, currentMonth);
     if (!ways) {
       keep(liveMonth);
       return;
@@ -328,11 +380,7 @@ function GoalPage({
   function changeMonth(chosen: MonthKey) {
     setPickingMonth(false);
     if (chosen === liveMonth) return;
-    const nextNeed = goalNeed(
-      { ...goal, targetDate: chosen },
-      liveSaved,
-      currentMonth,
-    ).monthlyCents;
+    const nextNeed = goalNeed({ ...goal, targetDate: chosen }, start, currentMonth).monthlyCents;
     showDialog({
       title: t('goals.byWhenTitle', { month: month(chosen) }),
       message: t('goals.byWhenBody', {
@@ -354,7 +402,7 @@ function GoalPage({
   /** "Save each month" typed: moves "By when" (evened out, Josue's choice), then waits for Save. */
   function changeMonthly(typed: Cents) {
     setTypingMonthly(false);
-    const change = monthlyChange(goal, liveSaved, typed, currentMonth);
+    const change = monthlyChange(goal, start, typed, currentMonth);
     if (!change) return;
     if (change.months > GOAL_MAX_MONTHS) {
       showNotice({ title: t('goals.tooLong') });
@@ -393,7 +441,6 @@ function GoalPage({
           <Button variant="secondary" label={t('common.save')} onPress={save} style={styles.flex} />
           <Button
             label={amount > 0 ? t('goals.addAmount', { amount: amountText }) : t('common.add')}
-            disabled={amount <= 0}
             onPress={add}
             style={styles.flex}
           />
@@ -448,12 +495,23 @@ function GoalPage({
           <ProgressBar value={share} tone="harvest" onGreen />
           <View style={styles.chip}>
             <AppText variant="label" color="evergreen">
-              {liveSaved >= goal.targetCents
+              {reached
                 ? t('goals.reached')
-                : t('goals.needChip', {
-                    amount: money(need.monthlyCents),
-                    month: month(liveMonth),
-                  })}
+                : covered
+                  ? t('goals.monthIn', {
+                      month: monthInText(currentMonth, 'MMMM'),
+                      amount: money(progress.dueCents),
+                    })
+                  : progress.addedCents > 0
+                    ? t('goals.partAdded', {
+                        added: money(progress.addedCents),
+                        amount: money(progress.dueCents),
+                        month: monthInText(currentMonth, 'MMMM'),
+                      })
+                    : t('goals.needChip', {
+                        amount: money(need.monthlyCents),
+                        month: month(liveMonth),
+                      })}
             </AppText>
           </View>
           {account ? (
@@ -473,6 +531,49 @@ function GoalPage({
           ) : null}
         </Card>
       </Rise>
+
+      {behind && behindWays ? (
+        <Rise order={1}>
+          <Card style={styles.behind}>
+            <View style={styles.behindHead}>
+              <RowIcon icon={AlertTriangle} tint="amber" />
+              <AppText variant="bodyStrong" style={styles.flex}>
+                {t('goals.behindTitle')}
+              </AppText>
+            </View>
+            <AppText color="ink">
+              {t('goals.behindBody', {
+                planned: money(planned ?? 0),
+                target: money(goal.targetCents),
+                month: month(goal.targetDate),
+                amount: money(need.monthlyCents),
+              })}
+            </AppText>
+            <Button
+              variant="secondary"
+              label={t('goals.keepDate', {
+                month: month(goal.targetDate),
+                amount: money(behindWays.keepDate.monthlyCents),
+              })}
+              onPress={() => setDraft((d) => ({ ...d, replanned: true }))}
+            />
+            <Button
+              variant="secondary"
+              label={t('goals.keepMonthly', {
+                amount: money(planned ?? 0),
+                month: month(behindWays.keepMonthly.month),
+              })}
+              onPress={() =>
+                setDraft((d) => ({
+                  ...d,
+                  replanned: true,
+                  targetDate: behindWays.keepMonthly.month,
+                }))
+              }
+            />
+          </Card>
+        </Rise>
+      ) : null}
 
       <Rise order={1}>
         <AppText variant="h2" accessibilityRole="header">
@@ -500,7 +601,7 @@ function GoalPage({
             divider
             left={<RowIcon icon={Plus} tint="amber" />}
             title={t('goals.monthlyPlan')}
-            subtitle={monthChanged ? t('goals.changed') : undefined}
+            subtitle={monthChanged || draft.replanned ? t('goals.changed') : undefined}
             showChevron
             onPress={() => setTypingMonthly(true)}
             value={t('goals.monthlyPlanValue', {
@@ -528,38 +629,61 @@ function GoalPage({
         <Card style={styles.section}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${amountText}. ${t('goals.tapToChange')}`}
-            onPress={() => setTyping('change')}
-            style={styles.amount}
+            accessibilityLabel={
+              amount > 0 ? `${amountText}. ${t('goals.tapToChange')}` : t('goals.typeAmount')
+            }
+            onPress={() => {
+              setAddError(false);
+              setTyping(amount > 0 ? 'change' : 'other');
+            }}
+            style={[styles.amount, addError && amount <= 0 && styles.amountMissing]}
           >
-            <Money cents={amount} whole={amount % 100 === 0} variant="display" />
-            <View style={styles.tapPill}>
-              <Pencil size={14} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-              <AppText variant="label" color="evergreen">
-                {t('goals.tapToChange')}
+            {amount > 0 ? (
+              <Money cents={amount} whole={amount % 100 === 0} variant="display" />
+            ) : (
+              <AppText variant="h1" color="inkMuted">
+                {t('goals.typeAmount')}
               </AppText>
-            </View>
+            )}
+            {amount > 0 ? (
+              <View style={styles.tapPill}>
+                <Pencil size={14} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+                <AppText variant="label" color="evergreen">
+                  {t('goals.tapToChange')}
+                </AppText>
+              </View>
+            ) : null}
           </Pressable>
-          <View style={large ? styles.choicesWrap : styles.choices} accessibilityRole="radiogroup">
-            {choices.map((cents) => (
-              <View key={cents} style={large ? styles.choiceWide : styles.choice}>
+          {addError && amount <= 0 ? (
+            <AppText variant="caption" color="overInk">
+              {t('goals.typeAmountError')}
+            </AppText>
+          ) : null}
+          {choices.length > 0 ? (
+            <View
+              style={large ? styles.choicesWrap : styles.choices}
+              accessibilityRole="radiogroup"
+            >
+              {choices.map((cents) => (
+                <View key={cents} style={large ? styles.choiceWide : styles.choice}>
+                  <Chip
+                    shape="tile"
+                    label={formatMoney(cents, { whole: true })}
+                    selected={amount === cents}
+                    onPress={() => setPicked(cents)}
+                  />
+                </View>
+              ))}
+              <View style={large ? styles.choiceWide : styles.choice}>
                 <Chip
                   shape="tile"
-                  label={formatMoney(cents, { whole: true })}
-                  selected={amount === cents}
-                  onPress={() => setPicked(cents)}
+                  label={t('goals.other')}
+                  selected={isOther}
+                  onPress={() => setTyping('other')}
                 />
               </View>
-            ))}
-            <View style={large ? styles.choiceWide : styles.choice}>
-              <Chip
-                shape="tile"
-                label={t('goals.other')}
-                selected={isOther}
-                onPress={() => setTyping('other')}
-              />
             </View>
-          </View>
+          ) : null}
           <View style={styles.afterRow}>
             <AppText color="inkMuted" style={styles.flex}>
               {t('goals.afterThis')}
@@ -579,7 +703,7 @@ function GoalPage({
             )}
           />
           <AppText variant="caption" color="inkMuted">
-            {afterAddLine(liveGoal, liveSaved + amount, currentMonth)}
+            {afterAddLine(liveGoal, progress, liveSaved + amount, amount, currentMonth)}
           </AppText>
         </Card>
         <DateField label={t('goals.date')} value={day} max={today} onChange={setDate} />
@@ -622,6 +746,7 @@ function GoalPage({
         onCancel={() => setTyping(null)}
         onSave={(cents) => {
           setPicked(cents);
+          setAddError(false);
           setTyping(null);
         }}
       />
@@ -652,7 +777,17 @@ const styles = StyleSheet.create({
   section: { marginTop: space.sm, gap: space.md },
   buttons: { flexDirection: 'row', gap: space.sm },
   addGroup: { gap: space.md },
-  amount: { alignItems: 'center', gap: space.xs, paddingVertical: space.sm },
+  amount: {
+    alignItems: 'center',
+    gap: space.xs,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
+    borderWidth: sizes.errorBorder,
+    borderColor: 'transparent',
+  },
+  amountMissing: { borderColor: colors.overBar },
+  behind: { gap: space.md, backgroundColor: colors.amberWash, borderColor: colors.amberWash },
+  behindHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   tapPill: {
     flexDirection: 'row',
     alignItems: 'center',

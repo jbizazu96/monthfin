@@ -24,19 +24,13 @@ import {
 } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
-import {
-  addMonthsToKey,
-  debtBalance,
-  formatMoney,
-  goalPace,
-  isDebtAccount,
-  monthsBetween,
-  toMonthKey,
-} from '@/lib/money';
+import { addMonthsToKey, debtBalance, formatMoney, isDebtAccount, toMonthKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { space } from '@/theme';
 import type { Cents, GoalType } from '@/types';
 import { t, useT } from '@/lib/i18n';
+
+import { goalNeed } from './logic';
 
 /** "By when" goes up to 10 years out. */
 const MAX_MONTHS = 120;
@@ -82,10 +76,11 @@ export function NewGoalScreen() {
     .filter((d) => d.balance > 0 && !payingOff.has(d.account.id));
   const debt = debts.find((d) => d.account.id === debtId);
   const amount = type === 'save' ? (target ?? 0) : (debt?.balance ?? 0);
-  // The goal minus what is already saved, spread over the months left.
+  // The goal minus what is already saved, spread over this month through its month (the same
+  // number as the goal's page).
   const pace =
     type === 'save' && amount > 0 && month && start !== null
-      ? goalPace(amount, start, monthsBetween(currentMonth, month))
+      ? goalNeed({ targetCents: amount, targetDate: month }, start, currentMonth).monthlyCents
       : 0;
 
   /** Show what's missing; always false. */
