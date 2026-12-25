@@ -45,31 +45,28 @@ export interface Rect {
 }
 
 /**
- * Where the tabs and the + sit in Apple's tab bar, which the app can't measure (taken from the
- * iPhone's own layout): the bar runs from 20 pt in to the round + item at the right edge (62 pt,
- * 8 pt away), its four tabs share the bar's width inside 8 pt of padding, and everything is
- * centered 18 pt above the home bar. The tour points an arrow at the middle of it.
+ * Where the tabs sit in Apple's tab bar, which the app can't measure (taken from the iPhone's
+ * own layout): the bar runs from 20 pt in on each side, its four tabs share its width inside
+ * 8 pt of padding, and they are centered 18 pt above the home bar. The + floats above the bar
+ * (`AppleFab`) and is measured like on Android.
  */
 export function appleBarSpot(
-  target: 'add' | 'activity' | 'coach' | 'profile',
+  target: 'activity' | 'coach' | 'profile',
   screen: { width: number; height: number; bottomInset: number },
 ): Rect {
   const side = 20;
-  const plus = 62;
-  const gap = 8;
   const padding = 8;
   const size = 56;
   const centerY = screen.height - Math.max(screen.bottomInset, 12) - 18;
-  let centerX: number;
-  if (target === 'add') {
-    centerX = screen.width - side - plus / 2;
-  } else {
-    const barRight = screen.width - side - plus - gap;
-    const tab = (barRight - side - padding * 2) / 4;
-    const index = { activity: 1, coach: 2, profile: 3 }[target];
-    centerX = side + padding + tab * (index + 0.5);
-  }
+  const tab = (screen.width - side * 2 - padding * 2) / 4;
+  const index = { activity: 1, coach: 2, profile: 3 }[target];
+  const centerX = side + padding + tab * (index + 0.5);
   return { x: centerX - size / 2, y: centerY - size / 2, width: size, height: size };
+}
+
+/** The tabs in Apple's tab bar (estimated on iPhone, see appleBarSpot). */
+export function inAppleBar(target: TourTarget | null): target is 'activity' | 'coach' | 'profile' {
+  return target === 'activity' || target === 'coach' || target === 'profile';
 }
 
 /** Steps that point at the tab bar or the + (an arrow, no box: Josue's request). */

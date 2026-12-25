@@ -8,7 +8,15 @@ import { AppText, Button } from '@/components';
 import { useT } from '@/lib/i18n';
 import { colors, radius, space } from '@/theme';
 
-import { appleBarSpot, cardSide, inTabBar, spotlight, type Rect, type TourStep } from './logic';
+import {
+  appleBarSpot,
+  cardSide,
+  inAppleBar,
+  inTabBar,
+  spotlight,
+  type Rect,
+  type TourStep,
+} from './logic';
 import { measureTourTarget } from './store';
 
 /** Corner radius of the lit-up hole. */
@@ -69,13 +77,13 @@ export function TourOverlay({
   const step = steps[index];
   const last = index === steps.length - 1;
   const target = step?.target ?? null;
-  const inAppleBar = Platform.OS === 'ios' && inTabBar(target);
+  const estimated = Platform.OS === 'ios' && inAppleBar(target);
 
   // The place for this step: undefined while measuring, null for none (the welcome).
   let spot: Rect | null | undefined;
   if (target === null) spot = null;
   else if (!size) spot = undefined;
-  else if (inAppleBar && inTabBar(target)) {
+  else if (estimated && inAppleBar(target)) {
     // Apple's tab bar can't be measured: its items sit at known places.
     // The phone's own bottom edge: inside a tab page the insets also hold Apple's tab bar.
     const bottomInset = initialWindowMetrics?.insets.bottom ?? insets.bottom;
@@ -87,7 +95,7 @@ export function TourOverlay({
   const arrowTop = arrow ? arrow.y - ARROW_LENGTH - space.xs : 0;
 
   useEffect(() => {
-    if (!size || target === null || inAppleBar) return;
+    if (!size || target === null || estimated) return;
     let live = true;
     measureTourTarget(target).then((rect) => {
       if (!live) return;
@@ -99,7 +107,7 @@ export function TourOverlay({
     return () => {
       live = false;
     };
-  }, [size, target, inAppleBar, index, steps.length]);
+  }, [size, target, estimated, index, steps.length]);
 
   if (!step) return null;
   const next = () => (last ? onFinish(false) : setIndex((i) => i + 1));

@@ -1,4 +1,4 @@
-import { appleBarSpot, cardSide, inTabBar, spotlight, tourSteps } from '../logic';
+import { appleBarSpot, cardSide, inAppleBar, inTabBar, spotlight, tourSteps } from '../logic';
 
 describe('tourSteps', () => {
   it('walks Home, the + and the tabs, leaving out what is not shown', () => {
@@ -24,20 +24,25 @@ describe('tourSteps', () => {
 describe('appleBarSpot', () => {
   const screen = { width: 440, height: 956, bottomInset: 34 };
 
-  it('puts the + at the right edge and the tabs across the bar', () => {
-    const plus = appleBarSpot('add', screen);
-    expect(plus.x + plus.width / 2).toBe(389);
-    expect(plus.y + plus.height / 2).toBe(904);
+  it('spreads the tabs across the bar', () => {
     const centers = (['activity', 'coach', 'profile'] as const).map((t) => {
       const r = appleBarSpot(t, screen);
       return r.x + r.width / 2;
     });
-    expect(centers).toEqual([145.75, 224.25, 302.75]);
+    expect(centers).toEqual([172, 268, 364]);
+    const r = appleBarSpot('coach', screen);
+    expect(r.y + r.height / 2).toBe(904);
   });
 
   it('keeps room under the bar on phones without a home bar', () => {
-    const r = appleBarSpot('add', { ...screen, bottomInset: 0 });
+    const r = appleBarSpot('profile', { ...screen, bottomInset: 0 });
     expect(r.y + r.height / 2).toBe(926);
+  });
+
+  it('is only for the tabs', () => {
+    expect(inAppleBar('activity')).toBe(true);
+    expect(inAppleBar('add')).toBe(false);
+    expect(inAppleBar(null)).toBe(false);
   });
 });
 

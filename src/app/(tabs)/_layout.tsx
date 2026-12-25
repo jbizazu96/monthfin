@@ -3,6 +3,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { Platform } from 'react-native';
 
 import { Toast } from '@/components';
+import { AppleFab } from '@/components/AppleFab';
 import { TabBar } from '@/components/TabBar';
 import { AlertsWatcher } from '@/features/alerts/useAlerts';
 import { WinsWatcher } from '@/features/wins/WinsWatcher';
@@ -17,8 +18,8 @@ const openQuickAdd = () => router.push('/add');
 
 /**
  * iPhone: Apple's own tab bar (Liquid Glass on iOS 26 and later, with its sliding bubble; it
- * stays full size while scrolling, Josue's choice), and the + as a round item on its own beside
- * it. It is a disabled tab: tapping it never switches tabs, it opens Quick add.
+ * stays full size while scrolling, Josue's choice). The + floats above it, like on Android
+ * (Josue's choice), from AppleFab.
  */
 function AppleTabs() {
   const t = useT();
@@ -40,15 +41,6 @@ function AppleTabs() {
         <NativeTabs.Trigger.Label>{t('components.tabProfile')}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'person', selected: 'person.fill' }} />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger
-        name="quick-add"
-        role="search"
-        disabled
-        accessibilityLabel={t('components.addEntry')}
-        listeners={{ tabPress: openQuickAdd }}
-      >
-        <NativeTabs.Trigger.Icon sf="plus" />
-      </NativeTabs.Trigger>
     </NativeTabs>
   );
 }
@@ -66,7 +58,10 @@ export default function TabsLayout() {
   return (
     <>
       {Platform.OS === 'ios' ? (
-        <AppleTabs />
+        <>
+          <AppleTabs />
+          <AppleFab onPress={openQuickAdd} />
+        </>
       ) : (
         <Tabs
           screenOptions={{ headerShown: false }}
