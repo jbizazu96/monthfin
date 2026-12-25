@@ -1,3 +1,4 @@
+import { GlassView } from 'expo-glass-effect';
 import { router, useFocusEffect } from 'expo-router';
 import {
   Banknote,
@@ -72,6 +73,7 @@ import { ProNoticeCard } from '@/features/pro/ProNoticeCard';
 
 import { AppNoticeCard } from './AppNoticeCard';
 import { CountUpMoney } from './CountUpMoney';
+import { useGlass } from '@/components/glass';
 import { GoalRing } from './GoalRing';
 import { GoalIcon } from '@/features/goals/GoalIcon';
 import { HeroGradient } from './HeroGradient';
@@ -573,10 +575,14 @@ function SectionHeader({
   );
 }
 
-/** Under the first goals on Home: a card like theirs that opens the Goals page. */
+/**
+ * Under the first goals on Home: a card shaped like theirs that opens the Goals page, in glass
+ * (Josue's request): Apple's clear glass on iOS 26, else see-through white with a thin edge.
+ */
 function AllGoalsCard({ count, hidden }: { count: number; hidden: string[] }) {
   const t = useT();
   const large = useLargeText();
+  const glass = useGlass();
   return (
     <Pressable
       accessibilityRole="button"
@@ -585,7 +591,14 @@ function AllGoalsCard({ count, hidden }: { count: number; hidden: string[] }) {
       onPress={() => router.push('/goals')}
       style={({ pressed }) => pressed && styles.goalPressed}
     >
-      <Card style={styles.goal}>
+      <View style={[styles.goal, styles.allGoals, glass ? styles.allGoalsClear : null]}>
+        {glass ? (
+          <GlassView
+            glassEffectStyle="regular"
+            isInteractive
+            style={[StyleSheet.absoluteFill, styles.allGoalsGlass]}
+          />
+        ) : null}
         <View style={styles.allGoalsIcon}>
           <Target size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
         </View>
@@ -602,7 +615,7 @@ function AllGoalsCard({ count, hidden }: { count: number; hidden: string[] }) {
           color={colors.evergreen}
           strokeWidth={sizes.iconStroke}
         />
-      </Card>
+      </View>
     </Pressable>
   );
 }
@@ -767,6 +780,15 @@ const styles = StyleSheet.create({
   section: { gap: space.sm },
   checkin: { gap: space.sm },
   viewMore: { borderTopWidth: 1, borderTopColor: colors.divider },
+  allGoals: {
+    borderRadius: radius.lg,
+    padding: space.lg,
+    backgroundColor: colors.cardGlass,
+    borderWidth: 1,
+    borderColor: colors.glassEdge,
+  },
+  allGoalsClear: { backgroundColor: 'transparent', borderWidth: 0 },
+  allGoalsGlass: { borderRadius: radius.lg },
   allGoalsIcon: {
     width: 56,
     height: 56,
