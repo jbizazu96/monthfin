@@ -455,6 +455,10 @@ describe('behindGoals', () => {
     expect(behindGoals([{ ...goal, monthlyCents: undefined }], [fund], [], '2026-12')).toEqual([]);
     expect(behindGoals([{ ...goal, type: 'pay_off' }], [fund], [], '2026-12')).toEqual([]);
     expect(behindGoals([goal], [], [], '2026-12')).toEqual([]);
+    // A plan saved in cents by an older version ($1,333.34) isn't behind a $1,334 need, and
+    // when both ways end the same month there's nothing to choose.
+    const old = { ...goal, targetCents: 400000, targetDate: '2027-03', monthlyCents: 133334 };
+    expect(behindGoals([old], [fund], [], '2026-12')).toEqual([]);
   });
 });
 

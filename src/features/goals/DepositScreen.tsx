@@ -50,6 +50,7 @@ import { GoalIcon } from './GoalIcon';
 import {
   afterAddLine,
   depositChoices,
+  fallsShort,
   GOAL_MAX_MONTHS,
   goalNeed,
   monthlyChange,
@@ -182,7 +183,11 @@ function GoalPage({
   // out): offer to keep the month (more a month) or the monthly amount (more months).
   const planned = goal.monthlyCents;
   const behind =
-    !changed && !reached && planned !== undefined && planned > 0 && need.monthlyCents > planned;
+    !changed &&
+    !reached &&
+    planned !== undefined &&
+    planned > 0 &&
+    fallsShort(need.monthlyCents, planned);
   const behindWays = behind ? replanChoices(goal, start, planned, currentMonth) : null;
 
   // Opening a goal whose month is covered says so once a month (Josue's request).

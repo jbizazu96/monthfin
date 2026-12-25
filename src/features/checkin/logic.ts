@@ -26,7 +26,13 @@ import type {
 
 import { categoryRows, planForMonth, suggestedPlan } from '@/features/activity/logic';
 import { dueDatesInMonth } from '@/features/bills/logic';
-import { goalNeed, monthNet, monthProgress, replanChoices } from '@/features/goals/logic';
+import {
+  fallsShort,
+  goalNeed,
+  monthNet,
+  monthProgress,
+  replanChoices,
+} from '@/features/goals/logic';
 import { t } from '@/lib/i18n';
 
 // The monthly check-in (mockups 15-17): look back at a month, then plan the next one.
@@ -439,7 +445,7 @@ export function behindGoals(
     if (!account) return [];
     const saved = savingsBalance(account, byMonthEnd);
     if (saved >= goal.targetCents) return [];
-    if (goalNeed(goal, saved, plannedMonth).monthlyCents <= planned) return [];
+    if (!fallsShort(goalNeed(goal, saved, plannedMonth).monthlyCents, planned)) return [];
     const ways = replanChoices(goal, saved, planned, plannedMonth);
     if (!ways) return [];
     const progress = monthProgress(goal, saved, monthNet(account.id, byMonthEnd, month), month);

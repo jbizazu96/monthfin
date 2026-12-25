@@ -2,7 +2,6 @@ import {
   addMonthsToKey,
   debtBalance,
   formatMoney,
-  goalOnTrack,
   monthInText,
   monthsBetween,
   payoffMonth,
@@ -117,7 +116,7 @@ function saveStatus(
   const pace = progress.dueCents;
   const planned = goal.monthlyCents ?? pace;
   const reached = saved >= goal.targetCents;
-  const onTrack = reached || goalOnTrack(planned, pace);
+  const onTrack = reached || !fallsShort(pace, planned);
   const monthName = monthInText(currentMonth, 'MMMM');
   const due = formatMoney(pace, { whole: true });
   const line = reached
@@ -235,8 +234,18 @@ export function replanChoices(
   const { monthlyCents } = goalNeed(goal, savedCents, currentMonth);
   // Paid every month from this one, the last payment lands in this month.
   const month = addMonthsToKey(currentMonth, Math.ceil(left / monthlyBeforeCents) - 1);
-  if (monthlyCents === monthlyBeforeCents && month === goal.targetDate) return null;
+  // Both ways end the same month: nothing to choose (keeping the month says it all).
+  if (month === goal.targetDate) return null;
   return { keepDate: { monthlyCents }, keepMonthly: { month } };
+}
+
+/**
+ * Whether a goal's monthly plan is less than what it needs. Needs are whole dollars, and plans
+ * saved by older versions can hold cents ($1,333.34), so the plan is rounded up to the dollar
+ * first: a few cents never make a goal "behind".
+ */
+export function fallsShort(needCents: Cents, plannedCents: Cents): boolean {
+  return needCents > Math.ceil(plannedCents / 100) * 100;
 }
 
 /** How far out a goal's "By when" can go (10 years), like New goal. */

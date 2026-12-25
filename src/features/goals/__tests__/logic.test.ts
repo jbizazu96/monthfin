@@ -11,6 +11,7 @@ import {
   monthlyChange,
   afterAddLine,
   monthNet,
+  fallsShort,
   monthProgress,
   savingMonths,
   goalsMissingPlan,
@@ -166,6 +167,12 @@ describe('savings goal status', () => {
     expect(monthProgress(goal, 900000, 0, '2027-09').dueCents).toBe(100000);
   });
 
+  it('never calls a goal behind over a few cents', () => {
+    expect(fallsShort(133400, 133334)).toBe(false);
+    expect(fallsShort(133500, 133334)).toBe(true);
+    expect(fallsShort(63700, 63700)).toBe(false);
+  });
+
   it('counts a $0 target as done', () => {
     expect(goalStatus({ ...save, targetCents: 0 }, [fund], [], [], '2026-12').share).toBe(1);
   });
@@ -244,6 +251,8 @@ describe('adding to a goal', () => {
     expect(replanChoices(goal, 400000, 20000, '2026-12')).toBeNull();
     expect(replanChoices(goal, 150000, 0, '2026-12')).toBeNull();
     expect(replanChoices(goal, 140000, 20000, '2026-12')).toBeNull();
+    // Different monthly amounts, but both end in Dec 2027.
+    expect(replanChoices(goal, 150000, 20000, '2026-12')).toBeNull();
   });
 
   it('evens out a typed monthly amount', () => {
