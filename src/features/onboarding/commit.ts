@@ -162,6 +162,7 @@ export function commitOnboarding({ householdId: hid, uid, draft, today }: Commit
       targetDate: goal.targetMonth,
       ...(accountId ? { accountId } : {}),
       ...(goal.kind === 'save' ? { monthlyCents: goalMonthly(goal, month) } : {}),
+      ...(goal.kind === 'save' && goal.startMonth ? { startMonth: goal.startMonth } : {}),
     });
   }
 

@@ -57,6 +57,7 @@ import type { Cents, MonthKey, PurchaseKind, PurchasePay, PurchasePlan } from '@
 import {
   currentRent,
   draftToParams,
+  savingBase,
   loanDefaults,
   payOptions,
   purchaseKinds,
@@ -117,6 +118,8 @@ export function NewPurchaseScreen() {
   const [price, setPrice] = useState<Cents | null>(null);
   // When and how to pay are picked by them too: empty until chosen (Josue's rule).
   const [month, setMonth] = useState<MonthKey | null>(null);
+  // Cash and Mix: the month saving starts (required, empty until picked; Josue's rule).
+  const [start, setStart] = useState<MonthKey | null>(null);
   const [pay, setPay] = useState<PurchasePay | null>(null);
   const [down, setDown] = useState<Cents | null>(null);
   // Empty until typed (Josue's rule); the box shows a usual rate for the kind as an example.
@@ -167,6 +170,9 @@ export function NewPurchaseScreen() {
     if (!price || price <= 0) return fail(t('purchase.noPrice'));
     if (!month) return fail(t('purchase.noMonth'));
     if (!pay) return fail(t('purchase.noPay'));
+    const saving = pay === 'cash' || pay === 'mix';
+    if (saving && !start) return fail(t('purchase.noStart'));
+    if (saving && start && start > month) return fail(t('purchase.startAfterWhen'));
     if (pay === 'mix' && (!down || down <= 0)) return fail(t('purchase.noDown'));
     if (pay === 'mix' && (down ?? 0) >= price) return fail(t('purchase.downAll'));
     if (kind === 'home' && freed === null) return fail(t('purchase.noFreed'));
@@ -184,7 +190,12 @@ export function NewPurchaseScreen() {
     ) {
       return fail(t('purchase.noTerm', { max: MAX_TERM_MONTHS }));
     }
-    return { name: name.trim().slice(0, 60), month, plan };
+    return {
+      name: name.trim().slice(0, 60),
+      month,
+      ...(saving && start ? { start } : {}),
+      plan,
+    };
   }
 
   /** "YES" when leaving: save it as a savings goal right away, at the plain pace. */
@@ -199,7 +210,11 @@ export function NewPurchaseScreen() {
         type: 'save',
         targetCents: saveCents,
         targetDate: draft.month,
-        monthlyCents: monthlyToSave(saveCents, monthsToSave(currentMonth, draft.month)),
+        ...(draft.start ? { startMonth: draft.start } : {}),
+        monthlyCents: monthlyToSave(
+          saveCents,
+          monthsToSave(savingBase(draft, currentMonth), draft.month),
+        ),
         purchase: draft.plan,
       },
       today,
@@ -210,7 +225,12 @@ export function NewPurchaseScreen() {
   // A full loan has nothing to save toward, so there is nothing to keep when leaving.
   const dirty =
     pay !== 'loan' &&
-    (price !== null || kind !== null || name.trim() !== '' || month !== null || pay !== null);
+    (price !== null ||
+      kind !== null ||
+      name.trim() !== '' ||
+      month !== null ||
+      start !== null ||
+      pay !== null);
   useUnsavedChanges(dirty, write, {
     title: t('purchase.saveTitle'),
     message: t('purchase.saveBody'),
@@ -238,7 +258,9 @@ export function NewPurchaseScreen() {
     ? categoryColors[colorKeyFor({ icon: KIND_ICONS[kind], type: 'expense' })].bg
     : colors.mintWash;
   const preview =
-    kind && month && pay ? previewLines(plan, month, currentMonth, rate.trim() !== '') : [];
+    kind && month && pay && (pay === 'loan' || start)
+      ? previewLines(plan, month, currentMonth, rate.trim() !== '', start ?? undefined)
+      : [];
 
   return (
     <Screen
@@ -368,6 +390,23 @@ export function NewPurchaseScreen() {
               ? t('purchase.loanNote')
               : t('purchase.mixNote')}
         </AppText>
+      ) : null}
+
+      {pay === 'cash' || pay === 'mix' ? (
+        <View style={styles.field}>
+          <MonthField
+            label={t('purchase.startSaving')}
+            value={start}
+            placeholder={t('components.pickMonth')}
+            error={error === t('purchase.noStart') || error === t('purchase.startAfterWhen')}
+            min={currentMonth}
+            max={month ?? addMonthsToKey(currentMonth, MAX_MONTHS)}
+            onChange={(value) => {
+              setStart(value);
+              setError(null);
+            }}
+          />
+        </View>
       ) : null}
 
       {borrowing ? (

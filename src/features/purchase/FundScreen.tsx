@@ -28,6 +28,7 @@ import { colors, radius, sizes, space } from '@/theme';
 
 import {
   draftFromParams,
+  savingBase,
   monthlyFromSources,
   purchaseNumbers,
   purchaseSources,
@@ -65,7 +66,7 @@ export function FundScreen() {
     draft && money && numbers
       ? checkAffordability({
           saveCents: numbers.saveCents,
-          months: monthsToSave(money.currentMonth, draft.month),
+          months: monthsToSave(savingBase(draft, money.currentMonth), draft.month),
           usualLeftCents: money.usualLeftCents,
           committedCents: money.committedCents,
           paymentCents: numbers.paymentCents,
@@ -91,7 +92,9 @@ export function FundScreen() {
   );
   const monthly = sources ? monthlyFromSources(sources, on) : 0;
   const ready =
-    money && numbers ? readyMonth(numbers.saveCents, monthly, money.currentMonth) : null;
+    draft && money && numbers
+      ? readyMonth(numbers.saveCents, monthly, savingBase(draft, money.currentMonth))
+      : null;
 
   /** Save the goal (and any trims). False, with nothing saved, if there's no monthly amount. */
   function write(): boolean {
@@ -106,6 +109,7 @@ export function FundScreen() {
         targetCents: numbers.saveCents,
         // When it's really ready (later than hoped if a trim is off).
         targetDate: ready > draft.month ? ready : draft.month,
+        ...(draft.start ? { startMonth: draft.start } : {}),
         monthlyCents: monthly,
         purchase: draft.plan,
       },
@@ -141,7 +145,11 @@ export function FundScreen() {
 
   const whole = (c: number) => formatMoney(c, { whole: true });
   const late = ready !== null && ready > draft.month;
-  const milestones = savingMilestones(numbers.saveCents, monthly, money.currentMonth);
+  const milestones = savingMilestones(
+    numbers.saveCents,
+    monthly,
+    savingBase(draft, money.currentMonth),
+  );
   // Month names alone are enough within a year; further out they need the year.
   const sameYear = milestones.every((m) => monthsBetween(money.currentMonth, m.month) <= 12);
 

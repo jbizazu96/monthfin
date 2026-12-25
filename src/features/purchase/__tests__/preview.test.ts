@@ -38,6 +38,18 @@ describe('previewLines', () => {
     expect(lines).toEqual([{ kind: 'save', text: 'Set aside about $3,000 a month' }]);
   });
 
+  it('counts from the start month', () => {
+    // $18,000 from Apr through Jun 2027: three months.
+    const lines = previewLines(
+      { ...car, pay: 'cash', runningCents: 0 },
+      '2027-06',
+      '2026-12',
+      false,
+      '2027-04',
+    );
+    expect(lines).toEqual([{ kind: 'save', text: 'Set aside about $6,000 a month' }]);
+  });
+
   it('asks for the rate before showing a loan payment', () => {
     const lines = previewLines(
       { ...car, pay: 'loan', runningCents: 0 },

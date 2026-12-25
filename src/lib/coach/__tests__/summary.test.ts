@@ -88,6 +88,11 @@ describe('buildCoachSummary', () => {
       goals: [{ ...base.goals[0], monthDueCents: 31000, monthAddedCents: undefined }],
     });
     expect(none).toContain('this month needs $310, $0 added');
+    const later = buildCoachSummary({
+      ...base,
+      goals: [{ ...base.goals[0], startMonth: '2027-03' }],
+    });
+    expect(later).toContain('by Dec 2027; saving starts Mar 2027');
     expect(text).toContain(
       '- Nov 2026: income $6,800, spending $4,961, saved $300, left over $1,839',
     );

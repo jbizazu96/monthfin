@@ -1,5 +1,6 @@
 import { loanType, termLabel, type LoanKind } from '@/features/loan/logic';
 import {
+  addMonthsToKey,
   type AffordLevel,
   decimalMark,
   formatMoney,
@@ -382,19 +383,43 @@ export function purchaseLabel(plan: PurchasePlan, targetMonth: MonthKey): string
 export interface PurchaseDraft {
   name: string;
   month: MonthKey;
+  /** Cash and Mix: the month saving starts (asked on step 1, Josue's rule). */
+  start?: MonthKey;
   plan: PurchasePlan;
 }
 
 export type PurchaseParams = Record<
-  'name' | 'month' | 'kind' | 'price' | 'pay' | 'down' | 'rate' | 'term' | 'running' | 'freed',
+  | 'name'
+  | 'month'
+  | 'start'
+  | 'kind'
+  | 'price'
+  | 'pay'
+  | 'down'
+  | 'rate'
+  | 'term'
+  | 'running'
+  | 'freed',
   string
 >;
+
+/**
+ * The month before saving starts, which the saving helpers (`monthsToSave`, `readyMonth`,
+ * `savingMilestones`, `firstDoableMonth`) count from: the month before the start month (so the
+ * start month itself is saved in), or this month for a plan without one (saving from next
+ * month, as before). A start month already past counts from this month.
+ */
+export function savingBase(draft: Pick<PurchaseDraft, 'start'>, currentMonth: MonthKey): MonthKey {
+  if (!draft.start) return currentMonth;
+  return addMonthsToKey(draft.start > currentMonth ? draft.start : currentMonth, -1);
+}
 
 export function draftToParams(draft: PurchaseDraft): PurchaseParams {
   const { plan } = draft;
   return {
     name: draft.name,
     month: draft.month,
+    start: draft.start ?? '',
     kind: plan.kind,
     price: String(plan.priceCents),
     pay: plan.pay,
@@ -421,9 +446,11 @@ export function draftFromParams(params: Partial<PurchaseParams>): PurchaseDraft 
   if (!kind || !pay || price <= 0 || !params.name || !/^\d{4}-\d{2}$/.test(params.month ?? '')) {
     return null;
   }
+  const start = /^\d{4}-\d{2}$/.test(params.start ?? '') ? (params.start as MonthKey) : undefined;
   return {
     name: params.name,
     month: params.month as MonthKey,
+    ...(start ? { start } : {}),
     plan: {
       kind,
       pay,
@@ -498,13 +525,17 @@ export function previewLines(
   month: MonthKey,
   currentMonth: MonthKey,
   rateTyped: boolean,
+  start?: MonthKey,
 ): PreviewLine[] {
   if (plan.priceCents <= 0) return [];
   const money = (c: Cents) => formatMoney(c, { whole: true });
   const numbers = purchaseNumbers(plan);
   const lines: PreviewLine[] = [];
   if (numbers.saveCents > 0) {
-    const monthly = monthlyToSave(numbers.saveCents, monthsToSave(currentMonth, month));
+    const monthly = monthlyToSave(
+      numbers.saveCents,
+      monthsToSave(savingBase({ start }, currentMonth), month),
+    );
     lines.push({
       kind: 'save',
       text: t(plan.pay === 'mix' ? 'purchase.previewDown' : 'purchase.previewSave', {

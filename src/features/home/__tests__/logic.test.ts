@@ -194,4 +194,13 @@ describe('homeGoals', () => {
     });
     expect(homeGoals([]).allCovered).toBe(false);
   });
+
+  it('leaves out goals that start later, without calling them covered', () => {
+    const later = {
+      id: 'l',
+      status: { doneCents: 0, progress: { covered: false, notStarted: true } },
+    };
+    expect(homeGoals([later])).toEqual({ shown: [], allCovered: false });
+    expect(homeGoals([later, row('a', 10, true)]).allCovered).toBe(true);
+  });
 });

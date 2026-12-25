@@ -12,6 +12,7 @@ import {
   afterAddLine,
   monthNet,
   fallsShort,
+  savingFrom,
   monthProgress,
   savingMonths,
   goalsMissingPlan,
@@ -119,6 +120,7 @@ describe('savings goal status', () => {
     const part = goalStatus(goal, [fund], [...before, deposit(3000, '2026-12-05')], [], '2026-12');
     expect(part.progress).toEqual({
       month: '2026-12',
+      notStarted: false,
       dueCents: 7700,
       addedCents: 3000,
       leftCents: 4700,
@@ -147,6 +149,7 @@ describe('savings goal status', () => {
     // $3,000 saved by Dec 1, $630 added in December: $7,000 over 10 months = $700.
     expect(monthProgress(goal, 363000, 63000, '2026-12')).toEqual({
       month: '2026-12',
+      notStarted: false,
       dueCents: 70000,
       addedCents: 63000,
       leftCents: 7000,
@@ -165,6 +168,31 @@ describe('savings goal status', () => {
     });
     // Its month is this month: everything left is due now.
     expect(monthProgress(goal, 900000, 0, '2027-09').dueCents).toBe(100000);
+  });
+
+  it('waits for its start month', () => {
+    // $1,200 by Dec 2027, saving from Mar 2027: 10 months of $120, nothing due before.
+    const later = { ...save, startMonth: '2027-03', monthlyCents: 12000 };
+    const s = goalStatus(later, [fund], [], [], '2026-12');
+    expect(s.progress).toMatchObject({ notStarted: true, dueCents: 0, covered: false });
+    expect(s.onTrack).toBe(true);
+    expect(s.line).toBe('Starts Mar 2027 · $120 a month');
+    expect(savingFrom(later, '2026-12')).toBe('2027-03');
+    expect(savingFrom(later, '2027-05')).toBe('2027-05');
+    expect(savingFrom(save, '2026-12')).toBe('2026-12');
+    expect(goalNeed(later, 0, '2026-12')).toEqual({ monthsLeft: 10, monthlyCents: 12000 });
+    // Money put in early lowers each month once saving starts.
+    expect(afterAddLine(later, s.progress!, 20000, 20000, '2026-12')).toBe(
+      'Then $100 a month from Mar 2027',
+    );
+    // Both ways count from the start month.
+    expect(monthlyChange(later, 0, 20000, '2026-12')?.month).toBe('2027-08');
+    expect(replanChoices(later, 0, 10000, '2026-12')).toEqual({
+      keepDate: { monthlyCents: 12000 },
+      keepMonthly: { month: '2028-02' },
+    });
+    // Once its month comes, it's due like any other.
+    expect(goalStatus(later, [fund], [], [], '2027-03').progress?.dueCents).toBe(12000);
   });
 
   it('never calls a goal behind over a few cents', () => {

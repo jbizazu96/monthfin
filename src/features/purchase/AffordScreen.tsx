@@ -36,6 +36,7 @@ import { categoryColors, colors, radius, sizes, space } from '@/theme';
 import {
   draftFromParams,
   draftToParams,
+  savingBase,
   freedLine,
   purchaseKind,
   purchaseNumbers,
@@ -84,6 +85,8 @@ export function AffordScreen() {
 
   const { plan } = draft;
   const numbers = purchaseNumbers(plan);
+  // Saving counts from the start month picked on step 1.
+  const base = savingBase(draft, money.currentMonth);
   const input = {
     saveCents: numbers.saveCents,
     usualLeftCents: money.usualLeftCents,
@@ -94,9 +97,9 @@ export function AffordScreen() {
   };
   const result = checkAffordability({
     ...input,
-    months: monthsToSave(money.currentMonth, month),
+    months: monthsToSave(base, month),
   });
-  const startMonth = addMonthsToKey(money.currentMonth, 1);
+  const startMonth = addMonthsToKey(base, 1);
   const verdict = verdictText({
     level: result.level,
     share: result.share,
@@ -105,9 +108,7 @@ export function AffordScreen() {
     pay: plan.pay,
     startMonth,
     betterMonth:
-      result.level === 'tight'
-        ? firstDoableMonth(input, money.currentMonth, addMonthsToKey(month, 1))
-        : null,
+      result.level === 'tight' ? firstDoableMonth(input, base, addMonthsToKey(month, 1)) : null,
   });
   const tight = result.level === 'tight';
   const whole = (c: number) => formatMoney(c, { whole: true });

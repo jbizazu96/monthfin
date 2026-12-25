@@ -73,6 +73,8 @@ export interface GoalDraft {
    * becomes the goal's savings account's starting balance, and only the rest is saved monthly.
    */
   startCents?: Cents | null;
+  /** Savings goals: the month saving starts (required, this month or later). */
+  startMonth?: MonthKey;
   /** For "Pay off a debt": which debt (DebtDraft.key). */
   debtKey?: string;
 }

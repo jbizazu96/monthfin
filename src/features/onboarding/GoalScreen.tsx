@@ -51,6 +51,8 @@ interface GoalForm {
   targetMonth: string | null;
   /** Savings goals: what is already saved for it; required, 0 is fine. */
   startCents: number | null;
+  /** Savings goals: the month saving starts; required, empty until picked. */
+  startMonth: string | null;
   debtKey?: string;
   /** Example amount shown in the empty box. */
   example: number | null;
@@ -108,6 +110,7 @@ export function GoalScreen() {
       targetCents: debt ? debt.balanceCents : null,
       targetMonth: null,
       startCents: null,
+      startMonth: null,
       debtKey: suggestion.debtKey,
       example: suggestion.example,
     });
@@ -120,6 +123,7 @@ export function GoalScreen() {
       targetCents: null,
       targetMonth: null,
       startCents: null,
+      startMonth: null,
       example: 300000,
     });
   }
@@ -145,8 +149,16 @@ export function GoalScreen() {
       setError('onboarding.goals.startTooBig');
       return null;
     }
+    if (saving && !form.startMonth) {
+      setError('onboarding.goals.startMonthMissing');
+      return null;
+    }
     if (!form.targetMonth) {
       setError('onboarding.goals.monthMissing');
+      return null;
+    }
+    if (saving && form.startMonth && form.startMonth > form.targetMonth) {
+      setError('onboarding.goals.startAfterEnd');
       return null;
     }
     const goal: GoalDraft = {
@@ -156,6 +168,7 @@ export function GoalScreen() {
       targetCents: form.targetCents,
       targetMonth: form.targetMonth,
       ...(saving ? { startCents: form.startCents ?? 0 } : {}),
+      ...(saving && form.startMonth ? { startMonth: form.startMonth } : {}),
       ...(form.debtKey ? { debtKey: form.debtKey } : {}),
     };
     setError(null);
@@ -214,8 +227,13 @@ export function GoalScreen() {
   }
 
   const pace =
-    form && form.targetMonth && (form.kind === 'pay_off' || form.startCents !== null)
-      ? goalMonthly({ ...form, targetMonth: form.targetMonth }, currentMonth)
+    form &&
+    form.targetMonth &&
+    (form.kind === 'pay_off' || (form.startCents !== null && form.startMonth))
+      ? goalMonthly(
+          { ...form, targetMonth: form.targetMonth, startMonth: form.startMonth ?? undefined },
+          currentMonth,
+        )
       : 0;
 
   return (
@@ -254,7 +272,12 @@ export function GoalScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={t('onboarding.goals.change', { name: goal.name })}
                   onPress={() =>
-                    open({ ...goal, startCents: goal.startCents ?? null, example: 500000 })
+                    open({
+                      ...goal,
+                      startCents: goal.startCents ?? null,
+                      startMonth: goal.startMonth ?? null,
+                      example: 500000,
+                    })
                   }
                   style={styles.flex}
                 >
@@ -275,7 +298,12 @@ export function GoalScreen() {
                 <IconButton
                   accessibilityLabel={t('onboarding.goals.change', { name: goal.name })}
                   onPress={() =>
-                    open({ ...goal, startCents: goal.startCents ?? null, example: 500000 })
+                    open({
+                      ...goal,
+                      startCents: goal.startCents ?? null,
+                      startMonth: goal.startMonth ?? null,
+                      example: 500000,
+                    })
                   }
                   icon={
                     <Pencil
@@ -367,11 +395,28 @@ export function GoalScreen() {
                 </View>
               ) : null}
             </View>
+            {form.kind === 'save' ? (
+              <MonthField
+                label={t('onboarding.goals.startMonth')}
+                value={form.startMonth}
+                placeholder={t('components.pickMonth')}
+                error={error === 'onboarding.goals.startMonthMissing'}
+                min={currentMonth}
+                max={addMonthsToKey(currentMonth, MAX_MONTHS)}
+                onChange={(startMonth) => {
+                  setForm({ ...form, startMonth });
+                  setError(null);
+                }}
+              />
+            ) : null}
             <MonthField
               label={t('onboarding.goals.byWhen')}
               value={form.targetMonth}
               placeholder={t('components.pickMonth')}
-              error={error === 'onboarding.goals.monthMissing'}
+              error={
+                error === 'onboarding.goals.monthMissing' ||
+                error === 'onboarding.goals.startAfterEnd'
+              }
               min={addMonthsToKey(currentMonth, 1)}
               max={addMonthsToKey(currentMonth, MAX_MONTHS)}
               onChange={(targetMonth) => {

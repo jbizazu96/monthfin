@@ -186,6 +186,7 @@ export const goalConverter = makeConverter<Goal>((d, id) => ({
   type: d.type === 'pay_off' ? 'pay_off' : 'save',
   targetCents: asNumber(d.targetCents),
   targetDate: asString(d.targetDate),
+  startMonth: typeof d.startMonth === 'string' ? d.startMonth : undefined,
   accountId: typeof d.accountId === 'string' ? d.accountId : undefined,
   monthlyCents: typeof d.monthlyCents === 'number' ? d.monthlyCents : undefined,
   purchase: asPurchase(d.purchase),

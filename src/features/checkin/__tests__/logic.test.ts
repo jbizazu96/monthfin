@@ -411,6 +411,9 @@ describe('goalsMonthlyIn', () => {
     expect(goalsMonthlyIn([goal], [fund], [], '2027-07')).toBe(0);
     expect(goalsMonthlyIn([{ ...goal, type: 'pay_off' }], [fund], [], '2026-12')).toBe(0);
     expect(goalsMonthlyIn([{ ...goal, monthlyCents: undefined }], [fund], [], '2026-12')).toBe(0);
+    // Starts later: nothing that month, its amount from the start month on.
+    expect(goalsMonthlyIn([{ ...goal, startMonth: '2027-02' }], [fund], [], '2027-01')).toBe(0);
+    expect(goalsMonthlyIn([{ ...goal, startMonth: '2027-02' }], [fund], [], '2027-02')).toBe(20000);
   });
 });
 

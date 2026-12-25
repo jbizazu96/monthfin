@@ -95,13 +95,15 @@ export function monthlyDebtPayments(debts: DebtDraft[]): Cents {
  * so it adds nothing here (no double counting).
  */
 export function goalMonthly(
-  goal: Pick<GoalDraft, 'kind' | 'targetCents' | 'targetMonth' | 'startCents'>,
+  goal: Pick<GoalDraft, 'kind' | 'targetCents' | 'targetMonth' | 'startCents' | 'startMonth'>,
   currentMonth: MonthKey,
 ): Cents {
   if (goal.kind === 'pay_off' || !goal.targetCents) return 0;
   // The goal minus what is already saved, spread over this month through its month, in whole
   // dollars: the same number as the goal's page (`goalNeed`).
-  const months = Math.max(1, monthsBetween(currentMonth, goal.targetMonth) + 1);
+  // From this month, or the start month when that's later.
+  const from = goal.startMonth && goal.startMonth > currentMonth ? goal.startMonth : currentMonth;
+  const months = Math.max(1, monthsBetween(from, goal.targetMonth) + 1);
   return Math.ceil(goalPace(goal.targetCents, goal.startCents ?? 0, months) / 100) * 100;
 }
 

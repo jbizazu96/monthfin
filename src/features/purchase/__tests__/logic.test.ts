@@ -7,6 +7,7 @@ import {
   freedLine,
   purchaseFacts,
   draftToParams,
+  savingBase,
   loanDefaults,
   monthlyFromSources,
   purchaseKind,
@@ -179,6 +180,18 @@ describe('route params', () => {
   it('round-trips the draft', () => {
     const draft = { name: 'Family car', month: '2027-06', plan: car };
     expect(draftFromParams(draftToParams(draft))).toEqual(draft);
+  });
+
+  it('carries the start month, and counts saving from it', () => {
+    const draft = { name: 'Family car', month: '2027-06', start: '2027-02', plan: car };
+    expect(draftFromParams(draftToParams(draft))).toEqual(draft);
+    expect(draftFromParams({ ...draftToParams(draft), start: 'soon' })?.start).toBeUndefined();
+    // Saving counts from the month before the start: Feb 2027 itself is saved in.
+    expect(savingBase(draft, '2026-12')).toBe('2027-01');
+    // A start month already here or past: this month is saved in.
+    expect(savingBase({ start: '2026-11' }, '2026-12')).toBe('2026-11');
+    // No start month (older plans): from next month, as before.
+    expect(savingBase({}, '2026-12')).toBe('2026-12');
   });
 
   it('refuses broken params', () => {

@@ -158,6 +158,10 @@ describe('onboarding plan', () => {
   it('saves only what is still missing when something is already saved', () => {
     const goal = { kind: 'save' as const, targetCents: 120000, targetMonth: '2027-12' };
     expect(goalMonthly({ ...goal, startCents: 30000 }, '2026-12')).toBe(7000);
+    // Starting in Jun 2027: $1,200 over Jun through Dec, 7 months.
+    expect(goalMonthly({ ...goal, startCents: 0, startMonth: '2027-06' }, '2026-12')).toBe(17200);
+    // A start month already here counts from this month.
+    expect(goalMonthly({ ...goal, startCents: 0, startMonth: '2026-12' }, '2026-12')).toBe(9300);
     expect(goalMonthly({ ...goal, startCents: 0 }, '2026-12')).toBe(9300);
     expect(goalMonthly({ ...goal, startCents: 120000 }, '2026-12')).toBe(0);
   });

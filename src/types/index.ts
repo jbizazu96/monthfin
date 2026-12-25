@@ -199,6 +199,11 @@ export interface Goal {
   type: GoalType;
   targetCents: Cents;
   targetDate: MonthKey;
+  /**
+   * Savings goals: the month saving starts (asked when the goal is made, Josue's rule). Before
+   * it nothing is due; goals made before it was asked have none and count as started.
+   */
+  startMonth?: MonthKey;
   accountId?: string;
   /** What they plan to put in each month (savings goals); "on track" compares the pace to it. */
   monthlyCents?: Cents;

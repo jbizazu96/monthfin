@@ -266,13 +266,20 @@ export function goalsWithMoneyFirst<T extends { status: { doneCents: number } }>
 }
 
 /**
- * The goals Home shows (Josue's rule): savings goals whose amount for this month is already in
- * leave Home (they stay on the Goals page); the rest, money first. `allCovered` when every goal
- * was left out that way.
+ * The goals Home shows (Josue's rules): savings goals whose amount for this month is already in,
+ * and those whose start month hasn't come, leave Home (they stay on the Goals page); the rest,
+ * money first. `allCovered` when nothing is left to show and at least one goal is covered.
  */
 export function homeGoals<
-  T extends { status: { doneCents: number; progress?: { covered: boolean } } },
+  T extends {
+    status: { doneCents: number; progress?: { covered: boolean; notStarted?: boolean } };
+  },
 >(rows: T[]): { shown: T[]; allCovered: boolean } {
-  const shown = goalsWithMoneyFirst(rows.filter((row) => !row.status.progress?.covered));
-  return { shown, allCovered: rows.length > 0 && shown.length === 0 };
+  const shown = goalsWithMoneyFirst(
+    rows.filter((row) => !row.status.progress?.covered && !row.status.progress?.notStarted),
+  );
+  return {
+    shown,
+    allCovered: shown.length === 0 && rows.some((row) => row.status.progress?.covered),
+  };
 }

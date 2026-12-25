@@ -260,7 +260,8 @@ service cloud.firestore {
       match /goals/{id} {
         allow read, delete: if isMember(hid);
         allow create, update: if isMember(hid)
-          && data().keys().hasOnly(['name', 'type', 'targetCents', 'targetDate', 'accountId', 'monthlyCents', 'purchase'])
+          && data().keys().hasOnly(['name', 'type', 'targetCents', 'targetDate', 'startMonth', 'accountId', 'monthlyCents', 'purchase'])
+          && optional('startMonth', data().type == 'save' && isMonthKey(data().startMonth))
           && optional('purchase', data().type == 'save' && validPurchase(data().purchase))
           && isText(data().name, 1, 60)
           && data().type in ['save', 'pay_off']

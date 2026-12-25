@@ -26,6 +26,8 @@ export interface NewGoal {
   type: GoalType;
   targetCents: Cents;
   targetDate: MonthKey;
+  /** Savings goals: the month saving starts. */
+  startMonth?: MonthKey;
   /** Pay-off goals: the debt. Savings goals get a new savings account instead. */
   accountId?: string;
   /** Savings goals: the planned monthly amount. */
@@ -67,6 +69,7 @@ function addGoalToBatch(batch: WriteBatch, hid: string, goal: NewGoal, today: Da
     targetDate: goal.targetDate,
   };
   if (accountId) data.accountId = accountId;
+  if (goal.type === 'save' && goal.startMonth) data.startMonth = goal.startMonth;
   if (goal.type === 'save' && goal.monthlyCents !== undefined)
     data.monthlyCents = goal.monthlyCents;
   if (goal.type === 'save' && goal.purchase) data.purchase = goal.purchase;
@@ -162,6 +165,11 @@ export function setSavingsStart(hid: string, accountId: string, cents: Cents): P
 /** Move a goal's "by when" month (keeping its monthly amount). Not awaited by screens. */
 export function setGoalDate(hid: string, goalId: string, targetDate: MonthKey): Promise<void> {
   return updateDoc(doc(db, paths.sub(hid, 'goals'), goalId), { targetDate });
+}
+
+/** Set the month a savings goal starts saving. Not awaited by screens. */
+export function setGoalStart(hid: string, goalId: string, startMonth: MonthKey): Promise<void> {
+  return updateDoc(doc(db, paths.sub(hid, 'goals'), goalId), { startMonth });
 }
 
 /** Set a goal's planned monthly amount. Not awaited by screens. */

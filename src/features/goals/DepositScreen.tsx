@@ -26,6 +26,7 @@ import {
   reportWriteError,
   setGoalDate,
   setGoalMonthly,
+  setGoalStart,
   useAccounts,
   useBalanceEntries,
   useGoals,
@@ -137,6 +138,7 @@ function GoalPage({
   const [typing, setTyping] = useState<'change' | 'other' | null>(null);
   const [editing, setEditing] = useState(false);
   const [pickingMonth, setPickingMonth] = useState(false);
+  const [pickingStart, setPickingStart] = useState(false);
   const [typingMonthly, setTypingMonthly] = useState(false);
   const [date, setDate] = useState<DateKey | null>(null);
   const [addError, setAddError] = useState(false);
@@ -146,6 +148,7 @@ function GoalPage({
     savedCents?: Cents;
     takenOut?: boolean;
     targetDate?: MonthKey;
+    startMonth?: MonthKey;
     /** A choice made on the "Your plan needs a change" card, even if the month stays. */
     replanned?: boolean;
   }>({});
@@ -160,10 +163,14 @@ function GoalPage({
   // What the page shows: the goal with the changes not saved yet.
   const liveSaved = draft.savedCents ?? saved;
   const liveMonth = draft.targetDate ?? goal.targetDate;
-  const liveGoal = { ...goal, targetDate: liveMonth };
+  const liveStartMonth = draft.startMonth ?? goal.startMonth;
+  const liveGoal = { ...goal, targetDate: liveMonth, startMonth: liveStartMonth };
+  const startChanged = liveStartMonth !== goal.startMonth;
+  // The start month shows (and can change) only while saving hasn't started yet.
+  const startsLater = liveStartMonth !== undefined && liveStartMonth > currentMonth;
   const savedChanged = draft.savedCents !== undefined && draft.savedCents !== saved;
   const monthChanged = liveMonth !== goal.targetDate;
-  const changed = savedChanged || monthChanged || draft.replanned === true;
+  const changed = savedChanged || monthChanged || startChanged || draft.replanned === true;
   /** This month's share with a new saved amount: money taken out counts against this month. */
   const progressWith = (total: Cents, takenOut: boolean, g = liveGoal) =>
     monthProgress(g, total, takenOut ? net + (total - saved) : net, currentMonth);
@@ -260,6 +267,9 @@ function GoalPage({
               note: t('goals.adjustNote'),
             };
       createEntry(hid, entry).catch(reportWriteError('createEntry'));
+    }
+    if (startChanged && liveStartMonth) {
+      setGoalStart(hid, goal.id, liveStartMonth).catch(reportWriteError('setGoalStart'));
     }
     if (monthChanged) {
       setGoalDate(hid, goal.id, liveMonth).catch(reportWriteError('setGoalDate'));
@@ -385,7 +395,15 @@ function GoalPage({
   function changeMonth(chosen: MonthKey) {
     setPickingMonth(false);
     if (chosen === liveMonth) return;
-    const nextNeed = goalNeed({ ...goal, targetDate: chosen }, start, currentMonth).monthlyCents;
+    if (liveStartMonth && chosen < liveStartMonth) {
+      showNotice({ title: t('goals.startAfterEnd') });
+      return;
+    }
+    const nextNeed = goalNeed(
+      { ...liveGoal, targetDate: chosen },
+      start,
+      currentMonth,
+    ).monthlyCents;
     showDialog({
       title: t('goals.byWhenTitle', { month: month(chosen) }),
       message: t('goals.byWhenBody', {
@@ -404,10 +422,38 @@ function GoalPage({
     });
   }
 
+  /** "Start saving" picked: says what it does to the monthly amount, then waits for Save. */
+  function changeStart(chosen: MonthKey) {
+    setPickingStart(false);
+    if (chosen === liveStartMonth) return;
+    if (chosen > liveMonth) {
+      showNotice({ title: t('goals.startAfterEnd') });
+      return;
+    }
+    const nextNeed = goalNeed({ ...liveGoal, startMonth: chosen }, start, currentMonth);
+    showDialog({
+      title: t('goals.startTitle', { month: month(chosen) }),
+      message: t('goals.startBody', {
+        target: money(goal.targetCents),
+        month: month(chosen),
+        by: month(liveMonth),
+        amount: money(nextNeed.monthlyCents),
+        before: money(need.monthlyCents),
+      }),
+      tone: 'question',
+      confirm: {
+        label: t('goals.changeIt'),
+        onPress: () => setDraft((d) => ({ ...d, startMonth: chosen })),
+      },
+      cancel: { label: t('common.cancel') },
+      dismissible: true,
+    });
+  }
+
   /** "Save each month" typed: moves "By when" (evened out, Josue's choice), then waits for Save. */
   function changeMonthly(typed: Cents) {
     setTypingMonthly(false);
-    const change = monthlyChange(goal, start, typed, currentMonth);
+    const change = monthlyChange(liveGoal, start, typed, currentMonth);
     if (!change) return;
     if (change.months > GOAL_MAX_MONTHS) {
       showNotice({ title: t('goals.tooLong') });
@@ -507,16 +553,21 @@ function GoalPage({
                       month: monthInText(currentMonth, 'MMMM'),
                       amount: money(progress.dueCents),
                     })
-                  : progress.addedCents > 0
-                    ? t('goals.partAdded', {
-                        added: money(progress.addedCents),
-                        amount: money(progress.dueCents),
-                        month: monthInText(currentMonth, 'MMMM'),
-                      })
-                    : t('goals.needChip', {
+                  : progress.notStarted && liveStartMonth
+                    ? t('goals.startsIn', {
+                        month: month(liveStartMonth),
                         amount: money(need.monthlyCents),
-                        month: month(liveMonth),
-                      })}
+                      })
+                    : progress.addedCents > 0
+                      ? t('goals.partAdded', {
+                          added: money(progress.addedCents),
+                          amount: money(progress.dueCents),
+                          month: monthInText(currentMonth, 'MMMM'),
+                        })
+                      : t('goals.needChip', {
+                          amount: money(need.monthlyCents),
+                          month: month(liveMonth),
+                        })}
             </AppText>
           </View>
           {account ? (
@@ -590,6 +641,17 @@ function GoalPage({
             title={t('goals.planGoal')}
             value={formatMoney(goal.targetCents, { whole: true })}
           />
+          {startsLater && liveStartMonth ? (
+            <ListRow
+              divider
+              left={<RowIcon icon={CalendarClock} tint="teal" />}
+              title={t('goals.planStart')}
+              subtitle={startChanged ? t('goals.changed') : undefined}
+              showChevron
+              onPress={() => setPickingStart(true)}
+              value={month(liveStartMonth)}
+            />
+          ) : null}
           <ListRow
             divider
             left={<RowIcon icon={CalendarClock} tint="blue" />}
@@ -724,10 +786,19 @@ function GoalPage({
         visible={pickingMonth}
         title={t('goals.planByWhen')}
         value={liveMonth}
-        min={addMonthsToKey(currentMonth, 1)}
+        min={startsLater && liveStartMonth ? liveStartMonth : addMonthsToKey(currentMonth, 1)}
         max={addMonthsToKey(currentMonth, GOAL_MAX_MONTHS)}
         onPick={changeMonth}
         onClose={() => setPickingMonth(false)}
+      />
+      <MonthPicker
+        visible={pickingStart}
+        title={t('goals.planStart')}
+        value={liveStartMonth ?? currentMonth}
+        min={currentMonth}
+        max={liveMonth}
+        onPick={changeStart}
+        onClose={() => setPickingStart(false)}
       />
       <AmountSheet
         visible={typingMonthly}

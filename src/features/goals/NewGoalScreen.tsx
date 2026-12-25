@@ -64,6 +64,8 @@ export function NewGoalScreen() {
   const [month, setMonth] = useState<string | null>(null);
   // Savings goals: what is already saved for it (required, $0 is fine).
   const [start, setStart] = useState<Cents | null>(null);
+  // Savings goals: the month saving starts (required, empty until picked).
+  const [startMonth, setStartMonth] = useState<string | null>(null);
   const [debtId, setDebtId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -79,8 +81,9 @@ export function NewGoalScreen() {
   // The goal minus what is already saved, spread over this month through its month (the same
   // number as the goal's page).
   const pace =
-    type === 'save' && amount > 0 && month && start !== null
-      ? goalNeed({ targetCents: amount, targetDate: month }, start, currentMonth).monthlyCents
+    type === 'save' && amount > 0 && month && start !== null && startMonth
+      ? goalNeed({ targetCents: amount, targetDate: month, startMonth }, start, currentMonth)
+          .monthlyCents
       : 0;
 
   /** Show what's missing; always false. */
@@ -96,7 +99,11 @@ export function NewGoalScreen() {
     if (amount <= 0) return fail(t('goals.noAmount'));
     if (type === 'save' && start === null) return fail(t('goals.noStart'));
     if (type === 'save' && (start ?? 0) >= amount) return fail(t('goals.startTooBig'));
+    if (type === 'save' && !startMonth) return fail(t('goals.noStartMonth'));
     if (!month) return fail(t('goals.noMonth'));
+    if (type === 'save' && startMonth && startMonth > month) {
+      return fail(t('goals.startAfterEnd'));
+    }
     createGoal(
       hid,
       {
@@ -104,6 +111,7 @@ export function NewGoalScreen() {
         type,
         targetCents: amount,
         targetDate: month,
+        startMonth: type === 'save' ? (startMonth ?? undefined) : undefined,
         accountId: type === 'pay_off' ? debt?.account.id : undefined,
         monthlyCents: type === 'save' ? pace : undefined,
         startCents: type === 'save' ? (start ?? 0) : undefined,
@@ -119,6 +127,7 @@ export function NewGoalScreen() {
     target !== null ||
     debtId !== null ||
     start !== null ||
+    startMonth !== null ||
     month !== null;
   const allowLeaving = useUnsavedChanges(dirty, write);
 
@@ -244,12 +253,28 @@ export function NewGoalScreen() {
         </View>
       )}
 
+      {type === 'save' ? (
+        <View style={styles.field}>
+          <MonthField
+            label={t('goals.startMonth')}
+            value={startMonth}
+            placeholder={t('components.pickMonth')}
+            error={error === t('goals.noStartMonth')}
+            min={currentMonth}
+            max={addMonthsToKey(currentMonth, MAX_MONTHS)}
+            onChange={(value) => {
+              setStartMonth(value);
+              setError(null);
+            }}
+          />
+        </View>
+      ) : null}
       <View style={styles.field}>
         <MonthField
           label={t('goals.byWhen')}
           value={month}
           placeholder={t('components.pickMonth')}
-          error={error === t('goals.noMonth')}
+          error={error === t('goals.noMonth') || error === t('goals.startAfterEnd')}
           min={addMonthsToKey(currentMonth, 1)}
           max={addMonthsToKey(currentMonth, MAX_MONTHS)}
           onChange={(value) => {

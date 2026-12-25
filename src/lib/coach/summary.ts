@@ -58,6 +58,8 @@ export interface CoachGoal {
   doneCents: Cents;
   targetCents: Cents;
   targetMonth: MonthKey;
+  /** Savings goals that start saving in a later month. */
+  startMonth?: MonthKey;
   /** Savings goals: this month's amount and what went in so far. */
   monthDueCents?: Cents;
   monthAddedCents?: Cents;
@@ -348,7 +350,8 @@ function goalLine(g: CoachGoal): string {
     g.monthDueCents && g.monthDueCents > 0
       ? `; this month needs ${money(g.monthDueCents)}, ${money(g.monthAddedCents ?? 0)} added${(g.monthAddedCents ?? 0) >= g.monthDueCents ? ' (done for this month)' : ''}`
       : '';
-  return `- ${name(g.name)}: ${money(g.doneCents)} of ${money(g.targetCents)} ${verb}, by ${monthName(g.targetMonth, 'MMM yyyy')}${month}`;
+  const start = g.startMonth ? `; saving starts ${monthName(g.startMonth, 'MMM yyyy')}` : '';
+  return `- ${name(g.name)}: ${money(g.doneCents)} of ${money(g.targetCents)} ${verb}, by ${monthName(g.targetMonth, 'MMM yyyy')}${start}${month}`;
 }
 
 function pastLine({ month, summary }: CoachPastMonth): string {

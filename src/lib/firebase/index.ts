@@ -74,6 +74,7 @@ export {
   readSavingsData,
   setGoalMonthly,
   setGoalDate,
+  setGoalStart,
   setSavingsStart,
   startPurchaseFund,
   type NewGoal,

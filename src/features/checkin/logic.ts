@@ -430,7 +430,14 @@ export interface BehindGoal {
 export function behindGoals(
   goals: Pick<
     Goal,
-    'id' | 'name' | 'type' | 'targetCents' | 'targetDate' | 'accountId' | 'monthlyCents'
+    | 'id'
+    | 'name'
+    | 'type'
+    | 'targetCents'
+    | 'targetDate'
+    | 'startMonth'
+    | 'accountId'
+    | 'monthlyCents'
   >[],
   accounts: Pick<Account, 'id' | 'openingBalanceCents'>[],
   entries: (BalanceEntry & { date: DateKey })[],
@@ -466,13 +473,18 @@ export function behindGoals(
  * reached yet whose target month is not before it.
  */
 export function goalsMonthlyIn(
-  goals: Pick<Goal, 'type' | 'targetCents' | 'targetDate' | 'accountId' | 'monthlyCents'>[],
+  goals: Pick<
+    Goal,
+    'type' | 'targetCents' | 'targetDate' | 'startMonth' | 'accountId' | 'monthlyCents'
+  >[],
   accounts: Pick<Account, 'id' | 'openingBalanceCents'>[],
   entries: BalanceEntry[],
   month: MonthKey,
 ): Cents {
   return goals.reduce((sum, goal) => {
     if (goal.type !== 'save' || !goal.monthlyCents || goal.targetDate < month) return sum;
+    // Not started by then: nothing goes to it that month.
+    if (goal.startMonth && month < goal.startMonth) return sum;
     const account = accounts.find((a) => a.id === goal.accountId);
     const saved = account ? savingsBalance(account, entries) : 0;
     return saved >= goal.targetCents ? sum : sum + goal.monthlyCents;
