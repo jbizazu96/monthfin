@@ -36,6 +36,11 @@ const FEATURES: { key: FeatureKey; name: string; what: string }[] = [
     name: 'Store rating request',
     what: 'The “Rate MonthFin” ask after a happy win.',
   },
+  {
+    key: 'tour',
+    name: 'First-open tour',
+    what: 'The walk-through on Home the first time. Profile’s “Take the tour again” hides too.',
+  },
 ];
 
 /**

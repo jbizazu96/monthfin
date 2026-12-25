@@ -87,6 +87,13 @@ export function usePageTop(): () => void {
   return useContext(PageTopContext);
 }
 
+/** Scrolls the page to the top, even on a `keepPlace` page (the first-open tour starts there). */
+const JumpTopContext = createContext<() => void>(() => {});
+
+export function useJumpToTop(): () => void {
+  return useContext(JumpTopContext);
+}
+
 /** Height of a floating footer, for a page with its own scroll view (`scroll={false}`). */
 const FooterRoomContext = createContext(0);
 
@@ -205,45 +212,49 @@ export function Screen({
 
   return (
     <PageTopContext.Provider value={keepPlace ? stayPut : toTop}>
-      <SafeAreaView edges={safeEdges} style={[styles.fill, { backgroundColor: background }]}>
-        {backdropInScroll ? null : backdrop}
-        {/* Popups (src/lib/dialog) open from the screen on top; first, so sheets win over it. */}
-        {popups ? <ScreenDialogHost /> : null}
-        {startOnTop ? <TopOnTabPress scrollRef={scrollRef} /> : null}
-        {/* Pages outside navigation (the crash page, popups off) have no Back to come back by. */}
-        {scroll && popups && !keepPlace ? <TopOnReturn scrollRef={scrollRef} /> : null}
-        <KeyboardAvoidingView
-          style={styles.fill}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <View style={styles.fill}>
-            {body}
-            {floating ? (
+      <JumpTopContext.Provider value={toTop}>
+        <SafeAreaView edges={safeEdges} style={[styles.fill, { backgroundColor: background }]}>
+          {backdropInScroll ? null : backdrop}
+          {/* Popups (src/lib/dialog) open from the screen on top; first, so sheets win over it. */}
+          {popups ? <ScreenDialogHost /> : null}
+          {startOnTop ? <TopOnTabPress scrollRef={scrollRef} /> : null}
+          {/* Pages outside navigation (the crash page, popups off) have no Back to come back by. */}
+          {scroll && popups && !keepPlace ? <TopOnReturn scrollRef={scrollRef} /> : null}
+          <KeyboardAvoidingView
+            style={styles.fill}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <View style={styles.fill}>
+              {body}
+              {floating ? (
+                <View
+                  pointerEvents="box-none"
+                  style={[styles.floating, overlaid ? { bottom: footerHeight + space.sm } : null]}
+                >
+                  {floating}
+                </View>
+              ) : null}
+            </View>
+            {footer ? (
               <View
-                pointerEvents="box-none"
-                style={[styles.floating, overlaid ? { bottom: footerHeight + space.sm } : null]}
+                onLayout={
+                  overlaid ? (e) => setFooterHeight(e.nativeEvent.layout.height) : undefined
+                }
+                style={[
+                  styles.footer,
+                  overlaid && styles.footerOver,
+                  room ? { paddingBottom: space.md + room } : null,
+                  bottomInset ? { paddingBottom: space.md + bottomInset } : null,
+                ]}
               >
-                {floating}
+                <FloatingFooterContext.Provider value={overlaid}>
+                  {footer}
+                </FloatingFooterContext.Provider>
               </View>
             ) : null}
-          </View>
-          {footer ? (
-            <View
-              onLayout={overlaid ? (e) => setFooterHeight(e.nativeEvent.layout.height) : undefined}
-              style={[
-                styles.footer,
-                overlaid && styles.footerOver,
-                room ? { paddingBottom: space.md + room } : null,
-                bottomInset ? { paddingBottom: space.md + bottomInset } : null,
-              ]}
-            >
-              <FloatingFooterContext.Provider value={overlaid}>
-                {footer}
-              </FloatingFooterContext.Provider>
-            </View>
-          ) : null}
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </JumpTopContext.Provider>
     </PageTopContext.Provider>
   );
 }

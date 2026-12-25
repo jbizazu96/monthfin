@@ -14,6 +14,7 @@ import type { Cents, DateKey, RecurringItem } from '@/types';
 
 import { countInChoices, duePaychecks, isFirstPayday, paidOnDays, recordedPayDate } from './logic';
 import { useReminderSync } from './useReminderSync';
+import { setTourBlocked } from '@/features/tour/store';
 import { t, useT } from '@/lib/i18n';
 
 interface Props {
@@ -40,6 +41,13 @@ export function PaydayPrompt({ householdId, uid }: Props) {
   // The popup can be turned off on the admin dashboard; Paychecks' "Enter" still works.
   const popupOn = useFeature('paydayPopup');
   const item = popupOn ? due[0] : undefined;
+
+  // The first-open tour waits while paychecks are still loading or one is being asked about.
+  const waiting = items === undefined || item !== undefined;
+  useEffect(() => {
+    setTourBlocked(waiting);
+    return () => setTourBlocked(false);
+  }, [waiting]);
 
   const hide = (target: RecurringItem) =>
     setHidden((current) => new Set(current).add(occurrence(target)));

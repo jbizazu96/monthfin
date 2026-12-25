@@ -35,6 +35,7 @@ export const colors = {
   black: '#000000',
   transparent: 'transparent',
   scrim: 'rgba(28, 36, 33, 0.4)',
+  tourDim: 'rgba(28, 36, 33, 0.68)', // the first-open tour dims the screen around what it shows
   // Light red for "spending is more than income" on the green card (All set screen).
   // On evergreen it is 3.3:1, fine for large text only (the 32pt total).
   overRed: '#FF8A80',

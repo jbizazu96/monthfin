@@ -76,6 +76,8 @@ import { CountUpMoney } from './CountUpMoney';
 import { useGlass } from '@/components/glass';
 import { GoalRing } from './GoalRing';
 import { GoalIcon } from '@/features/goals/GoalIcon';
+import { HomeTour } from '@/features/tour/HomeTour';
+import { TourSpot } from '@/features/tour/TourSpot';
 import { HeroGradient } from './HeroGradient';
 import { Rise } from './Rise';
 import { YearReviewCard } from '@/features/report/YearReviewCard';
@@ -222,39 +224,41 @@ export function HomeScreen() {
       </Rise>
 
       <Rise order={1}>
-        <Card tone="green" style={styles.hero}>
-          <HeroGradient />
-          <AppText variant="caption" color="onGreenMuted">
-            {t('home.moneyLeft')}
-          </AppText>
-          <CountUpMoney
-            // Counts up from $0 each time Home comes into view, like Activity's month card.
-            key={visits}
-            cents={left}
-            variant="display"
-            color={left >= 0 ? 'white' : 'overRed'}
-          />
-          <ProgressBar
-            value={bar.share}
-            tone={bar.over ? 'overOnGreen' : 'harvest'}
-            onGreen
-            accessibilityLabel={t('home.incomeUsed')}
-          />
-          {bar.line ? (
-            <AppText variant="caption" color={bar.over ? 'overRed' : 'onGreenMuted'}>
-              {bar.line}
+        <TourSpot name="money">
+          <Card tone="green" style={styles.hero}>
+            <HeroGradient />
+            <AppText variant="caption" color="onGreenMuted">
+              {t('home.moneyLeft')}
             </AppText>
-          ) : null}
-          <View style={large ? styles.statsStacked : styles.stats}>
-            <Stat label={t('home.spent')} cents={spent} replay={visits} />
-            <Stat label={t('home.saved')} cents={totals.savedCents} replay={visits} />
-            {hasDebts ? (
-              <Stat label={t('home.debtLeft')} cents={debtLeft} replay={visits} />
-            ) : (
-              <Stat label={t('home.debtPaid')} cents={totals.debtPaidCents} replay={visits} />
-            )}
-          </View>
-        </Card>
+            <CountUpMoney
+              // Counts up from $0 each time Home comes into view, like Activity's month card.
+              key={visits}
+              cents={left}
+              variant="display"
+              color={left >= 0 ? 'white' : 'overRed'}
+            />
+            <ProgressBar
+              value={bar.share}
+              tone={bar.over ? 'overOnGreen' : 'harvest'}
+              onGreen
+              accessibilityLabel={t('home.incomeUsed')}
+            />
+            {bar.line ? (
+              <AppText variant="caption" color={bar.over ? 'overRed' : 'onGreenMuted'}>
+                {bar.line}
+              </AppText>
+            ) : null}
+            <View style={large ? styles.statsStacked : styles.stats}>
+              <Stat label={t('home.spent')} cents={spent} replay={visits} />
+              <Stat label={t('home.saved')} cents={totals.savedCents} replay={visits} />
+              {hasDebts ? (
+                <Stat label={t('home.debtLeft')} cents={debtLeft} replay={visits} />
+              ) : (
+                <Stat label={t('home.debtPaid')} cents={totals.debtPaidCents} replay={visits} />
+              )}
+            </View>
+          </Card>
+        </TourSpot>
       </Rise>
 
       <AppNoticeCard />
@@ -267,7 +271,7 @@ export function HomeScreen() {
           <AppText variant="h2" accessibilityRole="header">
             {t('home.planAhead')}
           </AppText>
-          <View style={styles.tools}>
+          <TourSpot name="planAhead" style={styles.tools}>
             {bigPurchase ? (
               <PlanTool
                 label={t('home.bigPurchase')}
@@ -308,7 +312,7 @@ export function HomeScreen() {
                 onPress={() => router.push('/pay')}
               />
             ) : null}
-          </View>
+          </TourSpot>
           {win ? <NextWinCard win={win} /> : null}
         </View>
       </Rise>
@@ -417,6 +421,10 @@ export function HomeScreen() {
           </View>
         )}
       </Rise>
+      <HomeTour
+        uid={uid}
+        planAhead={bigPurchase || debtPlanTool || loanCalculator || payCalculator}
+      />
     </Screen>
   );
 }

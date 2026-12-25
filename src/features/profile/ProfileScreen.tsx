@@ -4,6 +4,7 @@ import {
   Bell,
   CalendarCheck,
   Code,
+  Compass,
   Crown,
   Download,
   FileText,
@@ -45,6 +46,8 @@ import { openManageSubscriptions } from '@/lib/purchases';
 import { useToday } from '@/lib/hooks/useToday';
 import { appVersionLabel, contactSupport, openPage, privacyUrl, termsUrl } from '@/lib/links';
 import { rateMonthFin } from '@/lib/review';
+import { useFeature } from '@/lib/appConfig';
+import { requestTour } from '@/features/tour/store';
 import { DEFAULT_REMINDERS } from '@/lib/notifications';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { useHousehold } from '@/lib/session';
@@ -132,6 +135,7 @@ function UpgradePill() {
 export function ProfileScreen() {
   useT();
   const session = useHousehold();
+  const tourOn = useFeature('tour');
   const hid = session?.household.id ?? '';
   const uid = session?.user.uid ?? '';
   const categories = useCategories(hid);
@@ -456,6 +460,18 @@ export function ProfileScreen() {
           showChevron
           onPress={rate}
         />
+        {tourOn ? (
+          <ListRow
+            divider
+            left={<RowIcon icon={Compass} tint="purple" />}
+            title={t('profile.tour')}
+            showChevron
+            onPress={() => {
+              requestTour();
+              router.navigate('/');
+            }}
+          />
+        ) : null}
         <ListRow
           divider
           left={<RowIcon icon={Shield} tint="teal" />}

@@ -479,6 +479,7 @@ export const FEATURE_KEYS = [
   'yearReview',
   'monthReport',
   'storeReview',
+  'tour',
 ] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 

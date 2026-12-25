@@ -20,6 +20,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 
+import { tourRef } from '@/features/tour/store';
 import { useT } from '@/lib/i18n';
 import { colors, fonts, radius, screenPadding, sizes, space } from '@/theme';
 
@@ -149,7 +150,7 @@ export function TabBar({ state, emitter, navigateToTab, onAdd }: Props) {
       onLayout={(event: LayoutChangeEvent) => setBarHeight(event.nativeEvent.layout.height)}
     >
       {onCoach ? null : (
-        <View style={styles.fab} pointerEvents="box-none">
+        <View ref={tourRef('add')} collapsable={false} style={styles.fab} pointerEvents="box-none">
           <Fab onPress={onAdd} />
         </View>
       )}
@@ -170,6 +171,7 @@ export function TabBar({ state, emitter, navigateToTab, onAdd }: Props) {
             return (
               <Pressable
                 key={route.key}
+                ref={route.name === 'index' ? undefined : tourRef(route.name)}
                 accessibilityRole="tab"
                 accessibilityLabel={label}
                 accessibilityState={{ selected: focused }}

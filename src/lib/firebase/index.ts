@@ -98,6 +98,7 @@ export {
   useCategories,
   useCheckins,
   useBillHintSnoozes,
+  useTourDone,
   useCheckinSnooze,
   useDebtPlan,
   useEntriesInMonth,
@@ -135,3 +136,4 @@ export {
 } from './hooks';
 export type { WinsRecord } from './converters';
 export { sendFeedback, type FeedbackKind } from './feedback';
+export { markTourDone } from './tour';

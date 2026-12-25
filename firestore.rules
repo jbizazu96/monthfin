@@ -86,7 +86,11 @@ service cloud.firestore {
           || (signedIn() && me() == userId && docId == 'billHints'
             && data().keys().hasOnly(['snoozed'])
             && data().snoozed is map
-            && data().snoozed.size() <= 200);
+            && data().snoozed.size() <= 200)
+          // The first-open tour, seen (or skipped) on this day: only that.
+          || (signedIn() && me() == userId && docId == 'tour'
+            && data().keys().hasOnly(['doneOn'])
+            && isDateKey(data().doneOn));
       }
       // One document per phone for push notifications; the id is the phone's FCM token.
       match /pushTokens/{token} {

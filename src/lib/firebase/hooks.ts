@@ -286,6 +286,24 @@ export function useCheckinSnooze(uid: string): DateKey | null | undefined {
   );
 }
 
+/** The day this person finished or skipped the first-open tour; null when never. */
+export function useTourDone(uid: string): DateKey | null | undefined {
+  return useListener<DateKey | null>(
+    `tour|${uid}`,
+    (onValue, onError) =>
+      onSnapshot(
+        doc(db, paths.userPrivate(uid, 'tour')),
+        (s) => {
+          const day: unknown = s.data()?.doneOn;
+          onValue(typeof day === 'string' ? day : null);
+        },
+        onError,
+      ),
+    // When it can't be read, count it as seen: better no tour than one that keeps coming back.
+    '1970-01-01',
+  );
+}
+
 /** "Looks like a monthly bill?" suggestions this person put off ("Not now"): key -> day. */
 export function useBillHintSnoozes(uid: string): Record<string, DateKey> | undefined {
   return useListener<Record<string, DateKey>>(

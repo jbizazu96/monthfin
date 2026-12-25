@@ -91,7 +91,8 @@ export type FeatureKey =
   | 'paydayPopup'
   | 'yearReview'
   | 'monthReport'
-  | 'storeReview';
+  | 'storeReview'
+  | 'tour';
 
 export interface AppConfig {
   minVersion: string | null;
