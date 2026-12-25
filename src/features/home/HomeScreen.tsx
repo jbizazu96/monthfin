@@ -2,9 +2,11 @@ import { router, useFocusEffect } from 'expo-router';
 import {
   Banknote,
   Calculator,
+  ChevronRight,
   Flame,
   Plus,
   ShoppingBag,
+  Target,
   TrendingDown,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -86,6 +88,7 @@ import {
   dateBadge,
   dueLabel,
   goalChip,
+  goalsWithMoneyFirst,
   greeting,
   heroBar,
   rotatingQuestion,
@@ -97,6 +100,8 @@ import {
 const MAX_BILLS = 5;
 /** How many of today's entries Home lists before "View more" (All entries has the rest). */
 const MAX_TODAY = 10;
+/** Home shows this many goals (those with money first), then "View all goals" opens the Goals page (Josue's rule). */
+const MAX_GOALS = 3;
 
 /**
  * Mockup 11: Home. Reads the month summary doc (not every entry) for the green card,
@@ -173,10 +178,13 @@ export function HomeScreen() {
     visits,
   );
   // Each goal's pace ("On track", "Needs $80 more a month"), as the Goals page works it out.
-  const goalRows = (goals ?? []).map((goal) => ({
-    goal,
-    status: goalStatus(goal, accounts ?? [], balanceEntries ?? [], recurring ?? [], month),
-  }));
+  // Goals with money in them come first.
+  const goalRows = goalsWithMoneyFirst(
+    (goals ?? []).map((goal) => ({
+      goal,
+      status: goalStatus(goal, accounts ?? [], balanceEntries ?? [], recurring ?? [], month),
+    })),
+  );
 
   return (
     <Screen startOnTop keepPlace underTabBar edges={['top']} contentStyle={styles.content}>
@@ -339,9 +347,15 @@ export function HomeScreen() {
         <Rise order={4}>
           <View style={styles.section}>
             <SectionHeader title={t('home.goals')} onSeeAll={() => router.push('/goals')} />
-            {goalRows.map(({ goal, status }) => (
+            {goalRows.slice(0, MAX_GOALS).map(({ goal, status }) => (
               <GoalCard key={goal.id} goal={goal} status={status} />
             ))}
+            {goalRows.length > MAX_GOALS ? (
+              <AllGoalsCard
+                count={goalRows.length}
+                hidden={goalRows.slice(MAX_GOALS).map(({ goal }) => goal.name)}
+              />
+            ) : null}
           </View>
         </Rise>
       ) : null}
@@ -559,6 +573,40 @@ function SectionHeader({
   );
 }
 
+/** Under the first goals on Home: a card like theirs that opens the Goals page. */
+function AllGoalsCard({ count, hidden }: { count: number; hidden: string[] }) {
+  const t = useT();
+  const large = useLargeText();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('home.allGoals', { count })}
+      accessibilityHint={t('home.opensGoals')}
+      onPress={() => router.push('/goals')}
+      style={({ pressed }) => pressed && styles.goalPressed}
+    >
+      <Card style={styles.goal}>
+        <View style={styles.allGoalsIcon}>
+          <Target size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+        </View>
+        <View style={styles.goalText}>
+          <AppText variant="bodyStrong" color="evergreen">
+            {t('home.allGoals', { count })}
+          </AppText>
+          <AppText variant="caption" color="inkMuted" numberOfLines={large ? undefined : 1}>
+            {t('home.moreGoals', { count: hidden.length, names: hidden.join(', ') })}
+          </AppText>
+        </View>
+        <ChevronRight
+          size={sizes.iconSmall}
+          color={colors.evergreen}
+          strokeWidth={sizes.iconStroke}
+        />
+      </Card>
+    </Pressable>
+  );
+}
+
 function GoalCard({ goal, status }: { goal: Goal; status: GoalStatus }) {
   const large = useLargeText();
   const t = useT();
@@ -719,6 +767,14 @@ const styles = StyleSheet.create({
   section: { gap: space.sm },
   checkin: { gap: space.sm },
   viewMore: { borderTopWidth: 1, borderTopColor: colors.divider },
+  allGoalsIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.pill,
+    backgroundColor: colors.mintWash,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   tools: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   // Two a row (a 2 x 2 grid with four tools).
   toolWrap: { flexGrow: 1, flexBasis: '45%' },

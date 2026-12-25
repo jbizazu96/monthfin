@@ -8,6 +8,7 @@ import {
   goalProgress,
   signedAmount,
   spentShare,
+  goalsWithMoneyFirst,
 } from '../logic';
 
 const item = (over: Partial<RecurringItem>): RecurringItem => ({
@@ -159,5 +160,16 @@ describe('goalProgress', () => {
         .doneCents,
     ).toBe(0);
     expect(goalProgress({ type: 'save', targetCents: 0 }, [], []).share).toBe(0);
+  });
+});
+
+describe('goalsWithMoneyFirst', () => {
+  it('puts goals with money in them first, keeping each group in order', () => {
+    const row = (id: string, doneCents: number) => ({ id, status: { doneCents } });
+    expect(
+      goalsWithMoneyFirst([row('a', 0), row('b', 500), row('c', 0), row('d', 100)]).map(
+        (r) => r.id,
+      ),
+    ).toEqual(['b', 'd', 'a', 'c']);
   });
 });

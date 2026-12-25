@@ -235,3 +235,14 @@ export function rotatingQuestion(questions: string[], turn: number): string | nu
   const index = ((turn % questions.length) + questions.length) % questions.length;
   return questions[index];
 }
+
+/**
+ * Home's goals, those with money in them already (saved or paid off) first, each group in its
+ * usual order (Josue's rule), so the first cards show progress.
+ */
+export function goalsWithMoneyFirst<T extends { status: { doneCents: number } }>(rows: T[]): T[] {
+  return [
+    ...rows.filter((row) => row.status.doneCents > 0),
+    ...rows.filter((row) => row.status.doneCents <= 0),
+  ];
+}

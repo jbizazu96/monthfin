@@ -486,6 +486,9 @@ export const fr: Texts = {
     nothingYet: 'Rien de noté aujourd’hui. Touchez + pour ajouter.',
     nothingSpent: 'Aucune dépense aujourd’hui',
     nothingSpentHint: 'Garde votre série active un jour sans rien à noter',
+    allGoals: 'Voir les {count} objectifs',
+    opensGoals: 'Ouvre vos objectifs',
+    moreGoals: { one: 'Et 1 autre : {names}', other: 'Et {count} autres : {names}' },
     moreToday: {
       one: 'Voir plus (1 autre aujourd’hui)',
       other: 'Voir plus ({count} autres aujourd’hui)',
