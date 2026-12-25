@@ -50,7 +50,7 @@ export interface ScreenProps {
    */
   startOnTop?: boolean;
   /**
-   * Profile only (Josue's rule): coming back from a page opened from it (Back, a swipe, closing
+   * Home, Activity and Profile (Josue's rule): coming back from a page opened from it (Back, a swipe, closing
    * the MonthFin Pro plans) shows it where the person left it, not at the top. Tapping the tab
    * button still opens it at the top (`startOnTop`).
    */

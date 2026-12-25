@@ -179,7 +179,7 @@ export function HomeScreen() {
   }));
 
   return (
-    <Screen startOnTop underTabBar edges={['top']} contentStyle={styles.content}>
+    <Screen startOnTop keepPlace underTabBar edges={['top']} contentStyle={styles.content}>
       {/* With large text the streak tag goes under the month, so "December" never breaks. */}
       <Rise order={0}>
         <View style={large ? styles.headerStack : styles.headerRow}>

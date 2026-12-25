@@ -180,6 +180,7 @@ export function ActivityScreen() {
   return (
     <Screen
       startOnTop
+      keepPlace
       underTabBar
       edges={['top']}
       contentStyle={styles.content}
