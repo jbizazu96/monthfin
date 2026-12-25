@@ -6,6 +6,9 @@ import {
   goalRemoval,
   goalStatus,
   orphanSavings,
+  replanChoices,
+  goalNeed,
+  afterAddLine,
   goalsMissingPlan,
   reachedLine,
   suggestedDeposit,
@@ -66,7 +69,8 @@ describe('savings goal status', () => {
       plannedCents: 10000,
       thisMonthCents: 0,
       kindLabel: 'Save · by Dec 2027',
-      line: 'On track · $100 a month',
+      // The line shows what's still needed a month ($1,000 over 12 months), like the goal page.
+      line: 'On track · $84 a month',
     });
   });
 
@@ -163,9 +167,40 @@ describe('adding to a goal', () => {
     expect(suggestedDeposit({ ...base, thisMonthCents: 12000 })).toBe(10000);
   });
 
-  it('offers $100, the suggestion and $500 without repeats', () => {
-    expect(depositChoices(41700)).toEqual([10000, 41700, 50000]);
-    expect(depositChoices(10000)).toEqual([10000, 50000]);
+  it('offers two ways on after the saved amount changes', () => {
+    const goal = { targetCents: 400000, targetDate: '2027-12' as const };
+    // $4,000 by Dec 2027 at $200 a month, now down to $1,500: $2,500 left over 12 months.
+    expect(replanChoices(goal, 150000, 20000, '2026-12')).toEqual({
+      keepDate: { monthlyCents: 20900 },
+      keepMonthly: { month: '2028-01' },
+    });
+    // Up to $2,500: less a month, or done sooner.
+    expect(replanChoices(goal, 250000, 20000, '2026-12')).toEqual({
+      keepDate: { monthlyCents: 12500 },
+      keepMonthly: { month: '2027-08' },
+    });
+    // Nothing to choose: reached, no monthly amount, or the same either way.
+    expect(replanChoices(goal, 400000, 20000, '2026-12')).toBeNull();
+    expect(replanChoices(goal, 150000, 0, '2026-12')).toBeNull();
+    expect(replanChoices(goal, 160000, 20000, '2026-12')).toBeNull();
+  });
+
+  it('needs one amount a month, through the goal month', () => {
+    // Josue's example: $10,000 by Sep 2027 with $3,630 saved in Dec 2026: $6,370 over 9 months.
+    const goal = { targetCents: 1000000, targetDate: '2027-09' as const };
+    expect(goalNeed(goal, 363000, '2026-12')).toEqual({ monthsLeft: 9, monthlyCents: 70800 });
+    expect(goalNeed(goal, 1000000, '2026-12').monthlyCents).toBe(0);
+    // Past its month: all of it now.
+    expect(goalNeed(goal, 900000, '2027-10')).toEqual({ monthsLeft: 1, monthlyCents: 100000 });
+    expect(afterAddLine(goal, 433800, '2026-12')).toBe('Then $630 a month until Sep 2027');
+    expect(afterAddLine(goal, 1000000, '2026-12')).toBe(afterAddLine(goal, 1200000, '2026-12'));
+  });
+
+  it('offers amounts around the suggestion, smaller when less is left', () => {
+    expect(depositChoices(41700)).toEqual([31000, 41700, 52000]);
+    expect(depositChoices(25000)).toEqual([19000, 25000, 31000]);
+    // Tiny suggestions don't repeat: at least $10 each.
+    expect(depositChoices(1000)).toEqual([1000]);
     expect(depositChoices(0)).toEqual([10000, 50000]);
   });
 

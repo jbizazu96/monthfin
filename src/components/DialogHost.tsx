@@ -102,7 +102,7 @@ function DialogCard({ dialog }: { dialog: Dialog }) {
               label={dialog.cancel.label}
               // NO (and the other second answers) is red, like Cancel (Josue’s rule); next to a red
               // Delete it stays outlined green, so it doesn’t look like a second delete.
-              variant={danger ? 'secondary' : 'dangerSecondary'}
+              variant={danger || dialog.choice ? 'secondary' : 'dangerSecondary'}
               onPress={() => answerDialog(dialog.id, dialog.cancel)}
             />
           ) : null}

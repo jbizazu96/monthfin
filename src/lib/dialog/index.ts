@@ -32,6 +32,11 @@ export interface DialogOptions {
    * Save ...? questions, which must be answered YES or NO.
    */
   dismissible?: boolean;
+  /**
+   * Two real choices (like "Keep Dec 2027" or "Keep $400 a month"): the second button is
+   * outlined green instead of red, since it isn't a NO.
+   */
+  choice?: boolean;
 }
 
 export interface Dialog extends DialogOptions {

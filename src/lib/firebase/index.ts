@@ -73,6 +73,7 @@ export {
   deleteSavingsAccounts,
   readSavingsData,
   setGoalMonthly,
+  setGoalDate,
   setSavingsStart,
   startPurchaseFund,
   type NewGoal,

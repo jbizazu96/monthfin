@@ -63,7 +63,8 @@ export function GoalsScreen() {
   const onTrack = rows.filter((r) => r.status.onTrack || r.status.reached).length;
 
   return (
-    <Screen backdrop={<WashBackdrop color={colors.mintWash} />}>
+    // Back from a goal, the list stays where it was tapped (Josue's rule).
+    <Screen keepPlace backdrop={<WashBackdrop color={colors.mintWash} />}>
       <NavHeader
         title={t('goals.title')}
         left={{ label: t('common.back'), onPress: () => router.back() }}

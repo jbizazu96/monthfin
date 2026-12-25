@@ -10,6 +10,9 @@ import { Button } from './Button';
 interface Action {
   label: string;
   onPress: () => void;
+  /** Red, for Delete (Josue's rule). Cancel is red by itself. */
+  danger?: boolean;
+  accessibilityHint?: string;
 }
 
 export interface NavHeaderProps {
@@ -51,9 +54,10 @@ export function NavHeader({ title, left, right }: NavHeaderProps) {
         <View style={[styles.side, styles.right]}>
           {right ? (
             <Button
-              variant={right.label === t('common.cancel') ? 'dangerText' : 'text'}
+              variant={right.danger || right.label === t('common.cancel') ? 'dangerText' : 'text'}
               label={right.label}
               onPress={right.onPress}
+              accessibilityHint={right.accessibilityHint}
               style={styles.action}
             />
           ) : null}

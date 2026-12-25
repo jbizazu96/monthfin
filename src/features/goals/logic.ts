@@ -56,12 +56,13 @@ function saveStatus(
 ): GoalStatus {
   const saved = account ? Math.max(0, savingsBalance(account, entries)) : 0;
   // The pace is set from what was saved before this month, so it holds still all month.
+  // Corrections to the saved amount (adjustments, "Edit amount") count right away.
   const before = account
     ? Math.max(
         0,
         savingsBalance(
           account,
-          entries.filter((e) => e.date < `${currentMonth}-01`),
+          entries.filter((e) => e.date < `${currentMonth}-01` || e.type === 'adjustment'),
         ),
       )
     : 0;
@@ -72,7 +73,10 @@ function saveStatus(
   const line = reached
     ? t('goals.reached')
     : onTrack
-      ? t('goals.onTrack', { amount: formatMoney(planned, { whole: true }) })
+      ? // The same amount the goal's page shows: what's still needed a month from what's saved.
+        t('goals.onTrack', {
+          amount: formatMoney(goalNeed(goal, saved, currentMonth).monthlyCents, { whole: true }),
+        })
       : t('goals.behindAdd', { amount: formatMoney(pace - planned, { whole: true }) });
   return {
     doneCents: Math.min(saved, goal.targetCents),
@@ -138,9 +142,66 @@ export function suggestedDeposit(status: GoalStatus): Cents {
   return left > 0 ? left : status.plannedCents;
 }
 
-/** The quick amounts: $100, the suggestion, $500 (no repeats), smallest first. */
+/**
+ * What a savings goal still needs each month to be reached by its month (Josue's rule: one
+ * number for the whole goal page): what's left over the months from next month through the
+ * goal's month (at least 1), in whole dollars, rounded up so it gets there.
+ */
+export function goalNeed(
+  goal: Pick<Goal, 'targetCents' | 'targetDate'>,
+  savedCents: Cents,
+  currentMonth: MonthKey,
+): { monthsLeft: number; monthlyCents: Cents } {
+  const monthsLeft = Math.max(1, monthsBetween(currentMonth, goal.targetDate));
+  const left = goal.targetCents - savedCents;
+  if (left <= 0) return { monthsLeft, monthlyCents: 0 };
+  return { monthsLeft, monthlyCents: Math.ceil(left / monthsLeft / 100) * 100 };
+}
+
+/**
+ * After the saved amount changes ("Edit amount"), the two ways to carry on (Josue's request):
+ * keep the "by when" month (a new monthly amount) or keep what was needed a month (a new
+ * month). Null when there is nothing to choose (reached, nothing needed, or both the same).
+ */
+export function replanChoices(
+  goal: Pick<Goal, 'targetCents' | 'targetDate'>,
+  savedCents: Cents,
+  monthlyBeforeCents: Cents,
+  currentMonth: MonthKey,
+): { keepDate: { monthlyCents: Cents }; keepMonthly: { month: MonthKey } } | null {
+  const left = goal.targetCents - savedCents;
+  if (left <= 0 || monthlyBeforeCents <= 0) return null;
+  const { monthlyCents } = goalNeed(goal, savedCents, currentMonth);
+  const month = addMonthsToKey(currentMonth, Math.max(1, Math.ceil(left / monthlyBeforeCents)));
+  if (monthlyCents === monthlyBeforeCents && month === goal.targetDate) return null;
+  return { keepDate: { monthlyCents }, keepMonthly: { month } };
+}
+
+/** Under "After this": what's still needed a month afterwards, or that it reaches the goal. */
+export function afterAddLine(
+  goal: Pick<Goal, 'targetCents' | 'targetDate'>,
+  afterCents: Cents,
+  currentMonth: MonthKey,
+): string {
+  if (afterCents >= goal.targetCents) return t('goals.reachesGoal');
+  const { monthlyCents } = goalNeed(goal, afterCents, currentMonth);
+  return t('goals.afterThen', {
+    amount: formatMoney(monthlyCents, { whole: true }),
+    month: monthInText(goal.targetDate, 'MMM yyyy'),
+  });
+}
+
+/**
+ * The quick amounts, all following the suggestion (Josue's rule: less left to save, smaller
+ * amounts): about 75% of it, the suggestion, and about 125%, the outer two in whole $10.
+ * Nothing to suggest: $100 and $500.
+ */
 export function depositChoices(suggested: Cents): Cents[] {
-  return [...new Set([10000, suggested, 50000].filter((c) => c > 0))].sort((a, b) => a - b);
+  if (suggested <= 0) return [10000, 50000];
+  const tens = (cents: number) => Math.max(1000, Math.round(cents / 1000) * 1000);
+  return [...new Set([tens(suggested * 0.75), suggested, tens(suggested * 1.25)])].sort(
+    (a, b) => a - b,
+  );
 }
 
 /** "56% there · on track for Dec 2027" after putting `afterCents` in. */

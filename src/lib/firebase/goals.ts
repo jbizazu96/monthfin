@@ -159,6 +159,11 @@ export function setSavingsStart(hid: string, accountId: string, cents: Cents): P
   return updateDoc(doc(db, paths.sub(hid, 'accounts'), accountId), { openingBalanceCents: cents });
 }
 
+/** Move a goal's "by when" month (keeping its monthly amount). Not awaited by screens. */
+export function setGoalDate(hid: string, goalId: string, targetDate: MonthKey): Promise<void> {
+  return updateDoc(doc(db, paths.sub(hid, 'goals'), goalId), { targetDate });
+}
+
 /** Set a goal's planned monthly amount. Not awaited by screens. */
 export function setGoalMonthly(hid: string, goalId: string, monthlyCents: Cents): Promise<void> {
   return updateDoc(doc(db, paths.sub(hid, 'goals'), goalId), { monthlyCents });
