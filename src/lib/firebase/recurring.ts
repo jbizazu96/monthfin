@@ -25,6 +25,8 @@ export interface PaydayActual {
   date: DateKey;
   /** Who is logging it (entries always record the person who logged them). */
   memberId: string;
+  /** A note typed in Quick add; else the paycheck's name. */
+  note?: string;
 }
 
 /**
@@ -36,6 +38,11 @@ export function recordPayday(
   hid: string,
   item: RecurringItem,
   actual: PaydayActual,
+  /**
+   * False for a payday before the paycheck's next one (logged from Quick add for a day before
+   * the person started): it is linked to the paycheck, and the next payday stays as it is.
+   */
+  advance = true,
 ): Promise<void> {
   const batch = writeBatch(db);
   addEntryToBatch(batch, hid, {
@@ -44,10 +51,14 @@ export function recordPayday(
     date: actual.date,
     categoryId: item.template.categoryId,
     memberId: actual.memberId,
-    note: item.name,
+    note: actual.note || item.name,
     recurringId: item.id,
   });
-  batch.update(refs.recurringItem(hid, item.id).withConverter(null), { nextDate: advanced(item) });
+  if (advance) {
+    batch.update(refs.recurringItem(hid, item.id).withConverter(null), {
+      nextDate: advanced(item),
+    });
+  }
   return batch.commit();
 }
 

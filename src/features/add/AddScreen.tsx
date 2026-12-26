@@ -27,19 +27,21 @@ import { GlassSwitch } from '@/components/GlassSwitch';
 import {
   createPayment,
   createEntry,
+  recordPayday,
   createEntryForNewGoalSavings,
   reportWriteError,
   useAccounts,
   useBalanceEntries,
   useBudgets,
   useCategories,
+  useEntriesInMonth,
   useGoals,
   useMonth,
   useRecurring,
   useReminderSettings,
   useStreak,
 } from '@/lib/firebase';
-import { askYesNo } from '@/lib/dialog';
+import { askYesNo, showDialog, showNotice } from '@/lib/dialog';
 import { successHaptic, warningHaptic } from '@/lib/haptics';
 import { EMPTY_STREAK, logDay } from '@/lib/streak';
 import { useToday } from '@/lib/hooks/useToday';
@@ -59,14 +61,16 @@ import { colors, radius, screenPadding, sizes, space } from '@/theme';
 import type { Cents, DateKey, EntryType } from '@/types';
 
 import { budgetColors, planForMonth } from '@/features/activity/logic';
-import { billForPayment } from '@/features/bills/logic';
+import { billForPayment, frequencyLabel } from '@/features/bills/logic';
 import { billName, matchingBill } from '@/features/bills/suggest';
 import { CategoryField } from '@/features/categories/CategoryField';
 import { paymentCoversBill, repeatFrom, repeatingPayment, shortDate } from '@/features/debts/logic';
+import { defaultPaidOn, matchPayday, paydayChoices } from '@/features/paydays/logic';
 
 import { ImpactCard, type Impact } from './ImpactCard';
 import { KindBackdrop } from './KindBackdrop';
 import { LiveAmount } from './LiveAmount';
+import { NoPaycheckHint, PaycheckPicker } from './PaycheckPicker';
 import { PickTiles, type PickTile } from './PickTiles';
 import { SavedBadge } from './SavedBadge';
 import {
@@ -155,6 +159,9 @@ export function AddScreen() {
     params.date && isValidDateKey(params.date) && params.date <= today ? params.date : null,
   );
   const [pickingDate, setPickingDate] = useState(false);
+  // A paycheck (Josue's rule): whose, and which of its paydays. The day it came is `date`.
+  const [paycheckPick, setPaycheckPick] = useState<string | null>(null);
+  const [payday, setPayday] = useState<DateKey | null>(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState<TextKey | null>(null);
   // Each Save with something missing shakes the amount once more.
@@ -235,6 +242,30 @@ export function AddScreen() {
       : undefined;
   // Rent, phone, a subscription: an expense can become a monthly bill here, unless it already
   // pays one or that category already has this bill (same name or about the same amount).
+  // A paycheck is one of its paydays, in the month Quick add opened on (this month, or the day
+  // Activity's "Log for this day" passed): never counted twice, and shown on Paychecks.
+  const payMonth = monthOfDateKey(
+    params.date && isValidDateKey(params.date) && params.date <= today ? params.date : today,
+  );
+  const paychecks =
+    kind === 'income' && selectedId
+      ? recurring.filter(
+          (item) => item.template?.type === 'income' && item.template.categoryId === selectedId,
+        )
+      : [];
+  const isPaycheck = paychecks.length > 0;
+  // With one paycheck there is nothing to choose; with two (a couple), it's picked by hand.
+  const paycheck =
+    paychecks.length === 1 ? paychecks[0] : paychecks.find((item) => item.id === paycheckPick);
+  const monthEntries = useEntriesInMonth(isPaycheck ? hid : '', payMonth) ?? [];
+  const payChoices = paycheck ? paydayChoices(paycheck, monthEntries, payMonth, today) : [];
+  const pickedPayday = payChoices.find((c) => c.date === payday && !c.received);
+  const otherIncomeCategory = categories.find((c) => c.kind === 'income' && needsNote('income', c));
+  // The usual Paycheck category with no repeating paycheck behind it.
+  const paycheckWithoutSchedule =
+    kind === 'income' &&
+    !isPaycheck &&
+    categories.find((c) => c.id === selectedId)?.icon === 'briefcase';
   const noteNeeded = needsNote(
     type,
     categories.find((c) => c.id === selectedId),
@@ -253,6 +284,8 @@ export function AddScreen() {
       return choices.length > 0 ? 'add.pickDebt' : 'add.addDebtFirst';
     }
     if (kind === 'savings' && !selectedId && choices.length > 0) return 'add.pickSavings';
+    if (isPaycheck && !paycheck) return 'add.pickPaycheck';
+    if (isPaycheck && !pickedPayday) return 'add.pickPayday';
     // Expenses and "Other income" need a note (Josue's rules): see `needsNote`.
     if (noteNeeded && !note.trim()) return NOTE_MISSING;
     return null;
@@ -271,7 +304,15 @@ export function AddScreen() {
     const goal = selectedId?.startsWith(GOAL_PREFIX)
       ? goals.find((g) => `${GOAL_PREFIX}${g.id}` === selectedId)
       : undefined;
-    if (goal) {
+    if (paycheck && pickedPayday) {
+      // Linked to its payday; the next payday moves on only when this was it.
+      recordPayday(
+        hid,
+        paycheck,
+        { amountCents, date: day, memberId: uid, note: note.trim() || undefined },
+        pickedPayday.isNext,
+      ).catch(reportWriteError('recordPayday'));
+    } else if (goal) {
       createEntryForNewGoalSavings(hid, goal, base).catch(reportWriteError('createEntry'));
     } else if (debtAccount) {
       createPayment(
@@ -321,6 +362,7 @@ export function AddScreen() {
     setRepeat(false);
     setPaysBill(true);
     setError(null);
+    setPayday(null);
   }
 
   /** YES / NO before losing a typed amount or note. `then` runs after saving (YES) or clearing (NO). */
@@ -348,6 +390,8 @@ export function AddScreen() {
 
   function switchTo(next: Kind) {
     setKind(next);
+    setPayday(null);
+    setPaycheckPick(null);
     setRepeat(false);
     setDirection(null);
     setShowAll(false);
@@ -507,7 +551,57 @@ export function AddScreen() {
 
   function pick(id: string) {
     setPicked({ ...picked, [kind]: id });
+    setPayday(null);
+    setPaycheckPick(null);
     setError(null);
+  }
+
+  function pickPayday(value: DateKey) {
+    setPayday(value);
+    setDate(defaultPaidOn(value, today));
+    setError(null);
+  }
+
+  /** "Another day": the payday it belongs to, else it's offered as Other income. */
+  function anotherDay(value: DateKey) {
+    if (!paycheck) return;
+    const match = matchPayday(payChoices, value);
+    if (match.kind === 'open') {
+      setPayday(match.choice.date);
+      setDate(value);
+      setError(null);
+      return;
+    }
+    if (match.kind === 'received') {
+      showNotice({
+        title: t('add.alreadyTitle'),
+        message: t('add.alreadyBody', { name: paycheck.name, date: shortDate(value) }),
+        tone: 'info',
+      });
+      return;
+    }
+    showDialog({
+      title: t('add.noMatchTitle'),
+      message: t('add.noMatchBody', {
+        name: paycheck.name,
+        often: frequencyLabel(paycheck.frequency).toLowerCase(),
+        date: shortDate(value),
+      }),
+      tone: 'question',
+      choice: true,
+      dismissible: true,
+      confirm: {
+        label: t('add.useOtherIncome'),
+        onPress: () => {
+          // The amount stays; Other income then asks for its note.
+          if (otherIncomeCategory) setPicked({ ...picked, income: otherIncomeCategory.id });
+          setPayday(null);
+          setDate(value);
+          setError(null);
+        },
+      },
+      cancel: { label: t('add.pickAPayday') },
+    });
   }
 
   if (!session) return null;
@@ -630,6 +724,35 @@ export function AddScreen() {
           </View>
         )}
 
+        {isPaycheck ? (
+          <PaycheckPicker
+            paychecks={paychecks}
+            paycheckId={paycheck?.id ?? null}
+            onPickPaycheck={(id) => {
+              setPaycheckPick(id);
+              setPayday(null);
+              setError(null);
+            }}
+            choices={payChoices}
+            payday={pickedPayday?.date ?? null}
+            onPickPayday={pickPayday}
+            paidOn={pickedPayday ? day : null}
+            onPickPaidOn={(value) => setDate(value)}
+            onAnotherDay={anotherDay}
+            month={payMonth}
+            today={today}
+            missing={
+              error === 'add.pickPaycheck'
+                ? 'paycheck'
+                : error === 'add.pickPayday'
+                  ? 'payday'
+                  : null
+            }
+          />
+        ) : paycheckWithoutSchedule ? (
+          <NoPaycheckHint />
+        ) : null}
+
         {/* Right under the choices, so the note (needed for an expense) is in view. */}
         <View onLayout={(e) => setNoteY(e.nativeEvent.layout.y)}>
           <TextField
@@ -665,19 +788,22 @@ export function AddScreen() {
         </View>
 
         <View style={styles.row}>
-          <Chip
-            icon={
-              <CalendarDays
-                size={sizes.iconSmall}
-                color={pickingDate ? colors.white : colors.ink}
-                strokeWidth={sizes.iconStroke}
-              />
-            }
-            label={dateChipLabel(day, today)}
-            accessibilityLabel={t('add.dateLabel', { date: dateChipLabel(day, today) })}
-            selected={pickingDate}
-            onPress={() => setPickingDate(!pickingDate)}
-          />
+          {/* A paycheck's day is picked with its payday above. */}
+          {isPaycheck ? null : (
+            <Chip
+              icon={
+                <CalendarDays
+                  size={sizes.iconSmall}
+                  color={pickingDate ? colors.white : colors.ink}
+                  strokeWidth={sizes.iconStroke}
+                />
+              }
+              label={dateChipLabel(day, today)}
+              accessibilityLabel={t('add.dateLabel', { date: dateChipLabel(day, today) })}
+              selected={pickingDate}
+              onPress={() => setPickingDate(!pickingDate)}
+            />
+          )}
           {/* Entries always record who logged them (the security rules require it). */}
           <View
             style={styles.byPill}
@@ -688,7 +814,7 @@ export function AddScreen() {
             <AppText variant="label">{t('add.by', { name: myName })}</AppText>
           </View>
         </View>
-        {pickingDate ? (
+        {pickingDate && !isPaycheck ? (
           <DayPicker
             label={t('add.date')}
             value={day}

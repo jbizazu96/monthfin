@@ -2,7 +2,11 @@ import type { Entry, RecurringItem } from '@/types';
 
 import {
   countInChoices,
+  defaultPaidOn,
   duePaychecks,
+  matchPayday,
+  paidOnChoices,
+  paydayChoices,
   isFirstPayday,
   markFirstPayday,
   recordedPayDate,
@@ -249,5 +253,55 @@ describe('counting a paycheck in another month', () => {
     expect(isFirstPayday('new-paycheck')).toBe(false);
     markFirstPayday('new-paycheck');
     expect(isFirstPayday('new-paycheck')).toBe(true);
+  });
+});
+
+describe('Quick add paydays', () => {
+  // Every 2 weeks: Dec 5 (before the person started, logged on the 6th) and Dec 19 next.
+  const josue = item({ id: 'josue', nextDate: '2026-12-19' });
+  const logged = [paid({ date: '2026-12-06' })];
+
+  it('offers paydays that have come, and the next one a few days early', () => {
+    expect(paydayChoices(josue, logged, '2026-12', '2026-12-18')).toEqual([
+      { date: '2026-12-05', received: true, isNext: false },
+      { date: '2026-12-19', received: false, isNext: true },
+    ]);
+    expect(paydayChoices(josue, [], '2026-12', '2026-12-10')).toEqual([
+      { date: '2026-12-05', received: false, isNext: false },
+    ]);
+  });
+
+  it('offers a past month’s paydays, and none after the next one', () => {
+    expect(paydayChoices(josue, [], '2026-11', '2026-12-18').map((c) => c.date)).toEqual([
+      '2026-11-07',
+      '2026-11-21',
+    ]);
+    const earlier = item({ id: 'josue', nextDate: '2026-12-05' });
+    expect(paydayChoices(earlier, [], '2026-12', '2026-12-30').map((c) => c.date)).toEqual([
+      '2026-12-05',
+    ]);
+  });
+
+  it('matches another day to the nearest payday', () => {
+    const choices = paydayChoices(josue, logged, '2026-12', '2026-12-18');
+    expect(matchPayday(choices, '2026-12-17')).toEqual({ kind: 'open', choice: choices[1] });
+    expect(matchPayday(choices, '2026-12-07')).toEqual({ kind: 'received' });
+    expect(matchPayday(choices, '2026-12-12')).toEqual({ kind: 'none' });
+  });
+
+  it('keeps Paid on within a few days, before today and in the month', () => {
+    expect(paidOnChoices('2026-12-19', '2026-12-18')).toEqual([
+      '2026-12-16',
+      '2026-12-17',
+      '2026-12-18',
+    ]);
+    expect(paidOnChoices('2026-12-01', '2026-12-20')).toEqual([
+      '2026-12-01',
+      '2026-12-02',
+      '2026-12-03',
+      '2026-12-04',
+    ]);
+    expect(defaultPaidOn('2026-12-19', '2026-12-18')).toBe('2026-12-18');
+    expect(defaultPaidOn('2026-12-05', '2026-12-18')).toBe('2026-12-05');
   });
 });

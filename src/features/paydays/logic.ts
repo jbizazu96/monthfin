@@ -198,3 +198,82 @@ export function soonestPayday(items: RecurringItem[], today: DateKey): DateKey |
     .sort();
   return dates[0] ?? null;
 }
+
+/**
+ * Quick add's paydays (Josue's rule): a paycheck logged there is one of its paydays, so it is
+ * never counted twice and the Paychecks page shows it as received. Real pay often comes a day
+ * or two off (holidays, weekends, banks), so a few days either side still count as that payday.
+ */
+export const PAY_SLACK_DAYS = 3;
+
+export interface PaydayChoice {
+  date: DateKey;
+  /** Already logged (an entry for this paycheck within PAY_SLACK_DAYS of it): can't be picked. */
+  received: boolean;
+  /** The paycheck's next payday: logging it moves the paycheck on, like the payday popup. */
+  isNext: boolean;
+}
+
+const daysApart = (a: DateKey, b: DateKey) =>
+  Math.abs(differenceInCalendarDays(parseDateKey(a), parseDateKey(b)));
+
+/**
+ * The paydays of `item` in `month` Quick add offers, oldest first: the ones before its next
+ * payday that have come (from before the person started, or skipped), and the next payday once
+ * it has come or is up to PAY_SLACK_DAYS away (paid early). Later ones wait until the next one
+ * is logged, as on the Paychecks page.
+ */
+export function paydayChoices(
+  item: RecurringItem,
+  entries: Entry[],
+  month: MonthKey,
+  today: DateKey,
+): PaydayChoice[] {
+  const early = toDateKey(addDays(parseDateKey(today), PAY_SLACK_DAYS));
+  const logged = entries.filter((e) => e.type === 'income' && paidThisItem(e, item));
+  return dueDatesInMonth(item, month)
+    .filter((date) =>
+      date < item.nextDate ? date <= today : date === item.nextDate && date <= early,
+    )
+    .map((date) => ({
+      date,
+      received: logged.some((e) => daysApart(e.date, date) <= PAY_SLACK_DAYS),
+      isNext: date === item.nextDate,
+    }));
+}
+
+/**
+ * "Another day": the payday a picked day belongs to. 'open' when it is within PAY_SLACK_DAYS of
+ * a payday that can be logged (the nearest), 'received' when only an already logged one is near,
+ * 'none' when it matches no payday (then it's offered as Other income).
+ */
+export function matchPayday(
+  choices: PaydayChoice[],
+  day: DateKey,
+): { kind: 'open'; choice: PaydayChoice } | { kind: 'received' } | { kind: 'none' } {
+  const near = choices
+    .filter((c) => daysApart(c.date, day) <= PAY_SLACK_DAYS)
+    .sort((a, b) => daysApart(a.date, day) - daysApart(b.date, day));
+  const open = near.find((c) => !c.received);
+  if (open) return { kind: 'open', choice: open };
+  return near.length > 0 ? { kind: 'received' } : { kind: 'none' };
+}
+
+/**
+ * The days "Paid on" offers for a payday, in calendar order: up to PAY_SLACK_DAYS either side of
+ * it, never after today and never outside its month (Josue's rule: only within that month).
+ */
+export function paidOnChoices(payday: DateKey, today: DateKey): DateKey[] {
+  const month = monthOfDateKey(payday);
+  const out: DateKey[] = [];
+  for (let i = -PAY_SLACK_DAYS; i <= PAY_SLACK_DAYS; i++) {
+    const day = toDateKey(addDays(parseDateKey(payday), i));
+    if (day <= today && monthOfDateKey(day) === month) out.push(day);
+  }
+  return out;
+}
+
+/** "Paid on" starts on the payday itself, or today when the payday is a day or two ahead. */
+export function defaultPaidOn(payday: DateKey, today: DateKey): DateKey {
+  return payday <= today ? payday : today;
+}
