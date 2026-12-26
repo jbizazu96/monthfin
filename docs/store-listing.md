@@ -135,8 +135,8 @@ PRIVÉ PAR CONCEPTION
 | --------------- | --------------------------- | -------------------------------------------- |
 | Essential, monthly | MonthFin Essential        | Tout votre budget, 30 questions Coach/mois   |
 | Essential, yearly  | MonthFin Essential, annuel | Tout votre budget, 30 questions Coach/mois   |
-| Single, monthly | MonthFin Pro Single         | Coach chaque jour, rapport PDF, bilan annuel |
-| Single, yearly  | MonthFin Pro Single, annuel | Coach chaque jour, rapport PDF, bilan annuel |
+| Single, monthly | MonthFin Pro Single         | 120 questions Coach/mois, graphiques, PDF   |
+| Single, yearly  | MonthFin Pro Single, annuel | 120 questions Coach/mois, graphiques, PDF   |
 | Couple, monthly | MonthFin Pro Couple         | Tout Single, pour vous deux                  |
 | Couple, yearly  | MonthFin Pro Couple, annuel | Tout Single, pour vous deux                  |
 
@@ -150,8 +150,8 @@ Create the same products in App Store Connect and the Play Console (ids `monthfi
 | ----------------- | ------ | ------- | --------------------------- | ---------------------------------------- |
 | Essential, monthly | $3.99  | 1 month | MonthFin Essential          | Your whole budget, 30 Coach questions/mo |
 | Essential, yearly  | $29.99 | 1 year  | MonthFin Essential, yearly  | Your whole budget, 30 Coach questions/mo |
-| Single, monthly   | $5.99  | 1 month | MonthFin Pro Single         | Coach every day, PDF report, year review |
-| Single, yearly    | $44.99 | 1 year  | MonthFin Pro Single, yearly | Coach every day, PDF report, year review |
+| Single, monthly   | $5.99  | 1 month | MonthFin Pro Single         | 120 Coach questions/mo, charts, PDF report |
+| Single, yearly    | $44.99 | 1 year  | MonthFin Pro Single, yearly | 120 Coach questions/mo, charts, PDF report |
 | Couple, monthly | $7.99  | 1 month | MonthFin Pro Couple         | Everything in Single, for both of you    |
 | Couple, yearly  | $59.99 | 1 year  | MonthFin Pro Couple, yearly | Everything in Single, for both of you    |
 
