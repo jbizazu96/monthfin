@@ -10,6 +10,7 @@ import { colors, radius, screenPadding, sizes, space } from '@/theme';
 import { PasswordField } from '@/features/auth/PasswordField';
 import { firstError, newPasswordSchema } from '@/features/auth/validation';
 import { t, useT } from '@/lib/i18n';
+import { NoRevealProvider } from '@/components/revealMissing';
 
 type Errors = { current?: string; next?: string; confirm?: string; form?: string };
 
@@ -77,67 +78,69 @@ function PasswordForm({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={cancel}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={styles.scrim}>
-          <View style={styles.card} accessibilityViewIsModal>
-            <ScrollView
-              contentContainerStyle={styles.content}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-            >
-              <View style={styles.icon}>
-                <KeyRound
-                  size={sizes.icon}
-                  color={colors.evergreen}
-                  strokeWidth={sizes.iconStroke}
-                />
-              </View>
-              <AppText variant="h2" align="center" accessibilityRole="header">
-                {t('account.changePassword')}
-              </AppText>
-              <PasswordField
-                label={t('account.current')}
-                isNew={false}
-                value={current}
-                onChangeText={setCurrent}
-                error={errors.current}
-                returnKeyType="next"
-              />
-              <PasswordField
-                label={t('account.newPassword')}
-                isNew
-                value={next}
-                onChangeText={setNext}
-                error={errors.next}
-                hint={t('auth.passwordHint')}
-                returnKeyType="next"
-              />
-              <PasswordField
-                label={t('account.again')}
-                isNew
-                value={confirm}
-                onChangeText={setConfirm}
-                error={errors.confirm}
-                onSubmitEditing={() => void save()}
-              />
-              {errors.form ? (
-                <AppText color="amberInk" accessibilityLiveRegion="polite">
-                  {errors.form}
+      <NoRevealProvider value={null}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          <View style={styles.scrim}>
+            <View style={styles.card} accessibilityViewIsModal>
+              <ScrollView
+                contentContainerStyle={styles.content}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+              >
+                <View style={styles.icon}>
+                  <KeyRound
+                    size={sizes.icon}
+                    color={colors.evergreen}
+                    strokeWidth={sizes.iconStroke}
+                  />
+                </View>
+                <AppText variant="h2" align="center" accessibilityRole="header">
+                  {t('account.changePassword')}
                 </AppText>
-              ) : null}
-              <View style={styles.buttons}>
-                <Button label={t('account.saveNew')} onPress={() => void save()} loading={busy} />
-                <Button label={t('common.cancel')} variant="dangerSecondary" onPress={cancel} />
-              </View>
-            </ScrollView>
+                <PasswordField
+                  label={t('account.current')}
+                  isNew={false}
+                  value={current}
+                  onChangeText={setCurrent}
+                  error={errors.current}
+                  returnKeyType="next"
+                />
+                <PasswordField
+                  label={t('account.newPassword')}
+                  isNew
+                  value={next}
+                  onChangeText={setNext}
+                  error={errors.next}
+                  hint={t('auth.passwordHint')}
+                  returnKeyType="next"
+                />
+                <PasswordField
+                  label={t('account.again')}
+                  isNew
+                  value={confirm}
+                  onChangeText={setConfirm}
+                  error={errors.confirm}
+                  onSubmitEditing={() => void save()}
+                />
+                {errors.form ? (
+                  <AppText color="amberInk" accessibilityLiveRegion="polite">
+                    {errors.form}
+                  </AppText>
+                ) : null}
+                <View style={styles.buttons}>
+                  <Button label={t('account.saveNew')} onPress={() => void save()} loading={busy} />
+                  <Button label={t('common.cancel')} variant="dangerSecondary" onPress={cancel} />
+                </View>
+              </ScrollView>
+            </View>
           </View>
-        </View>
-      </KeyboardAvoidingView>
-      {/* Its own popup host: "Change your password?" asks from inside this popup. */}
-      <DialogHost />
+        </KeyboardAvoidingView>
+        {/* Its own popup host: "Change your password?" asks from inside this popup. */}
+        <DialogHost />
+      </NoRevealProvider>
     </Modal>
   );
 }

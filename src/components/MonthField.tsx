@@ -12,6 +12,7 @@ import { AppText } from './AppText';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
 import { monthLabel, monthOptions, yearOf } from './monthPicker';
+import { useRevealWhenMissing } from './revealMissing';
 
 interface Props {
   label: string;
@@ -39,8 +40,9 @@ export function MonthField({ label, value, onChange, min, max, placeholder, erro
   const shown = value ? monthLabel(value) : empty;
   // "Jun 2027" in the box (it can sit next to another field); the full name for screen readers.
   const short = value ? formatMonth(value, 'MMM yyyy') : empty;
+  const revealRef = useRevealWhenMissing(!!error);
   return (
-    <View style={styles.container}>
+    <View ref={revealRef} style={styles.container}>
       <AppText variant="label" color="inkMuted">
         {label}
       </AppText>

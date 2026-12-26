@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colors, radius, sizes, space } from '@/theme';
+import { useRevealWhenMissing } from './revealMissing';
 
 interface Props {
   /** True when the form says this part is missing: a red outline around it. */
@@ -16,7 +17,12 @@ interface Props {
  * field boxes' `error` outline. The space stays the same, so nothing jumps.
  */
 export function MissingBox({ missing, children, style }: Props) {
-  return <View style={[styles.box, missing && styles.missing, style]}>{children}</View>;
+  const revealRef = useRevealWhenMissing(!!missing);
+  return (
+    <View ref={revealRef} style={[styles.box, missing && styles.missing, style]}>
+      {children}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({

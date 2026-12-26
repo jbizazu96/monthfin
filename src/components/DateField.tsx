@@ -13,6 +13,7 @@ import { AppText } from './AppText';
 import { monthGrid } from './calendarGrid';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
+import { useRevealWhenMissing } from './revealMissing';
 
 interface Props {
   label: string;
@@ -35,8 +36,9 @@ export function DateField({ label, value, onChange, placeholder, min, max, hint,
   useT();
   const [open, setOpen] = useState(false);
   const shown = value ? formatDate(parseDateKey(value), t('dates.day')) : null;
+  const revealRef = useRevealWhenMissing(!!error);
   return (
-    <View style={styles.container}>
+    <View ref={revealRef} style={styles.container}>
       <AppText variant="label" color="inkMuted">
         {label}
       </AppText>

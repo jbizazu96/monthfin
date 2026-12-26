@@ -11,6 +11,7 @@ import {
 } from '@/lib/money';
 import { colors, fonts, radius, space, tabularNums, sizes } from '@/theme';
 import type { Cents } from '@/types';
+import { useRevealWhenMissing } from './revealMissing';
 
 export interface MoneyInputProps {
   /** null when empty. */
@@ -41,6 +42,7 @@ export function MoneyInput({
   const language = useLanguage();
   const t = useT();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const revealRef = useRevealWhenMissing(!!error);
   // Anything that isn't a real amount (null, or a missing value from saved data) shows empty.
   const amount = typeof cents === 'number' && Number.isFinite(cents) ? cents : null;
   const [text, setText] = useState(amountText(amount));
@@ -57,6 +59,7 @@ export function MoneyInput({
   const sign = language === 'fr' && text !== '';
   return (
     <Pressable
+      ref={revealRef}
       // Tapping the sign (or the box's padding) types in the box too.
       accessible={false}
       onPress={() => input.current?.focus()}

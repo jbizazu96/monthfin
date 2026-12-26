@@ -63,6 +63,7 @@ import { cleanPlan } from '@/features/checkin/logic';
 
 import { move, QUICK_COUNT } from './logic';
 import { t, useT } from '@/lib/i18n';
+import { NoRevealProvider } from '@/components/revealMissing';
 
 /** Mockup 30: Categories and budgets. Loads, then the form. */
 export function CategoriesScreen() {
@@ -588,23 +589,25 @@ function RenameSheet({
       statusBarTranslucent
       onRequestClose={() => leaveRef.current()}
     >
-      {row ? (
-        <>
-          <RenameBody
-            key={`${row.id}-${mode}`}
-            row={row}
-            mode={mode}
-            onCheckDelete={onCheckDelete}
-            onDelete={onDelete}
-            onCancel={onCancel}
-            onRename={onRename}
-            onArchive={onArchive}
-            leaveRef={leaveRef}
-          />
-          {/* "Keep the new name?" and "Delete …?" open over this sheet. */}
-          <DialogHost />
-        </>
-      ) : null}
+      <NoRevealProvider value={null}>
+        {row ? (
+          <>
+            <RenameBody
+              key={`${row.id}-${mode}`}
+              row={row}
+              mode={mode}
+              onCheckDelete={onCheckDelete}
+              onDelete={onDelete}
+              onCancel={onCancel}
+              onRename={onRename}
+              onArchive={onArchive}
+              leaveRef={leaveRef}
+            />
+            {/* "Keep the new name?" and "Delete …?" open over this sheet. */}
+            <DialogHost />
+          </>
+        ) : null}
+      </NoRevealProvider>
     </Modal>
   );
 }

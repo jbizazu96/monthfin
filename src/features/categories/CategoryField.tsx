@@ -9,6 +9,7 @@ import type { Category } from '@/types';
 
 import { NewCategoryPanel } from './NewCategorySheet';
 import { t, useT } from '@/lib/i18n';
+import { NoRevealProvider, useRevealWhenMissing } from '@/components/revealMissing';
 
 interface Props {
   label?: string;
@@ -50,8 +51,10 @@ export function CategoryField({
   const backRef = useRef<() => void>(() => setOpen(false));
   const options = categories.filter((c) => c.kind === kind);
   const chosen = options.find((c) => c.id === value);
+  // Quick add's tiles (renderTrigger) have their own outline and scrolling.
+  const revealRef = useRevealWhenMissing(!!error && !chosen && !renderTrigger);
   return (
-    <View style={styles.container}>
+    <View ref={revealRef} style={styles.container}>
       {renderTrigger ? renderTrigger(() => setOpen(true)) : null}
       {hideLabel || renderTrigger ? null : (
         <AppText variant="label" color="inkMuted">
@@ -92,20 +95,22 @@ export function CategoryField({
         statusBarTranslucent
         onRequestClose={() => backRef.current()}
       >
-        {open ? (
-          <CategorySheet
-            backRef={backRef}
-            title={shown}
-            kind={kind}
-            options={options}
-            value={value}
-            onPick={(id) => {
-              onChange(id);
-              setOpen(false);
-            }}
-            onClose={() => setOpen(false)}
-          />
-        ) : null}
+        <NoRevealProvider value={null}>
+          {open ? (
+            <CategorySheet
+              backRef={backRef}
+              title={shown}
+              kind={kind}
+              options={options}
+              value={value}
+              onPick={(id) => {
+                onChange(id);
+                setOpen(false);
+              }}
+              onClose={() => setOpen(false)}
+            />
+          ) : null}
+        </NoRevealProvider>
       </Modal>
     </View>
   );

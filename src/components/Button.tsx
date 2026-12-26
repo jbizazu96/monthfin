@@ -14,6 +14,7 @@ import { colors, radius, sizes, space } from '@/theme';
 
 import { AppText, type TextColor } from './AppText';
 import { useGlass } from './glass';
+import { useRevealRequest } from './revealMissing';
 
 /** True inside a footer that floats over the page (Screen's floatFooter): primary buttons go see-through a little. */
 export const FloatingFooterContext = createContext(false);
@@ -77,6 +78,9 @@ export function Button({
   // clear glass on iOS 26, else see-through white with a thin edge.
   const floatStyle = useContext(FloatingFooterContext) ? floatStyles[variant] : undefined;
   const glass = useGlass() && (variant === 'text' || variant === 'dangerText');
+  // Save, Continue, Calculate: anything left missing is brought into view (Josue's rule).
+  const reveal = useRevealRequest();
+  const main = variant === 'primary' || variant === 'celebration';
   return (
     <Pressable
       accessibilityRole="button"
@@ -84,7 +88,14 @@ export function Button({
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       disabled={inactive}
-      onPress={onPress}
+      onPress={
+        main
+          ? () => {
+              onPress();
+              reveal();
+            }
+          : onPress
+      }
       style={({ pressed }) => [
         styles.base,
         styles[variant],

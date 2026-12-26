@@ -12,6 +12,7 @@ import { AmountPad } from './AmountPad';
 import { AppText } from './AppText';
 import { DialogHost } from './DialogHost';
 import { Button } from './Button';
+import { NoRevealProvider } from './revealMissing';
 
 export interface AmountSheetProps {
   visible: boolean;
@@ -56,21 +57,23 @@ export function AmountSheet({
       statusBarTranslucent
       onRequestClose={() => leaveRef.current()}
     >
-      {/* Mounted only while open, so it starts at $0.00 each time. */}
-      {visible ? (
-        <>
-          <Sheet
-            title={title ?? t('components.amount')}
-            onSave={onSave}
-            onCancel={onCancel}
-            startCents={startCents}
-            hint={hint}
-            allowZero={allowZero}
-            leaveRef={leaveRef}
-          />
-          <DialogHost />
-        </>
-      ) : null}
+      <NoRevealProvider value={null}>
+        {/* Mounted only while open, so it starts at $0.00 each time. */}
+        {visible ? (
+          <>
+            <Sheet
+              title={title ?? t('components.amount')}
+              onSave={onSave}
+              onCancel={onCancel}
+              startCents={startCents}
+              hint={hint}
+              allowZero={allowZero}
+              leaveRef={leaveRef}
+            />
+            <DialogHost />
+          </>
+        ) : null}
+      </NoRevealProvider>
     </Modal>
   );
 }

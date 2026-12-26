@@ -544,18 +544,23 @@ export const en = {
     whosePaycheck: 'Whose paycheck?',
     whichPayday: 'Which payday?',
     paydayReceived: 'Received',
-    allPaydaysLogged: 'Every {month} payday of {name} is already logged. If this is extra pay, log it as Other income.',
-    noPaydayYet: 'No payday of {name} has come yet in {month}. If this is extra pay, log it as Other income.',
+    allPaydaysLogged:
+      'Every {month} payday of {name} is already logged. If this is extra pay, log it as Other income.',
+    noPaydayYet:
+      'No payday of {name} has come yet in {month}. If this is extra pay, log it as Other income.',
     anotherDay: 'Another day',
     anotherDayPick: 'Pick the day it came',
     paidOn: 'Paid on',
-    paidEarlier: 'Paid in another month? Go to Activity → Calendar, tap the day, then Log for this day.',
+    paidEarlier:
+      'Paid in another month? Go to Activity → Calendar, tap the day, then Log for this day.',
     noPaycheckYet: 'No repeating paycheck yet. Add it to Paychecks to keep track of each payday.',
     addToPaychecks: 'Add to Paychecks',
     alreadyTitle: 'Already logged',
-    alreadyBody: '{name} for around {date} is already in. Pick another payday, or open Paychecks to check it.',
+    alreadyBody:
+      '{name} for around {date} is already in. Pick another payday, or open Paychecks to check it.',
     noMatchTitle: 'This doesn’t match your pay',
-    noMatchBody: '{name} comes {often}, and {date} isn’t one of its paydays. Log it as Other income instead?',
+    noMatchBody:
+      '{name} comes {often}, and {date} isn’t one of its paydays. Log it as Other income instead?',
     useOtherIncome: 'Log as Other income',
     pickAPayday: 'Pick a payday',
     pickDebt: 'Pick which debt this is for.',

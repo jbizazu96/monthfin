@@ -16,6 +16,7 @@ import { countInChoices, duePaychecks, isFirstPayday, paidOnDays, recordedPayDat
 import { useReminderSync } from './useReminderSync';
 import { setTourBlocked } from '@/features/tour/store';
 import { t, useT } from '@/lib/i18n';
+import { NoRevealProvider } from '@/components/revealMissing';
 
 interface Props {
   householdId: string;
@@ -94,33 +95,35 @@ export function PaydaySheet({
       statusBarTranslucent
       onRequestClose={() => leaveRef.current()}
     >
-      <KeyboardAvoidingView
-        style={styles.scrim}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        {item ? (
-          <PaydayForm
-            key={occurrence(item)}
-            item={item}
-            today={today}
-            position={position}
-            onSave={(amountCents, date) => {
-              onDone();
-              recordPayday(householdId, item, { amountCents, date, memberId: uid }).catch(
-                reportWriteError('recordPayday'),
-              );
-            }}
-            onNotYet={onDone}
-            leaveRef={leaveRef}
-            onSkip={() => {
-              onDone();
-              skipPayday(householdId, item).catch(reportWriteError('skipPayday'));
-            }}
-          />
-        ) : null}
-        {/* "Save this paycheck?" opens over this popup. */}
-        {item ? <DialogHost /> : null}
-      </KeyboardAvoidingView>
+      <NoRevealProvider value={null}>
+        <KeyboardAvoidingView
+          style={styles.scrim}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
+          {item ? (
+            <PaydayForm
+              key={occurrence(item)}
+              item={item}
+              today={today}
+              position={position}
+              onSave={(amountCents, date) => {
+                onDone();
+                recordPayday(householdId, item, { amountCents, date, memberId: uid }).catch(
+                  reportWriteError('recordPayday'),
+                );
+              }}
+              onNotYet={onDone}
+              leaveRef={leaveRef}
+              onSkip={() => {
+                onDone();
+                skipPayday(householdId, item).catch(reportWriteError('skipPayday'));
+              }}
+            />
+          ) : null}
+          {/* "Save this paycheck?" opens over this popup. */}
+          {item ? <DialogHost /> : null}
+        </KeyboardAvoidingView>
+      </NoRevealProvider>
     </Modal>
   );
 }

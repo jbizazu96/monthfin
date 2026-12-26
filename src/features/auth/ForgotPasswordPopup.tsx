@@ -8,6 +8,7 @@ import { useT } from '@/lib/i18n';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 
 import { emailSchema } from './validation';
+import { NoRevealProvider } from '@/components/revealMissing';
 
 /**
  * "Forgot password?" on Log in: a popup in the same style as MonthFin's other popups, with a
@@ -32,8 +33,10 @@ export function ForgotPasswordPopup({
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      {/* A new form each time it opens, starting from the email typed on Log in. */}
-      {visible ? <ResetForm initialEmail={initialEmail} onClose={onClose} /> : null}
+      <NoRevealProvider value={null}>
+        {/* A new form each time it opens, starting from the email typed on Log in. */}
+        {visible ? <ResetForm initialEmail={initialEmail} onClose={onClose} /> : null}
+      </NoRevealProvider>
     </Modal>
   );
 }

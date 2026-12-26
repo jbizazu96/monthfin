@@ -12,6 +12,7 @@ import type { HouseholdAudience } from '@/types';
 
 import { PLAN_PAYMENTS, planChoices, planProblem, type PlanId } from './logic';
 import { t, useT } from '@/lib/i18n';
+import { NoRevealProvider } from '@/components/revealMissing';
 
 /**
  * Change plan (owner only, from the Invite page): Just me or Couple. A plan smaller than
@@ -88,71 +89,73 @@ export function PlanSheet({
       statusBarTranslucent
       onRequestClose={requestClose}
     >
-      <View style={styles.scrim}>
-        <View
-          style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}
-          accessibilityViewIsModal
-        >
-          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-            <View style={styles.top}>
-              <AppText variant="h1" accessibilityRole="header" style={styles.title}>
-                {t('invite.changePlan')}
-              </AppText>
-              <IconButton
-                bordered
-                accessibilityLabel={t('invite.close')}
-                onPress={requestClose}
-                icon={
-                  <X size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
-                }
-              />
-            </View>
-            <AppText color="inkMuted">{t('invite.planIntro')}</AppText>
-            <View style={styles.options} accessibilityRole="radiogroup">
-              {planChoices(people).map((choice) => (
-                <Chip
-                  key={choice.id}
-                  shape="tile"
-                  label={
-                    choice.id === current ? t('invite.now', { plan: choice.name }) : choice.name
+      <NoRevealProvider value={null}>
+        <View style={styles.scrim}>
+          <View
+            style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}
+            accessibilityViewIsModal
+          >
+            <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+              <View style={styles.top}>
+                <AppText variant="h1" accessibilityRole="header" style={styles.title}>
+                  {t('invite.changePlan')}
+                </AppText>
+                <IconButton
+                  bordered
+                  accessibilityLabel={t('invite.close')}
+                  onPress={requestClose}
+                  icon={
+                    <X size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
                   }
-                  subtitle={
-                    choice.tooSmall
-                      ? t('invite.tooSmall', { size: choice.size, count: people })
-                      : choice.size
-                  }
-                  selected={picked === choice.id}
-                  onPress={() => setPicked(choice.id)}
                 />
-              ))}
-            </View>
-            {toPlans ? (
-              <View style={styles.note}>
-                <AppText color="ink">{t('invite.coupleNeedsPlan')}</AppText>
               </View>
-            ) : null}
-            {problem ? (
-              <AppText color="amberInk" accessibilityLiveRegion="polite">
-                {problem}
-              </AppText>
-            ) : null}
-            <Button
-              label={
-                toPlans
-                  ? t('invite.seeCouple')
-                  : changed
-                    ? t('invite.switchTo', {
-                        plan: planChoices(people).find((c) => c.id === picked)?.name ?? '',
-                      })
-                    : t('invite.keep')
-              }
-              onPress={changed ? save : close}
-              disabled={changed && problem !== null}
-            />
-          </ScrollView>
+              <AppText color="inkMuted">{t('invite.planIntro')}</AppText>
+              <View style={styles.options} accessibilityRole="radiogroup">
+                {planChoices(people).map((choice) => (
+                  <Chip
+                    key={choice.id}
+                    shape="tile"
+                    label={
+                      choice.id === current ? t('invite.now', { plan: choice.name }) : choice.name
+                    }
+                    subtitle={
+                      choice.tooSmall
+                        ? t('invite.tooSmall', { size: choice.size, count: people })
+                        : choice.size
+                    }
+                    selected={picked === choice.id}
+                    onPress={() => setPicked(choice.id)}
+                  />
+                ))}
+              </View>
+              {toPlans ? (
+                <View style={styles.note}>
+                  <AppText color="ink">{t('invite.coupleNeedsPlan')}</AppText>
+                </View>
+              ) : null}
+              {problem ? (
+                <AppText color="amberInk" accessibilityLiveRegion="polite">
+                  {problem}
+                </AppText>
+              ) : null}
+              <Button
+                label={
+                  toPlans
+                    ? t('invite.seeCouple')
+                    : changed
+                      ? t('invite.switchTo', {
+                          plan: planChoices(people).find((c) => c.id === picked)?.name ?? '',
+                        })
+                      : t('invite.keep')
+                }
+                onPress={changed ? save : close}
+                disabled={changed && problem !== null}
+              />
+            </ScrollView>
+          </View>
         </View>
-      </View>
-      <DialogHost active={visible} />
+        <DialogHost active={visible} />
+      </NoRevealProvider>
     </Modal>
   );
 }

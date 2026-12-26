@@ -47,6 +47,7 @@ import { colors, radius, screenPadding, sizes, space } from '@/theme';
 
 import { buyLabel, proSheetText, sheetPlans, startingPlan, type ProSheetReason } from './logic';
 import { t, useT } from '@/lib/i18n';
+import { NoRevealProvider } from '@/components/revealMissing';
 
 /** Until RevenueCat is in, buying and restoring say this (nothing is sold yet). */
 function comingSoon() {
@@ -97,33 +98,35 @@ export function ProSheet({
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      <View style={styles.scrim}>
-        <View
-          // Starts under the status bar (the island on iPhone) and scrolls to the screen's very
-          // bottom, with the room for the home bar inside the list, so nothing looks cut off.
-          style={[styles.sheet, { marginTop: insets.top + space.sm }]}
-          accessibilityViewIsModal
-        >
-          <ScrollView
-            contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}
-            showsVerticalScrollIndicator={false}
+      <NoRevealProvider value={null}>
+        <View style={styles.scrim}>
+          <View
+            // Starts under the status bar (the island on iPhone) and scrolls to the screen's very
+            // bottom, with the room for the home bar inside the list, so nothing looks cut off.
+            style={[styles.sheet, { marginTop: insets.top + space.sm }]}
+            accessibilityViewIsModal
           >
-            <View style={styles.top}>
-              <IconButton
-                bordered
-                accessibilityLabel={t('components.close')}
-                onPress={onClose}
-                icon={
-                  <X size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
-                }
-              />
-            </View>
-            <ProPlans reason={reason} onClose={onClose} onBought={onBought} />
-          </ScrollView>
+            <ScrollView
+              contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl }]}
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.top}>
+                <IconButton
+                  bordered
+                  accessibilityLabel={t('components.close')}
+                  onPress={onClose}
+                  icon={
+                    <X size={sizes.iconSmall} color={colors.ink} strokeWidth={sizes.iconStroke} />
+                  }
+                />
+              </View>
+              <ProPlans reason={reason} onClose={onClose} onBought={onBought} />
+            </ScrollView>
+          </View>
         </View>
-      </View>
-      {/* "Coming soon" and other notices open over this sheet. */}
-      <DialogHost active={visible} />
+        {/* "Coming soon" and other notices open over this sheet. */}
+        <DialogHost active={visible} />
+      </NoRevealProvider>
     </Modal>
   );
 }

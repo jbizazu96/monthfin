@@ -561,18 +561,24 @@ export const fr: Texts = {
     whosePaycheck: 'La paie de qui ?',
     whichPayday: 'Quel jour de paie ?',
     paydayReceived: 'Reçue',
-    allPaydaysLogged: 'Tous les jours de paie de {name} en {month} sont déjà notés. Si c’est un revenu en plus, notez-le comme Autres revenus.',
-    noPaydayYet: 'Aucun jour de paie de {name} n’est encore arrivé en {month}. Si c’est un revenu en plus, notez-le comme Autres revenus.',
+    allPaydaysLogged:
+      'Tous les jours de paie de {name} en {month} sont déjà notés. Si c’est un revenu en plus, notez-le comme Autres revenus.',
+    noPaydayYet:
+      'Aucun jour de paie de {name} n’est encore arrivé en {month}. Si c’est un revenu en plus, notez-le comme Autres revenus.',
     anotherDay: 'Un autre jour',
     anotherDayPick: 'Choisir le jour où elle est arrivée',
     paidOn: 'Payée le',
-    paidEarlier: 'Payée un autre mois ? Allez dans Activité → Calendrier, touchez le jour, puis Ajouter pour ce jour.',
-    noPaycheckYet: 'Pas encore de paie régulière. Ajoutez-la dans Paies pour suivre chaque jour de paie.',
+    paidEarlier:
+      'Payée un autre mois ? Allez dans Activité → Calendrier, touchez le jour, puis Ajouter pour ce jour.',
+    noPaycheckYet:
+      'Pas encore de paie régulière. Ajoutez-la dans Paies pour suivre chaque jour de paie.',
     addToPaychecks: 'Ajouter dans Paies',
     alreadyTitle: 'Déjà notée',
-    alreadyBody: '{name} vers le {date} est déjà notée. Choisissez un autre jour de paie, ou ouvrez Paies pour vérifier.',
+    alreadyBody:
+      '{name} vers le {date} est déjà notée. Choisissez un autre jour de paie, ou ouvrez Paies pour vérifier.',
     noMatchTitle: 'Cela ne correspond pas à votre paie',
-    noMatchBody: '{name} arrive {often}, et le {date} n’est pas un de ses jours de paie. La noter comme Autres revenus ?',
+    noMatchBody:
+      '{name} arrive {often}, et le {date} n’est pas un de ses jours de paie. La noter comme Autres revenus ?',
     useOtherIncome: 'Noter comme Autres revenus',
     pickAPayday: 'Choisir un jour de paie',
     pickDebt: 'Choisissez la dette concernée.',

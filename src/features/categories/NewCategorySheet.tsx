@@ -11,6 +11,7 @@ import type { Category } from '@/types';
 
 import { findCategory, nextOrder } from './logic';
 import { t, useT } from '@/lib/i18n';
+import { NoRevealProvider } from '@/components/revealMissing';
 
 interface Props {
   visible: boolean;
@@ -35,13 +36,15 @@ export function NewCategorySheet({ visible, kind, onDone, onCancel }: Props) {
       statusBarTranslucent
       onRequestClose={() => leaveRef.current()}
     >
-      {visible ? (
-        <>
-          <Sheet kind={kind} onDone={onDone} onCancel={onCancel} leaveRef={leaveRef} />
-          {/* "Save ...?" opens over this sheet. */}
-          <DialogHost />
-        </>
-      ) : null}
+      <NoRevealProvider value={null}>
+        {visible ? (
+          <>
+            <Sheet kind={kind} onDone={onDone} onCancel={onCancel} leaveRef={leaveRef} />
+            {/* "Save ...?" opens over this sheet. */}
+            <DialogHost />
+          </>
+        ) : null}
+      </NoRevealProvider>
     </Modal>
   );
 }

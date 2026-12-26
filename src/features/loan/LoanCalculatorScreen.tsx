@@ -42,6 +42,7 @@ import {
   loanQuestions,
 } from './logic';
 import { t, useT } from '@/lib/i18n';
+import { NoRevealProvider } from '@/components/revealMissing';
 
 /** Each type's round icon (and so its color, as on Quick add's tiles). */
 const LOAN_ICONS: Record<LoanKind, IconKey> = {
@@ -294,7 +295,9 @@ export function LoanCalculatorScreen() {
         statusBarTranslucent
         onRequestClose={() => setResult(null)}
       >
-        {result ? <ResultSheet result={result} onClose={() => setResult(null)} /> : null}
+        <NoRevealProvider value={null}>
+          {result ? <ResultSheet result={result} onClose={() => setResult(null)} /> : null}
+        </NoRevealProvider>
       </Modal>
     </Screen>
   );

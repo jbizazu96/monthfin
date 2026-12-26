@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -27,6 +28,7 @@ import { colors, screenPadding, space } from '@/theme';
 
 import { FloatingFooterContext } from './Button';
 import { ScreenDialogHost } from './DialogHost';
+import { RevealContext, revealOffset, type RevealApi, type RevealTarget } from './revealMissing';
 import { useTabBarSpace } from './tabBarSpace';
 
 export interface ScreenProps {
@@ -178,9 +180,13 @@ export function Screen({
   // A page with its own scroll view runs under a floating footer and leaves the room itself.
   const viewRoom = endRoom - (overlaid ? footerHeight : 0);
   const background = tone === 'green' ? colors.evergreen : colors.linen;
+  const reveal = useReveal(scrollRef, overlaid ? footerHeight : 0);
   const body = scroll ? (
     <ScrollView
       ref={scrollRef}
+      onScroll={reveal.onScroll}
+      onLayout={reveal.onLayout}
+      scrollEventThrottle={64}
       contentContainerStyle={[
         styles.content,
         contentStyle,
@@ -211,52 +217,128 @@ export function Screen({
   );
 
   return (
-    <PageTopContext.Provider value={keepPlace ? stayPut : toTop}>
-      <JumpTopContext.Provider value={toTop}>
-        <SafeAreaView edges={safeEdges} style={[styles.fill, { backgroundColor: background }]}>
-          {backdropInScroll ? null : backdrop}
-          {/* Popups (src/lib/dialog) open from the screen on top; first, so sheets win over it. */}
-          {popups ? <ScreenDialogHost /> : null}
-          {startOnTop ? <TopOnTabPress scrollRef={scrollRef} /> : null}
-          {/* Pages outside navigation (the crash page, popups off) have no Back to come back by. */}
-          {scroll && popups && !keepPlace ? <TopOnReturn scrollRef={scrollRef} /> : null}
-          <KeyboardAvoidingView
-            style={styles.fill}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          >
-            <View style={styles.fill}>
-              {body}
-              {floating ? (
+    <RevealContext.Provider value={scroll ? reveal.api : null}>
+      <PageTopContext.Provider value={keepPlace ? stayPut : toTop}>
+        <JumpTopContext.Provider value={toTop}>
+          <SafeAreaView edges={safeEdges} style={[styles.fill, { backgroundColor: background }]}>
+            {backdropInScroll ? null : backdrop}
+            {/* Popups (src/lib/dialog) open from the screen on top; first, so sheets win over it. */}
+            {popups ? <ScreenDialogHost /> : null}
+            {startOnTop ? <TopOnTabPress scrollRef={scrollRef} /> : null}
+            {/* Pages outside navigation (the crash page, popups off) have no Back to come back by. */}
+            {scroll && popups && !keepPlace ? <TopOnReturn scrollRef={scrollRef} /> : null}
+            <KeyboardAvoidingView
+              style={styles.fill}
+              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            >
+              <View style={styles.fill}>
+                {body}
+                {floating ? (
+                  <View
+                    pointerEvents="box-none"
+                    style={[styles.floating, overlaid ? { bottom: footerHeight + space.sm } : null]}
+                  >
+                    {floating}
+                  </View>
+                ) : null}
+              </View>
+              {footer ? (
                 <View
-                  pointerEvents="box-none"
-                  style={[styles.floating, overlaid ? { bottom: footerHeight + space.sm } : null]}
+                  onLayout={
+                    overlaid ? (e) => setFooterHeight(e.nativeEvent.layout.height) : undefined
+                  }
+                  style={[
+                    styles.footer,
+                    overlaid && styles.footerOver,
+                    room ? { paddingBottom: space.md + room } : null,
+                    bottomInset ? { paddingBottom: space.md + bottomInset } : null,
+                  ]}
                 >
-                  {floating}
+                  <FloatingFooterContext.Provider value={overlaid}>
+                    {footer}
+                  </FloatingFooterContext.Provider>
                 </View>
               ) : null}
-            </View>
-            {footer ? (
-              <View
-                onLayout={
-                  overlaid ? (e) => setFooterHeight(e.nativeEvent.layout.height) : undefined
-                }
-                style={[
-                  styles.footer,
-                  overlaid && styles.footerOver,
-                  room ? { paddingBottom: space.md + room } : null,
-                  bottomInset ? { paddingBottom: space.md + bottomInset } : null,
-                ]}
-              >
-                <FloatingFooterContext.Provider value={overlaid}>
-                  {footer}
-                </FloatingFooterContext.Provider>
-              </View>
-            ) : null}
-          </KeyboardAvoidingView>
-        </SafeAreaView>
-      </JumpTopContext.Provider>
-    </PageTopContext.Provider>
+            </KeyboardAvoidingView>
+          </SafeAreaView>
+        </JumpTopContext.Provider>
+      </PageTopContext.Provider>
+    </RevealContext.Provider>
   );
+}
+
+/** Space left above a field brought into view, so its title shows too (even with large text). */
+const REVEAL_MARGIN = space.xxl * 3;
+
+/**
+ * Save with something missing scrolls to it (Josue's rule, every page): fields register (see
+ * revealMissing.ts), and a request measures the missing ones a moment later (after the tap has
+ * set the errors) and scrolls to the highest, unless it's already in view.
+ */
+function useReveal(scrollRef: RefObject<ScrollViewInstance | null>, coveredBottom: number) {
+  const targets = useRef(new Set<RevealTarget>());
+  const scrollY = useRef(0);
+  const height = useRef(0);
+  const covered = useRef(coveredBottom);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    covered.current = coveredBottom;
+  }, [coveredBottom]);
+  useEffect(() => () => (timer.current ? clearTimeout(timer.current) : undefined), []);
+
+  const api = useMemo<RevealApi>(() => {
+    const look = () => {
+      timer.current = null;
+      const scroller = scrollRef.current;
+      const inner = scroller?.getInnerViewRef?.();
+      if (!scroller || !inner) return;
+      const missing = [...targets.current].filter((t) => t.missing() && t.ref.current);
+      if (missing.length === 0) return;
+      const found: { y: number; height: number }[] = [];
+      let left = missing.length;
+      const done = () => {
+        left -= 1;
+        if (left > 0 || found.length === 0) return;
+        const first = found.reduce((a, b) => (b.y < a.y ? b : a));
+        const y = revealOffset(
+          first,
+          { scrollY: scrollY.current, height: height.current, coveredBottom: covered.current },
+          REVEAL_MARGIN,
+        );
+        if (y !== null) scroller.scrollTo({ y, animated: true });
+      };
+      for (const target of missing) {
+        target.ref.current?.measureLayout(
+          inner,
+          (_x, y, _w, h) => {
+            found.push({ y, height: h });
+            done();
+          },
+          done,
+        );
+      }
+    };
+    return {
+      register: (target) => {
+        targets.current.add(target);
+        return () => targets.current.delete(target);
+      },
+      request: () => {
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(look, 60);
+      },
+    };
+  }, [scrollRef]);
+
+  return {
+    api,
+    onScroll: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+      scrollY.current = e.nativeEvent.contentOffset.y;
+    },
+    onLayout: (e: { nativeEvent: { layout: { height: number } } }) => {
+      height.current = e.nativeEvent.layout.height;
+    },
+  };
 }
 
 /** What `usePageTop` gives on a `keepPlace` page: nothing moves. */

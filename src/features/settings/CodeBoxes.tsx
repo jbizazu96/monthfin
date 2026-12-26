@@ -15,6 +15,7 @@ import { colors, fonts, radius, space, sizes } from '@/theme';
 
 import { cleanTypedCode, CODE_LENGTH } from './logic';
 import { t } from '@/lib/i18n';
+import { useRevealWhenMissing } from '@/components/revealMissing';
 
 /**
  * The invite code as 6 boxes, one character each. A see-through text field sits on top of
@@ -36,8 +37,9 @@ export function CodeBoxes({
   const [focused, setFocused] = useState(false);
   // The box the next character goes in (the last box once all 6 are typed).
   const current = Math.min(value.length, CODE_LENGTH - 1);
+  const revealRef = useRevealWhenMissing(!!error);
   return (
-    <View style={styles.row}>
+    <View ref={revealRef} style={styles.row}>
       {Array.from({ length: CODE_LENGTH }, (_, index) => {
         const active = focused && index === current;
         return (

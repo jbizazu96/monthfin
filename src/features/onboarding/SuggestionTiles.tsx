@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-nativ
 import { AppText, Checkbox } from '@/components';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { colors, radius, sizes, space } from '@/theme';
+import { useRevealWhenMissing } from '@/components/revealMissing';
 
 export interface SuggestionTile {
   key: string;
@@ -33,9 +34,11 @@ export function SuggestionTiles({
   const [width, setWidth] = useState(0);
   const columns = largeText ? 2 : 3;
   const size = width > 0 ? (width - GAP * (columns - 1)) / columns : 0;
+  const revealRef = useRevealWhenMissing(missing);
 
   return (
     <View
+      ref={revealRef}
       style={styles.grid}
       onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
     >
@@ -82,8 +85,10 @@ export function NoneChoice({
   missing?: boolean;
   onToggle: () => void;
 }) {
+  const revealRef = useRevealWhenMissing(missing);
   return (
     <Pressable
+      ref={revealRef}
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityState={{ checked }}

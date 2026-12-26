@@ -101,7 +101,10 @@ async function checkBudget(
     const name = names[alert.categoryId];
     if (!name) continue;
     await notifySoon(
-      { ...alertText(name, alert.level, monthName, percents[alert.categoryId] ?? 80), url: `/category/${alert.categoryId}` },
+      {
+        ...alertText(name, alert.level, monthName, percents[alert.categoryId] ?? 80),
+        url: `/category/${alert.categoryId}`,
+      },
       settings,
     );
   }

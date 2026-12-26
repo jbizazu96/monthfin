@@ -9,6 +9,7 @@ import { colors, radius, screenPadding, sizes, space } from '@/theme';
 
 import { AppText } from './AppText';
 import { Button } from './Button';
+import { useRevealWhenMissing } from './revealMissing';
 
 export interface Option<T extends string> {
   value: T;
@@ -44,8 +45,9 @@ export function OptionField<T extends string>({
   useT();
   const [open, setOpen] = useState(false);
   const chosen = options.find((o) => o.value === value);
+  const revealRef = useRevealWhenMissing(!!error && !chosen);
   return (
-    <View style={styles.container}>
+    <View ref={revealRef} style={styles.container}>
       <AppText variant="label" color="inkMuted">
         {label}
       </AppText>
