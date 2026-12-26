@@ -184,7 +184,9 @@ export function ProPlans({
   useT();
   const plans = sheetPlans(reason);
   const [picked, setPicked] = useState<ProPlanId | null>(null);
-  const [billing, setBilling] = useState<Billing>('yearly');
+  // Monthly first (Josue's choice, Dec 26, 2026): a trial that turns into a yearly charge
+  // surprises people; Yearly and its saving sit one tap away.
+  const [billing, setBilling] = useState<Billing>('monthly');
   const [busy, setBusy] = useState(false);
   const offer = useStoreOffer();
   const prices = offer.prices;
