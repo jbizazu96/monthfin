@@ -59,7 +59,7 @@ export const PRO_PLANS: readonly ProPlan[] = [
   },
   {
     id: 'single',
-    name: 'Single',
+    name: 'Pro Single',
     pro: true,
     people: 1,
     blurb: 'pro.singleBlurb',
@@ -69,7 +69,7 @@ export const PRO_PLANS: readonly ProPlan[] = [
   },
   {
     id: 'couple',
-    name: 'Couple',
+    name: 'Pro Couple',
     pro: true,
     people: 2,
     blurb: 'pro.coupleBlurb',

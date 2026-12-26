@@ -212,12 +212,12 @@ export const en = {
       startOwn: 'Start my own budget',
       newCode: 'I have a new invite code',
       newCodeHint: 'Join a household with a code',
-      planEndedTitle: '{whose} Couple plan has ended',
+      planEndedTitle: '{whose} Pro Couple plan has ended',
       removedTitle: 'You’re no longer in {household}',
       planEndedBody:
         'You shared {household} on {whose} MonthFin Pro Couple plan. It has ended, so you can start a budget of your own. The entries you logged stay in the shared budget.',
       planEndedRenew:
-        'If {owner} renews Couple, ask for a new invite code to budget together again.',
+        'If {owner} renews Pro Couple, ask for a new invite code to budget together again.',
       removedBody: '{owner} removed you from this budget. The entries you logged stay with it.',
       removedWays:
         'You can start a budget of your own. Or, if you’d like to be back in, ask {owner} for a new invite code.',
@@ -809,9 +809,9 @@ export const en = {
     household: 'Household',
     householdMembers: 'Household members',
     membersLabel: 'Household members: {names}. Invite your partner',
-    upgradeCouple: 'Upgrade to Couple',
+    upgradeCouple: 'Upgrade to Pro Couple',
     upgradeCoupleSub: 'Share your budget with your partner',
-    upgradeCoupleLabel: 'Upgrade to Couple: share your budget with your partner',
+    upgradeCoupleLabel: 'Upgrade to Pro Couple: share your budget with your partner',
     budget: 'Budget',
     categories: 'Categories and budgets',
     paychecks: 'Paychecks',
@@ -1568,12 +1568,12 @@ export const en = {
       '{name} set up this household, so the invite code is on their phone. Ask them if you’d like to add someone.',
     code: 'Invite code',
     codeLabel: 'Invite code {code}',
-    withCouple: 'Budget together with Couple',
+    withCouple: 'Budget together with Pro Couple',
     withCoupleBody:
       'Inviting your partner comes with MonthFin Pro Couple. You both get Pro, each with your own login, in one shared budget.',
-    seeCouple: 'See Couple',
+    seeCouple: 'See Pro Couple',
     coupleNeedsPlan:
-      'Budgeting together comes with MonthFin Pro Couple. Pick a Couple plan next; your household switches to Couple as soon as it’s bought.',
+      'Budgeting together comes with MonthFin Pro Couple. Pick a Pro Couple plan next; your household switches to Couple as soon as it’s bought.',
     changePlan: 'Change plan',
     changePlanHint: 'Pick a plan that holds more people',
     tryAgain: 'Try again',
@@ -2198,7 +2198,7 @@ export const en = {
   pro: {
     singleBlurb: 'Everything in Essential, plus Pro',
     basicBlurb: 'Your whole budget, for one person',
-    coupleBlurb: 'Everything in Single, for both',
+    coupleBlurb: 'Everything in Pro Single, for both',
     fCoachPro: '{pro} Coach questions a month',
     fCoachMonth: 'Coach: {rule}',
     fCharts: 'Charts in Coach’s answers',
@@ -2226,7 +2226,7 @@ export const en = {
       'You’ve used your {free} Coach questions for {month}. MonthFin Pro gives you {pro} questions a month.',
     keepGoingBodyToday:
       'You’ve used your {free} Coach questions for today. MonthFin Pro gives you {pro} questions a month.',
-    together: 'Budget together with Couple',
+    together: 'Budget together with Pro Couple',
     togetherBody:
       'Invite your partner to one shared budget. You both get MonthFin Pro, each with your own login.',
     getPro: 'Get MonthFin Pro',
@@ -2246,27 +2246,27 @@ export const en = {
     noPlanStatus:
       'Your free trial has ended. You can still see everything, export it or delete your account. Pick a plan to add and change things.',
     lapsedStatus:
-      'Your Couple plan has ended. {partner} keeps your shared budget until {date}. Renew to keep budgeting together.',
-    proName: 'MonthFin Pro {plan}',
+      'Your Pro Couple plan has ended. {partner} keeps your shared budget until {date}. Renew to keep budgeting together.',
+    proName: 'MonthFin {plan}',
     basicName: 'MonthFin Essential',
     graceStatus:
-      '{whose} Couple plan has ended. You keep MonthFin Pro and your shared budget until {date}.',
-    included: 'Included with {whose} Couple plan.',
+      '{whose} Pro Couple plan has ended. You keep MonthFin Pro and your shared budget until {date}.',
+    included: 'Included with {whose} Pro Couple plan.',
     renews: 'Renews {date}.',
     trialRenews: 'Free trial until {date}. Then your plan starts and renews automatically.',
     trialCancelled: 'Free trial until {date}. Cancelled, so nothing will be charged.',
     cancelled: 'Cancelled. Your plan stays on until {date}.',
     givenStatus: 'A gift from the MonthFin team, until {date}. Nothing to pay.',
-    switchNote: 'To switch to Single, remove {partner} first in Household members.',
-    graceTitle: '{whose} Couple plan has ended',
+    switchNote: 'To switch to Pro Single, remove {partner} first in Household members.',
+    graceTitle: '{whose} Pro Couple plan has ended',
     graceBody:
       'You keep MonthFin Pro and your shared budget until {date}. If {owner} renews, nothing changes.',
     seePlan: 'See your plan',
-    lapsedTitle: 'Your Couple plan has ended',
+    lapsedTitle: 'Your Pro Couple plan has ended',
     lapsedBody:
-      '{partner} keeps your shared budget until {date}. Renew Couple to keep budgeting together.',
-    renewCouple: 'Renew Couple',
-    twiceTitle: 'You’re on {whose} Couple plan',
+      '{partner} keeps your shared budget until {date}. Renew Pro Couple to keep budgeting together.',
+    renewCouple: 'Renew Pro Couple',
+    twiceTitle: 'You’re on {whose} Pro Couple plan',
     twiceBody:
       'Your own MonthFin Pro plan still renews. Cancel it in the App Store or Google Play so you don’t pay twice.',
     manage: 'Manage subscription',
@@ -2296,7 +2296,7 @@ export const en = {
     yourPlan: 'Your plan',
     yourPlanEyebrow: 'YOUR PLAN',
     whatsIncluded: 'What’s included',
-    upgradeCouple: 'Upgrade to Couple',
+    upgradeCouple: 'Upgrade to Pro Couple',
     seePro: 'See MonthFin Pro',
     storeNote:
       'Subscriptions are billed and cancelled through the App Store or Google Play. MonthFin never sees your card.',

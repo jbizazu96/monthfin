@@ -217,12 +217,12 @@ export const fr: Texts = {
       startOwn: 'Créer mon propre budget',
       newCode: 'J’ai un nouveau code d’invitation',
       newCodeHint: 'Rejoindre un foyer avec un code',
-      planEndedTitle: 'La formule Couple {whose} a pris fin',
+      planEndedTitle: 'La formule Pro Couple {whose} a pris fin',
       removedTitle: 'Vous ne faites plus partie de {household}',
       planEndedBody:
         'Vous partagiez {household} grâce à la formule MonthFin Pro Couple {whose}. Elle a pris fin : vous pouvez créer votre propre budget. Les opérations que vous avez saisies restent dans le budget commun.',
       planEndedRenew:
-        'Si {owner} renouvelle Couple, demandez un nouveau code d’invitation pour refaire votre budget ensemble.',
+        'Si {owner} renouvelle Pro Couple, demandez un nouveau code d’invitation pour refaire votre budget ensemble.',
       removedBody:
         '{owner} a retiré votre accès à ce budget. Les opérations que vous avez saisies y restent.',
       removedWays:
@@ -832,9 +832,9 @@ export const fr: Texts = {
     household: 'Foyer',
     householdMembers: 'Membres du foyer',
     membersLabel: 'Membres du foyer : {names}. Invitez votre partenaire',
-    upgradeCouple: 'Passer à Couple',
+    upgradeCouple: 'Passer à Pro Couple',
     upgradeCoupleSub: 'Partagez votre budget avec votre partenaire',
-    upgradeCoupleLabel: 'Passer à Couple : partagez votre budget avec votre partenaire',
+    upgradeCoupleLabel: 'Passer à Pro Couple : partagez votre budget avec votre partenaire',
     budget: 'Budget',
     categories: 'Catégories et budgets',
     paychecks: 'Paies',
@@ -1616,12 +1616,12 @@ export const fr: Texts = {
       '{name} a créé ce foyer, donc le code d’invitation est sur son téléphone. Demandez-lui si vous voulez ajouter quelqu’un.',
     code: 'Code d’invitation',
     codeLabel: 'Code d’invitation {code}',
-    withCouple: 'Budget à deux avec Couple',
+    withCouple: 'Budget à deux avec Pro Couple',
     withCoupleBody:
       'Inviter votre partenaire fait partie de MonthFin Pro Couple. Vous avez tous les deux Pro, chacun avec sa connexion, dans un budget partagé.',
-    seeCouple: 'Voir Couple',
+    seeCouple: 'Voir Pro Couple',
     coupleNeedsPlan:
-      'Le budget à deux est inclus dans MonthFin Pro Couple. Choisissez ensuite une formule Couple ; votre foyer passe en Couple dès l’achat.',
+      'Le budget à deux est inclus dans MonthFin Pro Couple. Choisissez ensuite une formule Pro Couple ; votre foyer passe en Couple dès l’achat.',
     changePlan: 'Changer de formule',
     changePlanHint: 'Choisir une formule pour plus de personnes',
     tryAgain: 'Réessayer',
@@ -2264,7 +2264,7 @@ export const fr: Texts = {
   pro: {
     singleBlurb: 'Tout Essential, plus Pro',
     basicBlurb: 'Tout votre budget, pour une personne',
-    coupleBlurb: 'Tout Single, pour vous deux',
+    coupleBlurb: 'Tout Pro Single, pour vous deux',
     fCoachPro: '{pro} questions à Coach par mois',
     fCoachMonth: 'Coach : {rule}',
     fCharts: 'Des graphiques dans les réponses de Coach',
@@ -2292,7 +2292,7 @@ export const fr: Texts = {
       'Vous avez utilisé vos {free} questions à Coach de {month}. MonthFin Pro vous donne {pro} questions par mois.',
     keepGoingBodyToday:
       'Vous avez utilisé vos {free} questions à Coach d’aujourd’hui. MonthFin Pro vous donne {pro} questions par mois.',
-    together: 'Gérez votre budget à deux avec Couple',
+    together: 'Gérez votre budget à deux avec Pro Couple',
     togetherBody:
       'Invitez votre partenaire dans un budget partagé. Vous avez tous les deux MonthFin Pro, chacun avec son propre compte.',
     getPro: 'Passez à MonthFin Pro',
@@ -2312,28 +2312,28 @@ export const fr: Texts = {
     noPlanStatus:
       'Votre essai gratuit est terminé. Vous pouvez toujours tout voir, l’exporter ou supprimer votre compte. Choisissez une formule pour ajouter et modifier.',
     lapsedStatus:
-      'Votre formule Couple est terminée. {partner} garde votre budget partagé jusqu’au {date}. Renouvelez-la pour continuer à deux.',
-    proName: 'MonthFin Pro {plan}',
+      'Votre formule Pro Couple est terminée. {partner} garde votre budget partagé jusqu’au {date}. Renouvelez-la pour continuer à deux.',
+    proName: 'MonthFin {plan}',
     basicName: 'MonthFin Essential',
     graceStatus:
-      'La formule Couple {whose} est terminée. Vous gardez MonthFin Pro et votre budget partagé jusqu’au {date}.',
-    included: 'Inclus dans la formule Couple {whose}.',
+      'La formule Pro Couple {whose} est terminée. Vous gardez MonthFin Pro et votre budget partagé jusqu’au {date}.',
+    included: 'Inclus dans la formule Pro Couple {whose}.',
     renews: 'Renouvelé le {date}.',
     trialRenews:
       'Essai gratuit jusqu’au {date}. Ensuite votre formule commence et se renouvelle automatiquement.',
     trialCancelled: 'Essai gratuit jusqu’au {date}. Résilié, donc rien ne sera facturé.',
     cancelled: 'Résilié. Votre formule reste active jusqu’au {date}.',
     givenStatus: 'Offert par l’équipe MonthFin, jusqu’au {date}. Rien à payer.',
-    switchNote: 'Pour passer à Single, retirez d’abord {partner} dans Membres du foyer.',
-    graceTitle: 'La formule Couple {whose} est terminée',
+    switchNote: 'Pour passer à Pro Single, retirez d’abord {partner} dans Membres du foyer.',
+    graceTitle: 'La formule Pro Couple {whose} est terminée',
     graceBody:
       'Vous gardez MonthFin Pro et votre budget partagé jusqu’au {date}. Si {owner} la renouvelle, rien ne change.',
     seePlan: 'Voir ma formule',
-    lapsedTitle: 'Votre formule Couple est terminée',
+    lapsedTitle: 'Votre formule Pro Couple est terminée',
     lapsedBody:
-      '{partner} garde votre budget partagé jusqu’au {date}. Renouvelez Couple pour continuer à deux.',
-    renewCouple: 'Renouveler Couple',
-    twiceTitle: 'Vous êtes sur la formule Couple {whose}',
+      '{partner} garde votre budget partagé jusqu’au {date}. Renouvelez Pro Couple pour continuer à deux.',
+    renewCouple: 'Renouveler Pro Couple',
+    twiceTitle: 'Vous êtes sur la formule Pro Couple {whose}',
     twiceBody:
       'Votre propre formule MonthFin Pro se renouvelle encore. Résiliez-la dans l’App Store ou Google Play pour ne pas payer deux fois.',
     manage: 'Gérer l’abonnement',
@@ -2365,7 +2365,7 @@ export const fr: Texts = {
     yourPlan: 'Ma formule',
     yourPlanEyebrow: 'MA FORMULE',
     whatsIncluded: 'Ce qui est inclus',
-    upgradeCouple: 'Passer à Couple',
+    upgradeCouple: 'Passer à Pro Couple',
     seePro: 'Voir MonthFin Pro',
     storeNote:
       'Les abonnements sont facturés et résiliés via l’App Store ou Google Play. MonthFin ne voit jamais votre carte.',

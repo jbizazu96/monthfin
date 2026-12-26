@@ -174,11 +174,11 @@ const en = {
   coupleEndedOwner: {
     subject: 'Your MonthFin Pro Couple plan has ended',
     preview: '{partner} keeps your shared budget until {until}.',
-    title: 'Your Couple plan has ended',
+    title: 'Your Pro Couple plan has ended',
     body1:
       '{hi} your MonthFin Pro Couple plan has ended. {partner} keeps MonthFin Pro and your shared budget until {until}.',
     body2:
-      'To keep budgeting together, renew Couple in MonthFin: Profile, then Your plan. Your budget and entries stay either way.',
+      'To keep budgeting together, renew Pro Couple in MonthFin: Profile, then Your plan. Your budget and entries stay either way.',
     footer: 'You got this because you own this budget in MonthFin.',
   },
   planGiven: {
@@ -445,11 +445,11 @@ const fr: Words = {
   coupleEndedOwner: {
     subject: 'Votre formule MonthFin Pro Couple est terminée',
     preview: '{partner} garde votre budget partagé jusqu’au {until}.',
-    title: 'Votre formule Couple est terminée',
+    title: 'Votre formule Pro Couple est terminée',
     body1:
       '{hi} votre formule MonthFin Pro Couple est terminée. {partner} garde MonthFin Pro et votre budget partagé jusqu’au {until}.',
     body2:
-      'Pour continuer à gérer votre budget à deux, renouvelez Couple dans MonthFin : Profil, puis Ma formule. Votre budget et vos opérations restent dans tous les cas.',
+      'Pour continuer à gérer votre budget à deux, renouvelez Pro Couple dans MonthFin : Profil, puis Ma formule. Votre budget et vos opérations restent dans tous les cas.',
     footer: 'Vous recevez cet e-mail car vous êtes propriétaire de ce budget dans MonthFin.',
   },
   planGiven: {

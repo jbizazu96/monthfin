@@ -43,7 +43,7 @@ describe('Change plan', () => {
     const { onClose, onNeedsCouple } = await open(true);
     await fireEvent.press(screen.getByText('Couple'));
     expect(screen.getByText(/Budgeting together comes with MonthFin Pro Couple/)).toBeTruthy();
-    await fireEvent.press(screen.getByText('See Couple'));
+    await fireEvent.press(screen.getByText('See Pro Couple'));
     expect(onNeedsCouple).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();

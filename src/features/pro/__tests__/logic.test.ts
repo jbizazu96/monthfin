@@ -20,7 +20,7 @@ describe('MonthFin Pro sheet', () => {
     expect(proSheetText({ kind: 'start' }).title).toBe('Start your 14-day free trial');
     expect(proSheetText({ kind: 'start' }, false).title).toBe('Pick your plan');
     expect(proSheetText({ kind: 'locked' }).title).toBe('Pick a plan to keep going');
-    expect(proSheetText({ kind: 'couple' }).title).toBe('Budget together with Couple');
+    expect(proSheetText({ kind: 'couple' }).title).toBe('Budget together with Pro Couple');
     expect(proSheetText({ kind: 'upgrade' }).title).toBe('Get MonthFin Pro');
   });
 
@@ -36,7 +36,7 @@ describe('MonthFin Pro sheet', () => {
   });
 
   it('starts the free trial, or names the plan once the trial is used', () => {
-    expect(buyLabel(sheetPlans({ kind: 'upgrade' })[1])).toBe('Continue with Couple');
+    expect(buyLabel(sheetPlans({ kind: 'upgrade' })[1])).toBe('Continue with Pro Couple');
     expect(buyLabel(sheetPlans({ kind: 'upgrade' })[1], true)).toBe('Start 14-day free trial');
   });
 });
@@ -111,7 +111,7 @@ describe('Your plan page', () => {
       renews: true,
     });
     expect(planView(couple, { ...people, memberCount: 2 }).switchNote).toBe(
-      'To switch to Single, remove Sam first in Household members.',
+      'To switch to Pro Single, remove Sam first in Household members.',
     );
     expect(planView(couple, people)).toMatchObject({ switchNote: null, upgrade: null });
   });
@@ -125,7 +125,7 @@ describe('Your plan page', () => {
       via: 'partner',
     });
     expect(planView(partner, people)).toMatchObject({
-      status: 'Included with Alex’s Couple plan.',
+      status: 'Included with Alex’s Pro Couple plan.',
       manage: false,
       restore: false,
       upgrade: null,
@@ -134,7 +134,7 @@ describe('Your plan page', () => {
     expect(planView(grace, { ...people, ownerName: '' })).toMatchObject({
       tone: 'warning',
       status:
-        'Your partner’s Couple plan has ended. You keep MonthFin Pro and your shared budget until Dec 26.',
+        'Your partner’s Pro Couple plan has ended. You keep MonthFin Pro and your shared budget until Dec 26.',
     });
   });
 
@@ -144,7 +144,7 @@ describe('Your plan page', () => {
       tone: 'warning',
       upgrade: 'couple',
       status:
-        'Your Couple plan has ended. Your partner keeps your shared budget until Dec 26. Renew to keep budgeting together.',
+        'Your Pro Couple plan has ended. Your partner keeps your shared budget until Dec 26. Renew to keep budgeting together.',
     });
   });
 });
@@ -187,7 +187,7 @@ describe('MonthFin Pro notices', () => {
       graceEndsOn: '2026-12-26',
     };
     expect(proNotice({ ...base, access })).toEqual({
-      title: 'Alex’s Couple plan has ended',
+      title: 'Alex’s Pro Couple plan has ended',
       message:
         'You keep MonthFin Pro and your shared budget until Dec 26. If Alex renews, nothing changes.',
       action: { label: 'See your plan', kind: 'plan' },
@@ -197,9 +197,9 @@ describe('MonthFin Pro notices', () => {
   it('asks the owner to renew', () => {
     const access = { ...free, status: 'lapsed' as const, graceEndsOn: '2026-12-26' };
     expect(proNotice({ ...base, uid: 'alex', access, partnerName: '' })).toMatchObject({
-      title: 'Your Couple plan has ended',
+      title: 'Your Pro Couple plan has ended',
       message:
-        'Your partner keeps your shared budget until Dec 26. Renew Couple to keep budgeting together.',
+        'Your partner keeps your shared budget until Dec 26. Renew Pro Couple to keep budgeting together.',
       action: { kind: 'renew' },
     });
   });
@@ -213,7 +213,7 @@ describe('MonthFin Pro notices', () => {
     };
     const couple = { ownerId: 'alex', expiresOn: '2027-01-10' };
     expect(proNotice({ ...base, own, couple, ownerName: '' })).toMatchObject({
-      title: 'You’re on Your partner’s Couple plan',
+      title: 'You’re on Your partner’s Pro Couple plan',
       action: { kind: 'manage' },
     });
     expect(proNotice({ ...base, own: { ...own, willRenew: false }, couple })).toBeNull();
