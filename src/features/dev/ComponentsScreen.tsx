@@ -45,7 +45,7 @@ const TEST_REMINDERS = [
   {
     // The real one opens that category's page; with no category here, Activity.
     label: 'Over budget heads-up (opens Activity)',
-    content: { ...alertText('Food', 'over', 'December'), data: { url: '/activity' } },
+    content: { ...alertText('Food', 'over', 'December', 105), data: { url: '/activity' } },
   },
 ];
 

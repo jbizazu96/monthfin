@@ -13,6 +13,7 @@ export {
   alertLevels,
   alertText,
   nextAlerts,
+  spentPercent,
   type AlertLevel,
   type AlertRecord,
 } from './budgetAlerts';

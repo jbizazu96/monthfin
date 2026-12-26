@@ -2,8 +2,11 @@ import { categoryStatus } from '@/lib/money';
 import type { Cents, MonthKey } from '@/types';
 import { t } from '@/lib/i18n';
 
-/** How far a category has gone: 'near' at 80% of its plan, 'over' past 100%. */
-export type AlertLevel = 'near' | 'over';
+/**
+ * How far a category has gone: 'near' from 80% of its plan, 'full' when it has used exactly
+ * all of it, 'over' past 100%.
+ */
+export type AlertLevel = 'near' | 'full' | 'over';
 
 /** What this person was already told this month, so each heads-up comes once. */
 export interface AlertRecord {
@@ -16,7 +19,7 @@ export interface BudgetAlert {
   level: AlertLevel;
 }
 
-const RANK: Record<AlertLevel, number> = { near: 1, over: 2 };
+const RANK: Record<AlertLevel, number> = { near: 1, full: 2, over: 3 };
 
 /** The level each planned category has reached this month. Unplanned ones never alert. */
 export function alertLevels(
@@ -26,16 +29,22 @@ export function alertLevels(
   const out: Record<string, AlertLevel> = {};
   for (const [id, planned] of Object.entries(plannedCents)) {
     if (planned <= 0) continue;
-    const { state } = categoryStatus(planned, spentCents[id] ?? 0);
+    const { state, diffCents } = categoryStatus(planned, spentCents[id] ?? 0);
     if (state === 'over') out[id] = 'over';
+    else if (diffCents === 0) out[id] = 'full';
     else if (state === 'heads_up') out[id] = 'near';
   }
   return out;
 }
 
+/** The share of its plan a category has used, in whole percent (rounded down, so 99.9% is 99%). */
+export function spentPercent(plannedCents: Cents, spentCents: Cents): number {
+  return plannedCents > 0 ? Math.floor((spentCents * 100) / plannedCents) : 0;
+}
+
 /**
  * Which heads-ups to send now, and the record to keep. A category alerts when it reaches a
- * higher level than it had: on_track -> near -> over. Jumping straight past 100% sends only
+ * higher level than it had: on_track -> near -> full -> over. Jumping straight past 100% sends only
  * "over". Going back down (an edited entry) is remembered too, so crossing again alerts again.
  *
  * With no record at all (the feature was just turned on), nothing is sent: the record starts
@@ -60,14 +69,18 @@ export function alertText(
   name: string,
   level: AlertLevel,
   monthName: string,
+  percent: number,
 ): { title: string; body: string } {
-  return level === 'over'
-    ? {
-        title: t('notify.over', { name }),
-        body: t('notify.overBody', { name, whose: t('notify.monthWhose', { month: monthName }) }),
-      }
-    : {
-        title: t('notify.near', { name }),
-        body: t('notify.nearBody', { name, whose: t('notify.monthWhose', { month: monthName }) }),
-      };
+  const whose = t('notify.monthWhose', { month: monthName });
+  if (level === 'over') {
+    return { title: t('notify.over', { name }), body: t('notify.overBody', { name, whose }) };
+  }
+  if (level === 'full') {
+    return { title: t('notify.full', { name }), body: t('notify.fullBody', { name, whose }) };
+  }
+  return {
+    title: t('notify.near', { name }),
+    // The real share when it was crossed (80% to 99%), never a fixed "80%".
+    body: t('notify.nearBody', { name, whose, percent: Math.min(99, Math.max(80, percent)) }),
+  };
 }

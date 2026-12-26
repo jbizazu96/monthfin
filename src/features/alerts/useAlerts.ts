@@ -18,6 +18,7 @@ import {
   alertText,
   nextAlerts,
   notifySoon,
+  spentPercent,
   type AlertLevel,
 } from '@/lib/notifications';
 import type { MonthKey, ReminderSettings } from '@/types';
@@ -35,7 +36,8 @@ let queue: Promise<void> = Promise.resolve();
 
 /**
  * Notifications that come from what happens in the household, while the app is running:
- * - Over-budget heads-up: when a category reaches 80% of its plan, and when it goes over.
+ * - Over-budget heads-up: when a category reaches 80% of its plan (the text says
+ *   the real percent), when it has used all of it, and when it goes over.
  *   Works for anyone's entries, because it watches the month totals both phones share.
  * - Partner activity: registers this phone for push, so the server can say when someone
  *   else logs a big expense (even with the app closed).
@@ -51,13 +53,18 @@ export function useAlerts(hid: string, uid: string): void {
 
   useEffect(() => {
     if (!settings?.budgetAlerts || summary === undefined || !budgets || !categories) return;
-    const levels = alertLevels(planForMonth(budgets, month), summary?.byCategory ?? {});
+    const planned = planForMonth(budgets, month);
+    const spent = summary?.byCategory ?? {};
+    const levels = alertLevels(planned, spent);
     const key = JSON.stringify([uid, month, levels]);
     if (key === lastKey.current) return;
     lastKey.current = key;
     const names = Object.fromEntries(categories.map((c) => [c.id, c.name]));
+    const percents = Object.fromEntries(
+      Object.keys(levels).map((id) => [id, spentPercent(planned[id] ?? 0, spent[id] ?? 0)]),
+    );
     queue = queue
-      .then(() => checkBudget(uid, month, levels, names, settings))
+      .then(() => checkBudget(uid, month, levels, names, percents, settings))
       .catch(reportWriteError('budgetAlerts'));
   }, [uid, month, settings, summary, budgets, categories]);
 
@@ -81,6 +88,7 @@ async function checkBudget(
   month: MonthKey,
   levels: Record<string, AlertLevel>,
   names: Record<string, string>,
+  percents: Record<string, number>,
   settings: ReminderSettings,
 ): Promise<void> {
   const before = await readAlertRecord(uid);
@@ -93,7 +101,7 @@ async function checkBudget(
     const name = names[alert.categoryId];
     if (!name) continue;
     await notifySoon(
-      { ...alertText(name, alert.level, monthName), url: `/category/${alert.categoryId}` },
+      { ...alertText(name, alert.level, monthName, percents[alert.categoryId] ?? 80), url: `/category/${alert.categoryId}` },
       settings,
     );
   }

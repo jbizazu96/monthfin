@@ -22,7 +22,7 @@ export async function readAlertRecord(uid: string): Promise<AlertRecord | null> 
   if (!data || typeof data.month !== 'string') return null;
   const levels: Record<string, AlertLevel> = {};
   for (const [id, level] of Object.entries((data.levels ?? {}) as Record<string, unknown>)) {
-    if (level === 'near' || level === 'over') levels[id] = level;
+    if (level === 'near' || level === 'full' || level === 'over') levels[id] = level;
   }
   return { month: data.month, levels };
 }

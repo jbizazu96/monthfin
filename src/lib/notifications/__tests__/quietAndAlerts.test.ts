@@ -1,6 +1,6 @@
 import { setPickedLanguage } from '@/lib/i18n';
 
-import { alertLevels, alertText, nextAlerts } from '../budgetAlerts';
+import { alertLevels, alertText, nextAlerts, spentPercent } from '../budgetAlerts';
 import {
   dailyReminderTimes,
   DAILY_DAYS,
@@ -54,10 +54,23 @@ describe('over budget heads-up', () => {
   it('finds categories at 80% and over, ignoring unplanned ones', () => {
     expect(
       alertLevels(
-        { food: 10000, car: 10000, fun: 10000, zero: 0 },
-        { food: 8000, car: 10500, fun: 7900, zero: 500, other: 900 },
+        { food: 10000, car: 10000, fun: 10000, gas: 10000, zero: 0 },
+        { food: 8000, car: 10500, fun: 7900, gas: 10000, zero: 500, other: 900 },
       ),
-    ).toEqual({ food: 'near', car: 'over' });
+    ).toEqual({ food: 'near', car: 'over', gas: 'full' });
+  });
+
+  it('works out the share used, rounded down', () => {
+    expect(spentPercent(10000, 9999)).toBe(99);
+    expect(spentPercent(10000, 8550)).toBe(85);
+    expect(spentPercent(0, 500)).toBe(0);
+  });
+
+  it('alerts again at exactly the plan, then over it', () => {
+    const record = { month: '2026-12', levels: { food: 'near' as const } };
+    const step = nextAlerts('2026-12', { food: 'full' }, record);
+    expect(step.send).toEqual([{ categoryId: 'food', level: 'full' }]);
+    expect(nextAlerts('2026-12', { food: 'over' }, step.record).send).toHaveLength(1);
   });
 
   it('starts quietly when there is no record yet', () => {
@@ -91,11 +104,18 @@ describe('over budget heads-up', () => {
   });
 
   it('words alerts without amounts', () => {
-    expect(alertText('Food', 'near', 'December')).toEqual({
+    expect(alertText('Food', 'near', 'December', 92)).toEqual({
       title: 'Heads-up: Food',
-      body: 'Food is at 80% of December’s plan.',
+      body: 'Food is at 92% of December’s plan.',
     });
-    expect(alertText('Food', 'over', 'December').body).not.toMatch(/\$/);
+    expect(alertText('Food', 'near', 'December', 100).body).toBe(
+      'Food is at 99% of December’s plan.',
+    );
+    expect(alertText('Food', 'full', 'December', 100)).toEqual({
+      title: 'Food used its whole plan',
+      body: 'Food has used all of December’s plan. Anything more goes over.',
+    });
+    expect(alertText('Food', 'over', 'December', 120).body).not.toMatch(/\$/);
   });
 });
 

@@ -2509,7 +2509,9 @@ export const fr: Texts = {
     overBody:
       '{name} a dépassé le budget {whose}. Touchez pour voir où est allé l’argent, ou ajustez le budget.',
     near: 'Attention : {name}',
-    nearBody: '{name} est à 80 % du budget {whose}.',
+    nearBody: '{name} est à {percent} % du budget {whose}.',
+    full: '{name} a atteint son budget',
+    fullBody: '{name} a utilisé tout le budget {whose}. Toute dépense en plus le dépasse.',
     monthWhose: 'de {month}',
     storeFailed: 'Impossible d’ouvrir le store',
     storeIos: 'Ouvrez Réglages, touchez votre nom, puis Abonnements.',
