@@ -21,10 +21,21 @@ import {
   useAccounts,
   useBalanceEntries,
   useGoals,
+  useRecurring,
 } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
-import { addMonthsToKey, debtBalance, formatMoney, isDebtAccount, toMonthKey } from '@/lib/money';
+import { freeMonthAt, payOffGoalPlan } from '@/features/debts/goalPlan';
+import { monthlyPayment } from '@/features/debts/logic';
+import {
+  addMonthsToKey,
+  averagePaid,
+  debtBalance,
+  formatMoney,
+  isDebtAccount,
+  monthInText,
+  toMonthKey,
+} from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { space } from '@/theme';
 import type { Cents, GoalType } from '@/types';
@@ -53,6 +64,7 @@ export function NewGoalScreen() {
   const goals = useGoals(hid) ?? [];
   const accounts = useAccounts(hid) ?? [];
   const entries = useBalanceEntries(hid) ?? [];
+  const recurring = useRecurring(hid) ?? [];
   const today = useToday();
   const currentMonth = toMonthKey(new Date());
 
@@ -85,6 +97,38 @@ export function NewGoalScreen() {
       ? goalNeed({ targetCents: amount, targetDate: month, startMonth }, start, currentMonth)
           .monthlyCents
       : 0;
+
+  // Paying off a debt: when it's gone at its pace (what's really been paid lately, else its set
+  // payment), and what the month picked needs, so the goal is set knowing both.
+  const debtLine = (() => {
+    if (type !== 'pay_off' || !debt) return null;
+    const { account, balance } = debt;
+    const paceCents =
+      averagePaid(account, entries, currentMonth) ?? monthlyPayment(account, recurring);
+    const paceMonth = freeMonthAt(balance, account.interestRate, paceCents, currentMonth);
+    if (paceCents <= 0 || !paceMonth) return null;
+    const amount = (cents: Cents) => formatMoney(cents, { whole: true });
+    const first = t('debtGoal.newGoalPace', {
+      amount: amount(paceCents),
+      month: monthInText(paceMonth, 'MMM yyyy'),
+    });
+    if (!month) return first;
+    const plan = payOffGoalPlan({
+      balanceCents: balance,
+      apr: account.interestRate,
+      paceCents,
+      paceMonth,
+      goalMonth: month,
+      currentMonth,
+      freeCents: null,
+    });
+    const goal = monthInText(month, 'MMM yyyy');
+    return `${first} ${
+      plan.onTrack
+        ? t('debtGoal.newGoalOnTrack', { month: goal })
+        : t('debtGoal.newGoalNeeds', { month: goal, amount: amount(plan.neededCents) })
+    }`;
+  })();
 
   /** Show what's missing; always false. */
   function fail(message: string): false {
@@ -293,9 +337,16 @@ export function NewGoalScreen() {
             : t('goals.aMonth', { amount: formatMoney(pace, { whole: true }) })}
         </AppText>
       ) : type === 'pay_off' && debt ? (
-        <AppText variant="caption" color="inkMuted">
-          {t('goals.paymentGoesToward')}
-        </AppText>
+        <>
+          {debtLine ? (
+            <AppText variant="caption" color="evergreen">
+              {debtLine}
+            </AppText>
+          ) : null}
+          <AppText variant="caption" color="inkMuted">
+            {t('goals.paymentGoesToward')}
+          </AppText>
+        </>
       ) : null}
     </Screen>
   );

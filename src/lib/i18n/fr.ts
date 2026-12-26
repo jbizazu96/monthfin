@@ -477,6 +477,7 @@ export const fr: Texts = {
     goalChipOnTrack: 'Dans les temps',
     goalChipMore: 'Il manque {amount} par mois',
     goalChipBehind: 'En retard',
+    goalChipDoneBy: 'En retard · finie en {month}',
     billsComing: 'Factures à venir',
     moreBills: { one: 'Voir plus (1 autre facture)', other: 'Voir plus ({count} autres factures)' },
     opensBills: 'Ouvre les factures',
@@ -1262,7 +1263,7 @@ export const fr: Texts = {
     paidOff: 'Dette remboursée !',
     addPayment: 'Ajoutez un paiement mensuel pour voir votre rythme',
     behindPaidOff: 'En retard · remboursée en {month} à ce rythme',
-    debtMonth: 'Dette · {month}',
+    debtMonth: 'Dette · pour {month}',
     reachesGoal: 'Cela atteint votre objectif !',
     percentThere: '{percent} % du chemin',
     onTrackFor: '{percent} % du chemin · en bonne voie pour {month}',
@@ -1667,6 +1668,54 @@ export const fr: Texts = {
     new_debt: 'Nouvelle dette',
     adjustment: 'Ajustement',
   },
+  debtGoal: {
+    title: 'Votre objectif : plus de dette en {month}',
+    paceReal: 'Vous avez payé environ {amount} par mois ces derniers temps.',
+    paceSet: 'Votre paiement prévu est de {amount} par mois.',
+    paceWithPlan: 'Avec le plan {plan}, elle reçoit {amount} par mois.',
+    late: {
+      one: 'À ce rythme, elle est remboursée en {month}, 1 mois après votre objectif.',
+      other: 'À ce rythme, elle est remboursée en {month}, {count} mois après votre objectif.',
+    },
+    early: {
+      one: 'À ce rythme, elle est remboursée en {month}, 1 mois avant votre objectif. Bravo.',
+      other:
+        'À ce rythme, elle est remboursée en {month}, {count} mois avant votre objectif. Bravo.',
+    },
+    onTime: 'À ce rythme, elle est remboursée en {month}, pile pour votre objectif.',
+    never:
+      'Les intérêts augmentent plus vite, donc elle ne se rembourse pas. Il faut au moins {least} par mois pour qu’elle baisse.',
+    passed:
+      'Le mois de votre objectif est arrivé. Seul un paiement de tout le montant, {amount}, maintenant le tiendrait : vous pouvez plutôt déplacer votre objectif.',
+    settled:
+      'Votre paiement est réglé à {amount} par mois, assez pour {month}. La date ci-dessus suit ce que vous avez vraiment payé : elle s’ajustera au fil des paiements.',
+    needs: 'Pour ne plus avoir de dette en {month}',
+    more: '{amount} de plus qu’aujourd’hui',
+    aMonth: '{amount} par mois',
+    interest: 'Intérêts économisés',
+    about: 'environ {amount}',
+    fits: 'C’est possible : il reste en général environ {amount} par mois après vos objectifs d’épargne.',
+    noFit:
+      'C’est plus que les {amount} environ qui restent en général chaque mois après vos objectifs d’épargne.',
+    noLeft: 'En ce moment, il ne reste en général rien chaque mois après vos objectifs d’épargne.',
+    payButton: 'Payer {amount} par mois',
+    middleButton: 'Payer {amount} par mois · fini en {month}',
+    moveButton: 'Déplacer mon objectif en {month}',
+    payTitle: 'Payer {amount} par mois sur {name} ?',
+    payBody:
+      'Votre paiement régulier passe de {from} à {to} par mois : {name} est remboursée d’ici {month}.',
+    paySaves: 'Vous économiseriez environ {amount} d’intérêts.',
+    changeLater: 'Vous pouvez le changer à tout moment dans Modifier la dette.',
+    moveTitle: 'Déplacer votre objectif en {month} ?',
+    moveBody:
+      'Vous continuez à payer {amount} par mois sur {name}, et votre objectif passe à {month}, quand elle sera remboursée.',
+    middleTitle: 'Payer {amount} par mois, fini en {month} ?',
+    middleBody:
+      'Votre paiement régulier passe de {from} à {to} par mois, en ajoutant les {left} environ qui restent en général après vos objectifs d’épargne. Votre objectif passe à {month}.',
+    newGoalPace: 'À {amount} par mois, vous finiriez en {month}.',
+    newGoalNeeds: '{month} demande environ {amount} par mois.',
+    newGoalOnTrack: '{month} tient à ce rythme.',
+  },
   debtPlan: {
     askCoach: 'Demander à Coach sur votre plan de remboursement',
     qWhich: 'Boule de neige ou avalanche : laquelle est la meilleure pour mes dettes ?',
@@ -1692,6 +1741,8 @@ export const fr: Texts = {
     qDebtSooner:
       '{owe} À ce rythme, ce sera remboursé en {month}. Comment la rembourser plus tôt ?',
     qDebtStuck: '{owe} Comment commencer à la rembourser ?',
+    qDebtGoal:
+      '{owe} Mon objectif est de la rembourser d’ici {goal}, ce qui demande environ {amount} par mois. Comment y arriver ?',
     qDebtMore: 'Et si je payais plus de {amount} par mois sur {debt} ?',
     qDebtHowMuch: 'Combien devrais-je payer chaque mois sur {debt} ?',
     qDebtInPlan: 'Pourquoi {debt} est à cette place dans mon plan {name} ?',

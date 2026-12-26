@@ -494,6 +494,12 @@ describe('payoffQuestions on a debt page', () => {
     ]);
   });
 
+  it('asks about the pay-off goal when the pace misses it', () => {
+    expect(payoffQuestions({ ...debt, goal: { month: '2027-12', neededCents: 103_900 } })[0]).toBe(
+      'I owe $9,300 on Car loan at 6.9% a year. My goal is to pay it off by December 2027, which needs about $1,039 a month. How can I get there?',
+    );
+  });
+
   it('works without a rate, a pace or a plan', () => {
     expect(
       payoffQuestions({

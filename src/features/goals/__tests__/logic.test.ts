@@ -219,7 +219,7 @@ describe('pay-off goal status', () => {
     expect(s).toMatchObject({
       doneCents: 20000,
       onTrack: true,
-      kindLabel: 'Debt · Oct 2027',
+      kindLabel: 'Debt · by Jan 2028',
       line: 'On track · $100 a month',
       plannedCents: 10000,
     });
@@ -234,8 +234,30 @@ describe('pay-off goal status', () => {
       nextDate: '2026-12-27',
       remind: true,
     };
-    const s = goalStatus({ ...payOff, targetDate: '2027-06' }, [car], [], [slow], '2026-12');
-    expect(s.line).toBe('Behind · paid off Dec 2028 at this pace');
+    // A debt added this month has no finished month yet, so its set payment is the pace.
+    const fresh = { ...car, openedOn: '2026-12-01' };
+    const s = goalStatus({ ...payOff, targetDate: '2027-06' }, [fresh], [], [slow], '2026-12');
+    expect(s.line).toBe('Behind · debt-free Dec 2028 at this pace');
+    expect(s.freeMonth).toBe('2028-12');
+  });
+
+  it('follows what was really paid over the last finished months', () => {
+    const paid = (date: string): Dated => ({
+      type: 'debt_payment',
+      amountCents: 4000,
+      date,
+      accountId: 'car',
+    });
+    // Oct and Nov 2026 at $40 each, though the set payment is $100.
+    const s = goalStatus(
+      { ...payOff, targetDate: '2027-06' },
+      [car],
+      [paid('2026-10-05'), paid('2026-11-05')],
+      [],
+      '2026-12',
+    );
+    expect(s.onTrack).toBe(false);
+    expect(s.freeMonth).toBe('2029-04');
   });
 
   it('handles no payment, no account, paid off and a $0 target', () => {
@@ -244,7 +266,7 @@ describe('pay-off goal status', () => {
     ).toBe('Add a monthly payment to see your pace');
     const gone = goalStatus({ ...payOff, accountId: 'x' }, [car], [], [], '2026-12');
     expect(gone.doneCents).toBe(0);
-    expect(gone.kindLabel).toBe('Debt · Jan 2028');
+    expect(gone.kindLabel).toBe('Debt · by Jan 2028');
     expect(goalStatus(payOff, [car], [pay(120000)], [], '2026-12')).toMatchObject({
       reached: true,
       line: 'Paid off!',

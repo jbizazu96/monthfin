@@ -465,6 +465,8 @@ export function payoffQuestions(
         monthlyCents: Cents;
         payoffMonth: MonthKey | null;
         planName: string | null;
+        /** Its pay-off goal when the pace misses it: the goal month and what it needs a month. */
+        goal?: { month: MonthKey; neededCents: Cents } | null;
       },
 ): string[] {
   if (page.kind === 'debt') {
@@ -477,10 +479,18 @@ export function payoffQuestions(
             rate: String(page.ratePercent).replace('.', decimalMark()),
           })
         : t('debtPlan.qOwe', { debt: page.name, balance });
+    const first = page.goal
+      ? t('debtPlan.qDebtGoal', {
+          owe,
+          goal: monthInText(page.goal.month, 'MMMM yyyy'),
+          amount: whole(page.goal.neededCents),
+        })
+      : null;
     return [
-      page.payoffMonth
-        ? t('debtPlan.qDebtSooner', { owe, month: monthInText(page.payoffMonth, 'MMMM yyyy') })
-        : t('debtPlan.qDebtStuck', { owe }),
+      first ??
+        (page.payoffMonth
+          ? t('debtPlan.qDebtSooner', { owe, month: monthInText(page.payoffMonth, 'MMMM yyyy') })
+          : t('debtPlan.qDebtStuck', { owe })),
       page.monthlyCents > 0
         ? t('debtPlan.qDebtMore', { debt: page.name, amount: whole(page.monthlyCents) })
         : t('debtPlan.qDebtHowMuch', { debt: page.name }),

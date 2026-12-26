@@ -39,6 +39,7 @@ export {
   addDebtToBatch,
   createDebt,
   deleteDebt,
+  setDebtPayment,
   updateDebt,
   type DebtChanges,
   type NewDebt,

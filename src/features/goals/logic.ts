@@ -1,5 +1,6 @@
 import {
   addMonthsToKey,
+  averagePaid,
   debtBalance,
   formatMoney,
   monthInText,
@@ -19,7 +20,7 @@ export interface GoalStatus {
   targetCents: Cents;
   share: number;
   reached: boolean;
-  /** "Save · by Dec 2027" or "Debt · Jan 2030". */
+  /** "Save · by Dec 2027" or "Debt · by Dec 2027" (the goal's month; the line says the pace). */
   kindLabel: string;
   /** "On track · $417 a month", "Behind · add $80 more a month to catch up", … */
   line: string;
@@ -31,6 +32,8 @@ export interface GoalStatus {
   thisMonthCents: Cents;
   /** Savings goals: this month's amount and what's in so far (none for pay-off goals). */
   progress?: MonthProgress;
+  /** Pay-off goals: when the debt is gone at what's really paid (null: never at this pace). */
+  freeMonth?: MonthKey | null;
 }
 
 /** This month's share of a savings goal (Josue's rule: each month's amount gets ticked off). */
@@ -169,7 +172,11 @@ function payOffStatus(
   currentMonth: MonthKey,
 ): GoalStatus {
   const balance = account ? Math.max(0, debtBalance(account, entries)) : goal.targetCents;
-  const monthly = account ? monthlyPayment(account, recurring) : 0;
+  // The same pace as Activity and the debt page (Josue's rule): what's really been paid lately,
+  // else the set payment for a debt with no finished month yet.
+  const monthly = account
+    ? (averagePaid(account, entries, currentMonth) ?? monthlyPayment(account, recurring))
+    : 0;
   const done = Math.max(0, Math.min(goal.targetCents, goal.targetCents - balance));
   const reached = account !== undefined && balance <= 0;
   const month = payoffMonth(
@@ -189,12 +196,13 @@ function payOffStatus(
     targetCents: goal.targetCents,
     share: goal.targetCents > 0 ? done / goal.targetCents : 1,
     reached,
-    kindLabel: t('goals.debtMonth', { month: monthInText(month ?? goal.targetDate, 'MMM yyyy') }),
+    kindLabel: t('goals.debtMonth', { month: monthInText(goal.targetDate, 'MMM yyyy') }),
     line,
     onTrack,
     paceCents: 0,
     plannedCents: monthly,
     thisMonthCents: 0,
+    freeMonth: reached ? null : month,
   };
 }
 

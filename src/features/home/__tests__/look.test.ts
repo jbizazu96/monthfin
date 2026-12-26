@@ -74,6 +74,11 @@ describe('goalChip', () => {
       text: 'Needs $80 more a month',
     });
   });
+  it('says when a debt behind its goal is really done', () => {
+    expect(
+      goalChip({ type: 'pay_off' }, { ...status, onTrack: false, freeMonth: '2030-03' }),
+    ).toEqual({ tone: 'warn', text: 'Behind · done Mar 2030' });
+  });
   it('says behind for a pay-off goal', () => {
     expect(goalChip({ type: 'pay_off' }, { ...status, onTrack: false })).toEqual({
       tone: 'warn',

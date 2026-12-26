@@ -13,7 +13,16 @@ import {
 } from '@/lib/money';
 import { PAY_SOON_DAYS } from '@/features/bills/logic';
 import type { MonthProgress } from '@/features/goals/logic';
-import type { Account, Category, DateKey, Entry, EntryType, Goal, RecurringItem } from '@/types';
+import type {
+  Account,
+  Category,
+  DateKey,
+  Entry,
+  EntryType,
+  Goal,
+  MonthKey,
+  RecurringItem,
+} from '@/types';
 
 /**
  * How far into next month "Bills coming up" looks (Josue's choice: 7 days, the same window in
@@ -222,6 +231,7 @@ export function goalChip(
     paceCents: number;
     plannedCents: number;
     progress?: Pick<MonthProgress, 'month' | 'addedCents' | 'dueCents'>;
+    freeMonth?: MonthKey | null;
   },
 ): GoalChip {
   if (status.reached) return { tone: 'good', text: t('home.goalChipReached') };
@@ -242,6 +252,13 @@ export function goalChip(
       text: t('home.goalChipMore', {
         amount: formatMoney(status.paceCents - status.plannedCents, { whole: true }),
       }),
+    };
+  }
+  // A debt behind its goal: when it's really gone at this pace.
+  if (goal.type === 'pay_off' && status.freeMonth) {
+    return {
+      tone: 'warn',
+      text: t('home.goalChipDoneBy', { month: monthInText(status.freeMonth, 'MMM yyyy') }),
     };
   }
   return { tone: 'warn', text: t('home.goalChipBehind') };

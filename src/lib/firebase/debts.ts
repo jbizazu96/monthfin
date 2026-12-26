@@ -2,6 +2,8 @@ import {
   collection,
   deleteField,
   doc,
+  setDoc,
+  updateDoc,
   writeBatch,
   type WriteBatch,
 } from '@react-native-firebase/firestore';
@@ -128,6 +130,38 @@ export function updateDebt(
     });
   }
   return batch.commit();
+}
+
+/**
+ * Set what a debt gets each month (the debt page's pay-off goal card): change its repeating
+ * payment, or add one due on `next` when it has none. The minimum payment stays as it is.
+ * Not awaited by screens.
+ */
+export function setDebtPayment(
+  hid: string,
+  account: Account,
+  cents: Cents,
+  repeat: RecurringItem | undefined,
+  options: { uid: string; remind: boolean; next: { dueDay: number; nextDate: DateKey } },
+): Promise<void> {
+  if (repeat) {
+    return updateDoc(refs.recurringItem(hid, repeat.id).withConverter(null), {
+      'template.amountCents': cents,
+    });
+  }
+  return setDoc(doc(collection(db, paths.sub(hid, 'recurring'))), {
+    name: account.name.trim().slice(0, 40),
+    template: {
+      type: 'debt_payment',
+      amountCents: cents,
+      accountId: account.id,
+      memberId: options.uid,
+    },
+    frequency: 'monthly',
+    dueDay: options.next.dueDay,
+    nextDate: options.next.nextDate,
+    remind: options.remind,
+  });
 }
 
 /**

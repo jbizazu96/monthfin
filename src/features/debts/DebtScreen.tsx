@@ -23,7 +23,13 @@ import {
   ViewMore,
 } from '@/components';
 import { confirmDeleteGoal } from '@/features/goals/confirmDeleteGoal';
-import { useAccounts, useBalanceEntries, useGoals, useRecurring } from '@/lib/firebase';
+import {
+  useAccounts,
+  useBalanceEntries,
+  useGoals,
+  useRecurring,
+  useReminderSettings,
+} from '@/lib/firebase';
 import { pageOf } from '@/lib/hooks/usePaged';
 import {
   debtBalanceHistory,
@@ -37,6 +43,7 @@ import {
   paidSince,
   projectBalances,
   parseDateKey,
+  toDateKey,
   toMonthKey,
 } from '@/lib/money';
 import { AskCoachButton } from '@/features/coach/AskCoachButton';
@@ -46,6 +53,7 @@ import { HeroGradient } from '@/features/home/HeroGradient';
 import { Rise } from '@/features/home/Rise';
 import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import { useLargeText } from '@/lib/hooks/useLargeText';
+import { usePurchaseMoney } from '@/features/purchase/usePurchaseMoney';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 
@@ -54,7 +62,19 @@ import { useDebtPlanData } from '@/features/debtPlan/useDebtPlanData';
 import type { DebtStrategy } from '@/types';
 
 import { BalanceChart } from './BalanceChart';
-import { balanceMonths, debtPace, paidSinceDate, paymentsFor, shortDate, whatIfs } from './logic';
+import { freeMonthAt, payOffGoalPlan } from './goalPlan';
+import {
+  balanceMonths,
+  debtPace,
+  monthlyPayment,
+  paidSinceDate,
+  paymentsFor,
+  repeatFrom,
+  repeatingPayment,
+  shortDate,
+  whatIfs,
+} from './logic';
+import { PayOffGoalCard } from './PayOffGoalCard';
 import { t, useT } from '@/lib/i18n';
 
 /**
@@ -74,6 +94,8 @@ export function DebtScreen() {
   const recurring = useRecurring(hid);
   const goals = useGoals(hid);
   const planData = useDebtPlanData(hid);
+  const money = usePurchaseMoney(hid);
+  const reminders = useReminderSettings(session?.user.uid ?? '');
   // The green card's buttons: null = follow the payoff plan (when there is one), else that
   // extra amount on this debt alone.
   const [extra, setExtra] = useState<number | null>(null);
@@ -144,6 +166,31 @@ export function DebtScreen() {
     ? t('debt.sinceJanuary')
     : monthInText(toMonthKey(parseDateKey(since)), 'MMMM');
   const DebtIcon = account.type === 'credit_card' ? CreditCard : Landmark;
+  // The goal next to the debt's own pace: the plan's amount while a plan is followed, else
+  // what's really been paid lately (or the set payment for a new debt).
+  const goalPlan =
+    goal && balance > 0
+      ? payOffGoalPlan({
+          balanceCents: balance,
+          apr: account.interestRate,
+          paceCents: inPlan ? inPlan.nowCents : monthly,
+          paceMonth: inPlan
+            ? inPlan.payoffMonth
+            : freeMonthAt(balance, account.interestRate, monthly, currentMonth),
+          goalMonth: goal.targetDate,
+          currentMonth,
+          freeCents: money ? money.usualLeftCents - money.committedCents : null,
+        })
+      : null;
+  const deleteGoal = () => {
+    if (!goal) return;
+    confirmDeleteGoal(hid, goal, {
+      goals: goals ?? [],
+      accounts,
+      entries,
+      recurring: recurring ?? [],
+    });
+  };
 
   return (
     <Screen
@@ -160,6 +207,10 @@ export function DebtScreen() {
             monthlyCents: monthly,
             payoffMonth: endMonth ?? null,
             planName: followPlan ? planName : null,
+            goal:
+              goalPlan && !goalPlan.onTrack && !goalPlan.goalPassed
+                ? { month: goalPlan.goalMonth, neededCents: goalPlan.neededCents }
+                : null,
           })}
         />
       }
@@ -274,7 +325,46 @@ export function DebtScreen() {
         </Rise>
       ) : null}
 
-      <Rise order={2}>
+      {goal ? (
+        <Rise order={2}>
+          {goalPlan ? (
+            <PayOffGoalCard
+              hid={hid}
+              uid={session.user.uid}
+              account={account}
+              goal={goal}
+              plan={goalPlan}
+              paceKind={inPlan ? 'plan' : pace.real ? 'real' : 'set'}
+              planName={planName}
+              setCents={monthlyPayment(account, recurring ?? [])}
+              repeat={repeatingPayment(recurring ?? [], account.id)}
+              remind={reminders?.bills ?? true}
+              next={repeatFrom(toDateKey(new Date()))}
+              onDelete={deleteGoal}
+            />
+          ) : (
+            <Card style={[styles.goal, large && styles.goalStacked]}>
+              {large ? null : <RoundIcon icon={Target} />}
+              <View style={large ? undefined : styles.flex}>
+                <AppText variant="bodyStrong">{t('debt.payOffGoal')}</AppText>
+                <AppText variant="caption" color="inkMuted">
+                  {t('debt.goalBy', {
+                    name: goal.name,
+                    month: monthInText(goal.targetDate, 'MMM yyyy'),
+                  })}
+                </AppText>
+              </View>
+              <Button
+                variant="dangerText"
+                label={t('debt.deleteGoal')}
+                accessibilityHint={t('debt.deleteGoalHint')}
+                onPress={deleteGoal}
+              />
+            </Card>
+          )}
+        </Rise>
+      ) : null}
+      <Rise order={3}>
         <Card style={styles.chartCard}>
           <View style={styles.row}>
             <RoundIcon icon={TrendingDown} />
@@ -359,7 +449,7 @@ export function DebtScreen() {
         </Card>
       </Rise>
 
-      <Rise order={3}>
+      <Rise order={4}>
         <Card tone="green" style={styles.freeCard}>
           <HeroGradient />
           {balance <= 0 ? (
@@ -473,7 +563,7 @@ export function DebtScreen() {
         </Card>
       </Rise>
 
-      <Rise order={4}>
+      <Rise order={5}>
         <View style={styles.section}>
           <View style={styles.row}>
             <RoundIcon icon={CircleCheck} />
@@ -526,36 +616,6 @@ export function DebtScreen() {
           )}
         </View>
       </Rise>
-
-      {goal ? (
-        <Rise order={5}>
-          <Card style={[styles.goal, large && styles.goalStacked]}>
-            {large ? null : <RoundIcon icon={Target} />}
-            <View style={large ? undefined : styles.flex}>
-              <AppText variant="bodyStrong">{t('debt.payOffGoal')}</AppText>
-              <AppText variant="caption" color="inkMuted">
-                {t('debt.goalBy', {
-                  name: goal.name,
-                  month: monthInText(goal.targetDate, 'MMM yyyy'),
-                })}
-              </AppText>
-            </View>
-            <Button
-              variant="dangerText"
-              label={t('debt.deleteGoal')}
-              accessibilityHint={t('debt.deleteGoalHint')}
-              onPress={() =>
-                confirmDeleteGoal(hid, goal, {
-                  goals: goals ?? [],
-                  accounts,
-                  entries,
-                  recurring: recurring ?? [],
-                })
-              }
-            />
-          </Card>
-        </Rise>
-      ) : null}
     </Screen>
   );
 }
