@@ -11,6 +11,7 @@ import {
   monthlyDebtPayments,
   monthPlan,
   nextMonthlyDate,
+  onboardingReminders,
   plannedSpending,
 } from '../plan';
 
@@ -276,5 +277,59 @@ describe('budgetProblem', () => {
     expect(budgetProblem([rent(null), category(2), category(3)])).toBe('dueDate');
     expect(budgetProblem([rent('2027-01-01'), category(2), category(3)])).toBeNull();
     expect(budgetProblem([rent(null, false), category(2), category(3), category(4)])).toBeNull();
+  });
+});
+
+const DEFAULT_REMINDERS = {
+  daily: true,
+  dailyHour: 20,
+  dailyMinute: 0,
+  bills: true,
+  billDaysBefore: 2,
+  checkin: true,
+  paydays: true,
+  paydayEmail: true,
+  checkinEmail: true,
+  winsEmail: true,
+  budgetAlerts: true,
+  partner: false,
+  partnerMinCents: 10000,
+  quiet: true,
+  quietStartHour: 22,
+  quietEndHour: 7,
+  timeZone: '',
+};
+
+describe('onboardingReminders', () => {
+  const base = {
+    ...DEFAULT_REMINDERS,
+    budgetAlerts: false,
+    partner: false,
+    winsEmail: false,
+    bills: false,
+  };
+  it('turns on the rest too when reminders are allowed, keeping the four as picked', () => {
+    const on = onboardingReminders({ ...base, enabled: true });
+    expect(on).toMatchObject({
+      daily: true,
+      bills: false,
+      budgetAlerts: true,
+      partner: true,
+      paydayEmail: true,
+      checkinEmail: true,
+      winsEmail: true,
+    });
+    expect(on).not.toHaveProperty('enabled');
+  });
+  it('turns every phone reminder off with Not now', () => {
+    expect(onboardingReminders({ ...DEFAULT_REMINDERS, enabled: false })).toMatchObject({
+      daily: false,
+      bills: false,
+      checkin: false,
+      paydays: false,
+      budgetAlerts: false,
+      partner: false,
+      paydayEmail: true,
+    });
   });
 });

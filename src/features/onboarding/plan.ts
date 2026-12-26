@@ -9,7 +9,7 @@ import {
   simulatePayoff,
   toDateKey,
 } from '@/lib/money';
-import type { Cents, DateKey, MonthKey } from '@/types';
+import type { Cents, DateKey, MonthKey, ReminderSettings } from '@/types';
 
 import type { CategoryDraft, DebtDraft, GoalDraft, IncomeDraft, OnboardingDraft } from './draft';
 
@@ -177,4 +177,36 @@ export function nextMonthlyDate(today: DateKey, dueDay: number): DateKey {
   const year = date.getMonth() === 11 ? date.getFullYear() + 1 : date.getFullYear();
   const month = (date.getMonth() + 1) % 12;
   return toDateKey(new Date(year, month, clamp(year, month)));
+}
+
+/**
+ * The reminders saved at the end of onboarding (Josue's rule). The four shown on the Reminders
+ * step are only the start: "Turn on reminders", once the phone allows it, also turns on the rest
+ * (over-budget heads-ups, partner activity and the emails), so nothing is left off without the
+ * person knowing. "Not now" (or a phone that says no) turns every phone reminder off; the
+ * emails stay on (each has its own Stop link). All of it changes later in Profile → Reminders.
+ */
+export function onboardingReminders(
+  draft: ReminderSettings & { enabled: boolean },
+): ReminderSettings {
+  const { enabled, ...settings } = draft;
+  if (enabled) {
+    return {
+      ...settings,
+      budgetAlerts: true,
+      partner: true,
+      paydayEmail: true,
+      checkinEmail: true,
+      winsEmail: true,
+    };
+  }
+  return {
+    ...settings,
+    daily: false,
+    bills: false,
+    checkin: false,
+    paydays: false,
+    budgetAlerts: false,
+    partner: false,
+  };
 }

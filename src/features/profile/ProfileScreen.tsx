@@ -472,8 +472,10 @@ export function ProfileScreen() {
             }}
           />
         ) : null}
+      </Group>
+
+      <Group title={t('profile.legal')} order={7}>
         <ListRow
-          divider
           left={<RowIcon icon={Shield} tint="teal" />}
           title={t('profile.privacy')}
           showChevron
@@ -489,7 +491,7 @@ export function ProfileScreen() {
       </Group>
 
       {__DEV__ ? (
-        <Group title={t('profile.developer')} order={7}>
+        <Group title={t('profile.developer')} order={8}>
           <ListRow
             left={<RowIcon icon={Code} tint="purple" />}
             title={t('profile.gallery')}

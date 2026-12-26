@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { reportWriteError, useReminderSettings, useStreak } from '@/lib/firebase';
 import { syncReminders } from '@/lib/notifications';
@@ -21,9 +22,18 @@ export function useReminderSync(
   // Once they log today, today's daily reminder is dropped.
   const logged = loggedToday(useStreak(uid), today);
   const language = useLanguage();
+  // Each time MonthFin comes back to the front: if the last sync found notifications off, it
+  // tries again, so turning them on in the phone's Settings is enough.
+  const [wakes, setWakes] = useState(0);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setWakes((n) => n + 1);
+    });
+    return () => sub.remove();
+  }, []);
   useEffect(() => {
     if (!items || !settings) return;
     const { bills, paydays } = reminderInputs(items);
     syncReminders(settings, bills, paydays, reportWriteError('syncReminders'), logged);
-  }, [items, settings, today, logged, language]);
+  }, [items, settings, today, logged, language, wakes]);
 }

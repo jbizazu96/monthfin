@@ -76,6 +76,11 @@ export function configureNotifications(): void {
 }
 
 /** Ask for permission (shows the system prompt the first time). Returns true when allowed. */
+/** Whether the phone lets MonthFin show notifications right now (never asks). */
+export async function notificationsAllowed(): Promise<boolean> {
+  return (await Notifications.getPermissionsAsync()).granted;
+}
+
 export async function requestNotificationPermission(): Promise<boolean> {
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) return true;
@@ -227,7 +232,11 @@ export async function scheduleReminders(
 ): Promise<void> {
   const allowed = (await Notifications.getPermissionsAsync()).granted;
   await Notifications.cancelAllScheduledNotificationsAsync();
-  if (!allowed) return;
+  if (!allowed) {
+    // Nothing was scheduled: let the next sync try again (once the phone allows notifications).
+    lastSync = '';
+    return;
+  }
 
   const jobs: Promise<string>[] = [];
   const checkin = quietTime(19, 0, settings);
@@ -350,6 +359,24 @@ export function syncReminders(
   syncQueue = syncQueue
     .then(() => scheduleReminders(settings, bills, paydays, loggedToday))
     .catch(onError);
+}
+
+/**
+ * Schedule everything again now, even when nothing changed since the last sync: after the phone
+ * allows notifications (the last sync found none allowed and scheduled nothing), or from the
+ * Reminders page's Activate button. Resolves once it's done.
+ */
+export function refreshReminders(
+  settings: ReminderSettings,
+  bills: BillReminder[],
+  paydays: PaydayReminder[],
+  loggedToday = false,
+): Promise<void> {
+  lastSync = JSON.stringify([toDateKey(new Date()), settings, bills, paydays, loggedToday]);
+  syncQueue = syncQueue.then(() => scheduleReminders(settings, bills, paydays, loggedToday));
+  const done = syncQueue;
+  syncQueue = syncQueue.catch(() => undefined);
+  return done;
 }
 
 /**

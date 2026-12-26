@@ -360,6 +360,8 @@ export const fr: Texts = {
       checkinSub: 'Vers la fin de chaque mois',
       private:
         'Les rappels n’affichent jamais de montants : rien de privé n’apparaît sur votre écran verrouillé.',
+      alsoOn:
+        'Les activer active aussi les alertes de budget, l’activité du partenaire et quelques e-mails (jour de paie, bilan, victoires). Modifiez-les plus tard dans Profil → Rappels.',
     },
     ready: {
       goHome: 'Aller à l’accueil',
@@ -858,6 +860,7 @@ export const fr: Texts = {
     preparing: 'Préparation…',
     exportLabel: 'Exporter les données en fichier CSV',
     help: 'Aide',
+    legal: 'Mentions légales',
     contact: 'Nous contacter',
     feedback: 'Donner mon avis',
     email: 'E-mail',
@@ -1556,6 +1559,21 @@ export const fr: Texts = {
     ends: 'Fin',
     blocked:
       'Les notifications de MonthFin sont désactivées dans les Réglages de votre téléphone. Activez-les pour recevoir les rappels.',
+    activate: 'Activer',
+    activateHint: 'Programme tout de suite sur ce téléphone chaque rappel coché.',
+    activeTitle: 'Les rappels sont activés',
+    activeBody: {
+      one: '1 rappel est programmé sur ce téléphone. Modifiez-les ici quand vous voulez.',
+      other:
+        '{count} rappels sont programmés sur ce téléphone. Modifiez-les ici quand vous voulez.',
+    },
+    noneTitle: 'Aucun rappel coché',
+    noneBody: 'Cochez les rappels voulus ci-dessus, puis touchez Activer.',
+    activateFailed: 'Impossible de programmer vos rappels pour le moment. Veuillez réessayer.',
+    offTitle: 'Les notifications de MonthFin sont désactivées',
+    offBody:
+      'Votre téléphone n’autorise pas MonthFin à afficher des notifications. Activez-les dans les Réglages du téléphone, puis revenez et touchez Activer.',
+    openSettings: 'Ouvrir les réglages',
     note: 'Chaque membre du foyer règle ses propres rappels. Ils n’affichent jamais de montant, donc rien de privé n’apparaît sur votre écran verrouillé. Les alertes arrivent quand MonthFin est ouvert ou a servi récemment ; l’activité du partenaire arrive même quand il est fermé.',
     hour: '{hour} h',
     range: 'de {start} à {end}',

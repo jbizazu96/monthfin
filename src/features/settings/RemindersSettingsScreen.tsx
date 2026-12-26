@@ -13,11 +13,13 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { AppState, Linking, StyleSheet, View } from 'react-native';
 
 import {
   AppText,
+  Button,
   Card,
   CheckRow,
   Chip,
@@ -34,8 +36,13 @@ import {
   reportWriteError,
   resetAlertRecord,
   saveReminderSettings,
+  useRecurring,
   useReminderSettings,
+  useStreak,
 } from '@/lib/firebase';
+import { showDialog, showNotice } from '@/lib/dialog';
+import { reminderInputs } from '@/features/paydays/logic';
+import { loggedToday } from '@/lib/streak';
 import { useToday } from '@/lib/hooks/useToday';
 import { addMonthsToKey, formatMoney } from '@/lib/money';
 import {
@@ -43,7 +50,9 @@ import {
   DEFAULT_REMINDERS,
   hourLabel,
   inQuietHours,
+  notificationsAllowed,
   quietLabel,
+  refreshReminders,
   requestNotificationPermission,
 } from '@/lib/notifications';
 import { goBack } from '@/lib/navigation';
@@ -81,6 +90,10 @@ const COUNTED: Toggle[] = [
   'winsEmail',
 ];
 
+/** Reminders that come as notifications on this phone (they need its permission). */
+const PHONE: Toggle[] = ['daily', 'bills', 'paydays', 'checkin', 'budgetAlerts', 'partner'];
+const EMAILS: Toggle[] = ['paydayEmail', 'checkinEmail', 'winsEmail'];
+
 const PARTNER_AMOUNTS = [5000, 10000, 25000, 50000];
 const QUIET_STARTS = [21, 22, 23];
 const QUIET_ENDS = [6, 7, 8, 9];
@@ -96,7 +109,30 @@ export function RemindersSettingsScreen() {
   const uid = session?.user.uid ?? '';
   const saved = useReminderSettings(uid);
   const today = useToday();
+  const recurring = useRecurring(session?.household.id ?? '');
+  const logged = loggedToday(useStreak(uid), today);
   const [blocked, setBlocked] = useState(false);
+  const [activating, setActivating] = useState(false);
+
+  // Check the phone's permission when the page opens and when MonthFin comes back from the
+  // phone's Settings, so the amber card says the truth.
+  const phoneOn = saved ? PHONE.some((key) => saved[key]) : false;
+  const check = useCallback(() => {
+    if (!phoneOn) {
+      setBlocked(false);
+      return;
+    }
+    notificationsAllowed()
+      .then((allowed) => setBlocked(!allowed))
+      .catch(() => undefined);
+  }, [phoneOn]);
+  useFocusEffect(check);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') check();
+    });
+    return () => sub.remove();
+  }, [check]);
 
   if (!session) return null;
   if (saved === undefined) return <LoadingScreen />;
@@ -107,16 +143,64 @@ export function RemindersSettingsScreen() {
     saveReminderSettings(uid, next).catch(reportWriteError('saveReminderSettings'));
   }
 
+  /** Schedule this phone's reminders again now, with these choices. */
+  function reschedule(next: ReminderSettings): Promise<void> {
+    const { bills, paydays } = reminderInputs(recurring ?? []);
+    return refreshReminders(next, bills, paydays, logged);
+  }
+
   async function toggle(key: Toggle) {
     const turningOn = !settings[key];
-    save({ ...settings, [key]: turningOn });
+    const next = { ...settings, [key]: turningOn };
+    save(next);
     // Turned back on: start from where things are, without a burst of old heads-ups.
     if (key === 'budgetAlerts' && turningOn) {
       resetAlertRecord(uid).catch(reportWriteError('resetAlertRecord'));
     }
-    if (turningOn && key !== 'quiet') {
-      // The first reminder turned on asks the phone for permission; say so if it's blocked.
-      setBlocked(!(await requestNotificationPermission()));
+    if (turningOn && key !== 'quiet' && !EMAILS.includes(key)) {
+      // A phone reminder turned on asks the phone for permission; say so if it's blocked. Once
+      // allowed, schedule again (the sync that ran with the save found no permission yet).
+      const allowed = await requestNotificationPermission().catch(() => false);
+      setBlocked(!allowed);
+      if (allowed) reschedule(next).catch(reportWriteError('refreshReminders'));
+    }
+  }
+
+  /** Activate: ask the phone if needed, then set every reminder that is checked, right now. */
+  async function activate() {
+    setActivating(true);
+    const allowed = await requestNotificationPermission().catch(() => false);
+    if (!allowed) {
+      setActivating(false);
+      setBlocked(true);
+      showDialog({
+        title: t('remindersScreen.offTitle'),
+        message: t('remindersScreen.offBody'),
+        tone: 'warning',
+        confirm: {
+          label: t('remindersScreen.openSettings'),
+          onPress: () => Linking.openSettings(),
+        },
+        cancel: { label: t('common.cancel') },
+        dismissible: true,
+      });
+      return;
+    }
+    setBlocked(false);
+    try {
+      await reschedule(settings);
+      const on = PHONE.filter((key) => settings[key]).length;
+      showNotice({
+        tone: 'info',
+        title: on > 0 ? t('remindersScreen.activeTitle') : t('remindersScreen.noneTitle'),
+        message:
+          on > 0 ? t('remindersScreen.activeBody', { count: on }) : t('remindersScreen.noneBody'),
+      });
+    } catch (error) {
+      reportWriteError('refreshReminders')(error);
+      showNotice({ tone: 'warning', title: t('remindersScreen.activateFailed') });
+    } finally {
+      setActivating(false);
     }
   }
 
@@ -128,7 +212,18 @@ export function RemindersSettingsScreen() {
   const onCount = COUNTED.filter((key) => settings[key]).length;
 
   return (
-    <Screen backdrop={<WashBackdrop color={colors.mintWash} />}>
+    <Screen
+      backdrop={<WashBackdrop color={colors.mintWash} />}
+      floatFooter
+      footer={
+        <Button
+          label={t('remindersScreen.activate')}
+          accessibilityHint={t('remindersScreen.activateHint')}
+          loading={activating}
+          onPress={activate}
+        />
+      }
+    >
       <NavHeader
         title={t('remindersScreen.title')}
         left={{ label: t('remindersScreen.profile'), onPress: () => goBack() }}
@@ -159,9 +254,17 @@ export function RemindersSettingsScreen() {
       {blocked ? (
         <Card tone="amber" style={styles.note}>
           <BellOff size={sizes.iconSmall} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
-          <AppText color="amberInk" accessibilityLiveRegion="polite" style={styles.flex}>
-            {t('remindersScreen.blocked')}
-          </AppText>
+          <View style={styles.flex}>
+            <AppText color="amberInk" accessibilityLiveRegion="polite">
+              {t('remindersScreen.blocked')}
+            </AppText>
+            <Button
+              variant="text"
+              label={t('remindersScreen.openSettings')}
+              onPress={() => Linking.openSettings()}
+              style={styles.openSettings}
+            />
+          </View>
         </Card>
       ) : null}
 
@@ -426,6 +529,7 @@ const styles = StyleSheet.create({
   sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   note: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   chipsLabel: { paddingHorizontal: space.lg },
+  openSettings: { alignSelf: 'flex-start', marginTop: space.sm },
   times: {
     flexDirection: 'row',
     flexWrap: 'wrap',

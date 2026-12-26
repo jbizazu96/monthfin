@@ -348,6 +348,8 @@ export const en = {
       checkin: 'Monthly check-in',
       checkinSub: 'Near the end of each month',
       private: 'Reminders never show amounts, so nothing private appears on your lock screen.',
+      alsoOn:
+        'Turning them on also turns on over-budget heads-ups, partner activity and a few emails (payday, check-in, wins). Change any of them later in Profile → Reminders.',
     },
     ready: {
       goHome: 'Go to Home',
@@ -835,6 +837,7 @@ export const en = {
     preparing: 'Preparing…',
     exportLabel: 'Export data as a CSV file',
     help: 'Help',
+    legal: 'Legal',
     contact: 'Contact us',
     feedback: 'Send feedback',
     email: 'Email',
@@ -1511,6 +1514,20 @@ export const en = {
     ends: 'Ends',
     blocked:
       'Notifications are off for MonthFin in your phone’s Settings. Turn them on there to get reminders.',
+    activate: 'Activate',
+    activateHint: 'Sets every reminder you checked on this phone right now.',
+    activeTitle: 'Reminders are on',
+    activeBody: {
+      one: '1 reminder is set on this phone. Change any of them here whenever you like.',
+      other: '{count} reminders are set on this phone. Change any of them here whenever you like.',
+    },
+    noneTitle: 'No phone reminders checked',
+    noneBody: 'Check the reminders you want above, then tap Activate.',
+    activateFailed: 'We couldn’t set your reminders just now. Please try again.',
+    offTitle: 'Notifications are off for MonthFin',
+    offBody:
+      'Your phone isn’t letting MonthFin show notifications. Turn them on in your phone’s Settings, then come back and tap Activate.',
+    openSettings: 'Open phone settings',
     note: 'Each household member sets their own reminders. They never show amounts, so nothing private appears on your lock screen. Heads-ups come while MonthFin is open or was used recently; partner activity comes even when it’s closed.',
     hour: '{hour} {half}',
     range: '{start} to {end}',

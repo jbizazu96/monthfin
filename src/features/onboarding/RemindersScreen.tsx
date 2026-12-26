@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import {
   Bell,
+  BellPlus,
   CalendarCheck,
   ClipboardCheck,
   Receipt,
@@ -114,6 +115,18 @@ export function RemindersScreen() {
         </Card>
       </Rise>
       <Rise order={2}>
+        <Card tone="mint" style={styles.note}>
+          <BellPlus
+            size={sizes.iconSmall}
+            color={colors.evergreen}
+            strokeWidth={sizes.iconStroke}
+          />
+          <AppText variant="caption" color="inkMuted" style={styles.flex}>
+            {t('onboarding.reminders.alsoOn')}
+          </AppText>
+        </Card>
+      </Rise>
+      <Rise order={3}>
         <Card tone="mint" style={styles.note}>
           <ShieldCheck
             size={sizes.iconSmall}

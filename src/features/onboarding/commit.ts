@@ -14,7 +14,7 @@ import { markFirstPayday } from '@/features/paydays/logic';
 import type { DateKey } from '@/types';
 
 import { incomeCategories, type OnboardingDraft } from './draft';
-import { goalMonthly, nextMonthlyDate } from './plan';
+import { goalMonthly, nextMonthlyDate, onboardingReminders } from './plan';
 
 interface CommitInput {
   householdId: string;
@@ -167,10 +167,8 @@ export function commitOnboarding({ householdId: hid, uid, draft, today }: Commit
   }
 
   // Reminder choices are per person, so they live under the user, not the household.
-  const { enabled, ...settings } = draft.reminders;
-  const reminderSettings = enabled
-    ? settings
-    : { ...settings, daily: false, bills: false, checkin: false };
+  const { enabled } = draft.reminders;
+  const reminderSettings = onboardingReminders(draft.reminders);
   batch.set(doc(db, paths.userPrivate(uid, 'reminders')), reminderSettings);
 
   batch.update(doc(db, paths.user(uid)), { onboardedAt: serverTimestamp() });
