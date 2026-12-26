@@ -290,7 +290,7 @@ export function ProPlans({
               billing={billing}
               store={store(p)}
               selected={p.id === plan.id}
-              showFeatures={everyPlan || p.people > 1}
+              showFeatures
               onPress={() => setPicked(p.id)}
             />
           ))}
