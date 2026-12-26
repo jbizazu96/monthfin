@@ -482,6 +482,8 @@ export interface CoachSettings {
   /** MonthFin Essential's Coach questions (30 a month by default; can be a day). */
   freeLimit: number;
   freePeriod: 'month' | 'day';
+  /** MonthFin Pro's Coach questions a month (120 by default; each partner on Couple). */
+  proLimit: number;
   notes: string;
   /** Coach's model for MonthFin Essential and for MonthFin Pro (any of COACH_MODEL_LIST). */
   freeModel: string;
@@ -491,11 +493,14 @@ export interface CoachSettings {
 export const COACH_LIMIT_MAX = 30;
 /** The most free questions the dashboard allows (never more than MonthFin Pro's day). */
 export const COACH_FREE_MAX = 30;
+/** The most MonthFin Pro questions a month the dashboard allows. */
+export const COACH_PRO_MAX = 300;
 export const COACH_SETTINGS_DEFAULT: CoachSettings = {
   on: true,
   dailyLimit: COACH_LIMIT_MAX,
   freeLimit: 30,
   freePeriod: 'month',
+  proLimit: 120,
   notes: '',
   freeModel: COACH_MODELS.free,
   proModel: COACH_MODELS.pro,
@@ -540,6 +545,7 @@ export function cleanCoachSettings(input: unknown, notesMax: number): CoachSetti
     dailyLimit?: unknown;
     freeLimit?: unknown;
     freePeriod?: unknown;
+    proLimit?: unknown;
     notes?: unknown;
     freeModel?: unknown;
     proModel?: unknown;
@@ -555,6 +561,10 @@ export function cleanCoachSettings(input: unknown, notesMax: number): CoachSetti
   if (d.freePeriod !== 'month' && d.freePeriod !== 'day') {
     return 'Pick whether the questions come back each month or each day.';
   }
+  const proLimit = wholeIn(d.proLimit, COACH_PRO_MAX);
+  if (proLimit === null) {
+    return `MonthFin Pro's questions a month are a whole number from 1 to ${COACH_PRO_MAX}.`;
+  }
   const notes = typeof d.notes === 'string' ? d.notes.trim() : '';
   if (notes.length > notesMax) return `Keep the notes under ${notesMax} characters.`;
   const freeModel = coachModelInfo(d.freeModel)?.id;
@@ -567,6 +577,7 @@ export function cleanCoachSettings(input: unknown, notesMax: number): CoachSetti
     dailyLimit: limit,
     freeLimit,
     freePeriod: d.freePeriod,
+    proLimit,
     notes,
     freeModel,
     proModel,
@@ -581,7 +592,13 @@ export function readCoachSettings(app: unknown, stored: unknown): CoachSettings 
   const c =
     (
       (app ?? {}) as {
-        coach?: { on?: unknown; dailyLimit?: unknown; freeLimit?: unknown; freePeriod?: unknown };
+        coach?: {
+          on?: unknown;
+          dailyLimit?: unknown;
+          freeLimit?: unknown;
+          freePeriod?: unknown;
+          proLimit?: unknown;
+        };
       }
     ).coach ?? {};
   const s = (stored ?? {}) as { notes?: unknown; freeModel?: unknown; proModel?: unknown };
@@ -590,6 +607,7 @@ export function readCoachSettings(app: unknown, stored: unknown): CoachSettings 
     dailyLimit: wholeIn(c.dailyLimit, COACH_LIMIT_MAX) ?? COACH_LIMIT_MAX,
     freeLimit: wholeIn(c.freeLimit, COACH_FREE_MAX) ?? COACH_SETTINGS_DEFAULT.freeLimit,
     freePeriod: c.freePeriod === 'day' ? 'day' : 'month',
+    proLimit: wholeIn(c.proLimit, COACH_PRO_MAX) ?? COACH_SETTINGS_DEFAULT.proLimit,
     notes: typeof s.notes === 'string' ? s.notes.trim() : '',
     freeModel: coachModelInfo(s.freeModel)?.id ?? COACH_MODELS.free,
     proModel: coachModelInfo(s.proModel)?.id ?? COACH_MODELS.pro,

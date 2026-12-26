@@ -815,7 +815,14 @@ export const askCoach = onCall(
       const state = PRO_LIVE
         ? { ...stored, plan: pro ? ('pro' as const) : ('free' as const) }
         : stored;
-      const result = reserveQuestion(state, dayKey, COACH_LIMITS, settings.dailyLimit, free);
+      const result = reserveQuestion(
+        state,
+        dayKey,
+        COACH_LIMITS,
+        settings.dailyLimit,
+        free,
+        settings.proLimit,
+      );
       if (result.ok) tx.set(coachRef, result.state);
       return result;
     });
@@ -826,7 +833,9 @@ export const askCoach = onCall(
           ? free.period === 'day'
             ? errors.paywallToday
             : errors.paywall
-          : errors.dailyCap,
+          : reserved.stop === 'month-cap'
+            ? errors.monthCap
+            : errors.dailyCap,
         { reason: reserved.stop },
       );
     }
@@ -867,7 +876,7 @@ export const askCoach = onCall(
         askClaude(
           client,
           askModel,
-          limitsBlock(free, settings.dailyLimit),
+          limitsBlock(free, settings.dailyLimit, settings.proLimit),
           settings.notes,
           input.summary,
           history,
@@ -969,7 +978,7 @@ export const askCoach = onCall(
       answer,
       chart,
       link,
-      left: questionsLeft(reserved.state, dayKey, free, settings.dailyLimit),
+      left: questionsLeft(reserved.state, dayKey, free, settings.dailyLimit, settings.proLimit),
     };
   },
 );
@@ -2758,6 +2767,7 @@ export const adminSaveCoach = onCall(async (request) => {
         dailyLimit: clean.dailyLimit,
         freeLimit: clean.freeLimit,
         freePeriod: clean.freePeriod,
+        proLimit: clean.proLimit,
       },
       updatedAt: FieldValue.serverTimestamp(),
     },
@@ -2780,7 +2790,8 @@ export const adminSaveCoach = onCall(async (request) => {
     result: [
       clean.on ? 'Coach on' : 'Coach resting',
       `${clean.dailyLimit} a day`,
-      `${clean.freeLimit} free a ${clean.freePeriod}`,
+      `Essential ${clean.freeLimit} a ${clean.freePeriod}`,
+      `Pro ${clean.proLimit} a month`,
       `free on ${modelName(clean.freeModel)}, Pro on ${modelName(clean.proModel)}`,
       clean.notes ? `notes (${clean.notes.length} characters)` : 'no notes',
     ].join(', '),
@@ -2820,6 +2831,7 @@ export const adminTryCoach = onCall(
       const limits = limitsBlock(
         { limit: live.freeLimit, period: live.freePeriod },
         live.dailyLimit,
+        live.proLimit,
       );
       const model = picked ?? live.freeModel;
       const response = await askClaude(client, model, limits, notes, summary, [], question);

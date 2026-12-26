@@ -1,7 +1,7 @@
 import { doc, onSnapshot } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
 
-import { setCoachFreeRule } from '@/lib/coach/freeRule';
+import { setCoachFreeRule, setCoachProLimit } from '@/lib/coach/freeRule';
 import { db } from '@/lib/firebase/app';
 import { paths } from '@/lib/firebase/paths';
 
@@ -21,6 +21,7 @@ export function useAppConfig(): AppConfig | undefined {
           const next = parseAppConfig(snapshot.data());
           // Every text about free Coach questions reads this (Meet Coach, the pill, the plans).
           setCoachFreeRule(next.coach.free);
+          setCoachProLimit(next.coach.proLimit);
           setConfig(next);
         },
         () => setConfig(NO_APP_CONFIG),

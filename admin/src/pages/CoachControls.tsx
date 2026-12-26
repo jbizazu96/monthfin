@@ -7,6 +7,7 @@ import type { CoachModel, CoachSettings, CoachTry } from '../types';
 
 const LIMIT_MAX = 30;
 const FREE_MAX = 30;
+const PRO_MAX = 300;
 
 /**
  * About what one question costs on a model, in cents: about 3,000 cached and 1,000 new input
@@ -85,11 +86,12 @@ export function CoachControls({
   const [limit, setLimit] = useState(String(settings.dailyLimit));
   const [free, setFree] = useState(String(settings.freeLimit));
   const [period, setPeriod] = useState<'month' | 'day'>(settings.freePeriod);
+  const [pro, setPro] = useState(String(settings.proLimit ?? 120));
   const [notes, setNotes] = useState(settings.notes);
   const [freeModel, setFreeModel] = useState(settings.freeModel);
   const [proModel, setProModel] = useState(settings.proModel);
   const [tryModel, setTryModel] = useState(settings.freeModel);
-  const [missing, setMissing] = useState<'limit' | 'free' | 'question' | null>(null);
+  const [missing, setMissing] = useState<'limit' | 'free' | 'pro' | 'question' | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
@@ -103,6 +105,8 @@ export function CoachControls({
   const limitOk = Number.isInteger(limitNumber) && limitNumber >= 1 && limitNumber <= LIMIT_MAX;
   const freeNumber = Number(free);
   const freeOk = Number.isInteger(freeNumber) && freeNumber >= 1 && freeNumber <= FREE_MAX;
+  const proNumber = Number(pro);
+  const proOk = Number.isInteger(proNumber) && proNumber >= 1 && proNumber <= PRO_MAX;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -114,6 +118,11 @@ export function CoachControls({
     if (!freeOk) {
       setMissing('free');
       setMessage(`Type how many questions, from 1 to ${FREE_MAX}.`);
+      return;
+    }
+    if (!proOk) {
+      setMissing('pro');
+      setMessage(`Type MonthFin Pro's questions a month, from 1 to ${PRO_MAX}.`);
       return;
     }
     setMessage('');
@@ -140,6 +149,7 @@ export function CoachControls({
         dailyLimit: limitNumber,
         freeLimit: freeNumber,
         freePeriod: period,
+        proLimit: proNumber,
         notes: notes.trim(),
         freeModel,
         proModel,
@@ -214,7 +224,7 @@ export function CoachControls({
             </span>
           </label>
           <p className="muted small">
-            MonthFin Pro offers {LIMIT_MAX} a day, so this can only go lower, as a brake.
+            A brake for everyone, MonthFin Pro included: at most {LIMIT_MAX} a day.
           </p>
 
           <label className="field">
@@ -253,13 +263,41 @@ export function CoachControls({
           </div>
           <p className="muted small">
             {freeOk
-              ? `Free users get ${freeNumber} ${freeNumber === 1 ? 'question' : 'questions'} ${
+              ? `MonthFin Essential gets ${freeNumber} ${freeNumber === 1 ? 'question' : 'questions'} ${
                   period === 'day' ? 'a day, back at midnight' : 'a month, back on the 1st'
                 }, then see the MonthFin Pro plans. `
               : ''}
             The app, Coach’s answers and the paywall follow it from the next question. Switching
             between month and day starts everyone again at the full number. The website, Terms and
-            store text still say 3 a month: change them too if this stays.
+            store text say 30 a month: change them too if this stays.
+          </p>
+
+          <label className="field">
+            <span>Coach questions a month on MonthFin Pro (1 to {PRO_MAX})</span>
+            <span className={`input-wrap${missing === 'pro' ? ' invalid' : ''}`}>
+              <Icon name="gauge" size={18} />
+              <input
+                inputMode="numeric"
+                value={pro}
+                disabled={!owner}
+                onChange={(e) => {
+                  setPro(e.target.value.replace(/\D/g, ''));
+                  if (missing === 'pro') {
+                    setMissing(null);
+                    setMessage('');
+                  }
+                }}
+                aria-invalid={missing === 'pro'}
+              />
+            </span>
+          </label>
+          <p className="muted small">
+            {proOk
+              ? `Each MonthFin Pro person (each partner on Couple) gets ${proNumber} ${
+                  proNumber === 1 ? 'question' : 'questions'
+                } a month, back on the 1st, and never more than the daily limit above in one day. `
+              : ''}
+            The website, Terms and store text say 120 a month: change them too if this stays.
           </p>
 
           <ModelPicker

@@ -2188,14 +2188,14 @@ export const en = {
     singleBlurb: 'Everything in Essential, plus Pro',
     basicBlurb: 'Your whole budget, for one person',
     coupleBlurb: 'Everything in Single, for both',
-    fCoachDay: '30 Coach questions a day',
+    fCoachPro: '{pro} Coach questions a month',
     fCoachMonth: 'Coach: {rule}',
     fCharts: 'Charts in Coach’s answers',
     fLookBack: 'Coach looks back 12 months',
     fReport: 'PDF monthly report',
     fAllHistory: 'All your history, back to your first month',
     fFreeHistory: 'Your last 12 months of history',
-    fCoachDayEach: '30 Coach questions a day each',
+    fCoachProEach: '{pro} Coach questions a month each',
     fShared: 'Shared budget, debts and goals',
     fWho: 'See who spent what, together or apart',
     fWhole: 'Your whole budget: entries, bills, goals and planners',
@@ -2212,9 +2212,9 @@ export const en = {
     periodMonth: 'a month',
     keepGoing: 'Keep the conversation going',
     keepGoingBody:
-      'You’ve used your {free} Coach questions for {month}. MonthFin Pro gives you up to {daily} questions a day.',
+      'You’ve used your {free} Coach questions for {month}. MonthFin Pro gives you {pro} questions a month.',
     keepGoingBodyToday:
-      'You’ve used your {free} Coach questions for today. MonthFin Pro gives you up to {daily} questions a day.',
+      'You’ve used your {free} Coach questions for today. MonthFin Pro gives you {pro} questions a month.',
     together: 'Budget together with Couple',
     togetherBody:
       'Invite your partner to one shared budget. You both get MonthFin Pro, each with your own login.',
@@ -2398,7 +2398,8 @@ export const en = {
     backMidnight: 'Back at midnight',
     leftToday: { one: '{count} question left today', other: '{count} questions left today' },
     proMidnight: 'MonthFin Pro · back at midnight',
-    proLeft: 'MonthFin Pro · {count} left today',
+    proLeft: 'MonthFin Pro · {count} left this month',
+    proMonthDone: 'MonthFin Pro · back on the 1st',
     noFree: 'No questions left this month',
     noFreeToday: 'No questions left today',
     freeLeft: {
@@ -2415,6 +2416,7 @@ export const en = {
     paywall: 'You’ve used this month’s questions.',
     paywallToday: 'You’ve used today’s questions.',
     dailyCap: 'That’s all the questions for today. Coach is back at midnight.',
+    monthCap: 'That’s all of this month’s questions. They come back on the 1st.',
     subtitle: 'Answers from your {month} numbers',
     answerNote: 'Based on your {month} totals',
     messages: { one: '{count} message', other: '{count} messages' },
@@ -2464,6 +2466,12 @@ export const en = {
     freeUsedTitle: 'No questions left this month',
     freeUsedTitleToday: 'No questions left today',
     freeUsedBody: 'Pick a plan to keep asking, or come back on {date}.',
+    monthCapTitle: {
+      one: 'That’s your {count} question for this month',
+      other: 'That’s your {count} questions for this month',
+    },
+    monthCapBody:
+      'They come back on {date}. Your chats are saved, and the rest of MonthFin works as usual.',
     capBody:
       'Coach is back at midnight. Your chats are saved, and the rest of MonthFin works as usual.',
     tryAgain: 'Try again',

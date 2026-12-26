@@ -82,8 +82,18 @@ describe('pill and limits', () => {
     expect(coachLimit(free(2), today, ALL)).toBeNull();
     expect(coachLimit(free(3), today, ALL)).toBe('paywall');
   });
-  it('shows Pro questions left today and the cap', () => {
-    expect(pillText(pro(3), today, ALL)).toBe('MonthFin Pro · 27 left today');
+  it('shows Pro questions left this month, the month cap and the daily cap', () => {
+    // Pro counts in its own month ('pro:…'): the Essential count above doesn't carry over.
+    expect(pillText(pro(3), today, ALL)).toBe('MonthFin Pro · 120 left this month');
+    const used = (n: number): CoachState => ({ ...pro(3), freeUsed: n, freeMonth: 'pro:2026-12' });
+    expect(pillText(used(3), today, ALL)).toBe('MonthFin Pro · 117 left this month');
+    expect(pillText(used(120), today, ALL)).toBe('MonthFin Pro · back on the 1st');
+    expect(coachLimit(used(119), today, ALL)).toBeNull();
+    expect(coachLimit(used(120), today, ALL)).toBe('month-cap');
+    expect(coachProblem({ status: 'RESOURCE_EXHAUSTED', reason: 'month-cap' })).toBe('month-cap');
+    expect(problemText('month-cap')).toBe(
+      'That’s all of this month’s questions. They come back on the 1st.',
+    );
     expect(pillText(pro(30), today, ALL)).toBe('MonthFin Pro · back at midnight');
     expect(coachLimit(pro(29), today, ALL)).toBeNull();
     expect(coachLimit(pro(30), today, ALL)).toBe('daily-cap');

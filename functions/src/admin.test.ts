@@ -330,6 +330,7 @@ test('Coach settings from the dashboard are checked', () => {
     dailyLimit: 5,
     freeLimit: 3,
     freePeriod: 'month',
+    proLimit: 120,
     freeModel: 'claude-haiku-5-5',
     proModel: 'claude-sonnet-5-5',
   };
@@ -340,6 +341,7 @@ test('Coach settings from the dashboard are checked', () => {
         dailyLimit: 10,
         freeLimit: 10,
         freePeriod: 'day',
+        proLimit: 150,
         notes: '  Pro launches Jan 5 ',
         freeModel: 'claude-sonnet-5-5',
         proModel: 'claude-opus-5-5',
@@ -351,6 +353,7 @@ test('Coach settings from the dashboard are checked', () => {
       dailyLimit: 10,
       freeLimit: 10,
       freePeriod: 'day',
+      proLimit: 150,
       notes: 'Pro launches Jan 5',
       freeModel: 'claude-sonnet-5-5',
       proModel: 'claude-opus-5-5',
@@ -371,6 +374,11 @@ test('Coach settings from the dashboard are checked', () => {
     cleanCoachSettings({ ...ok, freePeriod: 'week' }, 1000),
     'Pick whether the questions come back each month or each day.',
   );
+  assert.equal(
+    cleanCoachSettings({ ...ok, proLimit: 301 }, 1000),
+    "MonthFin Pro's questions a month are a whole number from 1 to 300.",
+  );
+  assert.equal(typeof cleanCoachSettings({ ...ok, proLimit: 0 }, 1000), 'string');
   assert.equal(typeof cleanCoachSettings({ ...ok, notes: 'x'.repeat(1001) }, 1000), 'string');
   assert.equal((cleanCoachSettings(ok, 1000) as { on: boolean }).on, true);
   assert.equal(
@@ -383,7 +391,7 @@ test('stored Coach settings fall back to the defaults', () => {
   assert.deepEqual(readCoachSettings(undefined, undefined), COACH_SETTINGS_DEFAULT);
   assert.deepEqual(
     readCoachSettings(
-      { coach: { on: false, dailyLimit: 99, freeLimit: 0, freePeriod: 'x' } },
+      { coach: { on: false, dailyLimit: 99, freeLimit: 0, freePeriod: 'x', proLimit: 999 } },
       { notes: ' hi ', freeModel: 'nope' },
     ),
     {
@@ -391,19 +399,21 @@ test('stored Coach settings fall back to the defaults', () => {
       dailyLimit: 30,
       freeLimit: 30,
       freePeriod: 'month',
+      proLimit: 120,
       notes: 'hi',
       freeModel: 'claude-haiku-5-5',
       proModel: 'claude-sonnet-5-5',
     },
   );
   const read = readCoachSettings(
-    { coach: { dailyLimit: 12, freeLimit: 10, freePeriod: 'day' } },
+    { coach: { dailyLimit: 12, freeLimit: 10, freePeriod: 'day', proLimit: 200 } },
     { proModel: 'claude-fable-5-2' },
   );
   assert.equal(read.proModel, 'claude-fable-5-2');
   assert.equal(read.dailyLimit, 12);
   assert.equal(read.freeLimit, 10);
   assert.equal(read.freePeriod, 'day');
+  assert.equal(read.proLimit, 200);
 });
 
 import { cleanFeatures, FEATURE_KEYS } from './admin';

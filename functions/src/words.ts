@@ -233,6 +233,7 @@ const en = {
     paywallToday: 'You’ve used today’s Coach questions on MonthFin Essential.',
     noPlan: 'Coach comes with a MonthFin plan. Start your free trial or pick a plan to ask.',
     dailyCap: 'That’s all the questions for today. Coach is back tomorrow.',
+    monthCap: 'That’s all of this month’s MonthFin Pro questions. They come back on the 1st.',
     coachUnavailable: 'Coach couldn’t answer just now. Try again in a moment.',
     chartsPro: 'Charts come with MonthFin Pro.',
     coachPaused:
@@ -481,6 +482,7 @@ const fr: Words = {
     paywallToday: 'Vous avez utilisé les questions au Coach d’aujourd’hui avec la formule Essential.',
     noPlan: 'Coach est inclus dans les formules MonthFin. Commencez votre essai gratuit ou choisissez une formule.',
     dailyCap: 'C’est tout pour les questions d’aujourd’hui. Coach revient demain.',
+    monthCap: 'C’est tout pour les questions MonthFin Pro de ce mois-ci. Elles reviennent le 1er.',
     coachUnavailable: 'Coach n’a pas pu répondre pour l’instant. Réessayez dans un moment.',
     chartsPro: 'Les graphiques sont inclus dans MonthFin Pro.',
     coachPaused:

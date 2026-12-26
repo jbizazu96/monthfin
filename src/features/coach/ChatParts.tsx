@@ -532,6 +532,21 @@ export function DailyCapCard({ limit }: { limit: number }) {
   );
 }
 
+/** MonthFin Pro's questions for the month used: replaces the input until the 1st. */
+export function MonthCapCard({ limit, date }: { limit: number; date: string }) {
+  return (
+    <View style={styles.cap} accessibilityLiveRegion="polite">
+      <Moon size={sizes.iconSmall} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
+      <View style={styles.capText}>
+        <AppText variant="bodyStrong">{t('coach.monthCapTitle', { count: limit })}</AppText>
+        <AppText variant="caption" color="inkMuted">
+          {t('coach.monthCapBody', { date })}
+        </AppText>
+      </View>
+    </View>
+  );
+}
+
 /**
  * The month's free questions are used: shown instead of the question box until the 1st of next
  * month. The plans are on the page above it; in a past chat, "See plans" opens them.

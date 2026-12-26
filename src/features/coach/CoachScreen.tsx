@@ -8,7 +8,7 @@ import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-nat
 import { AppText, IconButton, LoadingScreen, Screen, useFooterRoom } from '@/components';
 import { Frost } from '@/components/Frost';
 import { useAppConfig } from '@/lib/appConfig';
-import { COACH_DAILY_LIMIT, COACH_LIMITS } from '@/lib/coach';
+import { COACH_DAILY_LIMIT, COACH_LIMITS, coachProLimit } from '@/lib/coach';
 import {
   askCoach,
   FunctionError,
@@ -47,6 +47,7 @@ import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import {
   Bubble,
   DailyCapCard,
+  MonthCapCard,
   FreeUsedCard,
   PausedCard,
   InputBar,
@@ -257,7 +258,7 @@ function CoachChat({
       setSheet(true);
       return;
     }
-    if (limit === 'daily-cap' || paused) return;
+    if (limit === 'daily-cap' || limit === 'month-cap' || paused) return;
     const sentOn = currentVisit.current;
     const before = chat === threadId ? (messages?.length ?? 0) : 0;
     setThreadId(chat);
@@ -388,6 +389,11 @@ function CoachChat({
           <FreeUsedCard
             date={freeBackDate(today)}
             onPlans={showPlans ? undefined : () => setSheet(true)}
+          />
+        ) : limit === 'month-cap' ? (
+          <MonthCapCard
+            limit={coachProLimit()}
+            date={freeBackDate(today, { limit: 0, period: 'month' })}
           />
         ) : limit === 'daily-cap' ? (
           <DailyCapCard limit={dailyLimit ?? COACH_DAILY_LIMIT} />
@@ -541,7 +547,10 @@ function CoachChat({
               )}
             </>
           ) : null}
-          {problem && problem.kind !== 'paywall' && problem.kind !== 'daily-cap' ? (
+          {problem &&
+          problem.kind !== 'paywall' &&
+          problem.kind !== 'month-cap' &&
+          problem.kind !== 'daily-cap' ? (
             <ProblemCard
               text={problemText(problem.kind)}
               onRetry={problem.kind === 'deleted' ? undefined : () => void send(problem.question)}

@@ -1,4 +1,10 @@
-import { COACH_FREE_DEFAULT, COACH_FREE_MAX, type FreeRule } from '@/lib/coach/constants';
+import {
+  COACH_FREE_DEFAULT,
+  COACH_FREE_MAX,
+  COACH_PRO_MAX,
+  COACH_PRO_QUESTIONS,
+  type FreeRule,
+} from '@/lib/coach/constants';
 import type { Language } from '@/types';
 
 /** A short message for everyone, set on the admin dashboard, shown on Home. */
@@ -14,6 +20,8 @@ export interface CoachSwitch {
   dailyLimit: number;
   /** MonthFin Essential's questions: how many, a month or a day. */
   free: FreeRule;
+  /** MonthFin Pro's questions a month. */
+  proLimit: number;
 }
 
 /**
@@ -49,7 +57,12 @@ const COACH_LIMIT_MAX = 30;
 export const NO_APP_CONFIG: AppConfig = {
   minVersion: null,
   notice: null,
-  coach: { on: true, dailyLimit: COACH_LIMIT_MAX, free: COACH_FREE_DEFAULT },
+  coach: {
+    on: true,
+    dailyLimit: COACH_LIMIT_MAX,
+    free: COACH_FREE_DEFAULT,
+    proLimit: COACH_PRO_QUESTIONS,
+  },
   off: [],
 };
 
@@ -75,9 +88,11 @@ export function parseAppConfig(data: unknown): AppConfig {
     dailyLimit?: unknown;
     freeLimit?: unknown;
     freePeriod?: unknown;
+    proLimit?: unknown;
   };
   const limit = Number(c.dailyLimit);
   const freeLimit = Number(c.freeLimit);
+  const proLimit = Number(c.proLimit);
   const coach: CoachSwitch = {
     on: c.on !== false,
     dailyLimit:
@@ -89,6 +104,10 @@ export function parseAppConfig(data: unknown): AppConfig {
           : COACH_FREE_DEFAULT.limit,
       period: c.freePeriod === 'day' ? 'day' : 'month',
     },
+    proLimit:
+      Number.isInteger(proLimit) && proLimit >= 1 && proLimit <= COACH_PRO_MAX
+        ? proLimit
+        : COACH_PRO_QUESTIONS,
   };
   // Only a feature stored as `false` is off: a missing or odd value keeps it on.
   const features = (d.features ?? {}) as Record<string, unknown>;

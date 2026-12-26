@@ -1,6 +1,6 @@
 import { formatDate, monthInText, parseDateKey } from '@/lib/money';
 import { possessive, t, type TextKey } from '@/lib/i18n';
-import { COACH_DAILY_LIMIT, coachFreeRule } from '@/lib/coach';
+import { coachFreeRule, coachProLimit } from '@/lib/coach';
 import type { MonthKey } from '@/types';
 import {
   canSwitchToSingle,
@@ -47,12 +47,12 @@ export function proSheetText(
           coachFreeRule().period === 'day'
             ? t('pro.keepGoingBodyToday', {
                 free: coachFreeRule().limit,
-                daily: COACH_DAILY_LIMIT,
+                pro: coachProLimit(),
               })
             : t('pro.keepGoingBody', {
                 free: coachFreeRule().limit,
                 month: monthInText(reason.month, 'MMMM'),
-                daily: COACH_DAILY_LIMIT,
+                pro: coachProLimit(),
               }),
       };
     case 'couple':

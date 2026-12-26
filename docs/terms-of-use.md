@@ -35,7 +35,7 @@ MonthFin, including Coach, gives general information and guidance only. It is no
 
 - Coach is an optional AI helper. Before your first question, it tells you what it sees and asks you to agree.
 - Coach's answers are written by an AI model (Claude, by Anthropic). They can be incomplete or wrong. Don't rely on them alone.
-- MonthFin Essential gets 30 questions a month. MonthFin Pro gives up to 30 questions a day, charts in Coach's answers, and a look back over 12 months. The daily limit applies to everyone, so the service stays fair and affordable.
+- MonthFin Essential gets 30 questions a month. MonthFin Pro gives 120 questions a month, charts in Coach's answers, and a look back over 12 months. On every plan, Coach also answers at most 30 questions a day, so the service stays fair and affordable.
 - Don't use Coach to make it produce harmful, illegal or misleading content.
 
 ## Paid plans
@@ -43,7 +43,7 @@ MonthFin, including Coach, gives general information and guidance only. It is no
 MonthFin is a subscription. There are three plans, and each starts with a free trial:
 
 - **MonthFin Essential** (1 person): the whole budgeting app, your last 12 months of history, CSV export and 30 Coach questions a month.
-- **MonthFin Pro Single** (1 person): everything in MonthFin, plus up to 30 Coach questions a day, charts in Coach's answers, Coach looking back 12 months, all your history, a PDF monthly report and a year in review.
+- **MonthFin Pro Single** (1 person): everything in MonthFin, plus 120 Coach questions a month, charts in Coach's answers, Coach looking back 12 months, all your history, a PDF monthly report and a year in review.
 - **MonthFin Pro Couple** (2 people): everything in Pro Single for both of you, each with your own login, and one shared budget. Only the household's owner pays; the partner who joins with the owner's invite code gets MonthFin Pro while the plan is active.
 
 How it works:

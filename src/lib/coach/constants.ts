@@ -15,11 +15,18 @@ export interface FreeRule {
 export const COACH_FREE_DEFAULT: FreeRule = { limit: COACH_FREE_QUESTIONS, period: 'month' };
 /** The most free questions the dashboard allows. */
 export const COACH_FREE_MAX = 30;
-/** Coach Pro: questions a day, reset at midnight in the person's time zone. */
+/**
+ * MonthFin Pro's Coach questions a month (Josue's choice, Dec 26, 2026; each partner on Couple
+ * gets their own), back on the 1st. Set on the admin dashboard (`config/app.coach.proLimit`).
+ */
+export const COACH_PRO_QUESTIONS = 120;
+/** The most MonthFin Pro questions a month the dashboard allows. */
+export const COACH_PRO_MAX = 300;
+/** Questions a day for everyone, reset at midnight in the person's time zone (a brake). */
 export const COACH_DAILY_LIMIT = 30;
 /** Which limits stop a question. Every question is counted either way. */
 export interface CoachLimits {
-  /** 3 free questions a month, then Coach Pro. Off until RevenueCat is in (Josue's choice). */
+  /** Each plan's questions (MonthFin Essential's, MonthFin Pro's month). */
   paywall: boolean;
   /** 30 questions a day for everyone, so nobody can run up the Anthropic bill. */
   dailyCap: boolean;

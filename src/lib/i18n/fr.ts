@@ -2253,14 +2253,14 @@ export const fr: Texts = {
     singleBlurb: 'Tout Essential, plus Pro',
     basicBlurb: 'Tout votre budget, pour une personne',
     coupleBlurb: 'Tout Single, pour vous deux',
-    fCoachDay: '30 questions à Coach par jour',
+    fCoachPro: '{pro} questions à Coach par mois',
     fCoachMonth: 'Coach : {rule}',
     fCharts: 'Des graphiques dans les réponses de Coach',
     fLookBack: 'Coach regarde 12 mois en arrière',
     fReport: 'Rapport mensuel en PDF',
     fAllHistory: 'Tout votre historique, depuis votre premier mois',
     fFreeHistory: 'Vos 12 derniers mois d’historique',
-    fCoachDayEach: '30 questions à Coach par jour chacun',
+    fCoachProEach: '{pro} questions à Coach par mois chacun',
     fShared: 'Budget, dettes et objectifs partagés',
     fWho: 'Voir qui a dépensé quoi, ensemble ou séparément',
     fWhole: 'Tout votre budget : dépenses, factures, objectifs et outils',
@@ -2277,9 +2277,9 @@ export const fr: Texts = {
     periodMonth: 'par mois',
     keepGoing: 'Continuez la conversation',
     keepGoingBody:
-      'Vous avez utilisé vos {free} questions à Coach de {month}. MonthFin Pro vous donne jusqu’à {daily} questions par jour.',
+      'Vous avez utilisé vos {free} questions à Coach de {month}. MonthFin Pro vous donne {pro} questions par mois.',
     keepGoingBodyToday:
-      'Vous avez utilisé vos {free} questions à Coach d’aujourd’hui. MonthFin Pro vous donne jusqu’à {daily} questions par jour.',
+      'Vous avez utilisé vos {free} questions à Coach d’aujourd’hui. MonthFin Pro vous donne {pro} questions par mois.',
     together: 'Gérez votre budget à deux avec Couple',
     togetherBody:
       'Invitez votre partenaire dans un budget partagé. Vous avez tous les deux MonthFin Pro, chacun avec son propre compte.',
@@ -2471,7 +2471,8 @@ export const fr: Texts = {
       other: '{count} questions restantes aujourd’hui',
     },
     proMidnight: 'MonthFin Pro · de retour à minuit',
-    proLeft: 'MonthFin Pro · {count} restantes aujourd’hui',
+    proLeft: 'MonthFin Pro · {count} restantes ce mois-ci',
+    proMonthDone: 'MonthFin Pro · de retour le 1er',
     noFree: 'Plus de questions ce mois-ci',
     noFreeToday: 'Plus de questions aujourd’hui',
     freeLeft: {
@@ -2488,6 +2489,7 @@ export const fr: Texts = {
     paywall: 'Vous avez utilisé les questions de ce mois-ci.',
     paywallToday: 'Vous avez utilisé les questions d’aujourd’hui.',
     dailyCap: 'C’est tout pour les questions d’aujourd’hui. Coach revient à minuit.',
+    monthCap: 'C’est tout pour les questions de ce mois-ci. Elles reviennent le 1er.',
     subtitle: 'Répond avec vos chiffres de {month}',
     answerNote: 'D’après vos totaux de {month}',
     messages: { one: '{count} message', other: '{count} messages' },
@@ -2538,6 +2540,12 @@ export const fr: Texts = {
     freeUsedTitle: 'Plus de questions ce mois-ci',
     freeUsedTitleToday: 'Plus de questions aujourd’hui',
     freeUsedBody: 'Choisissez une formule pour continuer, ou revenez le {date}.',
+    monthCapTitle: {
+      one: 'Ça fait votre {count} question pour ce mois-ci',
+      other: 'Ça fait vos {count} questions pour ce mois-ci',
+    },
+    monthCapBody:
+      'Elles reviennent le {date}. Vos conversations sont enregistrées, et le reste de MonthFin fonctionne normalement.',
     capBody:
       'Coach revient à minuit. Vos conversations sont enregistrées, et le reste de MonthFin fonctionne normalement.',
     tryAgain: 'Réessayer',

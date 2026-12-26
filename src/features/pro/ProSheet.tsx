@@ -29,7 +29,7 @@ import {
   usePageTop,
   type RowIconTint,
 } from '@/components';
-import { freeRuleText } from '@/features/coach/logic';
+import { featureParams } from '@/features/coach/logic';
 import { HeroGradient } from '@/features/home/HeroGradient';
 import { Rise } from '@/features/home/Rise';
 import type { TextKey } from '@/lib/i18n';
@@ -152,7 +152,7 @@ const BASE_FEATURES: readonly { key: TextKey; icon: LucideIcon; tint: RowIconTin
 
 /** The Pro features in "What you get", each with its round icon. */
 const PRO_FEATURES: readonly { key: TextKey; icon: LucideIcon; tint: RowIconTint }[] = [
-  { key: 'pro.fCoachDay', icon: MessageCircle, tint: 'green' },
+  { key: 'pro.fCoachPro', icon: MessageCircle, tint: 'green' },
   { key: 'pro.fCharts', icon: ChartNoAxesColumn, tint: 'blue' },
   { key: 'pro.fLookBack', icon: History, tint: 'purple' },
   { key: 'pro.fAllHistory', icon: CalendarRange, tint: 'teal' },
@@ -263,7 +263,7 @@ export function ProPlans({
           {(everyPlan ? BASE_FEATURES : PRO_FEATURES).map((feature) => (
             <View key={feature.key} style={styles.featureRow}>
               <RowIcon icon={feature.icon} tint={feature.tint} />
-              <AppText style={styles.flex}>{t(feature.key, { rule: freeRuleText() })}</AppText>
+              <AppText style={styles.flex}>{t(feature.key, featureParams())}</AppText>
             </View>
           ))}
         </Card>
@@ -357,7 +357,7 @@ function PlanCard({
       : t('pro.aMonth', { amount: price.price }),
     price.perMonth,
     saving ? t('pro.savePercent', { percent: saving }) : null,
-    ...plan.features.map((feature) => t(feature, { rule: freeRuleText() })),
+    ...plan.features.map((feature) => t(feature, featureParams())),
   ]
     .filter(Boolean)
     .join('. ');
@@ -422,7 +422,7 @@ function PlanCard({
                 strokeWidth={sizes.iconStroke}
               />
               <AppText variant="caption" style={styles.flex}>
-                {t(feature, { rule: freeRuleText() })}
+                {t(feature, featureParams())}
               </AppText>
             </View>
           ))}

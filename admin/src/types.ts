@@ -89,6 +89,8 @@ export interface CoachSettings {
   /** MonthFin Essential's Coach questions: how many, and whether they come back each month or day. */
   freeLimit: number;
   freePeriod: 'month' | 'day';
+  /** MonthFin Pro's Coach questions a month (each partner on Couple). */
+  proLimit: number;
   notes: string;
   /** Coach's Claude model for MonthFin Essential and for MonthFin Pro. */
   freeModel: string;

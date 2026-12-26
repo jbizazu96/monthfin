@@ -15,7 +15,7 @@ describe('MonthFin Pro sheet', () => {
     expect(proSheetText({ kind: 'coach', month: '2026-12' })).toEqual({
       title: 'Keep the conversation going',
       message:
-        'You’ve used your 30 Coach questions for December. MonthFin Pro gives you up to 30 questions a day.',
+        'You’ve used your 30 Coach questions for December. MonthFin Pro gives you 120 questions a month.',
     });
     expect(proSheetText({ kind: 'start' }).title).toBe('Start your 14-day free trial');
     expect(proSheetText({ kind: 'start' }, false).title).toBe('Pick your plan');

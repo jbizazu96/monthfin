@@ -8,7 +8,8 @@ import {
   COACH_FEW_LEFT,
   COACH_QUESTION_MAX_CHARS,
   coachFreeRule,
-  freeKey,
+  coachProLimit,
+  planKey,
   type CoachLimits,
   type FreeRule,
 } from '@/lib/coach';
@@ -43,21 +44,26 @@ export function linkTarget(
 }
 
 /** Why a question can't be sent now. */
-export type CoachLimit = 'paywall' | 'daily-cap';
+export type CoachLimit = 'paywall' | 'month-cap' | 'daily-cap';
 
-/** Free questions left and Pro questions left today. */
+/**
+ * Questions left in the plan's period (`freeLeft`: MonthFin Essential's month or day, or MonthFin
+ * Pro's month) and today.
+ */
 export function questionsLeft(
   state: CoachState | null,
   today: DateKey,
   dailyLimit: number = COACH_DAILY_LIMIT,
   free: FreeRule = coachFreeRule(),
+  proLimit: number = coachProLimit(),
 ): { freeLeft: number; todayLeft: number } {
   const usedToday = state && state.dayKey === today ? state.dayCount : 0;
-  // Free questions count in a month or a day (set on the admin dashboard); a new one starts
-  // again at the full number.
-  const freeUsed = state && state.freeMonth === freeKey(free.period, today) ? state.freeUsed : 0;
+  // Each plan counts in its own period (set on the admin dashboard); a new one starts again at
+  // the full number.
+  const plan = state?.plan ?? 'free';
+  const used = state && state.freeMonth === planKey(plan, free.period, today) ? state.freeUsed : 0;
   return {
-    freeLeft: Math.max(0, free.limit - freeUsed),
+    freeLeft: Math.max(0, (plan === 'pro' ? proLimit : free.limit) - used),
     todayLeft: Math.max(0, dailyLimit - usedToday),
   };
 }
@@ -90,6 +96,11 @@ export function freeBackText(today: DateKey, free: FreeRule = coachFreeRule()): 
   return t('coach.freeBack', { count: free.limit, date: freeBackDate(today, free) });
 }
 
+/** The numbers the plan features' texts use: MonthFin Essential's rule and Pro's month. */
+export function featureParams(): { rule: string; pro: number } {
+  return { rule: freeRuleText(), pro: coachProLimit() };
+}
+
 /** "3 free questions a month" or "10 free questions a day", as set on the dashboard. */
 export function freeRuleText(free: FreeRule = coachFreeRule()): string {
   return t(free.period === 'day' ? 'coach.freeRuleDay' : 'coach.freeRuleMonth', {
@@ -105,7 +116,7 @@ export function coachLimit(
   dailyLimit: number = COACH_DAILY_LIMIT,
 ): CoachLimit | null {
   const { freeLeft, todayLeft } = questionsLeft(state, today, dailyLimit);
-  if (limits.paywall && state?.plan !== 'pro' && freeLeft === 0) return 'paywall';
+  if (limits.paywall && freeLeft === 0) return state?.plan === 'pro' ? 'month-cap' : 'paywall';
   if (limits.dailyCap && todayLeft === 0) return 'daily-cap';
   return null;
 }
@@ -127,7 +138,8 @@ export function pillText(
     return t('coach.leftToday', { count: todayLeft });
   }
   if (state?.plan === 'pro') {
-    return todayLeft === 0 ? t('coach.proMidnight') : t('coach.proLeft', { count: todayLeft });
+    if (freeLeft === 0) return t('coach.proMonthDone');
+    return todayLeft === 0 ? t('coach.proMidnight') : t('coach.proLeft', { count: freeLeft });
   }
   const daily = coachFreeRule().period === 'day';
   if (freeLeft === 0) return t(daily ? 'coach.noFreeToday' : 'coach.noFree');
@@ -141,13 +153,15 @@ export function canSend(text: string): boolean {
 }
 
 /** What went wrong with a question, from askCoach's error. */
-export type CoachProblem = 'offline' | 'paywall' | 'daily-cap' | 'deleted' | 'paused' | 'failed';
+export type CoachProblem =
+  'offline' | 'paywall' | 'month-cap' | 'daily-cap' | 'deleted' | 'paused' | 'failed';
 
 export function coachProblem(error: { status?: string; reason?: string } | null): CoachProblem {
   if (!error) return 'failed';
   if (error.status === 'OFFLINE') return 'offline';
   if (error.status === 'RESOURCE_EXHAUSTED') {
-    return error.reason === 'daily-cap' ? 'daily-cap' : 'paywall';
+    if (error.reason === 'daily-cap' || error.reason === 'month-cap') return error.reason;
+    return 'paywall';
   }
   if (error.status === 'NOT_FOUND') return 'deleted';
   // Coach was put to rest on the admin dashboard.
@@ -161,6 +175,7 @@ const PROBLEM_KEYS = {
   deleted: 'coach.deleted',
   paused: 'coach.paused',
   paywall: 'coach.paywall',
+  'month-cap': 'coach.monthCap',
   'daily-cap': 'coach.dailyCap',
 } as const;
 

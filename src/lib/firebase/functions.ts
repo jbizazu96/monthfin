@@ -15,7 +15,7 @@ const REGION = 'us-central1';
 /**
  * A friendly message, plus what went wrong for screens that react to it: `status` is the
  * function's error status (like 'RESOURCE_EXHAUSTED'), or 'OFFLINE' when it couldn't be reached;
- * `reason` comes from the function's details (askCoach: 'paywall' or 'daily-cap').
+ * `reason` comes from the function's details (askCoach: 'paywall', 'month-cap' or 'daily-cap').
  */
 export class FunctionError extends Error {
   constructor(

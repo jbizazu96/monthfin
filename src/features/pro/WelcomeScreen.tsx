@@ -3,7 +3,7 @@ import { Check, Sparkles } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Screen } from '@/components';
-import { freeRuleText } from '@/features/coach/logic';
+import { featureParams } from '@/features/coach/logic';
 import { PRO_PLANS } from '@/lib/plans';
 import { useHousehold } from '@/lib/session';
 import { colors, sizes, space } from '@/theme';
@@ -70,7 +70,7 @@ export function WelcomeScreen() {
             <View key={feature} style={styles.feature}>
               <Check size={sizes.iconSmall} color={colors.harvest} strokeWidth={sizes.iconStroke} />
               <AppText color="white" style={styles.flex}>
-                {t(feature, { rule: freeRuleText() })}
+                {t(feature, featureParams())}
               </AppText>
             </View>
           ))}
