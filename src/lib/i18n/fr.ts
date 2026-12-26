@@ -449,7 +449,7 @@ export const fr: Texts = {
     saved: 'Épargné',
     debtLeft: 'Dettes restantes',
     debtPaid: 'Dettes remboursées',
-    planAhead: 'Anticiper',
+    planAhead: 'Planifier à l’avance',
     bigPurchase: 'Gros achat',
     bigPurchaseHint:
       'Voyez si vous pouvez vous offrir un gros achat, et prévoyez comment épargner pour lui',
@@ -2765,7 +2765,7 @@ export const fr: Texts = {
     addTitle: 'Tout noter ici',
     addBody:
       'Une dépense, une paie, un remboursement de dette ou de l’épargne. Cela prend quelques secondes.',
-    planTitle: 'Anticiper',
+    planTitle: 'Planifier à l’avance',
     planBody:
       'Des outils pour les grandes décisions : un gros achat, rembourser ses dettes, un prêt, votre salaire.',
     activityTitle: 'Activité',
