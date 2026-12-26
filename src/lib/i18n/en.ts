@@ -1515,6 +1515,9 @@ export const en = {
     blocked:
       'Notifications are off for MonthFin in your phone’s Settings. Turn them on there to get reminders.',
     activate: 'Activate',
+    leaveTitle: 'Activate your reminders?',
+    leaveBody:
+      'You changed your reminders. Activate them now so this phone sends the ones you checked?',
     activateHint: 'Sets every reminder you checked on this phone right now.',
     activeTitle: 'Reminders are on',
     activeBody: {

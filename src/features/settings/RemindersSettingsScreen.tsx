@@ -14,7 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Linking, StyleSheet, View } from 'react-native';
 
 import {
@@ -44,6 +44,7 @@ import { showDialog, showNotice } from '@/lib/dialog';
 import { reminderInputs } from '@/features/paydays/logic';
 import { loggedToday } from '@/lib/streak';
 import { useToday } from '@/lib/hooks/useToday';
+import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { addMonthsToKey, formatMoney } from '@/lib/money';
 import {
   BILL_DAYS_CHOICES,
@@ -113,6 +114,10 @@ export function RemindersSettingsScreen() {
   const logged = loggedToday(useStreak(uid), today);
   const [blocked, setBlocked] = useState(false);
   const [activating, setActivating] = useState(false);
+  // Something was checked or unchecked since the page opened (or since Activate): leaving asks
+  // whether to activate first (Josue's rule).
+  const [changed, setChanged] = useState(false);
+  const activateRef = useRef<(() => Promise<void>) | null>(null);
 
   // Check the phone's permission when the page opens and when MonthFin comes back from the
   // phone's Settings, so the amber card says the truth.
@@ -133,12 +138,24 @@ export function RemindersSettingsScreen() {
     });
     return () => sub.remove();
   }, [check]);
+  // Back, a swipe or Android's back after a change: "Activate your reminders?" YES activates
+  // (its answer shows on the page underneath), NO just leaves; the choices are saved either way.
+  useUnsavedChanges(
+    changed,
+    () => {
+      void activateRef.current?.();
+      return true;
+    },
+    { title: t('remindersScreen.leaveTitle'), message: t('remindersScreen.leaveBody') },
+  );
 
   if (!session) return null;
   if (saved === undefined) return <LoadingScreen />;
   const settings = saved ?? DEFAULT_REMINDERS;
 
-  function save(next: ReminderSettings) {
+  /** `phone`: it changes what this phone sends, so leaving asks to activate (emails don't). */
+  function save(next: ReminderSettings, phone = true) {
+    if (phone) setChanged(true);
     // Not awaited: works offline. Scheduled reminders follow on their own (useReminderSync).
     saveReminderSettings(uid, next).catch(reportWriteError('saveReminderSettings'));
   }
@@ -152,7 +169,7 @@ export function RemindersSettingsScreen() {
   async function toggle(key: Toggle) {
     const turningOn = !settings[key];
     const next = { ...settings, [key]: turningOn };
-    save(next);
+    save(next, !EMAILS.includes(key));
     // Turned back on: start from where things are, without a burst of old heads-ups.
     if (key === 'budgetAlerts' && turningOn) {
       resetAlertRecord(uid).catch(reportWriteError('resetAlertRecord'));
@@ -167,7 +184,9 @@ export function RemindersSettingsScreen() {
   }
 
   /** Activate: ask the phone if needed, then set every reminder that is checked, right now. */
+  activateRef.current = activate;
   async function activate() {
+    setChanged(false);
     setActivating(true);
     const allowed = await requestNotificationPermission().catch(() => false);
     if (!allowed) {

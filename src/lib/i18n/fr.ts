@@ -1560,6 +1560,9 @@ export const fr: Texts = {
     blocked:
       'Les notifications de MonthFin sont désactivées dans les Réglages de votre téléphone. Activez-les pour recevoir les rappels.',
     activate: 'Activer',
+    leaveTitle: 'Activer vos rappels ?',
+    leaveBody:
+      'Vous avez modifié vos rappels. Les activer maintenant pour que ce téléphone envoie ceux que vous avez cochés ?',
     activateHint: 'Programme tout de suite sur ce téléphone chaque rappel coché.',
     activeTitle: 'Les rappels sont activés',
     activeBody: {
