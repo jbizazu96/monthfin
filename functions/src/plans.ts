@@ -18,6 +18,8 @@ export interface OwnSubscription {
   willRenew: boolean;
   /** A store test purchase (TestFlight); counted apart on the admin dashboard. */
   sandbox?: boolean;
+  /** Given by the team from the dashboard (Support → Give MonthFin Pro): no store, no money. */
+  given?: boolean;
 }
 
 /** households/{hid}.couple: the owner's Couple plan, so the partner's Pro can be checked. */
@@ -39,6 +41,7 @@ export function asSubscription(data: Record<string, unknown> | undefined): OwnSu
     billing: data.billing === 'monthly' ? 'monthly' : 'yearly',
     expiresOn: data.expiresOn,
     willRenew: data.willRenew === true,
+    ...(data.given === true ? { given: true } : {}),
   };
 }
 
@@ -104,4 +107,42 @@ export function coupleCopy(
 ): HouseholdCouple | null {
   if (!own || own.plan !== 'couple' || !isOwner) return null;
   return { ownerId: uid, expiresOn: own.expiresOn };
+}
+
+/** How long Support can give MonthFin Pro for, in months. */
+export const GIFT_MONTHS = [1, 3, 6, 12] as const;
+
+/**
+ * MonthFin Pro given from the dashboard: the plan until the same day `months` later (the day
+ * before, as the last day), never renewing. It is replaced by a real purchase.
+ */
+export function giftPlan(plan: ProPlanId, months: number, today: string): OwnSubscription {
+  const end = new Date(`${today}T00:00:00Z`);
+  const day = end.getUTCDate();
+  end.setUTCDate(1);
+  end.setUTCMonth(end.getUTCMonth() + months);
+  const last = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
+  end.setUTCDate(Math.min(day, last));
+  end.setUTCDate(end.getUTCDate() - 1);
+  return {
+    plan,
+    billing: 'monthly',
+    expiresOn: end.toISOString().slice(0, 10),
+    willRenew: false,
+    given: true,
+  };
+}
+
+/**
+ * The record to keep after reading RevenueCat: what the store says, or, when the store has
+ * nothing current, a still-running plan the team gave (RevenueCat doesn't know about it).
+ */
+export function keepGiven(
+  fromStore: OwnSubscription | null,
+  saved: OwnSubscription | null,
+  today: string,
+): OwnSubscription | null {
+  const storeCurrent = !!fromStore && fromStore.expiresOn >= today;
+  if (!storeCurrent && saved?.given && saved.expiresOn >= today) return saved;
+  return fromStore;
 }

@@ -4,7 +4,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import type { ErrorBoundaryProps } from 'expo-router';
 
 import { DialogHost, ErrorScreen } from '@/components';
@@ -14,6 +14,7 @@ import { UpdateRequiredScreen } from '@/features/update/UpdateRequiredScreen';
 import { isOlder, useAppConfig } from '@/lib/appConfig';
 import { appVersion } from '@/lib/device/current';
 import { DeviceSync } from '@/lib/device/DeviceSync';
+import { reportCrash } from '@/lib/firebase/functions';
 import { PurchasesSync } from '@/lib/purchases/PurchasesSync';
 import { useLanguage } from '@/lib/i18n';
 import { LanguageSync } from '@/lib/i18n/LanguageSync';
@@ -26,7 +27,11 @@ configureNotifications();
 
 /** A page that crashes shows a calm "Something went wrong" with Try again (not a red screen). */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
-  if (__DEV__) console.warn(error);
+  // Counted once per crash on the dashboard (phone and app version only; not in development).
+  useEffect(() => {
+    if (__DEV__) console.warn(error);
+    else reportCrash(Platform.OS, appVersion());
+  }, [error]);
   return <ErrorScreen onRetry={retry} />;
 }
 

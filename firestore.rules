@@ -346,6 +346,10 @@ service cloud.firestore {
     match /emailBlocks/{key} {
       allow read, write: if false;
     }
+    // Each person's last emails (kind, time, result) for Support: functions only.
+    match /emailHistory/{key} {
+      allow read, write: if false;
+    }
     // Scheduled jobs' last runs, the alert settings and the dashboard's login log.
     match /adminJobs/{name} {
       allow read, write: if false;

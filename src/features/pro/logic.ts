@@ -131,6 +131,19 @@ export function planView(
     };
   }
   const ends = access.endsOn ? longDate(access.endsOn) : '';
+  // A plan the team gave: no store, nothing to manage or restore.
+  if (access.given) {
+    return {
+      name,
+      status: t('pro.givenStatus', { date: ends }),
+      tone: 'pro',
+      features: plan.features,
+      upgrade: upgradeOffer(access),
+      manage: false,
+      restore: false,
+      switchNote: null,
+    };
+  }
   return {
     name,
     status: access.renews ? t('pro.renews', { date: ends }) : t('pro.cancelled', { date: ends }),

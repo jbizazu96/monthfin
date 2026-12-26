@@ -2298,6 +2298,7 @@ export const fr: Texts = {
     included: 'Inclus dans la formule Couple {whose}.',
     renews: 'Renouvelé le {date}.',
     cancelled: 'Résilié. MonthFin Pro reste actif jusqu’au {date}.',
+    givenStatus: 'Offert par l’équipe MonthFin, jusqu’au {date}. Rien à payer.',
     switchNote: 'Pour passer à Single, retirez d’abord {partner} dans Membres du foyer.',
     graceTitle: 'La formule Couple {whose} est terminée',
     graceBody:

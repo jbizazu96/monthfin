@@ -112,6 +112,15 @@ export function sendPasswordReset(email: string): Promise<{ ok: boolean }> {
   return callFunction('sendPasswordReset', { email: email.trim() }, { signedOut: true });
 }
 
+/**
+ * The app showed "Something went wrong": counted on the dashboard by phone and app version.
+ * Nothing else is sent (no error text, no screen, no budget). Never throws.
+ */
+export function reportCrash(platform: string, app: string | null): void {
+  if (!app) return;
+  callFunction('appCrashed', { platform, app }, { signedOut: true }).catch(() => undefined);
+}
+
 /** "Your password was changed" email, after changing it in the app (same as the reset page). */
 export function tellPasswordChanged(email: string): Promise<{ ok: boolean }> {
   return callFunction('passwordChanged', { email }, { signedOut: true });

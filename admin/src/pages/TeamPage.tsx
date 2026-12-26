@@ -15,7 +15,7 @@ import {
   Paged,
 } from '../components/parts';
 import { call, errorText } from '../firebase';
-import type { Me, Team } from '../types';
+import type { Me, Role, Team } from '../types';
 
 const ACTIONS: Record<string, { text: string; icon: IconName }> = {
   sendVerify: { text: 'resent the confirm email to', icon: 'mail' },
@@ -30,17 +30,25 @@ const ACTIONS: Record<string, { text: string; icon: IconName }> = {
   feedback: { text: 'updated the feedback of', icon: 'inbox' },
   feedbackReply: { text: 'replied by email to', icon: 'mail' },
   appConfig: { text: 'changed the app settings', icon: 'phone' },
+  coachSettings: { text: 'changed Coach’s settings', icon: 'coach' },
+  features: { text: 'changed the parts of the app', icon: 'gauge' },
+  emails: { text: 'changed which emails are paused', icon: 'mail' },
+  access: { text: 'changed dashboard access for', icon: 'users' },
+  resetCoachFree: { text: 'gave free Coach questions back to', icon: 'coach' },
+  signOutEverywhere: { text: 'logged out everywhere', icon: 'logOut' },
+  givePro: { text: 'gave MonthFin Pro to', icon: 'card' },
+  takeBackPro: { text: 'ended the MonthFin Pro given to', icon: 'card' },
 };
 
-const DANGER = new Set(['deleteAccount', 'disable', 'resetTwoStep']);
+const DANGER = new Set(['deleteAccount', 'disable', 'resetTwoStep', 'takeBackPro']);
 
 /**
- * Who has access (changed only in Firebase) and whether each set up two-step login, the email
- * settings, the last dashboard logins and the last 50 admin actions.
+ * Who has access and whether each set up two-step login (the owner adds, changes and removes
+ * people here), the email settings, the last dashboard logins and the last 50 admin actions.
  */
 export function TeamPage({ me }: { me: Me }) {
   const { data, error, loading, updatedAt, reload } = useCall<Team>('adminTeam');
-  const [ask, setAsk] = useState<(Ask & { uid: string }) | null>(null);
+  const [ask, setAsk] = useState<(Ask & { go: () => Promise<void> }) | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const owner = me.role === 'owner';
@@ -56,6 +64,29 @@ export function TeamPage({ me }: { me: Me }) {
       toast.show(errorText(err), 'info');
     }
     setBusy(false);
+  }
+
+  /** Adds someone, changes their role, or removes their access (adminSetAdmin). */
+  async function setAccess(email: string, role: Role | 'remove'): Promise<boolean> {
+    setAsk(null);
+    setBusy(true);
+    let ok = false;
+    try {
+      const { result } = await call<{ result: string }>('adminSetAdmin', { email, role });
+      toast.show(
+        result.includes('password email sent')
+          ? `Added. ${email} got an email to pick a password, then sets up two-step at their first login.`
+          : role === 'remove'
+            ? `${email} no longer has access. They’re logged out within the hour.`
+            : `Saved: ${email} is ${role === 'owner' ? 'an owner' : 'support'}.`,
+      );
+      reload();
+      ok = true;
+    } catch (err) {
+      toast.show(errorText(err), 'info');
+    }
+    setBusy(false);
+    return ok;
   }
 
   return (
@@ -116,7 +147,7 @@ export function TeamPage({ me }: { me: Me }) {
                                   disabled={busy}
                                   onClick={() =>
                                     setAsk({
-                                      uid: m.uid,
+                                      go: () => resetTwoStep(m.uid),
                                       tone: 'danger',
                                       icon: 'shield',
                                       title: 'Reset their two-step login?',
@@ -127,6 +158,52 @@ export function TeamPage({ me }: { me: Me }) {
                                 >
                                   Reset two-step login
                                 </button>
+                              ) : null}
+                              {owner && m.email !== me.email && m.role !== 'none' ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="link-btn"
+                                    disabled={busy}
+                                    onClick={() => {
+                                      const next = m.role === 'owner' ? 'support' : 'owner';
+                                      setAsk({
+                                        go: async () => void (await setAccess(m.email, next)),
+                                        tone: 'question',
+                                        icon: 'users',
+                                        title:
+                                          next === 'owner'
+                                            ? 'Make them an owner?'
+                                            : 'Make them support?',
+                                        message:
+                                          next === 'owner'
+                                            ? `${m.email} can do everything, including pausing and deleting accounts and changing who has access.`
+                                            : `${m.email} can send emails and clear locks, but not pause or delete accounts.`,
+                                        confirmLabel:
+                                          next === 'owner' ? 'Make owner' : 'Make support',
+                                      });
+                                    }}
+                                  >
+                                    {m.role === 'owner' ? 'Make support' : 'Make owner'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="link-btn danger"
+                                    disabled={busy}
+                                    onClick={() =>
+                                      setAsk({
+                                        go: async () => void (await setAccess(m.email, 'remove')),
+                                        tone: 'danger',
+                                        icon: 'users',
+                                        title: 'Remove their access?',
+                                        message: `${m.email} can’t open the dashboard anymore and is logged out within the hour. Their MonthFin login stays.`,
+                                        confirmLabel: 'Remove access',
+                                      })
+                                    }
+                                  >
+                                    Remove access
+                                  </button>
+                                </>
                               ) : null}
                             </span>
                           </span>
@@ -146,26 +223,26 @@ export function TeamPage({ me }: { me: Me }) {
                     </ul>
                   )}
                 />
-                <details className="howto">
-                  <summary>
-                    <Icon name="userPlus" size={18} /> How to add someone
-                  </summary>
-                  <ol>
-                    <li>
-                      Firebase console → <strong>Authentication</strong> → Add user, with their
-                      email and a strong password. Copy their User UID.
-                    </li>
-                    <li>
-                      <strong>Firestore</strong> → <code>admins</code> → Add document: its ID is
-                      that UID, with a field <code>role</code> = <code>support</code> (or{' '}
-                      <code>owner</code>).
-                    </li>
-                    <li>
-                      At their first login they confirm their email and set up an authenticator app.
-                    </li>
-                    <li>To take access away, delete that document.</li>
-                  </ol>
-                </details>
+                {owner ? (
+                  <AddPerson
+                    busy={busy}
+                    onAdd={(email, role) =>
+                      setAsk({
+                        go: async () => void (await setAccess(email, role)),
+                        tone: 'question',
+                        icon: 'userPlus',
+                        title: `Give ${email} access?`,
+                        message:
+                          role === 'owner'
+                            ? 'As an owner they can do everything, including pausing and deleting accounts. Without a MonthFin login yet, they get an email to pick a password.'
+                            : 'As support they can send emails and clear locks. Without a MonthFin login yet, they get an email to pick a password.',
+                        confirmLabel: 'Give access',
+                      })
+                    }
+                  />
+                ) : (
+                  <p className="muted small">Only the owner can change who has access.</p>
+                )}
               </Panel>
 
               <EmailSettings
@@ -274,7 +351,7 @@ export function TeamPage({ me }: { me: Me }) {
       </Loaded>
       <ConfirmDialog
         ask={ask}
-        onConfirm={() => ask && void resetTwoStep(ask.uid)}
+        onConfirm={() => ask && void ask.go()}
         onCancel={() => setAsk(null)}
       />
       {toast.view}
@@ -378,5 +455,66 @@ function EmailSettings({
         </form>
       ) : null}
     </Panel>
+  );
+}
+
+/** The owner's form to give someone access: their email and a role. */
+function AddPerson({ busy, onAdd }: { busy: boolean; onAdd: (email: string, role: Role) => void }) {
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<Role>('support');
+  const [missing, setMissing] = useState(false);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const value = email.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) {
+      setMissing(true);
+      return;
+    }
+    onAdd(value, role);
+    setEmail('');
+  }
+
+  return (
+    <form className="add-person" onSubmit={submit} noValidate>
+      <h3>
+        <Icon name="userPlus" size={18} /> Give someone access
+      </h3>
+      <label className="field grow">
+        <span>Their email</span>
+        <span className={`input-wrap${missing ? ' invalid' : ''}`}>
+          <Icon name="mail" size={18} />
+          <input
+            type="email"
+            value={email}
+            placeholder="name@example.com"
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setMissing(false);
+            }}
+            aria-invalid={missing}
+          />
+        </span>
+        {missing ? (
+          <span className="field-error" role="alert">
+            Type their whole email.
+          </span>
+        ) : null}
+      </label>
+      <label className="field">
+        <span>Role</span>
+        <select className="select" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+          <option value="support">Support: emails and locks</option>
+          <option value="owner">Owner: everything</option>
+        </select>
+      </label>
+      <button type="submit" className="btn secondary" disabled={busy}>
+        Give access
+      </button>
+      <p className="muted small full">
+        Without a MonthFin login yet, they get an email to pick a password. At their first login
+        they confirm their email and set up an authenticator app.
+      </p>
+    </form>
   );
 }

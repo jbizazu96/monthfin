@@ -14,6 +14,8 @@ export interface OwnSubscription {
   expiresOn: DateKey;
   /** False once they cancelled in the store: Pro lasts until expiresOn, then stops. */
   willRenew: boolean;
+  /** Given by the MonthFin team (dashboard), not bought: nothing to manage in the store. */
+  given?: boolean;
 }
 
 /** The owner's Couple plan, copied onto the household so the partner can read it. */
@@ -43,6 +45,8 @@ export interface ProAccess {
   renews: boolean;
   /** active and own: the last day paid for (renews then, or ends then if cancelled). */
   endsOn: DateKey | null;
+  /** active and own: given by the MonthFin team, not bought. */
+  given: boolean;
 }
 
 const FREE: ProAccess = {
@@ -53,6 +57,7 @@ const FREE: ProAccess = {
   graceEndsOn: null,
   renews: false,
   endsOn: null,
+  given: false,
 };
 
 function plusDays(day: DateKey, days: number): DateKey {
@@ -76,6 +81,7 @@ export function proAccess(input: {
       graceEndsOn: null,
       renews: own.willRenew,
       endsOn: own.expiresOn,
+      given: own.given === true,
     };
   }
   if (!couple) return FREE;

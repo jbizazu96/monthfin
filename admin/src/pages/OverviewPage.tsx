@@ -176,6 +176,24 @@ export function OverviewPage() {
               <DayChart icon="userPlus" title="Sign-ups per day" data={o.signups} dataKey="count" />
 
               <h2 className="section-title">
+                Using MonthFin <span>last 30 days, counted from Dec 26, 2026</span>
+              </h2>
+              <div className="grid charts-two">
+                <DayChart
+                  icon="activity"
+                  title="People who logged something"
+                  data={o.activity}
+                  dataKey="people"
+                />
+                <DayChart
+                  icon="history"
+                  title="Entries logged"
+                  data={o.activity}
+                  dataKey="entries"
+                />
+              </div>
+
+              <h2 className="section-title">
                 Where people drop off <span>everyone so far</span>
               </h2>
               <FunnelPanel />
@@ -194,6 +212,29 @@ export function OverviewPage() {
               </div>
 
               <HealthPanel jobs={[...o.health, backupRow(o.backup)]} />
+              <h2 className="section-title">
+                App crashes <span>“Something went wrong” shown, last 30 days</span>
+              </h2>
+              <div className="grid charts-two">
+                <DayChart
+                  icon="alert"
+                  title="Crashes per day"
+                  data={o.crashesPerDay}
+                  dataKey="count"
+                />
+                <CountList
+                  icon="phone"
+                  title="By phone and version"
+                  items={o.crashes}
+                  empty="No crashes: nothing went wrong"
+                  tone="red"
+                />
+              </div>
+              <p className="footnote">
+                <Icon name="mail" size={14} /> 5 crashes in a day email the team. Counted from the
+                next app build (older builds don’t report). Only the phone and version: never what
+                they were doing.
+              </p>
               <div className="grid lists">
                 <CountList
                   icon="alert"
@@ -207,6 +248,13 @@ export function OverviewPage() {
                   title="Reminder emails held back"
                   items={named(o.blocked)}
                   empty="None: no address bounced"
+                  tone="ink"
+                />
+                <CountList
+                  icon="bellOff"
+                  title="Emails held back: paused"
+                  items={named(o.paused)}
+                  empty="None paused (App page)"
                   tone="ink"
                 />
               </div>

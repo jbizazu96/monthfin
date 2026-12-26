@@ -375,3 +375,13 @@ test('feedback reply: French, and without a date or name', () => {
   assert.match(email.text, /Vous avez écrit\u00a0:/);
   assert.match(email.text, /L’équipe MonthFin/);
 });
+
+import { adminFeedbackEmail } from './email';
+
+test('new feedback email: the kind and the count, never the message', () => {
+  const email = adminFeedbackEmail('idea', 3, 2026);
+  assert.equal(email.subject, 'New feedback: An idea');
+  assert.match(email.text, /3 messages are waiting/);
+  assert.match(email.html, /admin\.monthfin\.com\/inbox/);
+  assert.match(adminFeedbackEmail('other', 1, 2026).text, /only one waiting/);
+});

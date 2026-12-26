@@ -252,8 +252,9 @@ test("Coach's cost comes from the tokens of each model", () => {
     }),
     0.16 + 10 + 2.5,
   );
-  assert.equal(modelName('claude-haiku-5-5'), 'Haiku');
-  assert.equal(modelName('claude-sonnet-5-5'), 'Sonnet');
+  assert.equal(modelName('claude-haiku-5-5'), 'Haiku 5.5');
+  assert.equal(modelName('claude-sonnet-5-5'), 'Sonnet 5.5');
+  assert.equal(modelName('claude-opus-4-6'), 'Opus 4.6');
   assert.equal(modelName('other'), 'other');
 });
 
@@ -325,7 +326,13 @@ test('checks the app settings typed on the dashboard', () => {
 import { cleanCoachSettings, readCoachSettings, COACH_SETTINGS_DEFAULT } from './admin';
 
 test('Coach settings from the dashboard are checked', () => {
-  const ok = { dailyLimit: 5, freeLimit: 3, freePeriod: 'month' };
+  const ok = {
+    dailyLimit: 5,
+    freeLimit: 3,
+    freePeriod: 'month',
+    freeModel: 'claude-haiku-5-5',
+    proModel: 'claude-sonnet-5-5',
+  };
   assert.deepEqual(
     cleanCoachSettings(
       {
@@ -334,6 +341,8 @@ test('Coach settings from the dashboard are checked', () => {
         freeLimit: 10,
         freePeriod: 'day',
         notes: '  Pro launches Jan 5 ',
+        freeModel: 'claude-sonnet-5-5',
+        proModel: 'claude-opus-5-5',
       },
       1000,
     ),
@@ -343,6 +352,8 @@ test('Coach settings from the dashboard are checked', () => {
       freeLimit: 10,
       freePeriod: 'day',
       notes: 'Pro launches Jan 5',
+      freeModel: 'claude-sonnet-5-5',
+      proModel: 'claude-opus-5-5',
     },
   );
   assert.equal(
@@ -362,6 +373,10 @@ test('Coach settings from the dashboard are checked', () => {
   );
   assert.equal(typeof cleanCoachSettings({ ...ok, notes: 'x'.repeat(1001) }, 1000), 'string');
   assert.equal((cleanCoachSettings(ok, 1000) as { on: boolean }).on, true);
+  assert.equal(
+    cleanCoachSettings({ ...ok, proModel: 'gpt-5' }, 1000),
+    'Pick a Claude model for free questions and for MonthFin Pro.',
+  );
 });
 
 test('stored Coach settings fall back to the defaults', () => {
@@ -369,7 +384,7 @@ test('stored Coach settings fall back to the defaults', () => {
   assert.deepEqual(
     readCoachSettings(
       { coach: { on: false, dailyLimit: 99, freeLimit: 0, freePeriod: 'x' } },
-      ' hi ',
+      { notes: ' hi ', freeModel: 'nope' },
     ),
     {
       on: false,
@@ -377,12 +392,15 @@ test('stored Coach settings fall back to the defaults', () => {
       freeLimit: 3,
       freePeriod: 'month',
       notes: 'hi',
+      freeModel: 'claude-haiku-5-5',
+      proModel: 'claude-sonnet-5-5',
     },
   );
   const read = readCoachSettings(
     { coach: { dailyLimit: 12, freeLimit: 10, freePeriod: 'day' } },
-    null,
+    { proModel: 'claude-fable-5-2' },
   );
+  assert.equal(read.proModel, 'claude-fable-5-2');
   assert.equal(read.dailyLimit, 12);
   assert.equal(read.freeLimit, 10);
   assert.equal(read.freePeriod, 'day');
@@ -426,6 +444,8 @@ test('subscriptionOverview counts real plans and keeps test purchases apart', ()
       row({ expiresOn: '2026-12-20' }),
       row({ expiresOn: '2026-10-01' }),
       row({ sandbox: true }),
+      row({ given: true, willRenew: false }),
+      row({ given: true, expiresOn: '2026-12-01' }),
     ],
     '2027-01-01',
   );
@@ -441,6 +461,7 @@ test('subscriptionOverview counts real plans and keeps test purchases apart', ()
     endedRecently: 1,
     monthlyRevenueCents: Math.round(499 * 3 + 5999 / 12),
     tests: 1,
+    given: 1,
   });
 });
 
@@ -485,4 +506,64 @@ test('All people: a row holds account status only, and store tests are not Pro',
   assert.equal(bare.email, '');
   assert.equal(bare.onboarded, false);
   assert.equal(bare.language, null);
+});
+
+import { addEmailNote, cleanPausedEmails, EMAIL_HISTORY_MAX, PAUSABLE_EMAILS } from './admin';
+
+test('emails: only an explicit true pauses a kind, and history keeps the newest 30', () => {
+  const paused = cleanPausedEmails({ payday: true, wins: 'yes', verify: true });
+  assert.deepEqual(Object.keys(paused), [...PAUSABLE_EMAILS]);
+  assert.equal(paused.payday, true);
+  assert.equal(paused.wins, false);
+  assert.ok(!('verify' in paused));
+  let list = addEmailNote(undefined, { kind: 'verify', at: 1, result: 'sent' });
+  for (let i = 2; i <= 40; i++)
+    list = addEmailNote(list, { kind: 'payday', at: i, result: 'sent' });
+  assert.equal(list.length, EMAIL_HISTORY_MAX);
+  assert.equal(list[0].at, 40);
+  assert.deepEqual(addEmailNote(['junk', null], { kind: 'reset', at: 5, result: 'failed' }), [
+    { kind: 'reset', at: 5, result: 'failed' },
+  ]);
+});
+
+import { activityId, countLoggers, crashKey, CRASH_ALERT } from './admin';
+
+test('crashes are counted by phone and version, and many in a day send an alert', () => {
+  assert.equal(crashKey('ios', '1.0.3'), 'iPhone 1.0.3');
+  assert.equal(crashKey('android', '1.2'), 'Android 1.2');
+  assert.equal(crashKey('web', '1.0.3'), null);
+  assert.equal(crashKey('ios', '1.0.3; drop'), null);
+  const base = {
+    coachCost: 0,
+    coachCostLimit: 5,
+    coachQuestions: 0,
+    coachFailures: 0,
+    emailsSent: 0,
+    emailsFailed: 0,
+    jobs: [],
+  };
+  assert.equal(
+    alertsFor({ ...base, crashes: [{ name: 'iPhone 1.0.3', count: CRASH_ALERT - 1 }] }).length,
+    0,
+  );
+  const [alert] = alertsFor({
+    ...base,
+    crashes: [
+      { name: 'Android 1.0.3', count: 1 },
+      { name: 'iPhone 1.0.3', count: 4 },
+    ],
+  });
+  assert.equal(alert.key, 'app-crashes');
+  assert.match(alert.text, /5 times today, most on iPhone 1\.0\.3 \(4\)/);
+});
+
+test('people who logged in a day are counted once each, admins left out', () => {
+  const a = activityId('alice');
+  assert.equal(a.length, 16);
+  assert.notEqual(a, activityId('bob'));
+  assert.equal(
+    countLoggers([a, a, activityId('bob'), activityId('admin')], new Set([activityId('admin')])),
+    2,
+  );
+  assert.equal(countLoggers(undefined, new Set()), 0);
 });

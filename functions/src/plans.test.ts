@@ -94,3 +94,29 @@ test('copies only an owner’s Couple plan onto the household', () => {
   assert.equal(coupleCopy('o', own('single', '2027-01-10'), true), null);
   assert.equal(coupleCopy('o', null, true), null);
 });
+
+import { giftPlan, keepGiven } from './plans';
+
+test('a plan given from the dashboard runs whole months and never renews', () => {
+  assert.deepEqual(giftPlan('single', 3, '2026-12-26'), {
+    plan: 'single',
+    billing: 'monthly',
+    expiresOn: '2027-03-25',
+    willRenew: false,
+    given: true,
+  });
+  assert.equal(giftPlan('couple', 1, '2027-01-31').expiresOn, '2027-02-27');
+  assert.equal(giftPlan('single', 12, '2026-12-26').expiresOn, '2027-12-25');
+  const given = giftPlan('single', 1, '2026-12-26');
+  // The store has nothing: the gift stays. A real purchase replaces it. An ended gift goes.
+  assert.deepEqual(keepGiven(null, given, '2026-12-27'), given);
+  const bought = {
+    plan: 'couple' as const,
+    billing: 'yearly' as const,
+    expiresOn: '2027-12-27',
+    willRenew: true,
+  };
+  assert.deepEqual(keepGiven(bought, given, '2026-12-27'), bought);
+  assert.equal(keepGiven(null, given, '2027-02-01'), null);
+  assert.equal(keepGiven(null, { ...bought, given: undefined }, '2026-12-27'), null);
+});

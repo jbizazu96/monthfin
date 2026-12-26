@@ -3,6 +3,10 @@
 // and admins never see anyone's money: only counts and account status. Pure functions, tested in
 // admin.test.ts; the callable functions in index.ts use them.
 
+import { createHash } from 'node:crypto';
+
+import { COACH_MODELS, coachModelInfo } from './coach';
+
 export type AdminRole = 'owner' | 'support';
 
 export interface Admin {
@@ -47,6 +51,10 @@ export const ADMIN_ACTIONS = [
   'deleteAccount',
   'resetTwoStep',
   'clearEmailBlock',
+  'resetCoachFree',
+  'signOutEverywhere',
+  'givePro',
+  'takeBackPro',
 ] as const;
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 
@@ -54,8 +62,18 @@ export function isAdminAction(value: unknown): value is AdminAction {
   return ADMIN_ACTIONS.includes(value as AdminAction);
 }
 
-/** Actions only the owner can take: pausing or deleting an account, resetting an admin's login. */
-const OWNER_ONLY: AdminAction[] = ['disable', 'enable', 'deleteAccount', 'resetTwoStep'];
+/**
+ * Actions only the owner can take: pausing or deleting an account, resetting an admin's login,
+ * and giving or taking back MonthFin Pro.
+ */
+const OWNER_ONLY: AdminAction[] = [
+  'disable',
+  'enable',
+  'deleteAccount',
+  'resetTwoStep',
+  'givePro',
+  'takeBackPro',
+];
 
 /** Support sends emails and clears locks; the owner does everything. */
 export function canDo(role: AdminRole, action: AdminAction): boolean {
@@ -101,21 +119,15 @@ export interface ModelTokens {
   output: number;
 }
 
-/** Dollars per million tokens: input, output. Cache reads cost 10% of input, writes 125%. */
-const PRICES: Record<string, { input: number; output: number }> = {
-  'claude-haiku-5-5': { input: 0.1, output: 0.5 },
-  'claude-sonnet-5-5': { input: 2, output: 10 },
-};
-
 /** What Coach's answers cost in dollars, from the tokens counted. Unknown models count as $0. */
 export function coachCost(models: Record<string, Partial<ModelTokens>>): number {
   let dollars = 0;
   for (const [model, t] of Object.entries(models)) {
-    const price = PRICES[model];
+    const price = coachModelInfo(model);
     if (!price) continue;
     dollars +=
       ((t.input ?? 0) * price.input +
-        (t.cacheRead ?? 0) * price.input * 0.1 +
+        (t.cacheRead ?? 0) * (price.cacheRead ?? price.input * 0.1) +
         (t.cacheWrite ?? 0) * price.input * 1.25 +
         (t.output ?? 0) * price.output) /
       1e6;
@@ -123,11 +135,9 @@ export function coachCost(models: Record<string, Partial<ModelTokens>>): number 
   return Math.round(dollars * 10000) / 10000;
 }
 
-/** "claude-haiku-5-5" -> "Haiku", for the dashboard. */
+/** "claude-haiku-5-5" -> "Haiku 5.5", for the dashboard. */
 export function modelName(model: string): string {
-  if (model.includes('haiku')) return 'Haiku';
-  if (model.includes('sonnet')) return 'Sonnet';
-  return model;
+  return coachModelInfo(model)?.name.replace(/^Claude /, '') ?? model;
 }
 
 /** How a person logs in, from Firebase Auth's provider ids. */
@@ -316,6 +326,8 @@ export interface AlertInput {
   emailsSent: number;
   emailsFailed: number;
   jobs: { label: string; status: JobStatus }[];
+  /** App crashes today ("Something went wrong" shown), by phone and app version. */
+  crashes?: { name: string; count: number }[];
 }
 
 export interface Alert {
@@ -323,6 +335,9 @@ export interface Alert {
   key: string;
   text: string;
 }
+
+/** App crashes in a day (every phone) before an alert. */
+export const CRASH_ALERT = 5;
 
 /** Unexpected server errors in a day (all functions) before an alert. */
 export const SERVER_ERROR_ALERT = 10;
@@ -353,6 +368,15 @@ export function alertsFor(input: AlertInput): Alert[] {
     alerts.push({
       key: 'email-failures',
       text: `${input.emailsFailed} of ${emails} emails failed to send today.`,
+    });
+  }
+  const crashes = input.crashes ?? [];
+  const crashCount = crashes.reduce((sum, c) => sum + c.count, 0);
+  if (crashCount >= CRASH_ALERT) {
+    const top = [...crashes].sort((a, b) => b.count - a.count)[0];
+    alerts.push({
+      key: 'app-crashes',
+      text: `The app showed “Something went wrong” ${crashCount} times today, most on ${top.name} (${top.count}).`,
     });
   }
   const errors = input.serverErrors ?? [];
@@ -459,6 +483,9 @@ export interface CoachSettings {
   freeLimit: number;
   freePeriod: 'month' | 'day';
   notes: string;
+  /** Coach's model for free questions and for MonthFin Pro (any of COACH_MODEL_LIST). */
+  freeModel: string;
+  proModel: string;
 }
 
 export const COACH_LIMIT_MAX = 30;
@@ -470,6 +497,8 @@ export const COACH_SETTINGS_DEFAULT: CoachSettings = {
   freeLimit: 3,
   freePeriod: 'month',
   notes: '',
+  freeModel: COACH_MODELS.free,
+  proModel: COACH_MODELS.pro,
 };
 
 const wholeIn = (value: unknown, max: number): number | null => {
@@ -512,6 +541,8 @@ export function cleanCoachSettings(input: unknown, notesMax: number): CoachSetti
     freeLimit?: unknown;
     freePeriod?: unknown;
     notes?: unknown;
+    freeModel?: unknown;
+    proModel?: unknown;
   };
   const limit = wholeIn(d.dailyLimit, COACH_LIMIT_MAX);
   if (limit === null) {
@@ -526,23 +557,42 @@ export function cleanCoachSettings(input: unknown, notesMax: number): CoachSetti
   }
   const notes = typeof d.notes === 'string' ? d.notes.trim() : '';
   if (notes.length > notesMax) return `Keep the notes under ${notesMax} characters.`;
-  return { on: d.on !== false, dailyLimit: limit, freeLimit, freePeriod: d.freePeriod, notes };
+  const freeModel = coachModelInfo(d.freeModel)?.id;
+  const proModel = coachModelInfo(d.proModel)?.id;
+  if (!freeModel || !proModel) {
+    return 'Pick a Claude model for free questions and for MonthFin Pro.';
+  }
+  return {
+    on: d.on !== false,
+    dailyLimit: limit,
+    freeLimit,
+    freePeriod: d.freePeriod,
+    notes,
+    freeModel,
+    proModel,
+  };
 }
 
-/** What's stored, read safely: anything odd falls back to the defaults. */
-export function readCoachSettings(app: unknown, notes: unknown): CoachSettings {
+/**
+ * What's stored, read safely: `config/app` (on, limits) and `adminSettings/coach` (notes and the
+ * models). Anything odd falls back to the defaults.
+ */
+export function readCoachSettings(app: unknown, stored: unknown): CoachSettings {
   const c =
     (
       (app ?? {}) as {
         coach?: { on?: unknown; dailyLimit?: unknown; freeLimit?: unknown; freePeriod?: unknown };
       }
     ).coach ?? {};
+  const s = (stored ?? {}) as { notes?: unknown; freeModel?: unknown; proModel?: unknown };
   return {
     on: c.on !== false,
     dailyLimit: wholeIn(c.dailyLimit, COACH_LIMIT_MAX) ?? COACH_LIMIT_MAX,
     freeLimit: wholeIn(c.freeLimit, COACH_FREE_MAX) ?? COACH_SETTINGS_DEFAULT.freeLimit,
     freePeriod: c.freePeriod === 'day' ? 'day' : 'month',
-    notes: typeof notes === 'string' ? notes.trim() : '',
+    notes: typeof s.notes === 'string' ? s.notes.trim() : '',
+    freeModel: coachModelInfo(s.freeModel)?.id ?? COACH_MODELS.free,
+    proModel: coachModelInfo(s.proModel)?.id ?? COACH_MODELS.pro,
   };
 }
 
@@ -590,6 +640,8 @@ export interface SubscriptionRow {
   willRenew: boolean;
   /** A store test purchase (TestFlight, sandbox): left out of every count but `tests`. */
   sandbox: boolean;
+  /** Given by the team (no money): counted in `given` only while it runs. */
+  given?: boolean;
 }
 
 export interface SubscriptionOverview {
@@ -610,6 +662,8 @@ export interface SubscriptionOverview {
   monthlyRevenueCents: number;
   /** Store test purchases, not counted above. */
   tests: number;
+  /** Plans the team gave that are still running, not counted above. */
+  given: number;
 }
 
 /** Counts for the Subscriptions page. `today` is 'YYYY-MM-DD' (UTC). */
@@ -633,10 +687,15 @@ export function subscriptionOverview(rows: SubscriptionRow[], today: string): Su
     endedRecently: 0,
     monthlyRevenueCents: 0,
     tests: 0,
+    given: 0,
   };
   for (const row of rows) {
     if (row.sandbox) {
       out.tests += 1;
+      continue;
+    }
+    if (row.given) {
+      if (row.expiresOn >= today) out.given += 1;
       continue;
     }
     if (row.expiresOn < today) {
@@ -715,4 +774,70 @@ export function userRow(
     pro: typeof plan?.expiresOn === 'string' && plan.expiresOn >= today && plan.sandbox !== true,
     language: language === 'fr' ? 'French' : language === 'en' ? 'English' : null,
   };
+}
+
+// ---------- Emails: history per person, and pausing a kind for everyone ----------
+
+/** Emails the owner can stop for everyone from the App page (the reminder and notice ones). */
+export const PAUSABLE_EMAILS = ['payday', 'checkin', 'wins', 'welcome', 'member-joined'] as const;
+export type PausableEmail = (typeof PAUSABLE_EMAILS)[number];
+
+/** Every pausable kind true (paused) or false: only an explicit true pauses. */
+export function cleanPausedEmails(input: unknown): Record<PausableEmail, boolean> {
+  const d = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  return Object.fromEntries(PAUSABLE_EMAILS.map((kind) => [kind, d[kind] === true])) as Record<
+    PausableEmail,
+    boolean
+  >;
+}
+
+/** What happened to one email: on its way, refused by Resend, held back for a block or a pause. */
+export type EmailResult = 'sent' | 'failed' | 'blocked' | 'paused';
+
+export interface EmailNote {
+  kind: string;
+  /** Milliseconds. */
+  at: number;
+  result: EmailResult;
+}
+
+/** How many emails Support sees per person, newest first. */
+export const EMAIL_HISTORY_MAX = 30;
+
+/** A stored email history, read safely (anything odd left out). */
+export function emailNotes(history: unknown): EmailNote[] {
+  return Array.isArray(history)
+    ? history.filter(
+        (n): n is EmailNote =>
+          !!n && typeof n === 'object' && typeof (n as EmailNote).kind === 'string',
+      )
+    : [];
+}
+
+/** The person's email history with a new email on top, the oldest dropped past the limit. */
+export function addEmailNote(history: unknown, note: EmailNote): EmailNote[] {
+  return [note, ...emailNotes(history)].slice(0, EMAIL_HISTORY_MAX);
+}
+
+// ---------- App crashes and daily activity (counts only) ----------
+
+/** "iPhone 1.0.3" for a crash count, or null for anything that isn't a phone and a version. */
+export function crashKey(platform: unknown, version: unknown): string | null {
+  if (platform !== 'ios' && platform !== 'android') return null;
+  if (!isVersion(version)) return null;
+  return `${platform === 'ios' ? 'iPhone' : 'Android'} ${version}`;
+}
+
+/**
+ * A short stand-in for a uid in the daily "people who logged" list: counts distinct people
+ * without keeping who they are.
+ */
+export function activityId(uid: string): string {
+  return createHash('sha256').update(uid).digest('hex').slice(0, 16);
+}
+
+/** People who logged on a day: the day's ids, admins' left out. */
+export function countLoggers(ids: unknown, adminIdsHashed: Set<string>): number {
+  if (!Array.isArray(ids)) return 0;
+  return new Set(ids.filter((id) => typeof id === 'string' && !adminIdsHashed.has(id))).size;
 }

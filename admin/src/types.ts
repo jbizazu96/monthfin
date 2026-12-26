@@ -54,6 +54,13 @@ export interface Overview {
   /** Reminder emails not sent because the address bounced or marked us as spam. */
   blocked: Count[];
   newFeedback: number;
+  /** Reminder emails held back because the kind is paused (App page). */
+  paused: Count[];
+  /** Entries logged and people who logged, per day (counted from Dec 26, 2026). */
+  activity: { day: string; entries: number; people: number }[];
+  /** "Something went wrong" shown in the app, per day and by phone and version. */
+  crashesPerDay: { day: string; count: number }[];
+  crashes: Count[];
 }
 
 export type FeedbackKind = 'problem' | 'idea' | 'other';
@@ -83,7 +90,24 @@ export interface CoachSettings {
   freeLimit: number;
   freePeriod: 'month' | 'day';
   notes: string;
+  /** Coach's Claude model for free questions and for MonthFin Pro. */
+  freeModel: string;
+  proModel: string;
 }
+
+/** A Claude model Coach can use: dollars per million tokens. */
+export interface CoachModel {
+  id: string;
+  name: string;
+  input: number;
+  output: number;
+  cacheRead: number;
+  /** Thinks before every answer (slower, more output tokens). */
+  alwaysThinks: boolean;
+  note: string;
+}
+
+export type PausableEmail = 'payday' | 'checkin' | 'wins' | 'welcome' | 'member-joined';
 
 export type FeatureKey =
   | 'bigPurchase'
@@ -103,6 +127,9 @@ export interface AppConfig {
   coach: CoachSettings;
   notesMax: number;
   features: Record<FeatureKey, boolean>;
+  /** Email kinds stopped for everyone. */
+  emails: Record<PausableEmail, boolean>;
+  models: CoachModel[];
 }
 
 /** "Try a question" on the App page: Coach's answer on a made-up household. */
@@ -110,6 +137,8 @@ export interface CoachTry {
   answer: string;
   chart: { kind: 'bar' | 'pie'; title: string; bars: unknown[] } | null;
   link: { title: string } | null;
+  /** The model that answered ("Haiku 5.5"). */
+  model?: string;
 }
 
 export interface FunnelWeek {
@@ -165,7 +194,16 @@ export type FoundUser =
       device: { app: string; phone: string } | null;
       household: { type: string; people: number; isOwner: boolean } | null;
       removedFromHousehold: boolean;
-      plan: { plan: string; billing: string; expiresOn: string; willRenew: boolean } | null;
+      plan: {
+        plan: string;
+        billing: string;
+        expiresOn: string;
+        willRenew: boolean;
+        /** Given by the team from Support, not bought. */
+        given: boolean;
+      } | null;
+      /** Their last emails, newest first (kept from Dec 26, 2026). */
+      emails: { kind: string; at: string; result: 'sent' | 'failed' | 'blocked' | 'paused' }[];
       coach: {
         agreed: boolean;
         freeUsed: number;
@@ -186,7 +224,11 @@ export type Action =
   | 'enable'
   | 'deleteAccount'
   | 'resetTwoStep'
-  | 'clearEmailBlock';
+  | 'clearEmailBlock'
+  | 'resetCoachFree'
+  | 'signOutEverywhere'
+  | 'givePro'
+  | 'takeBackPro';
 
 export interface Team {
   team: {
@@ -199,7 +241,16 @@ export interface Team {
   log: {
     at: string | null;
     byEmail: string;
-    action: Action | 'costLimit' | 'feedback' | 'feedbackReply' | 'appConfig';
+    action:
+      | Action
+      | 'costLimit'
+      | 'feedback'
+      | 'feedbackReply'
+      | 'appConfig'
+      | 'coachSettings'
+      | 'features'
+      | 'emails'
+      | 'access';
     email: string;
     result: string;
   }[];
@@ -220,6 +271,8 @@ export interface SubscriptionStats {
     endedRecently: number;
     monthlyRevenueCents: number;
     tests: number;
+    /** Plans the team gave that are still running. */
+    given: number;
   };
   perDay: {
     day: string;

@@ -42,6 +42,7 @@ describe('Your plan page', () => {
     graceEndsOn: null,
     renews: false,
     endsOn: null,
+    given: false,
     ...over,
   });
   const people = { ownerName: 'Alex', partnerName: 'Sam', memberCount: 1 };
@@ -63,6 +64,15 @@ describe('Your plan page', () => {
     expect(planView({ ...own, endsOn: '2027-01-18' }, people).status).toBe(
       'Cancelled. MonthFin Pro stays on until Jan 18, 2027.',
     );
+  });
+
+  it('shows a plan the team gave, with nothing to manage in the store', () => {
+    const own = access({ plan: 'single', pro: true, status: 'active', via: 'own' });
+    expect(planView({ ...own, given: true, endsOn: '2027-03-25' }, people)).toMatchObject({
+      status: 'A gift from the MonthFin team, until Mar 25, 2027. Nothing to pay.',
+      manage: false,
+      restore: false,
+    });
   });
 
   it('asks a Couple owner to remove their partner before Single', () => {
@@ -116,6 +126,7 @@ describe('MonthFin Pro notices', () => {
     graceEndsOn: null,
     renews: false,
     endsOn: null,
+    given: false,
   };
   const base = {
     uid: 'sam',

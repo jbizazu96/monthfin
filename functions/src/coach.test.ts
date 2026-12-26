@@ -10,6 +10,12 @@ import {
   coachThinking,
   looksGarbled,
   retryModel,
+  coachRequest,
+  COACH_MAX_TOKENS,
+  COACH_MAX_TOKENS_THINKING,
+  COACH_MODEL_LIST,
+  COACH_MODELS,
+  coachModelInfo,
   COACH_SUMMARY_MAX_CHARS,
   chatCutoffMs,
   COACH_CHAT_DAYS,
@@ -373,6 +379,7 @@ test('garbled accents are caught, real French and English are not', () => {
 test('a garbled answer is asked again of Haiku', () => {
   assert.equal(retryModel('claude-sonnet-5-5'), 'claude-haiku-5-5');
   assert.equal(retryModel('claude-haiku-5-5'), 'claude-haiku-5-5');
+  assert.equal(retryModel('claude-opus-5-5'), 'claude-haiku-5-5');
 });
 
 test('links: only pages on the list, never with a chart', () => {
@@ -557,4 +564,26 @@ test('free questions can be set per month or per day from the dashboard', () => 
 test('Coach is told the free questions as set', () => {
   assert.match(limitsBlock({ limit: 10, period: 'day' }, 30), /10 free Coach questions a day/);
   assert.match(limitsBlock({ limit: 1, period: 'month' }, 30), /1 free Coach question a month/);
+});
+
+test('every Claude model on the dashboard gets settings it accepts', () => {
+  // Models that always think: no thinking setting, more room for the answer.
+  for (const id of ['claude-opus-5-5', 'claude-fable-5-2', 'claude-fable-5-1', 'claude-fable-5']) {
+    const r = coachRequest(id);
+    assert.equal(r.thinking, undefined, id);
+    assert.equal(r.max_tokens, COACH_MAX_TOKENS_THINKING);
+    assert.equal(r.effort, true);
+  }
+  assert.deepEqual(coachRequest('claude-sonnet-5-5').thinking, { type: 'between_tools' });
+  assert.deepEqual(coachRequest('claude-opus-4-6').thinking, { type: 'disabled' });
+  // Claude Haiku 4.5 takes neither thinking nor effort.
+  assert.deepEqual(coachRequest('claude-haiku-4-5'), {
+    max_tokens: COACH_MAX_TOKENS,
+    effort: false,
+  });
+  const ids = COACH_MODEL_LIST.map((m) => m.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(ids.includes(COACH_MODELS.free) && ids.includes(COACH_MODELS.pro));
+  assert.equal(coachModel(true, { free: 'a', pro: 'b' }), 'b');
+  assert.equal(coachModelInfo('gpt-5'), null);
 });

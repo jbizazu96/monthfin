@@ -8,7 +8,9 @@ import {
   Badge,
   ConfirmDialog,
   PageHeader,
+  Paged,
   Panel,
+  timeAgo,
   useToast,
   type Ask,
 } from '../components/parts';
@@ -35,6 +37,42 @@ const RESULTS: Record<string, { text: string; tone: 'done' | 'info' }> = {
     text: 'Email block cleared. Reminder emails go to them again.',
     tone: 'done',
   },
+  'free questions back': { text: 'Their free Coach questions are back.', tone: 'done' },
+  'logged out everywhere': {
+    text: 'Logged out everywhere. Each phone asks them to log in within the hour.',
+    tone: 'done',
+  },
+  'took back given Pro': { text: 'The MonthFin Pro you gave them has ended.', tone: 'done' },
+};
+
+/** Results that carry details ("gave Pro Single until 2027-03-25"). */
+function resultText(result: string): { text: string; tone: 'done' | 'info' } {
+  if (result.startsWith('gave Pro')) {
+    const [, plan, day] = /gave Pro (\w+) until (\S+)/.exec(result) ?? [];
+    return { text: `MonthFin Pro ${plan} given until ${plainDate(day)}.`, tone: 'done' };
+  }
+  return RESULTS[result] ?? { text: result, tone: 'info' };
+}
+
+/** What Support calls each email. */
+const EMAIL_NAMES: Record<string, string> = {
+  verify: 'Confirm your email',
+  reset: 'Reset your password',
+  'password-changed': 'Password changed',
+  payday: 'Happy payday',
+  checkin: 'Month-end check-in',
+  wins: 'Kudos (wins)',
+  welcome: 'Welcome',
+  'member-joined': 'Someone joined their budget',
+  'couple-ended': 'Couple plan ended',
+  'feedback-reply': 'Reply to their feedback',
+};
+
+const EMAIL_RESULTS: Record<string, { label: string; tone: 'mint' | 'red' | 'amber' | 'ink' }> = {
+  sent: { label: 'Sent', tone: 'mint' },
+  failed: { label: 'Failed', tone: 'red' },
+  blocked: { label: 'Held back: block', tone: 'amber' },
+  paused: { label: 'Held back: paused', tone: 'ink' },
 };
 
 const dateTime = (iso: string | null) =>
@@ -66,7 +104,9 @@ export function SupportPage({ role }: { role: Role }) {
   const [error, setError] = useState('');
   const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [ask, setAsk] = useState<(Ask & { action: Action }) | null>(null);
+  const [ask, setAsk] = useState<
+    (Ask & { action: Action; extra?: Record<string, unknown> }) | null
+  >(null);
   const toast = useToast();
 
   async function find(value = email) {
@@ -98,7 +138,7 @@ export function SupportPage({ role }: { role: Role }) {
     void find(email.trim());
   }
 
-  async function run(action: Action) {
+  async function run(action: Action, extra: Record<string, unknown> = {}) {
     if (!user?.found) return;
     setAsk(null);
     setBusy(true);
@@ -107,8 +147,9 @@ export function SupportPage({ role }: { role: Role }) {
         uid: user.uid,
         action,
         confirmEmail: action === 'deleteAccount' ? user.email : undefined,
+        ...extra,
       });
-      const shown = RESULTS[result] ?? { text: result, tone: 'info' as const };
+      const shown = resultText(result);
       toast.show(shown.text, shown.tone);
       if (result === 'deleted') {
         setUser(undefined);
@@ -191,7 +232,7 @@ export function SupportPage({ role }: { role: Role }) {
       <ConfirmDialog
         ask={ask}
         onCancel={() => setAsk(null)}
-        onConfirm={() => ask && void run(ask.action)}
+        onConfirm={() => ask && void run(ask.action, ask.extra)}
       />
       {toast.view}
     </>
@@ -248,7 +289,7 @@ function Person({
   user: Found;
   role: Role;
   busy: boolean;
-  onAsk: (ask: Ask & { action: Action }) => void;
+  onAsk: (ask: Ask & { action: Action; extra?: Record<string, unknown> }) => void;
 }) {
   const hasPassword = user.logins.includes('Email and password');
   const household = user.household;
@@ -315,6 +356,49 @@ function Person({
         title: 'Clear the email block?',
         message: 'Payday, check-in, wins and welcome emails go to them again.',
         confirmLabel: 'Clear block',
+      },
+    });
+  }
+  if (!user.isAdmin && user.coach.agreed && user.coach.freeUsed > 0) {
+    actions.push({
+      action: 'resetCoachFree',
+      icon: 'coach',
+      title: 'Give free Coach questions back',
+      text: `They used ${user.coach.freeUsed}. Give them all back now, for example after Coach failed on them.`,
+      button: 'Give back',
+      ask: {
+        title: 'Give their free questions back?',
+        message: 'Their free Coach questions start again at the full number.',
+        confirmLabel: 'Give back',
+      },
+    });
+  }
+  if (!user.isAdmin && !user.disabled) {
+    actions.push({
+      action: 'signOutEverywhere',
+      icon: 'logOut',
+      title: 'Log out everywhere',
+      text: 'For “someone else uses my login”: every phone asks them to log in again within the hour. Nothing else changes.',
+      button: 'Log out',
+      ask: {
+        title: 'Log them out everywhere?',
+        message: `${user.email} has to log in again on every phone, within the hour. Suggest a password reset too if their password may be known.`,
+        confirmLabel: 'Log out everywhere',
+      },
+    });
+  }
+  if (role === 'owner' && !user.isAdmin && user.plan?.given) {
+    actions.push({
+      action: 'takeBackPro',
+      icon: 'card',
+      title: 'End the MonthFin Pro you gave',
+      text: `Given until ${plainDate(user.plan.expiresOn)}. They go back to MonthFin Free now.`,
+      button: 'End it',
+      tone: 'danger',
+      ask: {
+        title: 'End their MonthFin Pro now?',
+        message: 'They go back to MonthFin Free. Their budget stays as it is.',
+        confirmLabel: 'End MonthFin Pro',
       },
     });
   }
@@ -438,8 +522,13 @@ function Person({
               <>
                 <Fact label="Plan">
                   MonthFin Pro {user.plan.plan === 'couple' ? 'Couple' : 'Single'}
+                  {user.plan.given ? ' (given by the team)' : ''}
                 </Fact>
-                <Fact label="Billing">{user.plan.billing === 'yearly' ? 'Yearly' : 'Monthly'}</Fact>
+                {user.plan.given ? null : (
+                  <Fact label="Billing">
+                    {user.plan.billing === 'yearly' ? 'Yearly' : 'Monthly'}
+                  </Fact>
+                )}
                 <Fact label={user.plan.willRenew ? 'Renews' : 'Ends'}>
                   {plainDate(user.plan.expiresOn)}
                 </Fact>
@@ -496,6 +585,40 @@ function Person({
         )}
       </Panel>
 
+      {role === 'owner' &&
+      !user.isAdmin &&
+      !(user.plan && !user.plan.given && !ended(user.plan.expiresOn)) ? (
+        <GivePro given={!!user.plan?.given} busy={busy} onAsk={onAsk} />
+      ) : null}
+
+      <Panel icon="mail" title="Emails to them" aside="Newest first">
+        {user.emails.length === 0 ? (
+          <p className="empty">No emails noted yet (kept from December 26, 2026).</p>
+        ) : (
+          <Paged
+            id="emails"
+            title={`Emails to ${user.email}`}
+            items={user.emails}
+            render={(rows) => (
+              <ul className="email-list">
+                {rows.map((e, i) => {
+                  const result = EMAIL_RESULTS[e.result] ?? EMAIL_RESULTS.sent;
+                  return (
+                    <li key={`${e.at}-${i}`}>
+                      <span className="email-name">{EMAIL_NAMES[e.kind] ?? e.kind}</span>
+                      <Badge tone={result.tone}>{result.label}</Badge>
+                      <time dateTime={e.at} title={new Date(e.at).toLocaleString('en-US')}>
+                        {timeAgo(e.at)}
+                      </time>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          />
+        )}
+      </Panel>
+
       {role === 'owner' && !user.isAdmin ? (
         <section className="card danger-zone">
           <span className="action-icon danger">
@@ -535,5 +658,84 @@ function Person({
         dashboard never shows them.
       </p>
     </div>
+  );
+}
+
+/** Whether a plan's last day has passed. */
+function ended(expiresOn: string): boolean {
+  return expiresOn < new Date().toISOString().slice(0, 10);
+}
+
+/**
+ * "Give MonthFin Pro" (owner only): Single or Couple for 1, 3, 6 or 12 months, for testers,
+ * friends or early users. No store and no money; it never renews, and a real purchase replaces
+ * it. Not offered to someone who pays.
+ */
+function GivePro({
+  given,
+  busy,
+  onAsk,
+}: {
+  given: boolean;
+  busy: boolean;
+  onAsk: (ask: Ask & { action: Action; extra?: Record<string, unknown> }) => void;
+}) {
+  const [plan, setPlan] = useState<'single' | 'couple'>('single');
+  const [months, setMonths] = useState(3);
+  const planName = plan === 'couple' ? 'Couple' : 'Single';
+  return (
+    <Panel icon="card" title={given ? 'Give MonthFin Pro again' : 'Give MonthFin Pro'}>
+      <p className="muted small">
+        For testers, friends or early users: no store and no money. It never renews; a real purchase
+        replaces it. {given ? 'This replaces the plan you gave before.' : ''}
+      </p>
+      <div className="give-pro">
+        <label className="field">
+          <span>Plan</span>
+          <select
+            className="select"
+            value={plan}
+            onChange={(e) => setPlan(e.target.value as 'single' | 'couple')}
+          >
+            <option value="single">Single</option>
+            <option value="couple">Couple (their partner gets it too)</option>
+          </select>
+        </label>
+        <label className="field">
+          <span>For</span>
+          <select
+            className="select"
+            value={months}
+            onChange={(e) => setMonths(Number(e.target.value))}
+          >
+            {[1, 3, 6, 12].map((n) => (
+              <option key={n} value={n}>
+                {n} {n === 1 ? 'month' : 'months'}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className="btn secondary"
+          disabled={busy}
+          onClick={() =>
+            onAsk({
+              action: 'givePro',
+              extra: { plan, months },
+              icon: 'card',
+              tone: 'question',
+              title: `Give MonthFin Pro ${planName}?`,
+              message: `They get MonthFin Pro ${planName} for ${months} ${
+                months === 1 ? 'month' : 'months'
+              }, right away. Nothing is charged.`,
+              confirmLabel: 'Give MonthFin Pro',
+            })
+          }
+        >
+          Give
+        </button>
+      </div>
+    </Panel>
   );
 }

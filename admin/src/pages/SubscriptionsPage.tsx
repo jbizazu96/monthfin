@@ -131,8 +131,11 @@ export function SubscriptionsPage() {
                 <Icon name="clock" size={16} /> Counted since Dec 24, 2026, when subscriptions
                 started. Store test purchases (TestFlight) are left out: {n(o.tests)} test{' '}
                 {o.tests === 1 ? 'plan' : 'plans'} now,{' '}
-                {n(s.perDay.reduce((sum, d) => sum + d.tests, 0))} test events in 30 days. Real
-                money and refunds are in App Store Connect and the Play Console.
+                {n(s.perDay.reduce((sum, d) => sum + d.tests, 0))} test events in 30 days.{' '}
+                {o.given
+                  ? `${n(o.given)} ${o.given === 1 ? 'plan' : 'plans'} given by the team (Support) are running and not counted.`
+                  : ''}{' '}
+                Real money and refunds are in App Store Connect and the Play Console.
               </p>
             </>
           );

@@ -898,6 +898,32 @@ export function adminAlertEmail(alerts: string[], year: number): Email {
   );
 }
 
+/**
+ * "New feedback" to the admins, right away: only its kind and how many are waiting, never the
+ * text (it is read on the dashboard's Inbox).
+ */
+export function adminFeedbackEmail(kind: string, waiting: number, year: number): Email {
+  const label =
+    kind === 'problem' ? 'Something’s wrong' : kind === 'idea' ? 'An idea' : 'Something else';
+  return build(
+    {
+      subject: `New feedback: ${label}`,
+      preview: `${waiting} message${waiting === 1 ? '' : 's'} waiting in the Inbox`,
+      title: 'Someone sent feedback',
+      paragraphs: [
+        `A new message from the app: “${label}”. ${
+          waiting === 1 ? 'It is the only one waiting.' : `${waiting} messages are waiting.`
+        }`,
+        'Read it and reply in the dashboard’s Inbox.',
+      ],
+      button: { label: 'Open the Inbox', url: `${ADMIN_URL}/inbox` },
+      footer: ADMIN_FOOTER,
+    },
+    year,
+    'en',
+  );
+}
+
 // ---------- Bounces and spam reports (Resend webhooks) ----------
 
 /**

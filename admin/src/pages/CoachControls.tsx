@@ -3,10 +3,63 @@ import { useState, type FormEvent } from 'react';
 import { Icon } from '../components/icons';
 import { ConfirmDialog, Panel, useToast, type Ask } from '../components/parts';
 import { call, errorText } from '../firebase';
-import type { CoachSettings, CoachTry } from '../types';
+import type { CoachModel, CoachSettings, CoachTry } from '../types';
 
 const LIMIT_MAX = 30;
 const FREE_MAX = 30;
+
+/**
+ * About what one question costs on a model, in cents: about 3,000 cached and 1,000 new input
+ * tokens, and 250 output tokens (1,200 for a model that thinks before answering).
+ */
+function centsPerQuestion(m: CoachModel): number {
+  const output = m.alwaysThinks ? 1200 : 250;
+  return ((1000 * m.input + 3000 * m.cacheRead + output * m.output) / 1e6) * 100;
+}
+
+function costText(m: CoachModel): string {
+  const cents = centsPerQuestion(m);
+  return cents < 0.1 ? 'under 0.1 cent' : `about ${cents.toFixed(cents < 1 ? 2 : 1)} cents`;
+}
+
+/** A model picker: every Claude model, with its price and what one question costs. */
+function ModelPicker({
+  label,
+  value,
+  models,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  models: CoachModel[];
+  disabled?: boolean;
+  onChange: (id: string) => void;
+}) {
+  const picked = models.find((m) => m.id === value);
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <select
+        className="select"
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {models.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.name} · ${m.input} / ${m.output} per million tokens
+          </option>
+        ))}
+      </select>
+      {picked ? (
+        <span className="muted small">
+          {picked.note} One question costs {costText(picked)}.
+        </span>
+      ) : null}
+    </label>
+  );
+}
 
 /**
  * Coach's switches (owner only): on or resting (phones show "Coach is taking a short break"),
@@ -17,11 +70,13 @@ const FREE_MAX = 30;
  */
 export function CoachControls({
   settings,
+  models,
   notesMax,
   owner,
   onSaved,
 }: {
   settings: CoachSettings;
+  models: CoachModel[];
   notesMax: number;
   owner: boolean;
   onSaved: () => void;
@@ -31,6 +86,9 @@ export function CoachControls({
   const [free, setFree] = useState(String(settings.freeLimit));
   const [period, setPeriod] = useState<'month' | 'day'>(settings.freePeriod);
   const [notes, setNotes] = useState(settings.notes);
+  const [freeModel, setFreeModel] = useState(settings.freeModel);
+  const [proModel, setProModel] = useState(settings.proModel);
+  const [tryModel, setTryModel] = useState(settings.freeModel);
   const [missing, setMissing] = useState<'limit' | 'free' | 'question' | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -83,6 +141,8 @@ export function CoachControls({
         freeLimit: freeNumber,
         freePeriod: period,
         notes: notes.trim(),
+        freeModel,
+        proModel,
       });
       toast.show(on ? 'Saved. Coach uses it from the next question.' : 'Saved. Coach is resting.');
       onSaved();
@@ -102,7 +162,9 @@ export function CoachControls({
     setTrying(true);
     setTried(null);
     try {
-      setTried(await call<CoachTry>('adminTryCoach', { notes: notes.trim(), question }));
+      setTried(
+        await call<CoachTry>('adminTryCoach', { notes: notes.trim(), question, model: tryModel }),
+      );
     } catch (err) {
       setTryError(errorText(err));
     }
@@ -200,6 +262,26 @@ export function CoachControls({
             store text still say 3 a month: change them too if this stays.
           </p>
 
+          <ModelPicker
+            label="Model for free questions"
+            value={freeModel}
+            models={models}
+            disabled={!owner}
+            onChange={setFreeModel}
+          />
+          <ModelPicker
+            label="Model for MonthFin Pro"
+            value={proModel}
+            models={models}
+            disabled={!owner}
+            onChange={setProModel}
+          />
+          <p className="muted small">
+            Coach uses them from the next question. Try a question below before saving a new one:
+            some models think before every answer (slower), and a model this account can’t use says
+            so there. An answer with garbled accents is asked again of Claude Haiku 5.5.
+          </p>
+
           <label className="field">
             <span>
               Notes for Coach{' '}
@@ -251,6 +333,12 @@ export function CoachControls({
                   />
                 </span>
               </label>
+              <ModelPicker
+                label="Try with"
+                value={tryModel}
+                models={models}
+                onChange={setTryModel}
+              />
               <button
                 type="button"
                 className="btn secondary"
@@ -277,8 +365,8 @@ export function CoachControls({
                     <span className="muted small">Link under the answer: {tried.link.title}</span>
                   ) : null}
                   <span className="muted small">
-                    Uses the notes as typed above, saved or not. Asked with the free model; it
-                    counts in Coach’s cost.
+                    Answered by {tried.model ?? 'the picked model'}, with the notes as typed above
+                    (saved or not). It counts in Coach’s cost.
                   </span>
                 </div>
               ) : null}

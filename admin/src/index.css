@@ -2440,3 +2440,89 @@ a.btn {
   color: var(--ink);
   font: inherit;
 }
+
+/* A plain dropdown, the same height as the text boxes. */
+.select {
+  height: 52px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  font:
+    400 15px 'Inter',
+    system-ui,
+    sans-serif;
+}
+.select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+
+/* Support: Give MonthFin Pro and the person's emails. */
+.give-pro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.give-pro .field {
+  min-width: 200px;
+}
+.email-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.email-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--divider);
+}
+.email-list li:last-child {
+  border-bottom: 0;
+}
+.email-name {
+  flex: 1;
+  min-width: 160px;
+  font-weight: 600;
+}
+.email-list time {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+
+/* Team: give someone access. */
+.add-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--divider);
+}
+.add-person h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  font-size: 15px;
+}
+.add-person .full {
+  width: 100%;
+  margin: 0;
+}
+.link-btn.danger {
+  color: var(--over-ink);
+}
+
+/* Two charts side by side, one per line on narrow screens. */
+.charts-two {
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+}

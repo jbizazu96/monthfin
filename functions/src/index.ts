@@ -33,6 +33,15 @@ import {
   tally,
   userRow,
   wantsAdminEmails,
+  addEmailNote,
+  emailNotes,
+  activityId,
+  countLoggers,
+  crashKey,
+  cleanPausedEmails,
+  PAUSABLE_EMAILS,
+  type EmailResult,
+  type PausableEmail,
   type Admin,
   type AdminRole,
   type JobName,
@@ -76,9 +85,10 @@ import {
   COACH_DAILY_LIMIT,
   COACH_LIMITS,
   COACH_HISTORY_MESSAGES,
-  COACH_MAX_TOKENS,
   coachModel,
-  coachThinking,
+  coachModelInfo,
+  coachRequest,
+  COACH_MODEL_LIST,
   looksGarbled,
   retryModel,
   COACH_SYSTEM_PROMPT,
@@ -96,6 +106,7 @@ import {
 import {
   accountDeletedEmail,
   adminAlertEmail,
+  adminFeedbackEmail,
   BLOCKABLE_KINDS,
   cleanReply,
   feedbackReplyEmail,
@@ -145,7 +156,11 @@ import {
   hasPro,
   paysForCouple,
   PRO_LIVE,
+  GIFT_MONTHS,
+  giftPlan,
+  keepGiven,
   type HouseholdCouple,
+  type OwnSubscription,
 } from './plans';
 import { eventUids, subscriptionFromSubscriber, webhookAuthValid } from './revenuecat';
 import {
@@ -616,7 +631,10 @@ async function deleteEverythingOf(uid: string, lang: Lang): Promise<void> {
   await db.doc(`emailLog/${uid}`).delete();
   const feedback = await db.collection('feedback').where('uid', '==', uid).select().get();
   await Promise.all(feedback.docs.map((d) => d.ref.delete()));
-  if (record?.email) await db.doc(`emailBlocks/${emailBlockKey(record.email)}`).delete();
+  if (record?.email) {
+    await db.doc(`emailBlocks/${emailBlockKey(record.email)}`).delete();
+    await db.doc(`emailHistory/${emailBlockKey(record.email)}`).delete();
+  }
   await db.recursiveDelete(userRef);
   await getAuth().deleteUser(uid);
   if (record?.email && record.emailVerified) {
@@ -704,7 +722,7 @@ async function coachSettings() {
     db.doc('config/app').get(),
     db.doc('adminSettings/coach').get(),
   ]);
-  return readCoachSettings(app.data(), notes.get('notes'));
+  return readCoachSettings(app.data(), notes.data());
 }
 
 /** One question to Claude, in structured output (the answer, an optional chart and link). */
@@ -717,11 +735,16 @@ function askClaude(
   history: StoredMessage[],
   question: string,
 ) {
+  const request = coachRequest(model);
   return client.messages.parse({
     model,
-    max_tokens: COACH_MAX_TOKENS,
-    thinking: coachThinking(model),
-    output_config: { effort: 'low', format: zodOutputFormat(coachReply) },
+    // Thinking off where the model allows it, low effort where it has one (coachRequest).
+    max_tokens: request.max_tokens,
+    ...(request.thinking ? { thinking: request.thinking } : {}),
+    output_config: {
+      ...(request.effort ? { effort: 'low' as const } : {}),
+      format: zodOutputFormat(coachReply),
+    },
     system: [
       // Same for everyone: cached. The team's notes and the summary change, so they come after.
       { type: 'text', text: COACH_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } },
@@ -834,7 +857,7 @@ export const askCoach = onCall(
         maxRetries: 2,
         timeout: 45_000,
       });
-      const model = coachModel(pro);
+      const model = coachModel(pro, { free: settings.freeModel, pro: settings.proModel });
       const ask = (askModel: string) =>
         askClaude(
           client,
@@ -991,6 +1014,13 @@ async function sendEmail(
   kind: string,
   headers?: Record<string, string>,
 ): Promise<void> {
+  // A kind the owner paused for everyone (App page) isn't sent.
+  if ((await pausedEmails())[kind as PausableEmail]) {
+    logger.info('email skipped: paused on the dashboard', { kind });
+    await bumpStats({ emailPaused: { [kind]: FieldValue.increment(1) } });
+    await noteEmail(to, kind, 'paused');
+    return;
+  }
   // An address that bounced or marked us as spam gets no more reminder emails.
   if (
     BLOCKABLE_KINDS.includes(kind) &&
@@ -998,6 +1028,7 @@ async function sendEmail(
   ) {
     logger.info('email skipped: address blocked', { kind });
     await bumpStats({ emailBlocked: { [kind]: FieldValue.increment(1) } });
+    await noteEmail(to, kind, 'blocked');
     return;
   }
   const response = await fetch('https://api.resend.com/emails', {
@@ -1029,10 +1060,44 @@ async function sendEmail(
   if (!response.ok) {
     logger.error('email failed', { kind, status: response.status });
     await bumpStats({ emailFailed: { [kind]: FieldValue.increment(1) } });
+    await noteEmail(to, kind, 'failed');
     throw new Error(`Resend answered ${response.status}`);
   }
   logger.info('email sent', { kind });
   await bumpStats({ emailSent: { [kind]: FieldValue.increment(1) } });
+  await noteEmail(to, kind, 'sent');
+}
+
+/** Kinds paused on the App page, read at most once a minute per server. */
+let pausedCache: { at: number; paused: Record<PausableEmail, boolean> } | null = null;
+async function pausedEmails(): Promise<Record<PausableEmail, boolean>> {
+  if (pausedCache && Date.now() - pausedCache.at < 60_000) return pausedCache.paused;
+  const paused = cleanPausedEmails((await db.doc('adminSettings/emails').get()).get('paused'));
+  pausedCache = { at: Date.now(), paused };
+  return paused;
+}
+
+/**
+ * Keeps the person's last 30 emails (kind, time, result) for Support, under the same hash of
+ * the address as `emailBlocks`: never the address or the email's text. Admin emails are left
+ * out. Never stops an email: a failure here is only logged.
+ */
+async function noteEmail(to: string, kind: string, result: EmailResult): Promise<void> {
+  // Admin emails aren't kept, nor the one sent after an account is deleted.
+  if (kind.startsWith('admin-') || kind === 'account-deleted') return;
+  try {
+    const ref = db.doc(`emailHistory/${emailBlockKey(to)}`);
+    await db.runTransaction(async (tx) => {
+      const recent = addEmailNote((await tx.get(ref)).get('recent'), {
+        kind,
+        at: Date.now(),
+        result,
+      });
+      tx.set(ref, { recent });
+    });
+  } catch (error) {
+    logger.warn('email history not saved', { kind, type: (error as Error)?.name });
+  }
 }
 
 /**
@@ -1768,6 +1833,7 @@ export const adminOverview = onCall({ timeoutSeconds: 120 }, async (request) => 
   const active = (await lastLoggedDays(ids, weekAgo)).size;
   const stats = await statsFor(days);
   const [backup, newFeedback] = await Promise.all([backupStatus(), countNewFeedback()]);
+  const adminHashes = new Set([...(await adminIds())].map(activityId));
 
   return {
     people: people.length,
@@ -1814,7 +1880,19 @@ export const adminOverview = onCall({ timeoutSeconds: 120 }, async (request) => 
     bounced: stats.reduce((sum, s) => sum + (Number(s.bounced) || 0), 0),
     complained: stats.reduce((sum, s) => sum + (Number(s.complained) || 0), 0),
     blocked: sumMaps(stats.map((s) => s.emailBlocked)),
+    paused: sumMaps(stats.map((s) => s.emailPaused)),
     newFeedback,
+    // Counted from Dec 26, 2026: entries logged and people who logged each day, app crashes.
+    activity: days.map((day, i) => ({
+      day,
+      entries: Number(stats[i].entries) || 0,
+      people: countLoggers(stats[i].loggers, adminHashes),
+    })),
+    crashesPerDay: days.map((day, i) => ({
+      day,
+      count: total(sumMaps([stats[i].crashes])),
+    })),
+    crashes: sumMaps(stats.map((s) => s.crashes)),
   };
 });
 
@@ -1909,6 +1987,108 @@ export const adminListUsers = onCall(async (request) => {
   return { users };
 });
 
+/**
+ * The app tells us it showed "Something went wrong" (its ErrorBoundary): one count per phone
+ * and app version a day (`adminStats/{day}.crashes`). Nothing else: no error text, no who.
+ * Anyone may call it (a crash can happen before logging in); odd values are ignored.
+ */
+export const appCrashed = onCall(async (request) => {
+  const d = (request.data ?? {}) as { platform?: unknown; app?: unknown };
+  const key = crashKey(d.platform, d.app);
+  if (key) await bumpStats({ crashes: { [key]: FieldValue.increment(1) } });
+  return { ok: true };
+});
+
+/**
+ * Daily activity for Overview: every new entry adds to the day's count, and the person who
+ * logged it to the day's list as a short hash (counted, never shown).
+ */
+export const countActivity = onDocumentCreated(
+  'households/{hid}/entries/{entryId}',
+  async (event) => {
+    const memberId = event.data?.get('memberId');
+    await bumpStats({
+      entries: FieldValue.increment(1),
+      ...(typeof memberId === 'string' && memberId
+        ? { loggers: FieldValue.arrayUnion(activityId(memberId)) }
+        : {}),
+    });
+  },
+);
+
+/** New feedback from the app: an email to the admins right away (the kind, never the text). */
+export const feedbackAlert = onDocumentCreated(
+  { document: 'feedback/{id}', secrets: [resendKey] },
+  async (event) => {
+    const kind = String(event.data?.get('kind') ?? 'other');
+    const sent = await sendToAdmins(
+      adminFeedbackEmail(kind, await countNewFeedback(), new Date().getFullYear()),
+      'admin-feedback',
+    );
+    logger.info('feedbackAlert', { sent });
+  },
+);
+
+/**
+ * Team: give someone dashboard access, change their role, or take it away (owner only).
+ * Someone without a MonthFin login gets one, with a "Reset your password" email to pick a
+ * password; they set up the authenticator app at their first login. The owner can't change
+ * their own access, and the last owner stays. Logged.
+ */
+export const adminSetAdmin = onCall({ secrets: [resendKey] }, async (request) => {
+  const me = await requireAdmin(request.auth);
+  if (me.admin.role !== 'owner') {
+    throw new HttpsError('permission-denied', 'Only the owner can change who has access.');
+  }
+  const email = searchEmail(request.data?.email);
+  const role = request.data?.role;
+  if (!email) throw new HttpsError('invalid-argument', 'Type a whole email address.');
+  if (role !== 'owner' && role !== 'support' && role !== 'remove') {
+    throw new HttpsError('invalid-argument', 'Pick Support, Owner or Remove.');
+  }
+  let user = await getAuth()
+    .getUserByEmail(email)
+    .catch(() => null);
+  if (user?.uid === me.uid) {
+    throw new HttpsError('failed-precondition', 'You can’t change your own access.');
+  }
+  let result: string;
+  if (role === 'remove') {
+    if (!user || !(await db.doc(`admins/${user.uid}`).get()).exists) {
+      throw new HttpsError('not-found', 'That email has no access.');
+    }
+    await db.doc(`admins/${user.uid}`).delete();
+    // Logged out of the dashboard within the hour.
+    await getAuth().revokeRefreshTokens(user.uid);
+    result = 'access removed';
+  } else {
+    let created = false;
+    if (!user) {
+      user = await getAuth().createUser({ email, emailVerified: false });
+      created = true;
+    }
+    const ref = db.doc(`admins/${user.uid}`);
+    const before = asAdmin((await ref.get()).data());
+    await ref.set({ role }, { merge: true });
+    if (created) await sendResetTo(email, 'en');
+    result = created
+      ? `added as ${role}, password email sent`
+      : before
+        ? `role changed to ${role}`
+        : `added as ${role}`;
+  }
+  await db.collection('adminLog').add({
+    at: FieldValue.serverTimestamp(),
+    by: me.uid,
+    byEmail: me.email,
+    action: 'access',
+    uid: user?.uid ?? '',
+    email,
+    result,
+  });
+  return { result };
+});
+
 export const adminFindUser = onCall(async (request) => {
   await requireAdmin(request.auth);
   const email = searchEmail(request.data?.email);
@@ -1930,6 +2110,9 @@ export const adminFindUser = onCall(async (request) => {
   const language = profile.get('language') ?? profile.get('phoneLanguage');
   const blockSnap = user.email
     ? await db.doc(`emailBlocks/${emailBlockKey(user.email)}`).get()
+    : null;
+  const history = user.email
+    ? await db.doc(`emailHistory/${emailBlockKey(user.email)}`).get()
     : null;
   return {
     found: true,
@@ -1963,8 +2146,15 @@ export const adminFindUser = onCall(async (request) => {
           billing: subscription.get('billing'),
           expiresOn: subscription.get('expiresOn'),
           willRenew: subscription.get('willRenew') === true,
+          given: subscription.get('given') === true,
         }
       : null,
+    // Their last emails: kind, time and what happened (never the text). Kept from Dec 26, 2026.
+    emails: emailNotes(history?.get('recent')).map((n) => ({
+      kind: n.kind,
+      at: new Date(n.at).toISOString(),
+      result: n.result,
+    })),
     coach: {
       agreed: !!profile.get('coachConsentAt'),
       freeUsed: coach.get('freeUsed') ?? 0,
@@ -2029,7 +2219,42 @@ export const adminAction = onCall({ secrets: [resendKey] }, async (request) => {
     if (isAdmin) {
       throw new HttpsError('failed-precondition', 'Admin accounts are changed in Firebase.');
     }
-    if (action === 'disable') {
+    if (action === 'resetCoachFree') {
+      // Their free Coach questions come back now (MonthFin Pro's own day is left as it is).
+      await db.doc(`coach/${uid}`).set({ freeUsed: 0 }, { merge: true });
+      result = 'free questions back';
+    } else if (action === 'signOutEverywhere') {
+      // Every phone has to log in again within the hour; the account stays on.
+      await getAuth().revokeRefreshTokens(uid);
+      result = 'logged out everywhere';
+    } else if (action === 'givePro') {
+      const plan = request.data?.plan === 'couple' ? 'couple' : 'single';
+      const months = Number(request.data?.months);
+      if (!(GIFT_MONTHS as readonly number[]).includes(months)) {
+        throw new HttpsError('invalid-argument', 'Pick 1, 3, 6 or 12 months.');
+      }
+      const current = asSubscription((await db.doc(`subscriptions/${uid}`).get()).data());
+      if (current && !current.given && current.expiresOn >= utcToday()) {
+        throw new HttpsError('failed-precondition', 'They already pay for MonthFin Pro.');
+      }
+      const gift = giftPlan(plan, months, utcToday());
+      await saveOwnPlan(uid, gift);
+      result = `gave Pro ${plan === 'couple' ? 'Couple' : 'Single'} until ${gift.expiresOn}`;
+    } else if (action === 'takeBackPro') {
+      const current = asSubscription((await db.doc(`subscriptions/${uid}`).get()).data());
+      if (!current?.given) {
+        throw new HttpsError('failed-precondition', 'Only a plan the team gave can be taken back.');
+      }
+      await saveOwnPlan(uid, null);
+      // A given Couple plan also gave the partner Pro: that ends now too.
+      const hid = (await db.doc(`users/${uid}`).get()).get('householdId');
+      if (current.plan === 'couple' && typeof hid === 'string' && hid) {
+        const householdRef = db.doc(`households/${hid}`);
+        const couple = asCouple((await householdRef.get()).get('couple'));
+        if (couple?.ownerId === uid) await householdRef.update({ couple: FieldValue.delete() });
+      }
+      result = 'took back given Pro';
+    } else if (action === 'disable') {
       await getAuth().updateUser(uid, { disabled: true });
       // Logs them out: their app can't get a new login token.
       await getAuth().revokeRefreshTokens(uid);
@@ -2163,6 +2388,7 @@ export const adminAlerts = onSchedule(
       // Its own run is the one going on now.
       jobs: health.filter((job) => job.name !== 'adminAlerts'),
       serverErrors: sumMaps([stats.errors]),
+      crashes: sumMaps([stats.crashes]),
       backupsOn: backup?.on ?? false,
       backupAgeHours: backup?.lastAt ? (now - Date.parse(backup.lastAt)) / 3_600_000 : null,
     });
@@ -2434,7 +2660,50 @@ export const adminAppConfig = onCall(async (request) => {
     coach: await coachSettings(),
     notesMax: COACH_NOTES_MAX,
     features: cleanFeatures(data.features),
+    emails: await pausedEmailsFresh(),
+    // Every Claude model Coach can use, with prices, for the model pickers.
+    models: COACH_MODEL_LIST.map(({ id, name, input, output, cacheRead, thinking, note }) => ({
+      id,
+      name,
+      input,
+      output,
+      cacheRead: cacheRead ?? input * 0.1,
+      alwaysThinks: thinking === 'always',
+      note,
+    })),
   };
+});
+
+async function pausedEmailsFresh(): Promise<Record<PausableEmail, boolean>> {
+  return cleanPausedEmails((await db.doc('adminSettings/emails').get()).get('paused'));
+}
+
+/**
+ * Stops (or starts again) a kind of email for everyone (owner only), for an email that went
+ * out wrong. Account emails (confirm, reset, password changed, account deleted) can't be paused.
+ * Logged with what is paused.
+ */
+export const adminSaveEmails = onCall(async (request) => {
+  const me = await requireAdmin(request.auth);
+  if (me.admin.role !== 'owner') {
+    throw new HttpsError('permission-denied', 'Only the owner can pause emails.');
+  }
+  const paused = cleanPausedEmails((request.data as { paused?: unknown } | null)?.paused);
+  await db
+    .doc('adminSettings/emails')
+    .set({ paused, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  pausedCache = null;
+  const off = PAUSABLE_EMAILS.filter((kind) => paused[kind]);
+  await db.collection('adminLog').add({
+    at: FieldValue.serverTimestamp(),
+    by: me.uid,
+    byEmail: me.email,
+    action: 'emails',
+    uid: '',
+    email: '',
+    result: off.length ? `paused: ${off.join(', ')}` : 'all emails on',
+  });
+  return { paused };
 });
 
 /**
@@ -2487,9 +2756,13 @@ export const adminSaveCoach = onCall(async (request) => {
     },
     { merge: true },
   );
-  await db
-    .doc('adminSettings/coach')
-    .set({ notes: clean.notes, updatedAt: FieldValue.serverTimestamp() });
+  // Notes and models stay on the server (phones never read them).
+  await db.doc('adminSettings/coach').set({
+    notes: clean.notes,
+    freeModel: clean.freeModel,
+    proModel: clean.proModel,
+    updatedAt: FieldValue.serverTimestamp(),
+  });
   await db.collection('adminLog').add({
     at: FieldValue.serverTimestamp(),
     by: me.uid,
@@ -2501,6 +2774,7 @@ export const adminSaveCoach = onCall(async (request) => {
       clean.on ? 'Coach on' : 'Coach resting',
       `${clean.dailyLimit} a day`,
       `${clean.freeLimit} free a ${clean.freePeriod}`,
+      `free on ${modelName(clean.freeModel)}, Pro on ${modelName(clean.proModel)}`,
       clean.notes ? `notes (${clean.notes.length} characters)` : 'no notes',
     ].join(', '),
   });
@@ -2518,7 +2792,7 @@ export const adminTryCoach = onCall(
     if (me.admin.role !== 'owner') {
       throw new HttpsError('permission-denied', 'Only the owner can try Coach here.');
     }
-    const d = (request.data ?? {}) as { notes?: unknown; question?: unknown };
+    const d = (request.data ?? {}) as { notes?: unknown; question?: unknown; model?: unknown };
     const notes = typeof d.notes === 'string' ? d.notes.trim() : '';
     const question = typeof d.question === 'string' ? d.question.trim() : '';
     if (!question) throw new HttpsError('invalid-argument', 'Type a question.');
@@ -2531,7 +2805,8 @@ export const adminTryCoach = onCall(
       );
     }
     const client = new Anthropic({ apiKey: anthropicKey.value(), maxRetries: 2, timeout: 45_000 });
-    const model = coachModel(false);
+    // The model picked on the page (saved or not), else the free questions' model.
+    const picked = coachModelInfo(d.model)?.id;
     const summary = sampleSummary();
     try {
       const live = await coachSettings();
@@ -2539,6 +2814,7 @@ export const adminTryCoach = onCall(
         { limit: live.freeLimit, period: live.freePeriod },
         live.dailyLimit,
       );
+      const model = picked ?? live.freeModel;
       const response = await askClaude(client, model, limits, notes, summary, [], question);
       await countCoachTokens(model, response.usage);
       const reply = response.stop_reason === 'end_turn' ? response.parsed_output : null;
@@ -2549,13 +2825,19 @@ export const adminTryCoach = onCall(
         chart,
         link: checkLink(reply.link, !!chart),
         summary,
+        model: modelName(model),
       };
     } catch (error) {
       if (error instanceof HttpsError) throw error;
-      logger.warn('adminTryCoach: Claude API error', {
-        status: error instanceof Anthropic.APIError ? error.status : undefined,
-      });
-      throw new HttpsError('unavailable', 'Coach couldn’t answer just now. Try again.');
+      const status = error instanceof Anthropic.APIError ? error.status : undefined;
+      logger.warn('adminTryCoach: Claude API error', { status });
+      // A model this account can't use (or that refuses these settings) says so plainly.
+      throw new HttpsError(
+        'unavailable',
+        status === 400 || status === 404 || status === 403
+          ? `This model didn’t take the question (error ${status}). Pick another one.`
+          : 'Coach couldn’t answer just now. Try again.',
+      );
     }
   },
 );
@@ -2663,10 +2945,25 @@ async function revenueCatSubscriber(uid: string): Promise<unknown> {
 async function syncSubscription(uid: string): Promise<void> {
   const user = await db.doc(`users/${uid}`).get();
   if (!user.exists) return;
-  const own = subscriptionFromSubscriber(await revenueCatSubscriber(uid), Date.now());
+  const fromStore = subscriptionFromSubscriber(await revenueCatSubscriber(uid), Date.now());
+  // A plan the team gave stays while it runs: RevenueCat doesn't know about it.
+  const saved = asSubscription((await db.doc(`subscriptions/${uid}`).get()).data());
+  await saveOwnPlan(uid, keepGiven(fromStore, saved, utcToday()), user);
+}
+
+/**
+ * Writes (or deletes) `subscriptions/{uid}`, and for a household owner on Couple the
+ * household's `couple` copy (so the partner has Pro) and its type (couple).
+ */
+async function saveOwnPlan(
+  uid: string,
+  own: OwnSubscription | null,
+  profile?: FirebaseFirestore.DocumentSnapshot,
+): Promise<void> {
   const ref = db.doc(`subscriptions/${uid}`);
   if (own) await ref.set(own);
   else await ref.delete();
+  const user = profile ?? (await db.doc(`users/${uid}`).get());
   const hid = user.get('householdId');
   if (typeof hid !== 'string' || !hid) return;
   const householdRef = db.doc(`households/${hid}`);
@@ -2737,7 +3034,7 @@ export const adminSubscriptions = onCall(async (request) => {
     .filter((d) => !admins.has(d.id))
     .map((d) => {
       const own = asSubscription(d.data());
-      return own ? { ...own, sandbox: d.get('sandbox') === true } : null;
+      return own ? { ...own, sandbox: d.get('sandbox') === true, given: own.given === true } : null;
     })
     .filter((row) => row !== null);
   const count = (day: FirebaseFirestore.DocumentData, field: string, key: string) =>

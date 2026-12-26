@@ -2232,6 +2232,7 @@ export const en = {
     included: 'Included with {whose} Couple plan.',
     renews: 'Renews {date}.',
     cancelled: 'Cancelled. MonthFin Pro stays on until {date}.',
+    givenStatus: 'A gift from the MonthFin team, until {date}. Nothing to pay.',
     switchNote: 'To switch to Single, remove {partner} first in Household members.',
     graceTitle: '{whose} Couple plan has ended',
     graceBody:

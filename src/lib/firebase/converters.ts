@@ -141,6 +141,7 @@ export function asOwnSubscription(d: DocumentData | undefined): OwnSubscription 
     billing: d.billing === 'monthly' ? 'monthly' : 'yearly',
     expiresOn,
     willRenew: d.willRenew === true,
+    ...(d.given === true ? { given: true } : {}),
   };
 }
 

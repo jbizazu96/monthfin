@@ -39,12 +39,157 @@ export const COACH_HISTORY_MESSAGES = 6;
 /**
  * Coach's model (Josue's choice, Dec 2026): Claude Sonnet 5.5 for MonthFin Pro (better answers,
  * about 0.5 cent a question), Claude Haiku 5.5 for free questions (about 0.03 cent). Measured with
- * evals/coach: Sonnet 32 of 33 good answers, Haiku 29.
+ * evals/coach: Sonnet 32 of 33 good answers, Haiku 29. The owner can pick any model of
+ * COACH_MODEL_LIST for each on the dashboard (`adminSettings/coach.freeModel` / `proModel`).
  */
 export const COACH_MODELS = { free: 'claude-haiku-5-5', pro: 'claude-sonnet-5-5' } as const;
 
-export function coachModel(pro: boolean): string {
-  return pro ? COACH_MODELS.pro : COACH_MODELS.free;
+/** How a model's thinking is set for Coach's short answers. */
+type ThinkingMode =
+  /** Turned off with { type: 'disabled' }. */
+  | 'disabled'
+  /** Claude Sonnet 5.5 refuses "disabled": "between_tools" is its way to turn thinking off. */
+  | 'between_tools'
+  /** Always on (Fable, Claude Opus 5.5): the parameter is left out, effort keeps it short. */
+  | 'always'
+  /** No thinking unless asked, and no effort setting (Claude Haiku 4.5). */
+  | 'none';
+
+export interface CoachModelInfo {
+  id: string;
+  name: string;
+  /** Dollars per million tokens. Cache reads cost `cacheRead` (10% of input unless set). */
+  input: number;
+  output: number;
+  cacheRead?: number;
+  thinking: ThinkingMode;
+  /** A word for the dashboard's list. */
+  note: string;
+}
+
+/**
+ * Every Claude model Coach can use, newest families first (prices from Anthropic, Nov 2026).
+ * Claude Mythos is left out: it is only for verified organizations.
+ */
+export const COACH_MODEL_LIST: CoachModelInfo[] = [
+  {
+    id: 'claude-haiku-5-5',
+    name: 'Claude Haiku 5.5',
+    input: 0.1,
+    output: 0.5,
+    thinking: 'disabled',
+    note: 'Fastest and cheapest. Free questions today.',
+  },
+  {
+    id: 'claude-sonnet-5-5',
+    name: 'Claude Sonnet 5.5',
+    input: 2,
+    output: 10,
+    thinking: 'between_tools',
+    note: 'Better answers. MonthFin Pro today.',
+  },
+  {
+    id: 'claude-opus-5-5',
+    name: 'Claude Opus 5.5',
+    input: 4,
+    output: 20,
+    thinking: 'always',
+    note: 'Stronger reasoning; thinks before every answer, so slower.',
+  },
+  {
+    id: 'claude-fable-5-2',
+    name: 'Claude Fable 5.2',
+    input: 8,
+    output: 40,
+    cacheRead: 0.2,
+    thinking: 'always',
+    note: 'Most capable; slow and costly for short answers.',
+  },
+  {
+    id: 'claude-fable-5-1',
+    name: 'Claude Fable 5.1',
+    input: 10,
+    output: 50,
+    thinking: 'always',
+    note: 'Older Fable.',
+  },
+  {
+    id: 'claude-fable-5',
+    name: 'Claude Fable 5',
+    input: 10,
+    output: 50,
+    thinking: 'always',
+    note: 'Older Fable.',
+  },
+  {
+    id: 'claude-opus-5',
+    name: 'Claude Opus 5',
+    input: 5,
+    output: 25,
+    thinking: 'disabled',
+    note: 'Older Opus.',
+  },
+  {
+    id: 'claude-sonnet-5',
+    name: 'Claude Sonnet 5',
+    input: 2,
+    output: 10,
+    thinking: 'disabled',
+    note: 'Older Sonnet.',
+  },
+  {
+    id: 'claude-opus-4-8',
+    name: 'Claude Opus 4.8',
+    input: 5,
+    output: 25,
+    thinking: 'disabled',
+    note: 'Older Opus.',
+  },
+  {
+    id: 'claude-opus-4-7',
+    name: 'Claude Opus 4.7',
+    input: 5,
+    output: 25,
+    thinking: 'disabled',
+    note: 'Older Opus.',
+  },
+  {
+    id: 'claude-opus-4-6',
+    name: 'Claude Opus 4.6',
+    input: 5,
+    output: 25,
+    thinking: 'disabled',
+    note: 'Older Opus.',
+  },
+  {
+    id: 'claude-sonnet-4-6',
+    name: 'Claude Sonnet 4.6',
+    input: 3,
+    output: 15,
+    thinking: 'disabled',
+    note: 'Older Sonnet.',
+  },
+  {
+    id: 'claude-haiku-4-5',
+    name: 'Claude Haiku 4.5',
+    input: 1,
+    output: 5,
+    thinking: 'none',
+    note: 'Older Haiku; costs 10 times Haiku 5.5.',
+  },
+];
+
+/** A model id Coach knows, or null. */
+export function coachModelInfo(id: unknown): CoachModelInfo | null {
+  return COACH_MODEL_LIST.find((m) => m.id === id) ?? null;
+}
+
+/** The model for a question: the dashboard's pick, else the defaults above. */
+export function coachModel(
+  pro: boolean,
+  models: { free: string; pro: string } = COACH_MODELS,
+): string {
+  return pro ? models.pro : models.free;
 }
 
 /**
@@ -57,17 +202,32 @@ export function looksGarbled(text: string): boolean {
   return /[ÃĂ]|Â[\u0080-\u00BF]|â[\u0080-\u00BF€]/.test(text);
 }
 
-/** The model to ask again after a garbled answer: Haiku (Sonnet is the one that garbles). */
+/** The model to ask again after a garbled answer: Claude Haiku 5.5, which hasn't garbled. */
+export const COACH_RETRY_MODEL = 'claude-haiku-5-5';
+
 export function retryModel(model: string): string {
-  return model === COACH_MODELS.pro ? COACH_MODELS.free : model;
+  return model === COACH_RETRY_MODEL ? model : COACH_RETRY_MODEL;
 }
 
 /**
- * Thinking off for Coach's model: short answers don't need it. Claude Sonnet 5.5 refuses
- * "disabled" (its way to turn thinking off is "between_tools"); Claude Haiku 5.5 takes "disabled".
+ * The request settings that change with the model: thinking off where it can be (Coach's
+ * answers are short), low effort where effort exists, and more room for models that always
+ * think (their thinking counts in max_tokens).
  */
+export function coachRequest(model: string): {
+  max_tokens: number;
+  thinking?: { type: 'disabled' } | { type: 'between_tools' };
+  effort: boolean;
+} {
+  const mode = coachModelInfo(model)?.thinking ?? 'disabled';
+  if (mode === 'always') return { max_tokens: COACH_MAX_TOKENS_THINKING, effort: true };
+  if (mode === 'none') return { max_tokens: COACH_MAX_TOKENS, effort: false };
+  return { max_tokens: COACH_MAX_TOKENS, thinking: { type: mode }, effort: true };
+}
+
+/** The thinking setting alone ("disabled" for models that always think: never sent). */
 export function coachThinking(model: string): { type: 'disabled' } | { type: 'between_tools' } {
-  return model.startsWith('claude-sonnet-5-5') ? { type: 'between_tools' } : { type: 'disabled' };
+  return coachRequest(model).thinking ?? { type: 'disabled' };
 }
 
 /**
@@ -83,6 +243,8 @@ export function chatCutoffMs(nowMs: number): number {
 }
 /** Room for the answer and a chart, as JSON. */
 export const COACH_MAX_TOKENS = 700;
+/** Room for a model that always thinks: its thinking, then the answer and chart. */
+export const COACH_MAX_TOKENS_THINKING = 4000;
 /** A chart has at most this many bars (a phone screen's worth). */
 export const COACH_CHART_MAX_BARS = 8;
 const CHART_TITLE_MAX = 60;

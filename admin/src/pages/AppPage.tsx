@@ -14,6 +14,7 @@ import {
 import { call, errorText } from '../firebase';
 import type { AppConfig, Overview, Role } from '../types';
 import { CoachControls } from './CoachControls';
+import { EmailSwitches } from './EmailSwitches';
 import { FeatureSwitches } from './FeatureSwitches';
 
 const NOTICE_MAX = 200;
@@ -55,6 +56,12 @@ export function AppPage({ role }: { role: Role }) {
                 owner={role === 'owner'}
                 onSaved={config.reload}
               />
+              <EmailSwitches
+                key={`emails-${JSON.stringify(c.emails)}`}
+                paused={c.emails}
+                owner={role === 'owner'}
+                onSaved={config.reload}
+              />
             </div>
             <div className="stack">
               <CountList
@@ -67,6 +74,7 @@ export function AppPage({ role }: { role: Role }) {
               <CoachControls
                 key={JSON.stringify(c.coach)}
                 settings={c.coach}
+                models={c.models}
                 notesMax={c.notesMax}
                 owner={role === 'owner'}
                 onSaved={config.reload}
