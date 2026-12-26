@@ -42,12 +42,12 @@ const RESULTS: Record<string, { text: string; tone: 'done' | 'info' }> = {
     text: 'Logged out everywhere. Each phone asks them to log in within the hour.',
     tone: 'done',
   },
-  'took back given Pro': { text: 'The MonthFin Pro you gave them has ended.', tone: 'done' },
+  'took back given Pro': { text: 'The plan you gave them has ended.', tone: 'done' },
 };
 
-/** Results that carry details ("gave Pro Single until 2027-03-25"). */
+/** Results that carry details ("gave Pro Single until 2027-03-25", "gave Essential until …"). */
 function resultText(result: string): { text: string; tone: 'done' | 'info' } {
-  if (result.startsWith('gave Pro')) {
+  if (result.startsWith('gave ')) {
     const [, plan, day] = /gave (.+) until (\S+)/.exec(result) ?? [];
     return { text: `${planTitle(plan)} given until ${plainDate(day)}.`, tone: 'done' };
   }
@@ -391,15 +391,15 @@ function Person({
     actions.push({
       action: 'takeBackPro',
       icon: 'card',
-      title: 'End the MonthFin Pro you gave',
+      title: `End the ${planName(user.plan.plan)} you gave`,
       text: `Given until ${plainDate(user.plan.expiresOn)}. They have no plan after this (read only).`,
       button: 'End it',
       tone: 'danger',
       ask: {
-        title: 'End their MonthFin Pro now?',
+        title: `End their ${planName(user.plan.plan)} now?`,
         message:
           'They have no plan after this, so MonthFin is read only for them. Their budget stays as it is.',
-        confirmLabel: 'End MonthFin Pro',
+        confirmLabel: 'End it',
       },
     });
   }
@@ -676,7 +676,7 @@ function planName(plan: string): string {
   return `MonthFin Pro ${plan === 'couple' ? 'Couple' : 'Single'}`;
 }
 
-/** The server's log words ("Pro Couple", "MonthFin") as a plan name. */
+/** The server's log words ("Pro Couple", "Essential") as a plan name. */
 function planTitle(words: string | undefined): string {
   if (!words) return 'A plan';
   return `MonthFin ${words}`;
@@ -687,7 +687,7 @@ function ended(expiresOn: string): boolean {
 }
 
 /**
- * "Give MonthFin Pro" (owner only): Single or Couple for 1, 3, 6 or 12 months, for testers,
+ * "Give a plan" (owner only): Essential, Single or Couple for 1, 3, 6 or 12 months, for testers,
  * friends or early users. No store and no money; it never renews, and a real purchase replaces
  * it. Not offered to someone who pays.
  */
@@ -717,7 +717,7 @@ function GivePro({
             value={plan}
             onChange={(e) => setPlan(e.target.value as 'basic' | 'single' | 'couple')}
           >
-            <option value="basic">MonthFin</option>
+            <option value="basic">MonthFin Essential</option>
             <option value="single">MonthFin Pro Single</option>
             <option value="couple">MonthFin Pro Couple (their partner gets it too)</option>
           </select>
