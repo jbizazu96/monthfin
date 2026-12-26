@@ -57,6 +57,29 @@ export function storeHasTrial(products: StoreProductInfo[]): boolean {
   return products.some((p) => planForProduct(p.identifier) && p.introPrice?.price === 0);
 }
 
+/** Which plan and billing gets the free trial for this store account. */
+export type StoreTrials = Partial<Record<`${ProPlanId}-${Billing}`, boolean>>;
+
+/**
+ * The free trial for each of our products: it must exist in the store (a $0 introductory
+ * price) and, when Apple says so, this account must still get it (status 2 = eligible).
+ * Checked per product, so a plan whose trial isn't set up never promises one.
+ */
+export function trialsFromProducts(
+  products: StoreProductInfo[],
+  eligibility: Record<string, { status: number }> | null,
+): StoreTrials {
+  const trials: StoreTrials = {};
+  for (const product of products) {
+    const found = planForProduct(product.identifier);
+    if (!found) continue;
+    const offered = product.introPrice?.price === 0;
+    const status = eligibility?.[product.identifier]?.status;
+    trials[`${found.plan}-${found.billing}`] = offered && (status === undefined || status === 2);
+  }
+  return trials;
+}
+
 /** The store's prices, from the products in RevenueCat's offering. */
 export function pricesFromProducts(products: StoreProductInfo[]): StorePrices {
   const prices: StorePrices = {};

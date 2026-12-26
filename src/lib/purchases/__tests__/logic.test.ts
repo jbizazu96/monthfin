@@ -4,6 +4,7 @@ import {
   pricesFromProducts,
   PRODUCT_IDS,
   storeHasTrial,
+  trialsFromProducts,
 } from '../logic';
 
 describe('store products', () => {
@@ -32,6 +33,30 @@ describe('store products', () => {
     expect(storeHasTrial([product])).toBe(false);
     expect(storeHasTrial([{ ...product, introPrice: { price: 0 } }])).toBe(true);
     expect(storeHasTrial([{ ...product, identifier: 'x', introPrice: { price: 0 } }])).toBe(false);
+  });
+
+  it('know the free trial per plan and billing', () => {
+    const free = { price: 0 };
+    const product = { identifier: '', price: 3.99, priceString: '$3.99' };
+    const products = [
+      { ...product, identifier: 'monthfin_basic_monthly', introPrice: free },
+      { ...product, identifier: 'monthfin_basic_yearly', introPrice: free },
+      { ...product, identifier: 'monthfin_pro_single_monthly' },
+      { ...product, identifier: 'something_else', introPrice: free },
+    ];
+    // Essential has its trial set up, Single not yet: only Essential promises one.
+    expect(trialsFromProducts(products, null)).toEqual({
+      'basic-monthly': true,
+      'basic-yearly': true,
+      'single-monthly': false,
+    });
+    // Apple's answer per product: 2 = still gets it; anything else = already used.
+    expect(
+      trialsFromProducts(products, {
+        monthfin_basic_monthly: { status: 2 },
+        monthfin_basic_yearly: { status: 1 },
+      }),
+    ).toEqual({ 'basic-monthly': true, 'basic-yearly': false, 'single-monthly': false });
   });
 
   it('read the store prices', () => {

@@ -190,11 +190,12 @@ export function ProPlans({
   const [busy, setBusy] = useState(false);
   const offer = useStoreOffer();
   const prices = offer.prices;
-  // Until the store answers, say what a new account gets: the free trial.
-  const trial = offer.trial !== false;
   const everyPlan = offersEveryPlan(reason);
   const planId = picked && plans.some((p) => p.id === picked) ? picked : startingPlan(reason);
   const plan = plans.find((p) => p.id === planId) ?? plans[0];
+  // The free trial of the plan and billing picked, as the store says. Until it answers (or with
+  // no store), say what a new account gets: the free trial.
+  const trial = offer.trials ? offer.trials[`${plan.id}-${billing}`] === true : true;
   const text = proSheetText(reason, trial);
   const store = (p: ProPlan) => prices[`${p.id}-${billing}`];
 

@@ -20,7 +20,9 @@ import {
   pricesFromProducts,
   REVENUECAT_KEYS,
   storeHasTrial,
+  trialsFromProducts,
   type StorePrices,
+  type StoreTrials,
 } from './logic';
 
 export type { StorePrices } from './logic';
@@ -150,10 +152,10 @@ export function useStorePrices(): StorePrices {
  * once per account across the plans). `trial` is null until the store answers (or with no
  * store): screens then say "2-week free trial", since that's what a new account gets.
  */
-export function useStoreOffer(): { prices: StorePrices; trial: boolean | null } {
-  const [offer, setOffer] = useState<{ prices: StorePrices; trial: boolean | null }>({
+export function useStoreOffer(): { prices: StorePrices; trials: StoreTrials | null } {
+  const [offer, setOffer] = useState<{ prices: StorePrices; trials: StoreTrials | null }>({
     prices: {},
-    trial: null,
+    trials: null,
   });
   useEffect(() => {
     const Purchases = ready();
@@ -164,18 +166,14 @@ export function useStoreOffer(): { prices: StorePrices; trial: boolean | null } 
         const products = Object.values(offerings.all).flatMap((offering) =>
           offering.availablePackages.map((p) => p.product),
         );
-        let trial = storeHasTrial(products);
-        if (trial) {
-          // Apple only: has this store account already used the trial? (2 = eligible)
-          const ids = products.map((p) => p.identifier);
-          const eligibility = await Purchases.checkTrialOrIntroductoryPriceEligibility(ids).catch(
-            () => null,
-          );
-          if (eligibility) {
-            trial = Object.values(eligibility).some((e) => e.status === 2);
-          }
-        }
-        if (live) setOffer({ prices: pricesFromProducts(products), trial });
+        // Apple only: has this store account already used the trial? (2 = eligible)
+        const eligibility = storeHasTrial(products)
+          ? await Purchases.checkTrialOrIntroductoryPriceEligibility(
+              products.map((p) => p.identifier),
+            ).catch(() => null)
+          : null;
+        const trials = trialsFromProducts(products, eligibility);
+        if (live) setOffer({ prices: pricesFromProducts(products), trials });
       })
       .catch(() => undefined);
     return () => {
