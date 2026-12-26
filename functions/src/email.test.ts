@@ -385,3 +385,25 @@ test('new feedback email: the kind and the count, never the message', () => {
   assert.match(email.html, /admin\.monthfin\.com\/inbox/);
   assert.match(adminFeedbackEmail('other', 1, 2026).text, /only one waiting/);
 });
+
+import { giftEndedEmail, planGivenEmail } from './email';
+
+test('a plan the team gave: what it is and until when, in both languages', () => {
+  const given = planGivenEmail('Ana', 'basic', '2027-03-26', 2026);
+  assert.equal(given.subject, 'You’ve got MonthFin Essential, on us');
+  assert.match(given.text, /Hi Ana,/);
+  assert.match(given.text, /until March 26, 2027/);
+  assert.doesNotMatch(given.text, /partner/);
+  assert.match(planGivenEmail('Ana', 'couple', '2027-03-26', 2026).text, /partner joins/);
+  const fr = planGivenEmail('Ana', 'single', '2027-03-26', 2026, 'fr');
+  assert.equal(fr.subject, 'MonthFin vous offre MonthFin Pro Single');
+  assert.match(fr.text, /jusqu’au 26 mars 2027/);
+  assert.doesNotMatch(given.text + fr.text, /\$/);
+});
+
+test('a given plan that ended', () => {
+  const ended = giftEndedEmail('', 'couple', 2026);
+  assert.equal(ended.subject, 'Your MonthFin Pro Couple gift has ended');
+  assert.match(ended.text, /Everything you logged is still there/);
+  assert.match(giftEndedEmail('Ana', 'basic', 2026, 'fr').subject, /cadeau MonthFin Essential/);
+});

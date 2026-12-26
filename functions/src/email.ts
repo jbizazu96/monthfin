@@ -5,7 +5,7 @@
 
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
-import { fill, monthWord, shortDate, whose, words, type Lang } from './words';
+import { fill, longDate, monthWord, shortDate, whose, words, type Lang } from './words';
 
 /** The app's colors (src/theme/tokens.ts), for emails. */
 const C = {
@@ -508,6 +508,65 @@ export function coupleEndedPartnerEmail(
         fill(w.coupleEndedPartner.body2, params, lang),
       ],
       footer: w.coupleEndedPartner.footer,
+    },
+    year,
+    lang,
+  );
+}
+
+/** A plan's full name in emails (the same in French). */
+export function giftPlanName(plan: 'basic' | 'single' | 'couple'): string {
+  return plan === 'basic'
+    ? 'MonthFin Essential'
+    : plan === 'couple'
+      ? 'MonthFin Pro Couple'
+      : 'MonthFin Pro Single';
+}
+
+/** The team gave a plan from the dashboard (Support → Give a plan): what it is and until when. */
+export function planGivenEmail(
+  name: string,
+  plan: 'basic' | 'single' | 'couple',
+  until: string,
+  year: number,
+  lang: Lang = 'en',
+): Email {
+  const w = words(lang).planGiven;
+  const params = { plan: giftPlanName(plan), until: longDate(until, lang), hi: hi(name, lang) };
+  return build(
+    {
+      subject: fill(w.subject, params, lang),
+      preview: fill(w.preview, params, lang),
+      title: w.title,
+      paragraphs: [
+        fill(w.body1, params, lang),
+        fill(w.body2, params, lang),
+        ...(plan === 'couple' ? [fill(w.couple, params, lang)] : []),
+        fill(w.body3, params, lang),
+      ],
+      footer: w.footer,
+    },
+    year,
+    lang,
+  );
+}
+
+/** The plan the team gave has ended (its last day passed, or it was ended from the dashboard). */
+export function giftEndedEmail(
+  name: string,
+  plan: 'basic' | 'single' | 'couple',
+  year: number,
+  lang: Lang = 'en',
+): Email {
+  const w = words(lang).giftEnded;
+  const params = { plan: giftPlanName(plan), hi: hi(name, lang) };
+  return build(
+    {
+      subject: fill(w.subject, params, lang),
+      preview: fill(w.preview, params, lang),
+      title: w.title,
+      paragraphs: [fill(w.body1, params, lang), fill(w.body2, params, lang)],
+      footer: w.footer,
     },
     year,
     lang,

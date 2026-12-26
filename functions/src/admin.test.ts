@@ -367,7 +367,7 @@ test('Coach settings from the dashboard are checked', () => {
   assert.equal(typeof cleanCoachSettings({ ...ok, dailyLimit: 2.5 }, 1000), 'string');
   assert.equal(
     cleanCoachSettings({ ...ok, freeLimit: 0 }, 1000),
-    'MonthFin Essential\'s questions are a whole number from 1 to 30.',
+    "MonthFin Essential's questions are a whole number from 1 to 30.",
   );
   assert.equal(typeof cleanCoachSettings({ ...ok, freeLimit: 31 }, 1000), 'string');
   assert.equal(

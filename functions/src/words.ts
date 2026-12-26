@@ -54,6 +54,8 @@ const en = {
   shortMonths: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
   /** "Dec 26" */
   shortDate: '{month} {day}',
+  /** "Mar 26, 2027" */
+  longDate: '{month} {day}, {year}',
   layout: {
     tagline: 'Your money, one month at a time.',
     noBank: 'MonthFin never connects to your bank.',
@@ -179,6 +181,28 @@ const en = {
       'To keep budgeting together, renew Couple in MonthFin: Profile, then Your plan. Your budget and entries stay either way.',
     footer: 'You got this because you own this budget in MonthFin.',
   },
+  planGiven: {
+    subject: 'You’ve got {plan}, on us',
+    preview: 'A gift from the MonthFin team, until {until}. Nothing to pay.',
+    title: 'A gift from the MonthFin team',
+    body1:
+      '{hi} we’ve given you {plan} until {until}. It’s on us: nothing to pay, and it doesn’t renew.',
+    body2: 'It’s already on in the app. There’s nothing to do: just open MonthFin.',
+    couple:
+      'Once your partner joins your budget (Profile, then Household members), they get MonthFin Pro too.',
+    body3:
+      'When it ends, you can pick a plan in the app to keep going. Everything you log stays yours.',
+    footer: 'You got this because the MonthFin team gave you a plan.',
+  },
+  giftEnded: {
+    subject: 'Your {plan} gift has ended',
+    preview: 'Everything you logged is still in MonthFin.',
+    title: 'Your gift has ended',
+    body1: '{hi} the {plan} we gave you has ended. Thank you for using MonthFin!',
+    body2:
+      'Everything you logged is still there to see. To add and change things again, pick a plan in the app: Profile, then Your plan.',
+    footer: 'You got this because the MonthFin team gave you a plan.',
+  },
   wins: {
     subjectOne: 'Kudos! {title}',
     subjectMany: 'Kudos! {count} new wins',
@@ -296,6 +320,7 @@ const fr: Words = {
     'déc.',
   ],
   shortDate: '{day} {month}',
+  longDate: '{day} {month} {year}',
   layout: {
     tagline: 'Votre argent, un mois à la fois.',
     noBank: 'MonthFin ne se connecte jamais à votre banque.',
@@ -427,6 +452,30 @@ const fr: Words = {
       'Pour continuer à gérer votre budget à deux, renouvelez Couple dans MonthFin : Profil, puis Ma formule. Votre budget et vos opérations restent dans tous les cas.',
     footer: 'Vous recevez cet e-mail car vous êtes propriétaire de ce budget dans MonthFin.',
   },
+  planGiven: {
+    subject: 'MonthFin vous offre {plan}',
+    preview: 'Un cadeau de l’équipe MonthFin, jusqu’au {until}. Rien à payer.',
+    title: 'Un cadeau de l’équipe MonthFin',
+    body1:
+      '{hi} nous vous offrons {plan} jusqu’au {until}. C’est offert : rien à payer, et rien ne se renouvelle.',
+    body2:
+      'C’est déjà actif dans l’application. Vous n’avez rien à faire : ouvrez simplement MonthFin.',
+    couple:
+      'Une fois votre partenaire dans votre budget (Profil, puis Membres du foyer), il ou elle a aussi MonthFin Pro.',
+    body3:
+      'À la fin, vous pourrez choisir une formule dans l’application pour continuer. Tout ce que vous saisissez reste à vous.',
+    footer: 'Vous recevez cet e-mail car l’équipe MonthFin vous a offert une formule.',
+  },
+  giftEnded: {
+    subject: 'Votre cadeau {plan} est terminé',
+    preview: 'Tout ce que vous avez saisi est toujours dans MonthFin.',
+    title: 'Votre cadeau est terminé',
+    body1:
+      '{hi} la formule {plan} que nous vous avions offerte est terminée. Merci d’utiliser MonthFin !',
+    body2:
+      'Tout ce que vous avez saisi est toujours visible. Pour ajouter et modifier à nouveau, choisissez une formule dans l’application : Profil, puis Ma formule.',
+    footer: 'Vous recevez cet e-mail car l’équipe MonthFin vous a offert une formule.',
+  },
   wins: {
     subjectOne: 'Bravo ! {title}',
     subjectMany: 'Bravo ! {count} nouvelles victoires',
@@ -479,8 +528,10 @@ const fr: Words = {
     meetCoach: 'Découvrez d’abord Coach.',
     chatDeleted: 'Cette conversation a été supprimée.',
     paywall: 'Vous avez utilisé les questions au Coach de ce mois-ci avec la formule Essential.',
-    paywallToday: 'Vous avez utilisé les questions au Coach d’aujourd’hui avec la formule Essential.',
-    noPlan: 'Coach est inclus dans les formules MonthFin. Commencez votre essai gratuit ou choisissez une formule.',
+    paywallToday:
+      'Vous avez utilisé les questions au Coach d’aujourd’hui avec la formule Essential.',
+    noPlan:
+      'Coach est inclus dans les formules MonthFin. Commencez votre essai gratuit ou choisissez une formule.',
     dailyCap: 'C’est tout pour les questions d’aujourd’hui. Coach revient demain.',
     monthCap: 'C’est tout pour les questions MonthFin Pro de ce mois-ci. Elles reviennent le 1er.',
     coachUnavailable: 'Coach n’a pas pu répondre pour l’instant. Réessayez dans un moment.',
@@ -516,6 +567,17 @@ const fr: Words = {
 
 export function words(lang: Lang): Words {
   return lang === 'fr' ? fr : en;
+}
+
+/** "Mar 26, 2027" / "26 mars 2027" from 'YYYY-MM-DD'. */
+export function longDate(day: string, lang: Lang = 'en'): string {
+  const [year, month, date] = day.split('-').map(Number);
+  const w = words(lang);
+  return fill(w.longDate, {
+    month: w.months[(month ?? 1) - 1] ?? '',
+    day: date ?? '',
+    year: year ?? '',
+  }).trim();
 }
 
 /** "Dec 26" / "26 déc." from 'YYYY-MM-DD' (no time zones involved). */

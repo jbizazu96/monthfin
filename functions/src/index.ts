@@ -119,6 +119,8 @@ import {
   checkinMonth,
   coupleEndedOwnerEmail,
   coupleEndedPartnerEmail,
+  giftEndedEmail,
+  planGivenEmail,
   CHECKIN_EMAIL_HOUR,
   cleanEmail,
   freshPasswordChange,
@@ -1567,9 +1569,57 @@ export const coupleEndings = onSchedule(
         });
       }
     }
-    logger.info('coupleEndings: done', { checked: ended.size, notified, finished });
+    // Plans the team gave that ended yesterday get their email here too.
+    const giftsEnded = await sendGiftEndedEmails(today);
+    logger.info('coupleEndings: done', { checked: ended.size, notified, finished, giftsEnded });
   }),
 );
+
+/**
+ * One email to a person, by uid: only to a confirmed address, in their language, with their
+ * first name. Never throws (a failed email is logged and counted by sendEmail).
+ */
+async function emailPerson(
+  uid: string,
+  email: (name: string, lang: Lang) => Email,
+  kind: string,
+): Promise<void> {
+  try {
+    const record = await getAuth()
+      .getUser(uid)
+      .catch(() => null);
+    if (!record?.email || !record.emailVerified) return;
+    const name = String((await db.doc(`users/${uid}`).get()).get('name') ?? '');
+    await sendEmail(SENDERS.info, record.email, email(name, await langFor(uid)), kind);
+  } catch (error) {
+    logger.error('emailPerson failed', { kind, code: (error as { code?: string }).code });
+  }
+}
+
+/**
+ * Plans the team gave (Support → Give a plan) whose last day has passed: one "Your gift has
+ * ended" email each, the day after, once (`emailLog/{uid}.giftEndedFor` holds the end day).
+ * A real purchase replaces the gift (no longer `given`), so it gets no email.
+ */
+async function sendGiftEndedEmails(today: string): Promise<number> {
+  const given = await db.collection('subscriptions').where('given', '==', true).get();
+  let sent = 0;
+  for (const doc of given.docs) {
+    const sub = asSubscription(doc.data());
+    if (!sub?.given || sub.expiresOn >= today) continue;
+    const logRef = db.doc(`emailLog/${doc.id}`);
+    if ((await logRef.get()).get('giftEndedFor') === sub.expiresOn) continue;
+    // Marked first, so a retry never sends it twice.
+    await logRef.set({ giftEndedFor: sub.expiresOn }, { merge: true });
+    await emailPerson(
+      doc.id,
+      (name, lang) => giftEndedEmail(name, sub.plan, new Date().getFullYear(), lang),
+      'gift-ended',
+    );
+    sent++;
+  }
+  return sent;
+}
 
 /** The two "Couple plan ended" emails, to confirmed addresses only. */
 async function sendCoupleEndedEmails(
@@ -1989,10 +2039,9 @@ export const adminListUsers = onCall(async (request) => {
   await requireAdmin(request.auth);
   const { people, profiles } = await customers(['onboardedAt', 'language', 'phoneLanguage']);
   const plans = new Map(
-    (await db.collection('subscriptions').select('plan', 'expiresOn', 'sandbox', 'trial').get()).docs.map((d) => [
-      d.id,
-      d.data(),
-    ]),
+    (
+      await db.collection('subscriptions').select('plan', 'expiresOn', 'sandbox', 'trial').get()
+    ).docs.map((d) => [d.id, d.data()]),
   );
   const today = new Date().toISOString().slice(0, 10);
   const users = people
@@ -2251,10 +2300,19 @@ export const adminAction = onCall({ secrets: [resendKey] }, async (request) => {
       }
       const current = asSubscription((await db.doc(`subscriptions/${uid}`).get()).data());
       if (current && !current.given && current.expiresOn >= utcToday()) {
-        throw new HttpsError('failed-precondition', 'They already have a plan or a free trial from the store.');
+        throw new HttpsError(
+          'failed-precondition',
+          'They already have a plan or a free trial from the store.',
+        );
       }
       const gift = giftPlan(plan, months, utcToday());
       await saveOwnPlan(uid, gift);
+      // Tell them (confirmed addresses only); a failed email doesn't undo the gift.
+      await emailPerson(
+        uid,
+        (name, lang) => planGivenEmail(name, plan, gift.expiresOn, new Date().getFullYear(), lang),
+        'plan-given',
+      );
       result = `gave ${plan === 'couple' ? 'Pro Couple' : plan === 'basic' ? 'Essential' : 'Pro Single'} until ${gift.expiresOn}`;
     } else if (action === 'takeBackPro') {
       const current = asSubscription((await db.doc(`subscriptions/${uid}`).get()).data());
@@ -2269,6 +2327,11 @@ export const adminAction = onCall({ secrets: [resendKey] }, async (request) => {
         const couple = asCouple((await householdRef.get()).get('couple'));
         if (couple?.ownerId === uid) await householdRef.update({ couple: FieldValue.delete() });
       }
+      await emailPerson(
+        uid,
+        (name, lang) => giftEndedEmail(name, current.plan, new Date().getFullYear(), lang),
+        'gift-ended',
+      );
       result = 'took back given Pro';
     } else if (action === 'disable') {
       await getAuth().updateUser(uid, { disabled: true });

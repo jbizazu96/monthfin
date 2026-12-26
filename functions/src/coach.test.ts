@@ -107,7 +107,10 @@ test('a new month brings the questions back', () => {
   assert.equal(r.state.freeMonth, '2027-01');
   assert.equal(questionsLeft(used, '2027-01-01').freeLeft, COACH_FREE_QUESTIONS);
   // Counters saved before monthly free questions (no month) start fresh.
-  assert.equal(questionsLeft({ ...free, freeUsed: 3 }, '2026-12-18').freeLeft, COACH_FREE_QUESTIONS);
+  assert.equal(
+    questionsLeft({ ...free, freeUsed: 3 }, '2026-12-18').freeLeft,
+    COACH_FREE_QUESTIONS,
+  );
   // A refund in a new month doesn't touch last month's count.
   assert.equal(refundQuestion(used, '2027-01-01').freeUsed, COACH_FREE_QUESTIONS);
 });
@@ -172,7 +175,10 @@ test('Pro gets 120 a month, then the month cap until the 1st', () => {
   assert.equal(questionsLeft(full, '2026-12-18', undefined, 30, 200).freeLeft, 80);
   assert.equal(refundQuestion(full, '2026-12-18').freeUsed, 119);
   // Back on Essential, its own count starts again.
-  assert.equal(questionsLeft({ ...full, plan: 'free' }, '2026-12-18').freeLeft, COACH_FREE_QUESTIONS);
+  assert.equal(
+    questionsLeft({ ...full, plan: 'free' }, '2026-12-18').freeLeft,
+    COACH_FREE_QUESTIONS,
+  );
 });
 
 test('a question Coach could not answer is given back', () => {
@@ -594,10 +600,22 @@ test('free questions can be set per month or per day from the dashboard', () => 
 });
 
 test('Coach is told the free questions as set', () => {
-  assert.match(limitsBlock({ limit: 10, period: 'day' }, 30), /MonthFin Essential: 10 Coach questions a day/);
-  assert.match(limitsBlock({ limit: 1, period: 'month' }, 30), /MonthFin Essential: 1 Coach question a month/);
-  assert.match(limitsBlock({ limit: 30, period: 'month' }, 30), /MonthFin Pro: 120 Coach questions a month/);
-  assert.match(limitsBlock({ limit: 30, period: 'month' }, 20, 90), /MonthFin Pro: 90 .* at most 20 a day/);
+  assert.match(
+    limitsBlock({ limit: 10, period: 'day' }, 30),
+    /MonthFin Essential: 10 Coach questions a day/,
+  );
+  assert.match(
+    limitsBlock({ limit: 1, period: 'month' }, 30),
+    /MonthFin Essential: 1 Coach question a month/,
+  );
+  assert.match(
+    limitsBlock({ limit: 30, period: 'month' }, 30),
+    /MonthFin Pro: 120 Coach questions a month/,
+  );
+  assert.match(
+    limitsBlock({ limit: 30, period: 'month' }, 20, 90),
+    /MonthFin Pro: 90 .* at most 20 a day/,
+  );
 });
 
 test('every Claude model on the dashboard gets settings it accepts', () => {

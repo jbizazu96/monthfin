@@ -65,6 +65,10 @@ const EMAIL_NAMES: Record<string, string> = {
   welcome: 'Welcome',
   'member-joined': 'Someone joined their budget',
   'couple-ended': 'Couple plan ended',
+  'couple-ended-partner': 'Couple plan ended (partner)',
+  'couple-ended-owner': 'Couple plan ended (owner)',
+  'plan-given': 'A plan was given',
+  'gift-ended': 'Given plan ended',
   'feedback-reply': 'Reply to their feedback',
 };
 
@@ -398,7 +402,7 @@ function Person({
       ask: {
         title: `End their ${planName(user.plan.plan)} now?`,
         message:
-          'They have no plan after this, so MonthFin is read only for them. Their budget stays as it is.',
+          'They have no plan after this, so MonthFin is read only for them. Their budget stays as it is. They get a “Your gift has ended” email.',
         confirmLabel: 'End it',
       },
     });
@@ -749,7 +753,7 @@ function GivePro({
               title: `Give ${name}?`,
               message: `They get ${name} for ${months} ${
                 months === 1 ? 'month' : 'months'
-              }, right away. Nothing is charged.`,
+              }, right away. Nothing is charged. They get an email about it (if their email is confirmed), and another when it ends.`,
               confirmLabel: `Give ${name}`,
             })
           }
