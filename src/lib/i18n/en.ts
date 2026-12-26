@@ -1524,8 +1524,9 @@ export const en = {
       one: '1 reminder is set on this phone. Change any of them here whenever you like.',
       other: '{count} reminders are set on this phone. Change any of them here whenever you like.',
     },
-    noneTitle: 'No phone reminders checked',
-    noneBody: 'Check the reminders you want above, then tap Activate.',
+    noneTitle: 'Phone reminders are off',
+    noneBody:
+      'Your choices are saved. This phone won’t send reminders until you check some and tap Activate.',
     activateFailed: 'We couldn’t set your reminders just now. Please try again.',
     offTitle: 'Notifications are off for MonthFin',
     offBody:

@@ -1570,8 +1570,9 @@ export const fr: Texts = {
       other:
         '{count} rappels sont programmés sur ce téléphone. Modifiez-les ici quand vous voulez.',
     },
-    noneTitle: 'Aucun rappel coché',
-    noneBody: 'Cochez les rappels voulus ci-dessus, puis touchez Activer.',
+    noneTitle: 'Les rappels du téléphone sont désactivés',
+    noneBody:
+      'Vos choix sont enregistrés. Ce téléphone n’enverra pas de rappels tant que vous n’en cochez pas et ne touchez pas Activer.',
     activateFailed: 'Impossible de programmer vos rappels pour le moment. Veuillez réessayer.',
     offTitle: 'Les notifications de MonthFin sont désactivées',
     offBody:

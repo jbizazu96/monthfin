@@ -93,15 +93,15 @@ const COUNTED: Toggle[] = [
 
 /** Reminders that come as notifications on this phone (they need its permission). */
 const PHONE: Toggle[] = ['daily', 'bills', 'paydays', 'checkin', 'budgetAlerts', 'partner'];
-const EMAILS: Toggle[] = ['paydayEmail', 'checkinEmail', 'winsEmail'];
 
 const PARTNER_AMOUNTS = [5000, 10000, 25000, 50000];
 const QUIET_STARTS = [21, 22, 23];
 const QUIET_ENDS = [6, 7, 8, 9];
 
 /**
- * Mockup 31: Reminders. Each switch saves right away, like a phone's settings, so there is
- * nothing to "save" when leaving. Each household member sets their own.
+ * Mockup 31: Reminders. Each household member sets their own. Checks and choices stay on the
+ * page until Activate (Josue's rule): it saves them and sets them on this phone at once. Leaving
+ * with changes asks "Activate your reminders?": YES does the same, NO puts everything back.
  */
 export function RemindersSettingsScreen() {
   useT();
@@ -114,9 +114,11 @@ export function RemindersSettingsScreen() {
   const logged = loggedToday(useStreak(uid), today);
   const [blocked, setBlocked] = useState(false);
   const [activating, setActivating] = useState(false);
-  // Something was checked or unchecked since the page opened (or since Activate): leaving asks
-  // whether to activate first (Josue's rule).
-  const [changed, setChanged] = useState(false);
+  // The choices made on the page, not saved yet (null: nothing changed since it opened or
+  // since Activate).
+  const [draft, setDraft] = useState<ReminderSettings | null>(null);
+  const changed =
+    draft !== null && JSON.stringify(draft) !== JSON.stringify(saved ?? DEFAULT_REMINDERS);
   const activateRef = useRef<(() => Promise<void>) | null>(null);
 
   // Check the phone's permission when the page opens and when MonthFin comes back from the
@@ -138,8 +140,8 @@ export function RemindersSettingsScreen() {
     });
     return () => sub.remove();
   }, [check]);
-  // Back, a swipe or Android's back after a change: "Activate your reminders?" YES activates
-  // (its answer shows on the page underneath), NO just leaves; the choices are saved either way.
+  // Back, a swipe or Android's back after a change: "Activate your reminders?" YES saves and
+  // activates (its answer shows on the page underneath), NO leaves them as they were.
   useUnsavedChanges(
     changed,
     () => {
@@ -151,13 +153,12 @@ export function RemindersSettingsScreen() {
 
   if (!session) return null;
   if (saved === undefined) return <LoadingScreen />;
-  const settings = saved ?? DEFAULT_REMINDERS;
+  const before = saved ?? DEFAULT_REMINDERS;
+  const settings = draft ?? before;
 
-  /** `phone`: it changes what this phone sends, so leaving asks to activate (emails don't). */
-  function save(next: ReminderSettings, phone = true) {
-    if (phone) setChanged(true);
-    // Not awaited: works offline. Scheduled reminders follow on their own (useReminderSync).
-    saveReminderSettings(uid, next).catch(reportWriteError('saveReminderSettings'));
+  /** A check or choice on the page: kept here until Activate (or YES when leaving). */
+  function save(next: ReminderSettings) {
+    setDraft(next);
   }
 
   /** Schedule this phone's reminders again now, with these choices. */
@@ -166,27 +167,36 @@ export function RemindersSettingsScreen() {
     return refreshReminders(next, bills, paydays, logged);
   }
 
-  async function toggle(key: Toggle) {
-    const turningOn = !settings[key];
-    const next = { ...settings, [key]: turningOn };
-    save(next, !EMAILS.includes(key));
-    // Turned back on: start from where things are, without a burst of old heads-ups.
-    if (key === 'budgetAlerts' && turningOn) {
-      resetAlertRecord(uid).catch(reportWriteError('resetAlertRecord'));
-    }
-    if (turningOn && key !== 'quiet' && !EMAILS.includes(key)) {
-      // A phone reminder turned on asks the phone for permission; say so if it's blocked. Once
-      // allowed, schedule again (the sync that ran with the save found no permission yet).
-      const allowed = await requestNotificationPermission().catch(() => false);
-      setBlocked(!allowed);
-      if (allowed) reschedule(next).catch(reportWriteError('refreshReminders'));
-    }
+  function toggle(key: Toggle) {
+    save({ ...settings, [key]: !settings[key] });
   }
 
-  /** Activate: ask the phone if needed, then set every reminder that is checked, right now. */
+  /**
+   * Activate: save the page's choices, then (asking the phone if needed) set every reminder
+   * that is checked on this phone, right now.
+   */
   activateRef.current = activate;
   async function activate() {
-    setChanged(false);
+    const next = settings;
+    if (draft) {
+      // Not awaited: works offline.
+      saveReminderSettings(uid, next).catch(reportWriteError('saveReminderSettings'));
+      // Heads-ups turned back on: start from where things are, without a burst of old ones.
+      if (next.budgetAlerts && !before.budgetAlerts) {
+        resetAlertRecord(uid).catch(reportWriteError('resetAlertRecord'));
+      }
+      setDraft(null);
+    }
+    const on = PHONE.filter((key) => next[key]).length;
+    if (on === 0) {
+      reschedule(next).catch(reportWriteError('refreshReminders'));
+      showNotice({
+        tone: 'info',
+        title: t('remindersScreen.noneTitle'),
+        message: t('remindersScreen.noneBody'),
+      });
+      return;
+    }
     setActivating(true);
     const allowed = await requestNotificationPermission().catch(() => false);
     if (!allowed) {
@@ -207,13 +217,11 @@ export function RemindersSettingsScreen() {
     }
     setBlocked(false);
     try {
-      await reschedule(settings);
-      const on = PHONE.filter((key) => settings[key]).length;
+      await reschedule(next);
       showNotice({
         tone: 'info',
-        title: on > 0 ? t('remindersScreen.activeTitle') : t('remindersScreen.noneTitle'),
-        message:
-          on > 0 ? t('remindersScreen.activeBody', { count: on }) : t('remindersScreen.noneBody'),
+        title: t('remindersScreen.activeTitle'),
+        message: t('remindersScreen.activeBody', { count: on }),
       });
     } catch (error) {
       reportWriteError('refreshReminders')(error);
