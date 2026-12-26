@@ -157,6 +157,28 @@ describe('Quick add paycheck', () => {
     expect(screen.getByLabelText('Saturday, December 5, Received')).toBeTruthy();
   });
 
+  it('says when every payday is in, and offers Other income', async () => {
+    mockRecurring = [{ ...paycheck('josue', 'Josue’s paycheck'), nextDate: '2027-01-01' }];
+    mockEntries = ['2026-12-04', '2026-12-18'].map((date, i) => ({
+      id: `e${i}`,
+      type: 'income',
+      amountCents: 250000,
+      date,
+      month: '2026-12',
+      memberId: 'u1',
+      recurringId: 'josue',
+    }));
+    await openIncome();
+    const message =
+      'Every December payday of Josue’s paycheck is already logged. If this is extra pay, log it as Other income.';
+    expect(screen.getByText(message)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Save'));
+    expect(screen.getAllByText(message)).toHaveLength(2);
+    expect(recordPayday).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByText('Log as Other income'));
+    expect(screen.queryByText('Which payday?')).toBeNull();
+  });
+
   it('asks whose paycheck when there are two', async () => {
     mockRecurring = [
       paycheck('josue', 'Josue’s paycheck'),

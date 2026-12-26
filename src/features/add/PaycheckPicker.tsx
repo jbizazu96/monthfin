@@ -33,6 +33,7 @@ export function PaycheckPicker({
   month,
   today,
   missing,
+  onOtherIncome,
 }: {
   paychecks: RecurringItem[];
   paycheckId: string | null;
@@ -46,10 +47,14 @@ export function PaycheckPicker({
   month: MonthKey;
   today: DateKey;
   missing: 'paycheck' | 'payday' | null;
+  /** Switch to Other income (shown when no payday is left to log this month). */
+  onOtherIncome?: () => void;
 }) {
   const t = useT();
   const monthEnd = `${month}-31`;
   const latest = today < monthEnd ? today : monthEnd;
+  const noneOpen = !choices.some((c) => !c.received);
+  const current = paychecks.find((item) => item.id === paycheckId);
   return (
     <View style={styles.section}>
       {paychecks.length > 1 ? (
@@ -75,10 +80,20 @@ export function PaycheckPicker({
           <AppText variant="caption" color="inkMuted">
             {t('add.whichPayday')}
           </AppText>
-          {choices.length === 0 ? (
-            <AppText variant="caption" color="inkMuted">
-              {t('add.noPaydays', { month: monthInText(month, 'MMMM') })}
-            </AppText>
+          {noneOpen ? (
+            // Every payday is in (or none has come yet): say so, and offer Other income for
+            // extra pay, instead of asking for a payday that can't be picked.
+            <View style={styles.hint}>
+              <AppText variant="caption" color="inkMuted">
+                {t(choices.length > 0 ? 'add.allPaydaysLogged' : 'add.noPaydayYet', {
+                  month: monthInText(month, 'MMMM'),
+                  name: current?.name ?? '',
+                })}
+              </AppText>
+              {onOtherIncome ? (
+                <Button label={t('add.useOtherIncome')} variant="text" onPress={onOtherIncome} />
+              ) : null}
+            </View>
           ) : null}
           <View style={styles.row} accessibilityRole="radiogroup">
             {choices.map((choice) =>

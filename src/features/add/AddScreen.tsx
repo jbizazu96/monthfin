@@ -168,6 +168,9 @@ export function AddScreen() {
   const [shake, setShake] = useState(0);
   // Where the note box is in the middle list, to scroll to it when it's missing.
   const [noteY, setNoteY] = useState(0);
+  // And where the tiles and the paycheck part are, to bring a missing one into view on Save.
+  const [tilesY, setTilesY] = useState(0);
+  const [paycheckY, setPaycheckY] = useState(0);
   const middleRef = useRef<ScrollViewInstance>(null);
   // While the phone's keyboard is up (typing the note), the number pad steps aside, so the
   // note stays in view instead of being pushed off the screen.
@@ -260,6 +263,10 @@ export function AddScreen() {
   const monthEntries = useEntriesInMonth(isPaycheck ? hid : '', payMonth) ?? [];
   const payChoices = paycheck ? paydayChoices(paycheck, monthEntries, payMonth, today) : [];
   const pickedPayday = payChoices.find((c) => c.date === payday && !c.received);
+  // Every payday of the month is logged (or none has come yet): nothing to pick, so it says so
+  // and offers Other income instead of "Pick which payday".
+  const noOpenPayday = !!paycheck && !payChoices.some((c) => !c.received);
+  const allPaydaysLogged = noOpenPayday && payChoices.length > 0;
   const otherIncomeCategory = categories.find((c) => c.kind === 'income' && needsNote('income', c));
   // The usual Paycheck category with no repeating paycheck behind it.
   const paycheckWithoutSchedule =
@@ -285,6 +292,7 @@ export function AddScreen() {
     }
     if (kind === 'savings' && !selectedId && choices.length > 0) return 'add.pickSavings';
     if (isPaycheck && !paycheck) return 'add.pickPaycheck';
+    if (noOpenPayday) return allPaydaysLogged ? 'add.allPaydaysLogged' : 'add.noPaydayYet';
     if (isPaycheck && !pickedPayday) return 'add.pickPayday';
     // Expenses and "Other income" need a note (Josue's rules): see `needsNote`.
     if (noteNeeded && !note.trim()) return NOTE_MISSING;
@@ -408,9 +416,19 @@ export function AddScreen() {
   function save() {
     if (!write()) {
       warningHaptic();
-      if (problem() === NOTE_MISSING) {
-        middleRef.current?.scrollTo({ y: Math.max(0, noteY - space.md), animated: true });
-      } else setShake((n) => n + 1);
+      // Bring what's missing into view (it can be scrolled off under the number pad); the
+      // amount is always in view, so it shakes instead.
+      const missing = problem();
+      const y =
+        missing === NOTE_MISSING
+          ? noteY
+          : missing === AMOUNT_MISSING || missing === null
+            ? null
+            : missing.startsWith('add.pick') && !missing.startsWith('add.pickPay')
+              ? tilesY
+              : paycheckY;
+      if (y === null) setShake((n) => n + 1);
+      else middleRef.current?.scrollTo({ y: Math.max(0, y - space.md), animated: true });
       return;
     }
     successHaptic();
@@ -562,6 +580,13 @@ export function AddScreen() {
     setError(null);
   }
 
+  /** Extra pay (a bonus, overtime): log it as Other income, keeping the amount. */
+  function switchToOtherIncome() {
+    if (otherIncomeCategory) setPicked({ ...picked, income: otherIncomeCategory.id });
+    setPayday(null);
+    setError(null);
+  }
+
   /** "Another day": the payday it belongs to, else it's offered as Other income. */
   function anotherDay(value: DateKey) {
     if (!paycheck) return;
@@ -621,7 +646,7 @@ export function AddScreen() {
           <>
             {error ? (
               <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
-                {t(error)}
+                {t(error, { month: monthInText(payMonth, 'MMMM'), name: paycheck?.name ?? '' })}
               </AppText>
             ) : null}
             <Button label={isPayment ? t('add.savePayment') : t('common.save')} onPress={save} />
@@ -669,86 +694,93 @@ export function AddScreen() {
 
         {impact ? <ImpactCard impact={impact} /> : null}
 
-        {usesCategory ? (
-          <CategoryField
-            hideLabel
-            kind={kind}
-            categories={categories}
-            value={selectedId}
-            onChange={pick}
-            renderTrigger={(open) => (
-              <PickTiles
-                key={kind}
-                tiles={categoryTiles(choices, selectedId).map(tileFor)}
-                selectedId={selectedId}
-                onPick={pick}
-                missing={error === 'add.pickCategory'}
-                accessibilityLabel={t('categories2.category')}
-                more={{
-                  label: t('add.more'),
-                  accessibilityLabel: t('add.moreCategories'),
-                  onPress: open,
-                }}
-              />
-            )}
-          />
-        ) : (
-          <View style={styles.section}>
-            <AppText variant="caption" color="inkMuted">
-              {t(kind === 'debt' ? 'add.whichDebt' : 'add.whichSavings')}
-            </AppText>
-            {choices.length === 0 && emptyText ? (
+        <View onLayout={(e) => setTilesY(e.nativeEvent.layout.y)}>
+          {usesCategory ? (
+            <CategoryField
+              hideLabel
+              kind={kind}
+              categories={categories}
+              value={selectedId}
+              onChange={pick}
+              renderTrigger={(open) => (
+                <PickTiles
+                  key={kind}
+                  tiles={categoryTiles(choices, selectedId).map(tileFor)}
+                  selectedId={selectedId}
+                  onPick={pick}
+                  missing={error === 'add.pickCategory'}
+                  accessibilityLabel={t('categories2.category')}
+                  more={{
+                    label: t('add.more'),
+                    accessibilityLabel: t('add.moreCategories'),
+                    onPress: open,
+                  }}
+                />
+              )}
+            />
+          ) : (
+            <View style={styles.section}>
               <AppText variant="caption" color="inkMuted">
-                {emptyText}
+                {t(kind === 'debt' ? 'add.whichDebt' : 'add.whichSavings')}
               </AppText>
-            ) : (
-              // Debts all show, with what's left on them; savings show 7, then "More".
-              <PickTiles
-                key={kind}
-                tiles={(kind === 'debt' ? choices : shown).map(tileFor)}
-                selectedId={selectedId}
-                onPick={pick}
-                missing={error === 'add.pickDebt' || error === 'add.pickSavings'}
-                accessibilityLabel={t(kind === 'debt' ? 'add.whichDebt' : 'add.whichSavings')}
-                more={
-                  kind !== 'debt' && (hasMore || showAll)
-                    ? {
-                        label: t(showAll ? 'add.less' : 'add.more'),
-                        accessibilityLabel: t(showAll ? 'add.showFewer' : 'add.showAll'),
-                        onPress: () => setShowAll(!showAll),
-                      }
-                    : undefined
-                }
-              />
-            )}
-          </View>
-        )}
+              {choices.length === 0 && emptyText ? (
+                <AppText variant="caption" color="inkMuted">
+                  {emptyText}
+                </AppText>
+              ) : (
+                // Debts all show, with what's left on them; savings show 7, then "More".
+                <PickTiles
+                  key={kind}
+                  tiles={(kind === 'debt' ? choices : shown).map(tileFor)}
+                  selectedId={selectedId}
+                  onPick={pick}
+                  missing={error === 'add.pickDebt' || error === 'add.pickSavings'}
+                  accessibilityLabel={t(kind === 'debt' ? 'add.whichDebt' : 'add.whichSavings')}
+                  more={
+                    kind !== 'debt' && (hasMore || showAll)
+                      ? {
+                          label: t(showAll ? 'add.less' : 'add.more'),
+                          accessibilityLabel: t(showAll ? 'add.showFewer' : 'add.showAll'),
+                          onPress: () => setShowAll(!showAll),
+                        }
+                      : undefined
+                  }
+                />
+              )}
+            </View>
+          )}
+        </View>
 
         {isPaycheck ? (
-          <PaycheckPicker
-            paychecks={paychecks}
-            paycheckId={paycheck?.id ?? null}
-            onPickPaycheck={(id) => {
-              setPaycheckPick(id);
-              setPayday(null);
-              setError(null);
-            }}
-            choices={payChoices}
-            payday={pickedPayday?.date ?? null}
-            onPickPayday={pickPayday}
-            paidOn={pickedPayday ? day : null}
-            onPickPaidOn={(value) => setDate(value)}
-            onAnotherDay={anotherDay}
-            month={payMonth}
-            today={today}
-            missing={
-              error === 'add.pickPaycheck'
-                ? 'paycheck'
-                : error === 'add.pickPayday'
-                  ? 'payday'
-                  : null
-            }
-          />
+          <View onLayout={(e) => setPaycheckY(e.nativeEvent.layout.y)}>
+            <PaycheckPicker
+              paychecks={paychecks}
+              paycheckId={paycheck?.id ?? null}
+              onPickPaycheck={(id) => {
+                setPaycheckPick(id);
+                setPayday(null);
+                setError(null);
+              }}
+              choices={payChoices}
+              payday={pickedPayday?.date ?? null}
+              onPickPayday={pickPayday}
+              paidOn={pickedPayday ? day : null}
+              onPickPaidOn={(value) => setDate(value)}
+              onAnotherDay={anotherDay}
+              month={payMonth}
+              today={today}
+              missing={
+                error === 'add.pickPaycheck'
+                  ? 'paycheck'
+                  : error === 'add.pickPayday' ||
+                      error === 'add.allPaydaysLogged' ||
+                      error === 'add.noPaydayYet'
+                    ? 'payday'
+                    : null
+              }
+              onOtherIncome={otherIncomeCategory ? switchToOtherIncome : undefined}
+            />
+          </View>
         ) : paycheckWithoutSchedule ? (
           <NoPaycheckHint />
         ) : null}
