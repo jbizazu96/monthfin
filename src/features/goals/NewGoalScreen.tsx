@@ -302,26 +302,30 @@ export function NewGoalScreen() {
             <View style={styles.section}>
               <StepTitle n={1} title={t('goals.stepWhat')} />
               {ideas.length > 0 ? (
-                <PickTiles
-                  tiles={ideas.map((idea) => ({
-                    id: idea.id,
-                    label: idea.name,
-                    icon: {
-                      icon: IDEA_ICONS[idea.id] ?? 'piggy-bank',
-                      type: 'savings_deposit',
-                      size: 'large',
-                    },
-                  }))}
-                  selectedId={ideas.find((idea) => idea.name === name)?.id}
-                  onPick={(id) => {
-                    const idea = ideas.find((i) => i.id === id);
-                    if (!idea) return;
-                    setName(idea.name);
-                    setExample(idea.example ?? 500000);
-                    setError(null);
-                  }}
-                  accessibilityLabel={t('goals.stepWhat')}
-                />
+                // The tiles carry their own padding (room for the picked bubble and the red
+                // outline): pulled up, so they sit close under the step's title.
+                <View style={styles.tiles}>
+                  <PickTiles
+                    tiles={ideas.map((idea) => ({
+                      id: idea.id,
+                      label: idea.name,
+                      icon: {
+                        icon: IDEA_ICONS[idea.id] ?? 'piggy-bank',
+                        type: 'savings_deposit',
+                        size: 'large',
+                      },
+                    }))}
+                    selectedId={ideas.find((idea) => idea.name === name)?.id}
+                    onPick={(id) => {
+                      const idea = ideas.find((i) => i.id === id);
+                      if (!idea) return;
+                      setName(idea.name);
+                      setExample(idea.example ?? 500000);
+                      setError(null);
+                    }}
+                    accessibilityLabel={t('goals.stepWhat')}
+                  />
+                </View>
               ) : null}
               <TextField
                 label={t('goals.name')}
@@ -389,26 +393,28 @@ export function NewGoalScreen() {
                 </AppText>
               </Card>
             ) : (
-              <PickTiles
-                tiles={debts.map((d) => ({
-                  id: d.account.id,
-                  label: d.account.name,
-                  subtitle: t('goals.left', { amount: money(d.balance) }),
-                  icon: {
-                    name: d.account.name,
-                    type: 'debt_payment',
-                    accountType: d.account.type,
-                    size: 'large',
-                  },
-                }))}
-                selectedId={debtId ?? undefined}
-                onPick={(id) => {
-                  setDebtId(id);
-                  setError(null);
-                }}
-                missing={error === t('goals.noDebt')}
-                accessibilityLabel={t('goals.whichDebt')}
-              />
+              <View style={styles.tiles}>
+                <PickTiles
+                  tiles={debts.map((d) => ({
+                    id: d.account.id,
+                    label: d.account.name,
+                    subtitle: t('goals.left', { amount: money(d.balance) }),
+                    icon: {
+                      name: d.account.name,
+                      type: 'debt_payment',
+                      accountType: d.account.type,
+                      size: 'large',
+                    },
+                  }))}
+                  selectedId={debtId ?? undefined}
+                  onPick={(id) => {
+                    setDebtId(id);
+                    setError(null);
+                  }}
+                  missing={error === t('goals.noDebt')}
+                  accessibilityLabel={t('goals.whichDebt')}
+                />
+              </View>
             )}
           </View>
         </Rise>
@@ -497,6 +503,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   section: { gap: space.md },
+  tiles: { marginTop: -space.md, marginBottom: -space.sm },
   card: { gap: space.lg },
   field: { gap: space.sm },
   empty: { flexDirection: 'row', alignItems: 'center', gap: space.md },
