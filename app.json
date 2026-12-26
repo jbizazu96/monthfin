@@ -11,6 +11,7 @@
       "bundleIdentifier": "app.monthfin",
       "googleServicesFile": "./GoogleService-Info.plist",
       "usesAppleSignIn": true,
+      "appStoreUrl": "https://apps.apple.com/app/id6851445953",
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
