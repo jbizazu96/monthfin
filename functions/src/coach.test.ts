@@ -572,8 +572,8 @@ test('free questions can be set per month or per day from the dashboard', () => 
 });
 
 test('Coach is told the free questions as set', () => {
-  assert.match(limitsBlock({ limit: 10, period: 'day' }, 30), /MonthFin plan: 10 Coach questions a day/);
-  assert.match(limitsBlock({ limit: 1, period: 'month' }, 30), /MonthFin plan: 1 Coach question a month/);
+  assert.match(limitsBlock({ limit: 10, period: 'day' }, 30), /MonthFin Essential: 10 Coach questions a day/);
+  assert.match(limitsBlock({ limit: 1, period: 'month' }, 30), /MonthFin Essential: 1 Coach question a month/);
 });
 
 test('every Claude model on the dashboard gets settings it accepts', () => {

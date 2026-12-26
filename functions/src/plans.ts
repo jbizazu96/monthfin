@@ -9,7 +9,7 @@ export const PRO_LIVE = true;
 /** Days the partner keeps Pro and the shared budget after the owner's Couple plan ends. */
 export const COUPLE_GRACE_DAYS = 7;
 
-/** basic: the MonthFin plan. single and couple: MonthFin Pro. */
+/** basic: MonthFin Essential. single and couple: MonthFin Pro. */
 export type ProPlanId = 'basic' | 'single' | 'couple';
 
 /** What someone has today: a plan, or none (never subscribed, or the trial or plan ended). */

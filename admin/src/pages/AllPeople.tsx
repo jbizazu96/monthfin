@@ -27,7 +27,7 @@ const SHOW: { value: Show; label: string; keep: (u: UserRow) => boolean }[] = [
   },
   { value: 'onboarded', label: 'Onboarded', keep: (u) => u.onboarded },
   { value: 'trial', label: 'In free trial', keep: (u) => u.plan === 'trial' },
-  { value: 'basic', label: 'MonthFin', keep: (u) => u.plan === 'basic' },
+  { value: 'basic', label: 'Essential', keep: (u) => u.plan === 'basic' },
   { value: 'pro', label: 'MonthFin Pro', keep: (u) => u.plan === 'single' || u.plan === 'couple' },
   { value: 'none', label: 'No plan', keep: (u) => u.plan === null },
   { value: 'paused', label: 'Paused', keep: (u) => u.paused },
@@ -191,7 +191,7 @@ export function AllPeople({ onOpen }: { onOpen: (email: string) => void }) {
                               {u.plan === 'trial'
                                 ? 'Trial'
                                 : u.plan === 'basic'
-                                  ? 'MonthFin'
+                                  ? 'Essential'
                                   : 'Pro'}
                             </Badge>
                           ) : null}

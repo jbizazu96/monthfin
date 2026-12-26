@@ -105,7 +105,7 @@ test('subscriptionFromSubscriber: nothing without the entitlement or a known pro
   assert.equal(subscriptionFromSubscriber(null, NOW), null);
 });
 
-test('subscriptionFromSubscriber: the MonthFin plan and the free trial', () => {
+test('subscriptionFromSubscriber: MonthFin Essential and the free trial', () => {
   const basic = {
     entitlements: {
       monthfin: {

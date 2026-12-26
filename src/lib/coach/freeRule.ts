@@ -1,6 +1,6 @@
 import { COACH_FREE_DEFAULT, type FreeRule } from './constants';
 
-// The MonthFin plan's Coach questions (the rule from the admin dashboard, kept here so every text about it (Meet
+// MonthFin Essential's Coach questions (the rule from the admin dashboard, kept here so every text about it (Meet
 // Coach, the pill, the plans) says the same number. `useAppConfig` sets it each time
 // `config/app` changes; until then it is the default (30 a month).
 let current: FreeRule = COACH_FREE_DEFAULT;

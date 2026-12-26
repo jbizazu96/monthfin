@@ -19,7 +19,7 @@ MonthFin is a money app for families. You type in your own expenses, income, deb
 | Feedback you send (Profile → Send feedback): what it's about, your message, the MonthFin version and phone model, linked to your account | To read it, fix problems and answer you. It never includes your budget.                                     |
 | Your logging streak and the badges you've earned                                                                                         | To show your streak and badges.                                                                             |
 | Coach (only if you use it): your questions, Coach's answers, how many questions you've asked, and when you agreed to use Coach           | To answer your questions, keep your past chats, and count your plan's questions.                  |
-| Your plan (from the store): MonthFin, Pro Single or Pro Couple, monthly or yearly, whether you're in the free trial, when it renews or ends, and whether it will renew | To give you, and your partner on a Couple plan, the features you paid for.                                  |
+| Your plan (from the store): Essential, Pro Single or Pro Couple, monthly or yearly, whether you're in the free trial, when it renews or ends, and whether it will renew | To give you, and your partner on a Couple plan, the features you paid for.                                  |
 
 We don't collect your location, contacts, photos, bank details or card numbers, or any advertising identifier. Payments are handled by Apple or Google; we never see your card.
 

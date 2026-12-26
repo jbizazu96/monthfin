@@ -37,7 +37,7 @@ const RESULTS: Record<string, { text: string; tone: 'done' | 'info' }> = {
     text: 'Email block cleared. Reminder emails go to them again.',
     tone: 'done',
   },
-  'free questions back': { text: 'Their MonthFin plan Coach questions are back.', tone: 'done' },
+  'free questions back': { text: 'Their Essential Coach questions are back.', tone: 'done' },
   'logged out everywhere': {
     text: 'Logged out everywhere. Each phone asks them to log in within the hour.',
     tone: 'done',
@@ -368,7 +368,7 @@ function Person({
       button: 'Give back',
       ask: {
         title: 'Give their Coach questions back?',
-        message: 'Their MonthFin plan Coach questions start again at the full number.',
+        message: 'Their Essential Coach questions start again at the full number.',
         confirmLabel: 'Give back',
       },
     });
@@ -549,7 +549,7 @@ function Person({
         <Panel icon="coach" title="Coach">
           <dl className="facts">
             <Fact label="Using Coach">{user.coach.agreed ? 'Yes' : 'No'}</Fact>
-            <Fact label="MonthFin plan questions">
+            <Fact label="Essential questions">
               {user.coach.freeMonth
                 ? `${user.coach.freeUsed} in ${plainDate(user.coach.freeMonth)}`
                 : 'None yet'}
@@ -672,14 +672,14 @@ function Person({
 /** Whether a plan's last day has passed. */
 /** "MonthFin", "MonthFin Pro Single", "MonthFin Pro Couple". */
 function planName(plan: string): string {
-  if (plan === 'basic') return 'MonthFin';
+  if (plan === 'basic') return 'MonthFin Essential';
   return `MonthFin Pro ${plan === 'couple' ? 'Couple' : 'Single'}`;
 }
 
 /** The server's log words ("Pro Couple", "MonthFin") as a plan name. */
 function planTitle(words: string | undefined): string {
   if (!words) return 'A plan';
-  return words === 'MonthFin' ? 'MonthFin' : `MonthFin ${words}`;
+  return `MonthFin ${words}`;
 }
 
 function ended(expiresOn: string): boolean {

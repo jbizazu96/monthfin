@@ -51,7 +51,7 @@ import {
 /**
  * Activity's "Trends" (Josue's choice: a switch at the top of Activity, not a tab): how money
  * moves over time. One category's spending against its plan, savings, and total debt, over the
- * last 12 months (fewer when the person started later; the MonthFin plan never looks past 12).
+ * last 12 months (fewer when the person started later; MonthFin Essential never looks past 12).
  */
 export function TrendsView({
   limits,

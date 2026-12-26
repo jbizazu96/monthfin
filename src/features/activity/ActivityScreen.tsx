@@ -124,7 +124,7 @@ export function ActivityScreen() {
   const summaries = months ?? {};
   const gate = historyGate(month, limits);
   const backOpen = canGoBack(month, limits);
-  // the MonthFin plan: the chart leaves out months older than the last 12.
+  // MonthFin Essential: the chart leaves out months older than the last 12.
   const oldest = oldestFreeMonth(limits.current, limits.pro);
   const shown = oldest
     ? Object.fromEntries(Object.entries(summaries).filter(([m]) => m >= oldest))

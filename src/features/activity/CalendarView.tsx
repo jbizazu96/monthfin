@@ -73,7 +73,7 @@ export function CalendarView({
   categories: Category[];
   members: Record<string, { name: string }>;
   startDate: DateKey | null;
-  /** The oldest month this person can open (the MonthFin plan: the last 12). */
+  /** The oldest month this person can open (MonthFin Essential: the last 12). */
   firstOpen: MonthKey;
 }) {
   const t = useT();

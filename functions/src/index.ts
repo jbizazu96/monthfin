@@ -792,9 +792,9 @@ export const askCoach = onCall(
       throw new HttpsError('not-found', errors.chatDeleted);
     }
     const dayKey = coachDayKey(Date.now(), input.timeZone);
-    // The MonthFin plan's questions, as set on the dashboard (30 a month by default).
+    // MonthFin Essential's questions, as set on the dashboard (30 a month by default).
     const free = { limit: settings.freeLimit, period: settings.freePeriod };
-    // Their plan today: none (no trial or plan) can't ask; the MonthFin plan counts its
+    // Their plan today: none (no trial or plan) can't ask; MonthFin Essential counts its
     // questions; MonthFin Pro (their own, or their partner's Couple) gets more and charts.
     const plan = PRO_LIVE
       ? planNow({
@@ -2246,7 +2246,7 @@ export const adminAction = onCall({ secrets: [resendKey] }, async (request) => {
       }
       const gift = giftPlan(plan, months, utcToday());
       await saveOwnPlan(uid, gift);
-      result = `gave ${plan === 'couple' ? 'Pro Couple' : plan === 'basic' ? 'MonthFin' : 'Pro Single'} until ${gift.expiresOn}`;
+      result = `gave ${plan === 'couple' ? 'Pro Couple' : plan === 'basic' ? 'Essential' : 'Pro Single'} until ${gift.expiresOn}`;
     } else if (action === 'takeBackPro') {
       const current = asSubscription((await db.doc(`subscriptions/${uid}`).get()).data());
       if (!current?.given) {

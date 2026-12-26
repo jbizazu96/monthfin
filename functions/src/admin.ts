@@ -479,11 +479,11 @@ export interface AppConfig {
 export interface CoachSettings {
   on: boolean;
   dailyLimit: number;
-  /** The MonthFin plan's Coach questions (30 a month by default; can be a day). */
+  /** MonthFin Essential's Coach questions (30 a month by default; can be a day). */
   freeLimit: number;
   freePeriod: 'month' | 'day';
   notes: string;
-  /** Coach's model for the MonthFin plan and for MonthFin Pro (any of COACH_MODEL_LIST). */
+  /** Coach's model for MonthFin Essential and for MonthFin Pro (any of COACH_MODEL_LIST). */
   freeModel: string;
   proModel: string;
 }
@@ -550,7 +550,7 @@ export function cleanCoachSettings(input: unknown, notesMax: number): CoachSetti
   }
   const freeLimit = wholeIn(d.freeLimit, COACH_FREE_MAX);
   if (freeLimit === null) {
-    return `The MonthFin plan's questions are a whole number from 1 to ${COACH_FREE_MAX}.`;
+    return `MonthFin Essential's questions are a whole number from 1 to ${COACH_FREE_MAX}.`;
   }
   if (d.freePeriod !== 'month' && d.freePeriod !== 'day') {
     return 'Pick whether the questions come back each month or each day.';
@@ -560,7 +560,7 @@ export function cleanCoachSettings(input: unknown, notesMax: number): CoachSetti
   const freeModel = coachModelInfo(d.freeModel)?.id;
   const proModel = coachModelInfo(d.proModel)?.id;
   if (!freeModel || !proModel) {
-    return 'Pick a Claude model for the MonthFin plan and for MonthFin Pro.';
+    return 'Pick a Claude model for MonthFin Essential and for MonthFin Pro.';
   }
   return {
     on: d.on !== false,

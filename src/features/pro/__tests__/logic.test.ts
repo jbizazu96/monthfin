@@ -76,12 +76,12 @@ describe('Your plan page', () => {
     );
   });
 
-  it('shows the MonthFin plan and the free trial', () => {
+  it('shows MonthFin Essential and the free trial', () => {
     const basic = access({ plan: 'basic', hasPlan: true, status: 'active', via: 'own' });
     expect(
       planView({ ...basic, trial: true, renews: true, endsOn: '2027-01-08' }, people),
     ).toMatchObject({
-      name: 'MonthFin',
+      name: 'MonthFin Essential',
       status: 'Free trial until Jan 8, 2027. Then your plan starts and renews automatically.',
       upgrade: 'pro',
       manage: true,

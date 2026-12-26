@@ -52,7 +52,7 @@ GENTLE REMINDERS
 • Quiet hours, and no amounts ever shown on your lock screen
 
 PLANS (2 WEEKS FREE)
-• MonthFin: the whole budgeting app for one person, your last 12 months, and 30 Coach questions a month
+• MonthFin Essential: the whole budgeting app for one person, your last 12 months, and 30 Coach questions a month
 • MonthFin Pro Single: up to 30 Coach questions a day, charts in Coach's answers, Coach looks back 12 months, all your history, a PDF monthly report and your year in review
 • MonthFin Pro Couple: everything in Pro Single for both of you, each with your own login, in one shared budget
 • Every plan starts with a 2-week free trial. After it, without a plan, MonthFin is read only.
@@ -114,7 +114,7 @@ DES RAPPELS EN DOUCEUR
 • Des heures calmes, et jamais de montant sur l’écran verrouillé
 
 FORMULES (2 SEMAINES GRATUITES)
-• MonthFin : toute l’application de budget pour une personne, vos 12 derniers mois et 30 questions par mois à Coach
+• MonthFin Essential : toute l’application de budget pour une personne, vos 12 derniers mois et 30 questions par mois à Coach
 • MonthFin Pro Single : jusqu’à 30 questions par jour à Coach, des graphiques dans ses réponses, Coach regarde 12 mois en arrière, tout votre historique, un rapport PDF mensuel et votre bilan de l’année
 • MonthFin Pro Couple : tout Pro Single pour vous deux, chacun avec son propre compte, dans un budget commun
 • Chaque formule commence par un essai gratuit de 2 semaines. Ensuite, sans formule, MonthFin est en lecture seule.
@@ -133,8 +133,8 @@ PRIVÉ PAR CONCEPTION
 
 | Product         | Display name                | Description [45]                             |
 | --------------- | --------------------------- | -------------------------------------------- |
-| MonthFin, monthly | MonthFin                  | Tout votre budget, 30 questions Coach/mois   |
-| MonthFin, yearly  | MonthFin, annuel          | Tout votre budget, 30 questions Coach/mois   |
+| Essential, monthly | MonthFin Essential        | Tout votre budget, 30 questions Coach/mois   |
+| Essential, yearly  | MonthFin Essential, annuel | Tout votre budget, 30 questions Coach/mois   |
 | Single, monthly | MonthFin Pro Single         | Coach chaque jour, rapport PDF, bilan annuel |
 | Single, yearly  | MonthFin Pro Single, annuel | Coach chaque jour, rapport PDF, bilan annuel |
 | Couple, monthly | MonthFin Pro Couple         | Tout Single, pour vous deux                  |
@@ -144,12 +144,12 @@ Screenshots: take a French set too, with the demo account's phone in French (Pro
 
 ## In-app subscriptions
 
-Create the same products in App Store Connect and the Play Console (ids `monthfin_basic_monthly`, `monthfin_basic_yearly`, `monthfin_pro_single_monthly`, `monthfin_pro_single_yearly`, `monthfin_pro_couple_monthly`, `monthfin_pro_couple_yearly`), in one subscription group "MonthFin" (levels: Couple 1, Single 2, MonthFin 3), each with an introductory offer: free, 2 weeks, for new subscribers (Apple gives it once per account across the group). RevenueCat: entitlement `monthfin` on all six, `monthfin_pro` on the four Pro products; offering packages `basic_monthly`, `basic_yearly`, `single_monthly` … `couple_yearly`.
+Create the same products in App Store Connect and the Play Console (ids `monthfin_basic_monthly`, `monthfin_basic_yearly`, `monthfin_pro_single_monthly`, `monthfin_pro_single_yearly`, `monthfin_pro_couple_monthly`, `monthfin_pro_couple_yearly`), in one subscription group "MonthFin" (levels: Couple 1, Single 2, Essential 3), each with an introductory offer: free, 2 weeks, for new subscribers (Apple gives it once per account across the group). RevenueCat: entitlement `monthfin` on all six, `monthfin_pro` on the four Pro products; offering packages `basic_monthly`, `basic_yearly`, `single_monthly` … `couple_yearly`.
 
 | Product           | Price  | Period  | Display name                | Description [45]                         |
 | ----------------- | ------ | ------- | --------------------------- | ---------------------------------------- |
-| MonthFin, monthly | $3.99  | 1 month | MonthFin                    | Your whole budget, 30 Coach questions/mo |
-| MonthFin, yearly  | $29.99 | 1 year  | MonthFin, yearly            | Your whole budget, 30 Coach questions/mo |
+| Essential, monthly | $3.99  | 1 month | MonthFin Essential          | Your whole budget, 30 Coach questions/mo |
+| Essential, yearly  | $29.99 | 1 year  | MonthFin Essential, yearly  | Your whole budget, 30 Coach questions/mo |
 | Single, monthly   | $5.99  | 1 month | MonthFin Pro Single         | Coach every day, PDF report, year review |
 | Single, yearly    | $44.99 | 1 year  | MonthFin Pro Single, yearly | Coach every day, PDF report, year review |
 | Couple, monthly | $7.99  | 1 month | MonthFin Pro Couple         | Everything in Single, for both of you    |
@@ -216,4 +216,4 @@ Checklist behind those notes:
 - **App Store review account:** give Apple a demo email and password with sample data already entered. The email must already be confirmed (the app shows only "Check your email" until it is). Set it up through onboarding with a sandbox trial, so it opens on Home.
 - **Sign in with Apple** is offered next to Google sign-in, as Apple requires.
 - **Account deletion** is in Profile → Delete account (Apple guideline 5.1.1(v)). With an active subscription it first says to cancel it in the store (Manage subscription).
-- **Subscriptions:** the plans show on the last page of onboarding, from Profile → Your plan, on any add or change without a plan, and on Coach once the MonthFin plan's questions are used. Apple's reviewers buy with their own sandbox accounts.
+- **Subscriptions:** the plans show on the last page of onboarding, from Profile → Your plan, on any add or change without a plan, and on Coach once MonthFin Essential's questions are used. Apple's reviewers buy with their own sandbox accounts.

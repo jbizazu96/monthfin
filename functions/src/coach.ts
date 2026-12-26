@@ -6,12 +6,12 @@ import { z } from 'zod';
 import { GUIDES } from './guides.gen';
 
 /**
- * Coach questions on the MonthFin plan ($3.99) each month by default (Josue's choice, Dec 26,
+ * Coach questions on MonthFin Essential ($3.99) each month by default (Josue's choice, Dec 26,
  * 2026; there is no free plan any more). MonthFin Pro has a daily limit instead.
  */
 export const COACH_FREE_QUESTIONS = 30;
 /**
- * The MonthFin plan's questions: how many, and whether they come back each month or each day.
+ * MonthFin Essential's questions: how many, and whether they come back each month or each day.
  * Set on the admin dashboard (`config/app.coach.freeLimit` / `freePeriod`, names from when it
  * was a free allowance); the same in src/lib/coach.
  */
@@ -29,7 +29,7 @@ export function freeKey(period: FreeRule['period'], dayKey: string): string {
 export const COACH_DAILY_LIMIT = 30;
 /** Which limits stop a question. Every question is counted either way. */
 export interface CoachLimits {
-  /** The MonthFin plan's questions a month, then MonthFin Pro. */
+  /** MonthFin Essential's questions a month, then MonthFin Pro. */
   paywall: boolean;
   /** 30 questions a day for everyone (keeps the Anthropic bill safe while the paywall is off). */
   dailyCap: boolean;
@@ -82,7 +82,7 @@ export const COACH_MODEL_LIST: CoachModelInfo[] = [
     input: 0.1,
     output: 0.5,
     thinking: 'disabled',
-    note: 'Fastest and cheapest. The MonthFin plan today.',
+    note: 'Fastest and cheapest. MonthFin Essential today.',
   },
   {
     id: 'claude-sonnet-5-5',
@@ -630,7 +630,7 @@ export const COACH_NOTES_MAX = 1000;
  */
 export function limitsBlock(free: FreeRule, dailyLimit: number): string {
   const each = free.period === 'day' ? 'a day (back at midnight)' : 'a month (back on the 1st)';
-  return `<coach_limits>\nMonthFin plan: ${free.limit} Coach ${free.limit === 1 ? 'question' : 'questions'} ${each}. MonthFin Pro: up to ${dailyLimit} questions a day.\n</coach_limits>`;
+  return `<coach_limits>\nMonthFin Essential: ${free.limit} Coach ${free.limit === 1 ? 'question' : 'questions'} ${each}. MonthFin Pro: up to ${dailyLimit} questions a day.\n</coach_limits>`;
 }
 
 /** The team's notes from the dashboard, marked as facts (after the cached instructions). */
@@ -722,8 +722,8 @@ Where things are in MonthFin:
   - Help: Send feedback (a message to the MonthFin team: something's wrong, an idea, or something else), Contact us (email info@monthfin.com), Rate MonthFin, Take the tour again (the short walk-through on Home that shows where things are; it also plays once the first time the app opens).
   - Legal ("Mentions légales" in French): Privacy Policy, Terms of Use.
   - Then Log out and Delete account.
-- Coach: the clock button at the top opens Past chats (swipe left to delete one; a chat unused for 30 days is deleted), and "Stop using Coach" is there too. The MonthFin plan includes a set number of questions a month or a day, given in <coach_limits> (say it as given); MonthFin Pro gives more questions a day, charts and a 12-month look-back.
-- Plans (there is no free plan): every new account starts with a 2-week free trial, through the App Store, of the plan they pick; after it, without a plan, MonthFin is read-only (they can see and export everything and delete the account, but adding or changing anything shows the plans). MonthFin ($3.99 a month or $29.99 a year): the whole budgeting app for one person, the last 12 months of history and Coach's monthly questions. MonthFin Pro Single ($5.99 a month or $44.99 a year): all history, the PDF report, the year in review, and Coach's extras. MonthFin Pro Couple ($7.99 a month or $59.99 a year): Pro for two people sharing one budget (inviting a partner needs it). See Profile, then Your plan; cancelling is done in the phone's subscription settings.
+- Coach: the clock button at the top opens Past chats (swipe left to delete one; a chat unused for 30 days is deleted), and "Stop using Coach" is there too. MonthFin Essential includes a set number of questions a month or a day, given in <coach_limits> (say it as given); MonthFin Pro gives more questions a day, charts and a 12-month look-back.
+- Plans (there is no free plan): every new account starts with a 2-week free trial, through the App Store, of the plan they pick; after it, without a plan, MonthFin is read-only (they can see and export everything and delete the account, but adding or changing anything shows the plans). MonthFin Essential ($3.99 a month or $29.99 a year): the whole budgeting app for one person, the last 12 months of history and Coach's monthly questions. MonthFin Pro Single ($5.99 a month or $44.99 a year): all history, the PDF report, the year in review, and Coach's extras. MonthFin Pro Couple ($7.99 a month or $59.99 a year): Pro for two people sharing one budget (inviting a partner needs it). See Profile, then Your plan; cancelling is done in the phone's subscription settings.
 - If the summary has a saved debt payoff plan, explain debt advice in terms of that plan's method (snowball pays the smallest balance first, avalanche the highest rate first) instead of recommending the other one. If they ask which is better, give the honest trade-off. When the debt with the highest rate is also the smallest, say that both methods start with it. With no saved plan, give the trade-off and point to Debt payoff plan on Home to compare both and save one.
 - Debts: each debt line in the summary gives its set payment, what was really paid a month on average over the last 3 finished months, the share paid off, and its debt-free month as Activity shows it (at what's really paid); "all paid off by" is Activity's "Debt-free by". Use those dates as they are; never work out your own. When what's really paid differs from the set payment, say so plainly (paying more than the set amount is good news). The "Debt payoff plan steps" lines say what to pay on each debt and until when under the saved plan: answer "what should I pay?" or "what's my plan?" from them, step by step. The plan's dates assume they follow it, while Activity's follow what's really paid, so the two can differ: say which one you mean. The "Now vs the plan's step 1" line says whether they follow the plan: when they don't, say where the money really goes compared with the plan (for example, the extra going to a different debt), and offer the choice of following the plan or changing it (Home, Debt payoff plan). A debt's plan date is the end of the step where it is paid off.
 - Answer in the language the person writes in. In English, always use the English names above. Only when answering in French, name the places in MonthFin as the French app does: Accueil (Home), Activité (Activity), Profil (Profile), the + button (Quick add, "Nouvelle opération"), Ce mois-ci, Calendrier and Tendances (Activity's views), Catégories et budgets (Profil, puis Catégories et budgets), Toutes les opérations (All entries), Bilan du mois (Monthly check-in), Objectifs (Goals), Modifier le montant (Edit amount), Ajouter de l’argent (Add money), À épargner chaque mois (Save each month), Dettes et épargne (Debts and savings), Factures et revenus récurrents (Recurring bills and income), Paies (Paychecks), Gros achat, Plan de remboursement, Calculateur de prêt, Calculateur de salaire, Répéter chaque mois, Anticiper (Plan ahead), Factures à venir (Bills coming up), Aucune dépense aujourd’hui (Nothing spent today), Où est allé l’argent (Where the money went), Où sont allés vos remboursements (Where your debt payments went), Déjà remboursé (Paid off so far), Votre plan, étape par étape (Your plan, step by step), Saisir un paiement (Log a payment), Ajouter une dette (Add a debt), Nouvel objectif d’épargne (New savings goal), Ajouter pour ce jour (Log for this day), Voir le PDF (Get PDF), Victoires (Wins), Membres du foyer (Household members), Passer à Couple (Upgrade to Couple), Ma formule (Your plan), Mon compte (Your account), Changer le mot de passe (Change password), Langue (Language), Rappels (Reminders), Sur votre téléphone (On your phone), Par e-mail (By email), Exporter les données (Export data), Exporter en CSV (Export CSV), Choisir une langue (Choose a language), Aide (Help), Donner mon avis (Send feedback), Nous contacter (Contact us), Refaire le tour (Take the tour again), Conversations (Past chats), Arrêter d’utiliser Coach (Stop using Coach).

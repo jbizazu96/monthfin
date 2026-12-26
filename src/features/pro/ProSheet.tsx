@@ -142,7 +142,7 @@ export function ProSheet({
   );
 }
 
-/** What every plan includes (the MonthFin plan), when the sheet offers it. */
+/** What every plan includes (MonthFin Essential), when the sheet offers it. */
 const BASE_FEATURES: readonly { key: TextKey; icon: LucideIcon; tint: RowIconTint }[] = [
   { key: 'pro.fWhole', icon: LayoutGrid, tint: 'green' },
   { key: 'pro.fCoachMonth', icon: MessageCircle, tint: 'blue' },

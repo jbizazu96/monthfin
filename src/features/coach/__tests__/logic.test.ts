@@ -30,7 +30,7 @@ import {
 } from '../logic';
 
 const today = '2026-12-17';
-// These tests count with 3 questions a month (the MonthFin plan's default is 30, set on the
+// These tests count with 3 questions a month (MonthFin Essential's default is 30, set on the
 // dashboard), so the numbers stay small.
 const THREE = { limit: 3, period: 'month' as const };
 beforeEach(() => setCoachFreeRule(THREE));

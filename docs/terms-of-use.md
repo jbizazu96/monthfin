@@ -27,7 +27,7 @@ MonthFin, including Coach, gives general information and guidance only. It is no
 
 - A household shares one budget. Everyone in it can see and change the household's budget and entries.
 - The person who set up the household is its owner. Only the owner can invite people and remove members, and change the household's plan.
-- A household on MonthFin or MonthFin Pro Single is for 1 person. Sharing a budget with a partner (2 people) comes with MonthFin Pro Couple, paid by the owner (see "Paid plans"). An invite code works once.
+- A household on MonthFin Essential or MonthFin Pro Single is for 1 person. Sharing a budget with a partner (2 people) comes with MonthFin Pro Couple, paid by the owner (see "Paid plans"). An invite code works once.
 - If you're removed from a household or leave it, the entries you logged stay with that household.
 - Invite only people you trust with your household's money information.
 
@@ -35,14 +35,14 @@ MonthFin, including Coach, gives general information and guidance only. It is no
 
 - Coach is an optional AI helper. Before your first question, it tells you what it sees and asks you to agree.
 - Coach's answers are written by an AI model (Claude, by Anthropic). They can be incomplete or wrong. Don't rely on them alone.
-- The MonthFin plan gets 30 questions a month. MonthFin Pro gives up to 30 questions a day, charts in Coach's answers, and a look back over 12 months. The daily limit applies to everyone, so the service stays fair and affordable.
+- MonthFin Essential gets 30 questions a month. MonthFin Pro gives up to 30 questions a day, charts in Coach's answers, and a look back over 12 months. The daily limit applies to everyone, so the service stays fair and affordable.
 - Don't use Coach to make it produce harmful, illegal or misleading content.
 
 ## Paid plans
 
 MonthFin is a subscription. There are three plans, and each starts with a free trial:
 
-- **MonthFin** (1 person): the whole budgeting app, your last 12 months of history, CSV export and 30 Coach questions a month.
+- **MonthFin Essential** (1 person): the whole budgeting app, your last 12 months of history, CSV export and 30 Coach questions a month.
 - **MonthFin Pro Single** (1 person): everything in MonthFin, plus up to 30 Coach questions a day, charts in Coach's answers, Coach looking back 12 months, all your history, a PDF monthly report and a year in review.
 - **MonthFin Pro Couple** (2 people): everything in Pro Single for both of you, each with your own login, and one shared budget. Only the household's owner pays; the partner who joins with the owner's invite code gets MonthFin Pro while the plan is active.
 
@@ -51,7 +51,7 @@ How it works:
 - **Billing:** you buy a plan through the App Store (Apple) or Google Play. Their terms and payment methods apply, and they handle charges. The price is shown in the app before you buy, in your local currency.
 - **Free trial:** each plan starts with a 2-week free trial, once per App Store or Google Play account. You aren't charged during the trial. Unless you cancel at least 24 hours before it ends, the plan you picked starts and is charged at the end of the trial.
 - **After the trial or a plan ends:** without a plan, MonthFin is read only. You can still see your budget, export it and delete your account, but you can't add or change anything until you pick a plan. Nothing is deleted.
-- **History:** the MonthFin plan opens the last 12 months (this month included); MonthFin Pro opens every month. Nothing is deleted: older months still count in your totals, balances and CSV export, and open again with MonthFin Pro.
+- **History:** MonthFin Essential opens the last 12 months (this month included); MonthFin Pro opens every month. Nothing is deleted: older months still count in your totals, balances and CSV export, and open again with MonthFin Pro.
 - **Renewal:** subscriptions renew automatically at the end of each period (monthly or yearly) at the price shown when you bought them, until you cancel.
 - **Cancelling:** cancel any time in your App Store or Google Play account settings (in MonthFin: Profile → Your plan → Manage subscription), at least 24 hours before the period ends. You keep your plan until the end of the period you paid for. Your budget and entries stay, read only, until you pick a plan again.
 - **When a Couple plan ends:** the partner gets an email and a notice in the app, and keeps MonthFin Pro and the shared budget for 7 more days. After that the partner can start a budget of their own, with their own plan. The entries they logged stay with the household.

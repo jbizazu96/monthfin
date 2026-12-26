@@ -776,7 +776,7 @@ export const en = {
   },
   profile: {
     noPlan: 'No plan',
-    basic: 'MonthFin',
+    basic: 'Essential',
     trial: 'Free trial',
     choosePlan: 'Choose a plan',
     proSingle: 'Pro Single',
@@ -2185,7 +2185,7 @@ export const en = {
     celebration: 'Each one gets a small celebration.',
   },
   pro: {
-    singleBlurb: 'Everything in MonthFin, plus Pro',
+    singleBlurb: 'Everything in Essential, plus Pro',
     basicBlurb: 'Your whole budget, for one person',
     coupleBlurb: 'Everything in Single, for both',
     fCoachDay: '30 Coach questions a day',
@@ -2237,7 +2237,7 @@ export const en = {
     lapsedStatus:
       'Your Couple plan has ended. {partner} keeps your shared budget until {date}. Renew to keep budgeting together.',
     proName: 'MonthFin Pro {plan}',
-    basicName: 'MonthFin',
+    basicName: 'MonthFin Essential',
     graceStatus:
       '{whose} Couple plan has ended. You keep MonthFin Pro and your shared budget until {date}.',
     included: 'Included with {whose} Couple plan.',
@@ -2292,7 +2292,7 @@ export const en = {
     invitePartner: 'Invite your partner',
     later: 'Later',
     welcomeEyebrow: 'WELCOME TO MONTHFIN PRO',
-    welcomeBasicEyebrow: 'WELCOME TO MONTHFIN',
+    welcomeBasicEyebrow: 'WELCOME TO MONTHFIN ESSENTIAL',
     youreOn: 'You’re on {plan}',
     shareCode: 'Share your code with your partner. Once they join, you both have MonthFin Pro.',
     thanks: 'Thank you for supporting MonthFin. Here’s what’s yours now:',
@@ -2609,7 +2609,7 @@ export const en = {
       'You started with MonthFin in {month}. You can go back to {first} to add what you remember, but not before.',
     proTitle: 'Older months come with MonthFin Pro',
     proBody:
-      'The MonthFin plan shows your last 12 months. With MonthFin Pro, you can look back at all your history. Nothing is deleted.',
+      'MonthFin Essential shows your last 12 months. With MonthFin Pro, you can look back at all your history. Nothing is deleted.',
     seePlans: 'See plans',
     goTo: 'Go to {month}',
   },

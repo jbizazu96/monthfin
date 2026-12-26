@@ -17,7 +17,7 @@ import {
  * Why the plans opened:
  * - start: the end of onboarding (every plan, with the free trial; no Not now).
  * - locked: no plan (the trial ended) and they tried to add or change something (every plan).
- * - coach: the MonthFin plan's Coach questions are used up (MonthFin Pro).
+ * - coach: MonthFin Essential's Coach questions are used up (MonthFin Pro).
  * - upgrade: a MonthFin Pro feature, or "Upgrade" in Profile (MonthFin Pro).
  * - couple: inviting a partner, or "Upgrade to Couple" (only Couple).
  */
@@ -62,7 +62,7 @@ export function proSheetText(
   }
 }
 
-/** Whether the sheet offers the MonthFin plan too (someone with no plan yet). */
+/** Whether the sheet offers MonthFin Essential too (someone with no plan yet). */
 export function offersEveryPlan(reason: ProSheetReason): boolean {
   return reason.kind === 'start' || reason.kind === 'locked';
 }

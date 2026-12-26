@@ -799,7 +799,7 @@ export const fr: Texts = {
   },
   profile: {
     noPlan: 'Aucune formule',
-    basic: 'MonthFin',
+    basic: 'Essential',
     trial: 'Essai gratuit',
     choosePlan: 'Choisir une formule',
     proSingle: 'Pro Single',
@@ -2250,7 +2250,7 @@ export const fr: Texts = {
     celebration: 'Chacune a droit à une petite fête.',
   },
   pro: {
-    singleBlurb: 'Tout MonthFin, plus Pro',
+    singleBlurb: 'Tout Essential, plus Pro',
     basicBlurb: 'Tout votre budget, pour une personne',
     coupleBlurb: 'Tout Single, pour vous deux',
     fCoachDay: '30 questions à Coach par jour',
@@ -2302,7 +2302,7 @@ export const fr: Texts = {
     lapsedStatus:
       'Votre formule Couple est terminée. {partner} garde votre budget partagé jusqu’au {date}. Renouvelez-la pour continuer à deux.',
     proName: 'MonthFin Pro {plan}',
-    basicName: 'MonthFin',
+    basicName: 'MonthFin Essential',
     graceStatus:
       'La formule Couple {whose} est terminée. Vous gardez MonthFin Pro et votre budget partagé jusqu’au {date}.',
     included: 'Inclus dans la formule Couple {whose}.',
@@ -2360,7 +2360,7 @@ export const fr: Texts = {
     invitePartner: 'Inviter votre partenaire',
     later: 'Plus tard',
     welcomeEyebrow: 'BIENVENUE DANS MONTHFIN PRO',
-    welcomeBasicEyebrow: 'BIENVENUE DANS MONTHFIN',
+    welcomeBasicEyebrow: 'BIENVENUE DANS MONTHFIN ESSENTIAL',
     youreOn: 'Vous êtes sur {plan}',
     shareCode:
       'Partagez votre code avec votre partenaire. Dès qu’il vous rejoint, vous avez tous les deux MonthFin Pro.',
@@ -2695,7 +2695,7 @@ export const fr: Texts = {
       'Vous avez commencé avec MonthFin en {month}. Vous pouvez revenir jusqu’à {first} pour ajouter ce dont vous vous souvenez, mais pas avant.',
     proTitle: 'Les mois plus anciens sont inclus dans MonthFin Pro',
     proBody:
-      'La formule MonthFin affiche vos 12 derniers mois. Avec MonthFin Pro, vous retrouvez tout votre historique. Rien n’est supprimé.',
+      'La formule Essential affiche vos 12 derniers mois. Avec MonthFin Pro, vous retrouvez tout votre historique. Rien n’est supprimé.',
     seePlans: 'Voir les formules',
     goTo: 'Aller à {month}',
   },

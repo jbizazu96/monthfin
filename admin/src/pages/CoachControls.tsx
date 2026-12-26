@@ -63,7 +63,7 @@ function ModelPicker({
 
 /**
  * Coach's switches (owner only): on or resting (phones show "Coach is taking a short break"),
- * a daily limit that can only go below the 30 MonthFin Pro offers, the MonthFin plan's questions
+ * a daily limit that can only go below the 30 MonthFin Pro offers, MonthFin Essential's questions
  * (how many, each month or each day), and notes: facts Coach reads
  * with every question. "Try a question" asks Coach with the notes being written, on a made-up
  * household (never a real budget).
@@ -218,7 +218,7 @@ export function CoachControls({
           </p>
 
           <label className="field">
-            <span>Coach questions on the MonthFin plan (1 to {FREE_MAX})</span>
+            <span>Coach questions on MonthFin Essential (1 to {FREE_MAX})</span>
             <span className={`input-wrap${missing === 'free' ? ' invalid' : ''}`}>
               <Icon name="gauge" size={18} />
               <input
@@ -263,7 +263,7 @@ export function CoachControls({
           </p>
 
           <ModelPicker
-            label="Model for the MonthFin plan"
+            label="Model for MonthFin Essential"
             value={freeModel}
             models={models}
             disabled={!owner}

@@ -27,14 +27,14 @@ export const TRIAL_DAYS = 14;
 /** People in a one-person budget (MonthFin and Pro Single). */
 export const FREE_PEOPLE = 1;
 
-/** basic: the MonthFin plan; single and couple: MonthFin Pro. */
+/** basic: MonthFin Essential; single and couple: MonthFin Pro. */
 export type ProPlanId = 'basic' | 'single' | 'couple';
 export type Billing = 'monthly' | 'yearly';
 
 export interface ProPlan {
   id: ProPlanId;
   name: string;
-  /** MonthFin Pro (Single, Couple): Pro features. False for the MonthFin plan. */
+  /** MonthFin Pro (Single, Couple): Pro features. False for MonthFin Essential. */
   pro: boolean;
   people: number;
   /** Under the name on the plan card. */
@@ -49,7 +49,7 @@ export interface ProPlan {
 export const PRO_PLANS: readonly ProPlan[] = [
   {
     id: 'basic',
-    name: 'MonthFin',
+    name: 'Essential',
     pro: false,
     people: 1,
     blurb: 'pro.basicBlurb',

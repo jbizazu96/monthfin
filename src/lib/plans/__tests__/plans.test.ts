@@ -187,7 +187,7 @@ describe('proAccess', () => {
     ).toMatchObject({ plan: 'single', via: 'own' });
   });
 
-  it('puts a partner with their own MonthFin plan on the Couple plan while it runs', () => {
+  it('puts a partner with their own Essential plan on the Couple plan while it runs', () => {
     const couple = { ownerId: 'owner', expiresOn: '2027-01-10' };
     expect(
       proAccess({ uid: 'partner', own: own('basic', '2027-02-01'), couple, today }),

@@ -82,7 +82,7 @@ export function proAccess(input: {
 }): ProAccess {
   const { uid, own, couple, today } = input;
   const partnerCoupleOn = !!couple && couple.ownerId !== uid && today <= couple.expiresOn;
-  // A partner's Couple plan beats their own MonthFin plan (it gives Pro).
+  // A partner's Couple plan beats their own Essential plan (it gives Pro).
   if (own && today <= own.expiresOn && !(own.plan === 'basic' && partnerCoupleOn)) {
     return {
       plan: own.plan,

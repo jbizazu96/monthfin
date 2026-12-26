@@ -86,11 +86,11 @@ export interface Inbox {
 export interface CoachSettings {
   on: boolean;
   dailyLimit: number;
-  /** The MonthFin plan's Coach questions: how many, and whether they come back each month or day. */
+  /** MonthFin Essential's Coach questions: how many, and whether they come back each month or day. */
   freeLimit: number;
   freePeriod: 'month' | 'day';
   notes: string;
-  /** Coach's Claude model for the MonthFin plan and for MonthFin Pro. */
+  /** Coach's Claude model for MonthFin Essential and for MonthFin Pro. */
   freeModel: string;
   proModel: string;
 }
@@ -263,7 +263,7 @@ export interface Team {
 export interface SubscriptionStats {
   overview: {
     active: number;
-    /** The MonthFin plan (one person, no Pro). */
+    /** MonthFin Essential (one person, no Pro). */
     basic: number;
     single: number;
     couple: number;

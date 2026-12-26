@@ -5,7 +5,7 @@
 /** Free questions every person gets each month by default (Josue's choice), before Coach Pro. */
 export const COACH_FREE_QUESTIONS = 30;
 /**
- * the MonthFin plan's Coach questions: how many, and whether they come back each month or each
+ * MonthFin Essential's Coach questions: how many, and whether they come back each month or each
  * day. Set on the admin dashboard (`config/app.coach`); the askCoach function enforces it.
  */
 export interface FreeRule {

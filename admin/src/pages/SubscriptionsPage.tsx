@@ -99,7 +99,7 @@ export function SubscriptionsPage() {
                   tone="green"
                   empty="No active plans yet"
                   items={[
-                    { name: 'MonthFin', count: o.basic },
+                    { name: 'Essential', count: o.basic },
                     { name: 'Pro Single', count: o.single },
                     { name: 'Pro Couple', count: o.couple },
                     { name: 'In free trial', count: o.trials },
