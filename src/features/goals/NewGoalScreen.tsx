@@ -1,19 +1,36 @@
 import { router } from 'expo-router';
+import {
+  CalendarDays,
+  Flag,
+  Info,
+  PiggyBank,
+  Repeat,
+  Target,
+  TrendingDown,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
   AppText,
   Button,
-  Chip,
-  MissingBox,
+  Card,
   MoneyInput,
   MonthField,
   NavHeader,
+  RowIcon,
   Screen,
-  SegmentedControl,
+  StepTitle,
   TextField,
 } from '@/components';
+// Its own import: the animation library would load in every test that uses the components.
+import { GlassSwitch } from '@/components/GlassSwitch';
+import type { IconKey } from '@/components/iconKeys';
+import { PickTiles } from '@/features/add/PickTiles';
+import { Rise } from '@/features/home/Rise';
+import { OnboardingHero } from '@/features/onboarding/OnboardingHero';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import { savingsSuggestions } from '@/features/onboarding/goals';
 import {
   createGoal,
@@ -37,11 +54,20 @@ import {
   toMonthKey,
 } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
-import { space } from '@/theme';
+import { colors, radius, sizes, space } from '@/theme';
 import type { Cents, GoalType } from '@/types';
 import { t, useT } from '@/lib/i18n';
 
 import { goalNeed } from './logic';
+
+/** Each savings idea's icon on its tile (as on onboarding's goals step). */
+const IDEA_ICONS: Record<string, IconKey> = {
+  emergency: 'shield',
+  vacation: 'plane',
+  home: 'house',
+  car: 'car',
+  education: 'graduation-cap',
+};
 
 /** "By when" goes up to 10 years out. */
 const MAX_MONTHS = 120;
@@ -55,7 +81,9 @@ function goalTypes(): { value: GoalType; label: string }[] {
 
 /**
  * New goal (from Goals, or "Set your next goal"): save up for something, or pay off a debt.
- * A savings goal gets its own savings account and a planned monthly amount.
+ * A savings goal gets its own savings account and a planned monthly amount. Look (Josue's
+ * request): a mint wash, a green hero, the kind of goal on a glass switch, numbered steps with
+ * icon tiles, a live "Your plan so far" card, and Save goal floating see-through.
  */
 export function NewGoalScreen() {
   useT();
@@ -183,12 +211,64 @@ export function NewGoalScreen() {
 
   if (!session) return null;
 
+  const money = (cents: Cents) => formatMoney(cents, { whole: true });
+  // "Your plan so far": once the goal has its amount and month (savings) or its debt.
+  const planLines: { icon: LucideIcon; text: string; strong?: boolean }[] = [];
+  if (type === 'save' && amount > 0 && month) {
+    planLines.push({
+      icon: Flag,
+      text: t('goals.planTarget', { amount: money(amount), month: monthInText(month, 'MMM yyyy') }),
+    });
+    if (start)
+      planLines.push({ icon: PiggyBank, text: t('goals.planSaved', { amount: money(start) }) });
+    if (startMonth) {
+      planLines.push({
+        icon: CalendarDays,
+        text: t('goals.planFrom', { month: monthInText(startMonth, 'MMM yyyy') }),
+      });
+    }
+    if (pace > 0) {
+      planLines.push({
+        icon: Repeat,
+        strong: true,
+        text: start
+          ? t('goals.aMonthAfterStart', { left: money(amount - start), amount: money(pace) })
+          : t('goals.aMonth', { amount: money(pace) }),
+      });
+    }
+  } else if (type === 'pay_off' && debt) {
+    planLines.push({
+      icon: TrendingDown,
+      text: t('goals.planDebt', { amount: money(debt.balance) }),
+    });
+    if (month) {
+      planLines.push({
+        icon: Flag,
+        text: t('goals.planTarget', {
+          amount: money(debt.balance),
+          month: monthInText(month, 'MMM yyyy'),
+        }),
+      });
+    }
+    if (debtLine) planLines.push({ icon: Repeat, strong: true, text: debtLine });
+    planLines.push({ icon: Info, text: t('goals.paymentGoesToward') });
+  }
+  const planName =
+    type === 'save' ? name.trim() : debt ? t('goals.payOffName', { name: debt.account.name }) : '';
+
   return (
     <Screen
+      backdrop={<WashBackdrop color={colors.mintWash} />}
+      floatFooter
       footer={
         <>
           {error ? (
-            <AppText color="overInk" align="center" accessibilityLiveRegion="polite">
+            <AppText
+              color="overInk"
+              align="center"
+              accessibilityLiveRegion="polite"
+              style={styles.footerNote}
+            >
               {error}
             </AppText>
           ) : null}
@@ -200,160 +280,240 @@ export function NewGoalScreen() {
         title={t('goals.newTitle')}
         left={{ label: t('common.cancel'), onPress: () => router.back() }}
       />
-      <SegmentedControl
-        options={goalTypes()}
-        value={type}
-        onChange={(value) => {
-          setType(value);
-          setError(null);
-        }}
-        accessibilityLabel={t('goals.goalType')}
-      />
+      <Rise order={0}>
+        <OnboardingHero icon={Target} title={t('goals.heroTitle')} intro={t('goals.heroBody')} />
+      </Rise>
+
+      <Rise order={1}>
+        <GlassSwitch
+          options={goalTypes()}
+          value={type}
+          onChange={(value) => {
+            setType(value);
+            setError(null);
+          }}
+          accessibilityLabel={t('goals.goalType')}
+        />
+      </Rise>
 
       {type === 'save' ? (
         <>
-          <TextField
-            label={t('goals.name')}
-            placeholder={t('goals.namePlaceholder')}
-            value={name}
-            error={error === t('goals.noName')}
-            maxLength={60}
-            onChangeText={(text) => {
-              setName(text);
-              setError(null);
-            }}
-          />
-          {ideas.length > 0 ? (
-            <View style={styles.chips}>
-              {ideas.map((idea) => (
-                <Chip
-                  key={idea.id}
-                  label={idea.name}
-                  selected={name === idea.name}
-                  onPress={() => {
+          <Rise order={2}>
+            <View style={styles.section}>
+              <StepTitle n={1} title={t('goals.stepWhat')} />
+              {ideas.length > 0 ? (
+                <PickTiles
+                  tiles={ideas.map((idea) => ({
+                    id: idea.id,
+                    label: idea.name,
+                    icon: {
+                      icon: IDEA_ICONS[idea.id] ?? 'piggy-bank',
+                      type: 'savings_deposit',
+                      size: 'large',
+                    },
+                  }))}
+                  selectedId={ideas.find((idea) => idea.name === name)?.id}
+                  onPick={(id) => {
+                    const idea = ideas.find((i) => i.id === id);
+                    if (!idea) return;
                     setName(idea.name);
                     setExample(idea.example ?? 500000);
                     setError(null);
                   }}
+                  accessibilityLabel={t('goals.stepWhat')}
                 />
-              ))}
-            </View>
-          ) : null}
-          <View style={styles.field}>
-            <AppText variant="label" color="inkMuted">
-              {t('goals.howMuch')}
-            </AppText>
-            <MoneyInput
-              size="field"
-              placeholder={example}
-              cents={target}
-              error={error === t('goals.noAmount')}
-              onChange={(cents) => {
-                setTarget(cents);
-                setError(null);
-              }}
-              accessibilityLabel={t('goals.goalAmount')}
-            />
-          </View>
-          <View style={styles.field}>
-            <AppText variant="label" color="inkMuted">
-              {t('goals.savedSoFar')}
-            </AppText>
-            <MoneyInput
-              size="field"
-              placeholder={0}
-              cents={start}
-              error={error === t('goals.noStart') || error === t('goals.startTooBig')}
-              onChange={(cents) => {
-                setStart(cents);
-                setError(null);
-              }}
-              accessibilityLabel={t('goals.savedSoFar')}
-            />
-          </View>
-        </>
-      ) : debts.length === 0 ? (
-        <AppText color="inkMuted">{t('goals.noDebts')}</AppText>
-      ) : (
-        <View style={styles.field} accessibilityRole="radiogroup">
-          <AppText variant="label" color="inkMuted">
-            {t('goals.whichDebt')}
-          </AppText>
-          <MissingBox missing={error === t('goals.noDebt')} style={styles.field}>
-            {debts.map((d) => (
-              <Chip
-                key={d.account.id}
-                shape="tile"
-                label={d.account.name}
-                subtitle={t('goals.left', { amount: formatMoney(d.balance, { whole: true }) })}
-                selected={d.account.id === debtId}
-                onPress={() => {
-                  setDebtId(d.account.id);
+              ) : null}
+              <TextField
+                label={t('goals.name')}
+                placeholder={t('goals.namePlaceholder')}
+                value={name}
+                error={error === t('goals.noName')}
+                maxLength={60}
+                onChangeText={(text) => {
+                  setName(text);
                   setError(null);
                 }}
               />
-            ))}
-          </MissingBox>
-        </View>
+            </View>
+          </Rise>
+
+          <Rise order={3}>
+            <View style={styles.section}>
+              <StepTitle n={2} title={t('goals.stepAmount')} />
+              <Card style={styles.card}>
+                <View style={styles.field}>
+                  <AppText variant="label" color="inkMuted">
+                    {t('goals.howMuch')}
+                  </AppText>
+                  <MoneyInput
+                    size="field"
+                    placeholder={example}
+                    cents={target}
+                    error={error === t('goals.noAmount')}
+                    onChange={(cents) => {
+                      setTarget(cents);
+                      setError(null);
+                    }}
+                    accessibilityLabel={t('goals.goalAmount')}
+                  />
+                </View>
+                <View style={styles.field}>
+                  <AppText variant="label" color="inkMuted">
+                    {t('goals.savedSoFar')}
+                  </AppText>
+                  <MoneyInput
+                    size="field"
+                    placeholder={0}
+                    cents={start}
+                    error={error === t('goals.noStart') || error === t('goals.startTooBig')}
+                    onChange={(cents) => {
+                      setStart(cents);
+                      setError(null);
+                    }}
+                    accessibilityLabel={t('goals.savedSoFar')}
+                  />
+                </View>
+              </Card>
+            </View>
+          </Rise>
+        </>
+      ) : (
+        <Rise order={2}>
+          <View style={styles.section}>
+            <StepTitle n={1} title={t('goals.whichDebt')} />
+            {debts.length === 0 ? (
+              <Card style={styles.empty}>
+                <RowIcon icon={TrendingDown} tint="green" />
+                <AppText color="inkMuted" style={styles.flex}>
+                  {t('goals.noDebts')}
+                </AppText>
+              </Card>
+            ) : (
+              <PickTiles
+                tiles={debts.map((d) => ({
+                  id: d.account.id,
+                  label: d.account.name,
+                  subtitle: t('goals.left', { amount: money(d.balance) }),
+                  icon: {
+                    name: d.account.name,
+                    type: 'debt_payment',
+                    accountType: d.account.type,
+                    size: 'large',
+                  },
+                }))}
+                selectedId={debtId ?? undefined}
+                onPick={(id) => {
+                  setDebtId(id);
+                  setError(null);
+                }}
+                missing={error === t('goals.noDebt')}
+                accessibilityLabel={t('goals.whichDebt')}
+              />
+            )}
+          </View>
+        </Rise>
       )}
 
-      {type === 'save' ? (
-        <View style={styles.field}>
-          <MonthField
-            label={t('goals.startMonth')}
-            value={startMonth}
-            placeholder={t('components.pickMonth')}
-            error={error === t('goals.noStartMonth')}
-            min={currentMonth}
-            max={addMonthsToKey(currentMonth, MAX_MONTHS)}
-            onChange={(value) => {
-              setStartMonth(value);
-              setError(null);
-            }}
+      <Rise order={type === 'save' ? 4 : 3}>
+        <View style={styles.section}>
+          <StepTitle
+            n={type === 'save' ? 3 : 2}
+            title={type === 'save' ? t('goals.stepWhen') : t('goals.stepDebtWhen')}
           />
+          <Card style={styles.card}>
+            {type === 'save' ? (
+              <MonthField
+                label={t('goals.startMonth')}
+                value={startMonth}
+                placeholder={t('components.pickMonth')}
+                error={error === t('goals.noStartMonth')}
+                min={currentMonth}
+                max={addMonthsToKey(currentMonth, MAX_MONTHS)}
+                onChange={(value) => {
+                  setStartMonth(value);
+                  setError(null);
+                }}
+              />
+            ) : null}
+            <MonthField
+              label={t('goals.byWhen')}
+              value={month}
+              placeholder={t('components.pickMonth')}
+              error={error === t('goals.noMonth') || error === t('goals.startAfterEnd')}
+              min={addMonthsToKey(currentMonth, 1)}
+              max={addMonthsToKey(currentMonth, MAX_MONTHS)}
+              onChange={(value) => {
+                setMonth(value);
+                setError(null);
+              }}
+            />
+          </Card>
         </View>
-      ) : null}
-      <View style={styles.field}>
-        <MonthField
-          label={t('goals.byWhen')}
-          value={month}
-          placeholder={t('components.pickMonth')}
-          error={error === t('goals.noMonth') || error === t('goals.startAfterEnd')}
-          min={addMonthsToKey(currentMonth, 1)}
-          max={addMonthsToKey(currentMonth, MAX_MONTHS)}
-          onChange={(value) => {
-            setMonth(value);
-            setError(null);
-          }}
-        />
-      </View>
-      {pace > 0 ? (
-        <AppText variant="caption" color="evergreen">
-          {start
-            ? t('goals.aMonthAfterStart', {
-                left: formatMoney(amount - start, { whole: true }),
-                amount: formatMoney(pace, { whole: true }),
-              })
-            : t('goals.aMonth', { amount: formatMoney(pace, { whole: true }) })}
-        </AppText>
-      ) : type === 'pay_off' && debt ? (
-        <>
-          {debtLine ? (
-            <AppText variant="caption" color="evergreen">
-              {debtLine}
-            </AppText>
-          ) : null}
-          <AppText variant="caption" color="inkMuted">
-            {t('goals.paymentGoesToward')}
-          </AppText>
-        </>
+      </Rise>
+
+      {planLines.length > 0 ? (
+        <Rise order={0}>
+          <Card style={styles.preview}>
+            <View style={styles.previewTop}>
+              <RowIcon icon={type === 'save' ? PiggyBank : TrendingDown} tint="green" />
+              <View style={styles.flex}>
+                <AppText variant="caption" color="inkMuted">
+                  {t('goals.planTitle')}
+                </AppText>
+                {planName ? <AppText variant="bodyStrong">{planName}</AppText> : null}
+              </View>
+            </View>
+            {planLines.map((line) => (
+              <View key={line.text} style={styles.previewLine}>
+                <line.icon
+                  size={sizes.iconSmall}
+                  color={line.strong ? colors.evergreen : colors.inkMuted}
+                  strokeWidth={sizes.iconStroke}
+                />
+                <AppText
+                  variant={line.strong ? 'bodyStrong' : 'body'}
+                  color={line.strong ? 'evergreen' : 'ink'}
+                  style={styles.flex}
+                >
+                  {line.text}
+                </AppText>
+              </View>
+            ))}
+          </Card>
+        </Rise>
       ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  // A message by the floating button: on its own white card, so the page under it doesn't show through.
+  footerNote: {
+    alignSelf: 'center',
+    backgroundColor: colors.card,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+    overflow: 'hidden',
+  },
+  section: { gap: space.md },
+  card: { gap: space.lg },
   field: { gap: space.sm },
+  empty: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  preview: { gap: space.sm, borderColor: colors.evergreen, borderWidth: 1 },
+  previewTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingBottom: space.xs,
+  },
+  previewLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+    paddingTop: space.sm,
+  },
   flex: { flex: 1 },
 });
