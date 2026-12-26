@@ -236,3 +236,16 @@ export interface SubscriptionStats {
   ended: number;
   billingIssues: number;
 }
+
+/** One person in Support's "All people" list (adminListUsers): account status only. */
+export interface UserRow {
+  uid: string;
+  email: string;
+  createdAt: string | null;
+  lastLogin: string | null;
+  confirmed: boolean;
+  onboarded: boolean;
+  paused: boolean;
+  pro: boolean;
+  language: 'English' | 'French' | null;
+}

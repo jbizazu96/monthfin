@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { Icon, type IconName } from '../components/icons';
+import { AllPeople } from './AllPeople';
 import {
   Avatar,
   Badge,
@@ -128,7 +129,7 @@ export function SupportPage({ role }: { role: Role }) {
       <PageHeader
         icon="support"
         title="Support"
-        subtitle="Find a person by email to help them. Their budget always stays private."
+        subtitle="Find a person by email, or pick them from All people. Their budget always stays private."
       />
 
       <form className="card search" onSubmit={submit} noValidate role="search">
@@ -176,6 +177,16 @@ export function SupportPage({ role }: { role: Role }) {
       {user?.found ? (
         <Person user={user} role={role} busy={busy} onAsk={(next) => setAsk(next)} />
       ) : null}
+
+      <AllPeople
+        onOpen={(picked) => {
+          setEmail(picked);
+          setMissing(false);
+          setParams({ email: picked }, { replace: false });
+          void find(picked);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
 
       <ConfirmDialog
         ask={ask}

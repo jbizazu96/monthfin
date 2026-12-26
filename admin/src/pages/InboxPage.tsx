@@ -3,7 +3,15 @@ import { Link } from 'react-router-dom';
 
 import { Icon, type IconName } from '../components/icons';
 import { ReplyDialog } from '../components/ReplyDialog';
-import { Badge, Loaded, PageHeader, timeAgo, useToast, type Tone } from '../components/parts';
+import {
+  Badge,
+  Loaded,
+  PageHeader,
+  Paged,
+  timeAgo,
+  useToast,
+  type Tone,
+} from '../components/parts';
 import { call, errorText } from '../firebase';
 import { shareInboxCount } from '../inboxCount';
 import type { FeedbackItem, FeedbackKind, Inbox } from '../types';
@@ -105,88 +113,96 @@ export function InboxPage() {
               </p>
             </div>
           ) : (
-            <ul className="inbox">
-              {inbox.items.map((item) => {
-                const kind = KINDS[item.kind] ?? KINDS.other;
-                return (
-                  <li
-                    key={item.id}
-                    className={`card message${item.status === 'done' ? ' done' : ''}`}
-                  >
-                    <div className="message-head">
-                      <Badge tone={kind.tone} icon={kind.icon}>
-                        {kind.label}
-                      </Badge>
-                      {item.status === 'done' ? (
-                        <Badge tone="ink" icon="check">
-                          Done
-                        </Badge>
-                      ) : null}
-                      <time
-                        dateTime={item.createdAt ?? undefined}
-                        title={
-                          item.createdAt ? new Date(item.createdAt).toLocaleString('en-US') : ''
-                        }
+            <Paged
+              id="inbox"
+              title="Inbox messages"
+              items={inbox.items}
+              render={(rows) => (
+                <ul className="inbox">
+                  {rows.map((item) => {
+                    const kind = KINDS[item.kind] ?? KINDS.other;
+                    return (
+                      <li
+                        key={item.id}
+                        className={`card message${item.status === 'done' ? ' done' : ''}`}
                       >
-                        {timeAgo(item.createdAt)}
-                      </time>
-                    </div>
-                    <p className="message-text">{item.text}</p>
-                    {item.replies.map((reply, index) => (
-                      <div key={index} className="message-reply">
-                        <span className="message-reply-head">
-                          <Icon name="mail" size={14} /> Replied by {reply.byEmail || 'an admin'}{' '}
+                        <div className="message-head">
+                          <Badge tone={kind.tone} icon={kind.icon}>
+                            {kind.label}
+                          </Badge>
+                          {item.status === 'done' ? (
+                            <Badge tone="ink" icon="check">
+                              Done
+                            </Badge>
+                          ) : null}
                           <time
-                            dateTime={reply.at ?? undefined}
-                            title={reply.at ? new Date(reply.at).toLocaleString('en-US') : ''}
+                            dateTime={item.createdAt ?? undefined}
+                            title={
+                              item.createdAt ? new Date(item.createdAt).toLocaleString('en-US') : ''
+                            }
                           >
-                            {timeAgo(reply.at)}
+                            {timeAgo(item.createdAt)}
                           </time>
-                        </span>
-                        <p className="message-text">{reply.text}</p>
-                      </div>
-                    ))}
-                    <div className="message-foot">
-                      <span className="message-meta">
-                        {item.email ? (
-                          <Link to={`/support?email=${encodeURIComponent(item.email)}`}>
-                            {item.email}
-                          </Link>
-                        ) : (
-                          'Account deleted'
-                        )}
-                        <span>{item.language}</span>
-                        {item.device ? (
-                          <span>
-                            Version {item.device.app} · {item.device.phone}
+                        </div>
+                        <p className="message-text">{item.text}</p>
+                        {item.replies.map((reply, index) => (
+                          <div key={index} className="message-reply">
+                            <span className="message-reply-head">
+                              <Icon name="mail" size={14} /> Replied by{' '}
+                              {reply.byEmail || 'an admin'}{' '}
+                              <time
+                                dateTime={reply.at ?? undefined}
+                                title={reply.at ? new Date(reply.at).toLocaleString('en-US') : ''}
+                              >
+                                {timeAgo(reply.at)}
+                              </time>
+                            </span>
+                            <p className="message-text">{reply.text}</p>
+                          </div>
+                        ))}
+                        <div className="message-foot">
+                          <span className="message-meta">
+                            {item.email ? (
+                              <Link to={`/support?email=${encodeURIComponent(item.email)}`}>
+                                {item.email}
+                              </Link>
+                            ) : (
+                              'Account deleted'
+                            )}
+                            <span>{item.language}</span>
+                            {item.device ? (
+                              <span>
+                                Version {item.device.app} · {item.device.phone}
+                              </span>
+                            ) : null}
                           </span>
-                        ) : null}
-                      </span>
-                      <span className="message-actions">
-                        {item.email ? (
-                          <button
-                            type="button"
-                            className="btn primary small"
-                            onClick={() => setReplying(item)}
-                          >
-                            <Icon name="mail" size={16} /> Reply
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className="btn secondary small"
-                          disabled={busy === item.id}
-                          onClick={() => void mark(item)}
-                        >
-                          <Icon name={item.status === 'new' ? 'check' : 'inbox'} size={16} />
-                          {item.status === 'new' ? 'Mark done' : 'Move to New'}
-                        </button>
-                      </span>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                          <span className="message-actions">
+                            {item.email ? (
+                              <button
+                                type="button"
+                                className="btn primary small"
+                                onClick={() => setReplying(item)}
+                              >
+                                <Icon name="mail" size={16} /> Reply
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              className="btn secondary small"
+                              disabled={busy === item.id}
+                              onClick={() => void mark(item)}
+                            >
+                              <Icon name={item.status === 'new' ? 'check' : 'inbox'} size={16} />
+                              {item.status === 'new' ? 'Mark done' : 'Move to New'}
+                            </button>
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            />
           )
         }
       </Loaded>

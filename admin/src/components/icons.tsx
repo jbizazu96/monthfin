@@ -264,6 +264,9 @@ const PATHS = {
       <path d="M2 10h20" />
     </>
   ),
+  chevronDown: <path d="m6 9 6 6 6-6" />,
+  chevronLeft: <path d="m15 18-6-6 6-6" />,
+  filter: <path d="M22 3H2l8 9.46V19l4 2v-8.54Z" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

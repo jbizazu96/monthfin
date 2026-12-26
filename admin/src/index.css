@@ -2325,3 +2325,118 @@ a.btn {
   font-weight: 600;
   vertical-align: 1px;
 }
+
+/* Lists: the first 10, "View more" adds 10, "See all" opens every row on its own page. */
+.view-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  padding-top: 12px;
+  margin-top: 4px;
+  border-top: 1px solid var(--divider);
+}
+.all-page {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow-y: auto;
+  background: var(--linen);
+}
+.all-page-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 20px 48px;
+}
+.all-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.all-page-head h1 {
+  margin: 0;
+  font-size: 24px;
+  flex: 1;
+}
+.all-page-count {
+  color: var(--ink-muted);
+  font-size: 14px;
+}
+
+/* Support: All people. */
+.people-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.people-filters .field {
+  min-width: 220px;
+}
+.people-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.people-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--divider);
+}
+.people-list li:last-child {
+  border-bottom: 0;
+}
+.people-list .person-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.people-list .person-row:hover,
+.people-list .person-row:focus-visible {
+  background: var(--mint-wash);
+}
+.people-list .person-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.people-list .person-text strong {
+  overflow-wrap: anywhere;
+}
+.people-list .person-text span {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.people-list .badges {
+  justify-content: flex-end;
+}
+.people-list .badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.people-filters select {
+  height: 52px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}

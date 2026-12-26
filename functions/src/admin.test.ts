@@ -25,6 +25,7 @@ import {
   passedTwoStep,
   searchEmail,
   tally,
+  userRow,
   wantsAdminEmails,
   weekStart,
 } from './admin';
@@ -448,4 +449,40 @@ test('subscriptionEventKey keeps only the events we count', () => {
   assert.equal(subscriptionEventKey('TEST'), null);
   assert.equal(subscriptionEventKey('__proto__'), null);
   assert.equal(subscriptionEventKey(7), null);
+});
+
+test('All people: a row holds account status only, and store tests are not Pro', () => {
+  const user = {
+    uid: 'u1',
+    email: 'a@b.co',
+    emailVerified: true,
+    disabled: false,
+    metadata: { creationTime: 'Mon, 21 Dec 2026 10:00:00 GMT' },
+  };
+  const row = userRow(
+    user,
+    { onboardedAt: 1, phoneLanguage: 'fr' },
+    { expiresOn: '2027-01-20' },
+    '2026-12-26',
+  );
+  assert.deepEqual(row, {
+    uid: 'u1',
+    email: 'a@b.co',
+    createdAt: '2026-12-21T10:00:00.000Z',
+    lastLogin: null,
+    confirmed: true,
+    onboarded: true,
+    paused: false,
+    pro: true,
+    language: 'French',
+  });
+  assert.equal(userRow(user, undefined, { expiresOn: '2026-12-20' }, '2026-12-26').pro, false);
+  assert.equal(
+    userRow(user, undefined, { expiresOn: '2027-01-20', sandbox: true }, '2026-12-26').pro,
+    false,
+  );
+  const bare = userRow({ ...user, email: undefined }, undefined, undefined, '2026-12-26');
+  assert.equal(bare.email, '');
+  assert.equal(bare.onboarded, false);
+  assert.equal(bare.language, null);
 });

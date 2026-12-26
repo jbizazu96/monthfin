@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 
 import type { Funnel } from '../types';
 import { Icon } from './icons';
-import { Loaded, Panel, percent, shortDay, useCall } from './parts';
+import { Loaded, Paged, Panel, percent, shortDay, useCall } from './parts';
 
 const n = (value: number) => value.toLocaleString('en-US');
 
@@ -61,40 +61,47 @@ export function FunnelPanel() {
 
             <Panel icon="history" title="By sign-up week" aside="Share of that week’s sign-ups">
               <div className="cohort-wrap">
-                <table className="cohorts">
-                  <thead>
-                    <tr>
-                      <th scope="col">Week of</th>
-                      <th scope="col">Signed up</th>
-                      {COLUMNS.map((c) => (
-                        <th key={c.key} scope="col">
-                          {c.label}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {f.weeks.map((week) => (
-                      <tr key={week.week}>
-                        <th scope="row">{shortDay(week.week)}</th>
-                        <td className="number">{n(week.signedUp)}</td>
-                        {COLUMNS.map((c) => {
-                          const share = week.signedUp ? week[c.key] / week.signedUp : 0;
-                          return (
-                            <td
-                              key={c.key}
-                              className={`heat${share >= 0.5 ? ' strong' : ''}`}
-                              style={{ '--heat': share } as CSSProperties}
-                              title={`${n(week[c.key])} of ${n(week.signedUp)}`}
-                            >
-                              {week.signedUp ? percent(week[c.key], week.signedUp) : '–'}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                <Paged
+                  id="weeks"
+                  title="By sign-up week"
+                  items={f.weeks}
+                  render={(rows) => (
+                    <table className="cohorts">
+                      <thead>
+                        <tr>
+                          <th scope="col">Week of</th>
+                          <th scope="col">Signed up</th>
+                          {COLUMNS.map((c) => (
+                            <th key={c.key} scope="col">
+                              {c.label}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((week) => (
+                          <tr key={week.week}>
+                            <th scope="row">{shortDay(week.week)}</th>
+                            <td className="number">{n(week.signedUp)}</td>
+                            {COLUMNS.map((c) => {
+                              const share = week.signedUp ? week[c.key] / week.signedUp : 0;
+                              return (
+                                <td
+                                  key={c.key}
+                                  className={`heat${share >= 0.5 ? ' strong' : ''}`}
+                                  style={{ '--heat': share } as CSSProperties}
+                                  title={`${n(week[c.key])} of ${n(week.signedUp)}`}
+                                >
+                                  {week.signedUp ? percent(week[c.key], week.signedUp) : '–'}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                />
               </div>
             </Panel>
           </div>

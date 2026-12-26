@@ -12,6 +12,7 @@ import {
   useCall,
   useToast,
   type Ask,
+  Paged,
 } from '../components/parts';
 import { call, errorText } from '../firebase';
 import type { Me, Team } from '../types';
@@ -72,68 +73,79 @@ export function TeamPage({ me }: { me: Me }) {
           <div className="grid team-grid">
             <div className="stack">
               <Panel icon="shield" title="People with access" aside={`${t.team.length}`}>
-                <ul className="members">
-                  {t.team.map((m) => (
-                    <li key={m.uid}>
-                      <Avatar email={m.email} />
-                      <span className="member-text">
-                        <strong>
-                          {m.email}
-                          {m.email === me.email ? <em> (you)</em> : null}
-                        </strong>
-                        <span>
-                          {m.role === 'owner'
-                            ? 'Everything, including pausing and deleting accounts'
-                            : m.role === 'support'
-                              ? 'Emails and locks; no pausing or deleting'
-                              : 'Can’t log in: the role is missing'}
-                        </span>
-                        <span className="member-meta">
-                          {m.twoStep ? (
-                            <Badge tone="mint" icon="shield">
-                              Two-step on
-                            </Badge>
-                          ) : (
-                            <Badge tone="amber" icon="alert">
-                              Two-step not set up
-                            </Badge>
-                          )}
-                          <span>
-                            {m.lastLogin ? `Last login ${timeAgo(m.lastLogin)}` : 'Never logged in'}
+                <Paged
+                  id="team"
+                  title="People with access"
+                  items={t.team}
+                  render={(rows) => (
+                    <ul className="members">
+                      {rows.map((m) => (
+                        <li key={m.uid}>
+                          <Avatar email={m.email} />
+                          <span className="member-text">
+                            <strong>
+                              {m.email}
+                              {m.email === me.email ? <em> (you)</em> : null}
+                            </strong>
+                            <span>
+                              {m.role === 'owner'
+                                ? 'Everything, including pausing and deleting accounts'
+                                : m.role === 'support'
+                                  ? 'Emails and locks; no pausing or deleting'
+                                  : 'Can’t log in: the role is missing'}
+                            </span>
+                            <span className="member-meta">
+                              {m.twoStep ? (
+                                <Badge tone="mint" icon="shield">
+                                  Two-step on
+                                </Badge>
+                              ) : (
+                                <Badge tone="amber" icon="alert">
+                                  Two-step not set up
+                                </Badge>
+                              )}
+                              <span>
+                                {m.lastLogin
+                                  ? `Last login ${timeAgo(m.lastLogin)}`
+                                  : 'Never logged in'}
+                              </span>
+                              {owner && m.twoStep && m.email !== me.email ? (
+                                <button
+                                  type="button"
+                                  className="link-btn"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    setAsk({
+                                      uid: m.uid,
+                                      tone: 'danger',
+                                      icon: 'shield',
+                                      title: 'Reset their two-step login?',
+                                      message: `For a lost phone: ${m.email} is logged out and sets up an authenticator app again at their next login.`,
+                                      confirmLabel: 'Reset two-step',
+                                    })
+                                  }
+                                >
+                                  Reset two-step login
+                                </button>
+                              ) : null}
+                            </span>
                           </span>
-                          {owner && m.twoStep && m.email !== me.email ? (
-                            <button
-                              type="button"
-                              className="link-btn"
-                              disabled={busy}
-                              onClick={() =>
-                                setAsk({
-                                  uid: m.uid,
-                                  tone: 'danger',
-                                  icon: 'shield',
-                                  title: 'Reset their two-step login?',
-                                  message: `For a lost phone: ${m.email} is logged out and sets up an authenticator app again at their next login.`,
-                                  confirmLabel: 'Reset two-step',
-                                })
-                              }
-                            >
-                              Reset two-step login
-                            </button>
-                          ) : null}
-                        </span>
-                      </span>
-                      <Badge
-                        tone={m.role === 'owner' ? 'green' : m.role === 'support' ? 'mint' : 'red'}
-                      >
-                        {m.role === 'owner'
-                          ? 'Owner'
-                          : m.role === 'support'
-                            ? 'Support'
-                            : 'No role'}
-                      </Badge>
-                    </li>
-                  ))}
-                </ul>
+                          <Badge
+                            tone={
+                              m.role === 'owner' ? 'green' : m.role === 'support' ? 'mint' : 'red'
+                            }
+                          >
+                            {m.role === 'owner'
+                              ? 'Owner'
+                              : m.role === 'support'
+                                ? 'Support'
+                                : 'No role'}
+                          </Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                />
                 <details className="howto">
                   <summary>
                     <Icon name="userPlus" size={18} /> How to add someone
@@ -171,23 +183,30 @@ export function TeamPage({ me }: { me: Me }) {
                 {t.logins.length === 0 ? (
                   <p className="empty">Logins with two-step show up here.</p>
                 ) : (
-                  <ul className="logins">
-                    {t.logins.map((login, i) => (
-                      <li key={`${login.at}-${i}`}>
-                        <Avatar email={login.email} size={28} />
-                        <span className="login-who">
-                          <strong>{login.email}</strong>
-                          <span>{login.browser}</span>
-                        </span>
-                        <time
-                          dateTime={login.at ?? undefined}
-                          title={login.at ? new Date(login.at).toLocaleString('en-US') : ''}
-                        >
-                          {timeAgo(login.at)}
-                        </time>
-                      </li>
-                    ))}
-                  </ul>
+                  <Paged
+                    id="logins"
+                    title="Recent logins"
+                    items={t.logins}
+                    render={(rows) => (
+                      <ul className="logins">
+                        {rows.map((login, i) => (
+                          <li key={`${login.at}-${i}`}>
+                            <Avatar email={login.email} size={28} />
+                            <span className="login-who">
+                              <strong>{login.email}</strong>
+                              <span>{login.browser}</span>
+                            </span>
+                            <time
+                              dateTime={login.at ?? undefined}
+                              title={login.at ? new Date(login.at).toLocaleString('en-US') : ''}
+                            >
+                              {timeAgo(login.at)}
+                            </time>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  />
                 )}
               </Panel>
             </div>
@@ -201,46 +220,53 @@ export function TeamPage({ me }: { me: Me }) {
                   <p>Nothing yet. Actions from the Support page show up here.</p>
                 </div>
               ) : (
-                <ol className="timeline">
-                  {t.log.map((entry, i) => {
-                    const action = ACTIONS[entry.action] ?? {
-                      text: entry.action,
-                      icon: 'activity' as const,
-                    };
-                    return (
-                      <li key={`${entry.at}-${i}`}>
-                        <span
-                          className={`timeline-dot${DANGER.has(entry.action) ? ' danger' : ''}`}
-                        >
-                          <Icon name={action.icon} size={16} />
-                        </span>
-                        <span className="timeline-text">
-                          <span>
-                            <strong>{entry.byEmail}</strong> {action.text}
-                            {entry.email ? (
-                              <>
-                                {' '}
-                                <strong>{entry.email}</strong>
-                              </>
-                            ) : null}
-                          </span>
-                          <span className="timeline-meta">
-                            <time
-                              dateTime={entry.at ?? undefined}
-                              title={entry.at ? new Date(entry.at).toLocaleString('en-US') : ''}
+                <Paged
+                  id="actions"
+                  title="Recent actions"
+                  items={t.log}
+                  render={(rows) => (
+                    <ol className="timeline">
+                      {rows.map((entry, i) => {
+                        const action = ACTIONS[entry.action] ?? {
+                          text: entry.action,
+                          icon: 'activity' as const,
+                        };
+                        return (
+                          <li key={`${entry.at}-${i}`}>
+                            <span
+                              className={`timeline-dot${DANGER.has(entry.action) ? ' danger' : ''}`}
                             >
-                              {timeAgo(entry.at)}
-                            </time>
-                            <span className="dot-sep" aria-hidden="true">
-                              ·
+                              <Icon name={action.icon} size={16} />
                             </span>
-                            {entry.result}
-                          </span>
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ol>
+                            <span className="timeline-text">
+                              <span>
+                                <strong>{entry.byEmail}</strong> {action.text}
+                                {entry.email ? (
+                                  <>
+                                    {' '}
+                                    <strong>{entry.email}</strong>
+                                  </>
+                                ) : null}
+                              </span>
+                              <span className="timeline-meta">
+                                <time
+                                  dateTime={entry.at ?? undefined}
+                                  title={entry.at ? new Date(entry.at).toLocaleString('en-US') : ''}
+                                >
+                                  {timeAgo(entry.at)}
+                                </time>
+                                <span className="dot-sep" aria-hidden="true">
+                                  ·
+                                </span>
+                                {entry.result}
+                              </span>
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                />
               )}
             </Panel>
           </div>

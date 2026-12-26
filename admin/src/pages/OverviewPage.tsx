@@ -13,6 +13,7 @@ import {
   Stat,
   timeAgo,
   useCall,
+  Paged,
 } from '../components/parts';
 import type { JobHealth, Overview } from '../types';
 
@@ -64,24 +65,31 @@ function HealthPanel({ jobs }: { jobs: JobHealth[] }) {
       title="System health"
       aside={bad ? `${bad} need${bad === 1 ? 's' : ''} a look` : 'All good'}
     >
-      <ul className="health">
-        {jobs.map((job) => {
-          const status = STATUS[job.status];
-          return (
-            <li key={job.name}>
-              <span className={`health-dot tone-${status.tone}`} aria-hidden="true" />
-              <span className="health-name">
-                <strong>{job.label}</strong>
-                <span>
-                  {job.schedule}
-                  {job.lastRunAt ? ` · last run ${timeAgo(job.lastRunAt)}` : ''}
-                </span>
-              </span>
-              <Badge tone={status.tone}>{status.label}</Badge>
-            </li>
-          );
-        })}
-      </ul>
+      <Paged
+        id="jobs"
+        title="System health"
+        items={jobs}
+        render={(rows) => (
+          <ul className="health">
+            {rows.map((job) => {
+              const status = STATUS[job.status];
+              return (
+                <li key={job.name}>
+                  <span className={`health-dot tone-${status.tone}`} aria-hidden="true" />
+                  <span className="health-name">
+                    <strong>{job.label}</strong>
+                    <span>
+                      {job.schedule}
+                      {job.lastRunAt ? ` · last run ${timeAgo(job.lastRunAt)}` : ''}
+                    </span>
+                  </span>
+                  <Badge tone={status.tone}>{status.label}</Badge>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      />
       <p className="footnote">
         <Icon name="mail" size={14} /> A late or failed job, Coach’s cost over its limit, or many
         failures email the team right away (once a day each). Set it on the Team page.

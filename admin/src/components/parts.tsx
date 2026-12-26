@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   Bar,
   BarChart,
@@ -239,20 +241,27 @@ export function CountList({
       {items.length === 0 ? (
         <p className="empty">{empty}</p>
       ) : (
-        <ul className={`counts tone-${tone}`}>
-          {items.map((item) => (
-            <li key={item.name}>
-              <span className="count-name">{item.name}</span>
-              <span className="count-value">
-                <span className="number">{item.count.toLocaleString('en-US')}</span>
-                <span className="count-share">{Math.round((item.count / total) * 100)}%</span>
-              </span>
-              <span className="track" aria-hidden="true">
-                <span className="fill" style={{ width: `${(item.count / max) * 100}%` }} />
-              </span>
-            </li>
-          ))}
-        </ul>
+        <Paged
+          id={`count-${title}`}
+          title={title}
+          items={items}
+          render={(shown) => (
+            <ul className={`counts tone-${tone}`}>
+              {shown.map((item) => (
+                <li key={item.name}>
+                  <span className="count-name">{item.name}</span>
+                  <span className="count-value">
+                    <span className="number">{item.count.toLocaleString('en-US')}</span>
+                    <span className="count-share">{Math.round((item.count / total) * 100)}%</span>
+                  </span>
+                  <span className="track" aria-hidden="true">
+                    <span className="fill" style={{ width: `${(item.count / max) * 100}%` }} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        />
       )}
     </Panel>
   );
@@ -604,5 +613,110 @@ export function ThemeButton({ className = '' }: { className?: string }) {
     >
       <Icon name={dark ? 'sun' : 'moon'} />
     </button>
+  );
+}
+
+/** How many rows a list shows at first, and how many more each "View more" adds. */
+export const PAGE_STEP = 10;
+
+/**
+ * Any list on the dashboard: the first 10, "View more" adds 10 below, and "See all" opens a page
+ * with every row (kept in the address as ?all=<id>, so the browser's Back closes it too).
+ * `render` draws the rows it's given, the same way for the card and the full page.
+ */
+export function Paged<T>({
+  id,
+  title,
+  items,
+  render,
+}: {
+  id: string;
+  title: string;
+  items: T[];
+  render: (shown: T[]) => ReactNode;
+}) {
+  const [count, setCount] = useState(PAGE_STEP);
+  const [params, setParams] = useSearchParams();
+  const allOpen = params.get('all') === id;
+  // A list that changes size (a filter, a tab, a reload) starts again at 10.
+  useEffect(() => setCount(PAGE_STEP), [items.length]);
+
+  function setAll(open: boolean) {
+    const next = new URLSearchParams(params);
+    if (open) next.set('all', id);
+    else next.delete('all');
+    setParams(next, { replace: !open });
+  }
+
+  const left = items.length - count;
+  return (
+    <>
+      {render(items.slice(0, count))}
+      {items.length > PAGE_STEP ? (
+        <div className="view-more">
+          {left > 0 ? (
+            <button
+              type="button"
+              className="btn secondary small"
+              onClick={() => setCount((c) => c + PAGE_STEP)}
+            >
+              <Icon name="chevronDown" size={16} /> View more ({Math.min(left, PAGE_STEP)} of{' '}
+              {left.toLocaleString('en-US')} more)
+            </button>
+          ) : null}
+          <button type="button" className="btn ghost small" onClick={() => setAll(true)}>
+            See all {items.length.toLocaleString('en-US')}
+          </button>
+        </div>
+      ) : null}
+      {allOpen ? (
+        <AllPage title={title} count={items.length} onClose={() => setAll(false)}>
+          {render(items)}
+        </AllPage>
+      ) : null}
+    </>
+  );
+}
+
+/** The "See all" page: every row of one list, over the dashboard, with Back on top. */
+function AllPage({
+  title,
+  count,
+  onClose,
+  children,
+}: {
+  title: string;
+  count: number;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const back = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    back.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, [onClose]);
+  return createPortal(
+    <div className="all-page" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="all-page-inner">
+        <header className="all-page-head">
+          <button ref={back} type="button" className="btn secondary small" onClick={onClose}>
+            <Icon name="chevronLeft" size={16} /> Back
+          </button>
+          <h1>{title}</h1>
+          <span className="all-page-count">{count.toLocaleString('en-US')} in all</span>
+        </header>
+        <div className="card panel">{children}</div>
+      </div>
+    </div>,
+    document.body,
   );
 }

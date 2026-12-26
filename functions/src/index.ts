@@ -31,6 +31,7 @@ import {
   subscriptionEventKey,
   subscriptionOverview,
   tally,
+  userRow,
   wantsAdminEmails,
   type Admin,
   type AdminRole,
@@ -1888,6 +1889,26 @@ export const adminCoach = onCall({ timeoutSeconds: 120 }, async (request) => {
 });
 
 /** Support: one person's account facts, by email. Never their money or their household's. */
+/**
+ * Support's "All people": everyone but the admins, newest first, with account status only
+ * (confirmed, onboarded, paused, MonthFin Pro, language). Never budgets or money.
+ */
+export const adminListUsers = onCall(async (request) => {
+  await requireAdmin(request.auth);
+  const { people, profiles } = await customers(['onboardedAt', 'language', 'phoneLanguage']);
+  const plans = new Map(
+    (await db.collection('subscriptions').select('expiresOn', 'sandbox').get()).docs.map((d) => [
+      d.id,
+      d.data(),
+    ]),
+  );
+  const today = new Date().toISOString().slice(0, 10);
+  const users = people
+    .map((u) => userRow(u, profiles.get(u.uid)?.data(), plans.get(u.uid), today))
+    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+  return { users };
+});
+
 export const adminFindUser = onCall(async (request) => {
   await requireAdmin(request.auth);
   const email = searchEmail(request.data?.email);

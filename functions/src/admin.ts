@@ -675,3 +675,44 @@ export function subscriptionEventKey(type: unknown): string | null {
     ? type
     : null;
 }
+
+/** One person in Support's "All people" list: account status only, never money. */
+export interface UserRow {
+  uid: string;
+  email: string;
+  createdAt: string | null;
+  lastLogin: string | null;
+  confirmed: boolean;
+  onboarded: boolean;
+  paused: boolean;
+  pro: boolean;
+  language: 'English' | 'French' | null;
+}
+
+/** A person's row from their login, profile fields and MonthFin Pro record. */
+export function userRow(
+  user: {
+    uid: string;
+    email?: string;
+    emailVerified: boolean;
+    disabled: boolean;
+    metadata: { creationTime?: string; lastSignInTime?: string };
+  },
+  profile: { onboardedAt?: unknown; language?: unknown; phoneLanguage?: unknown } | undefined,
+  plan: { expiresOn?: unknown; sandbox?: unknown } | undefined,
+  today: string,
+): UserRow {
+  const language = profile?.language ?? profile?.phoneLanguage;
+  const toIso = (value?: string) => (value ? new Date(value).toISOString() : null);
+  return {
+    uid: user.uid,
+    email: user.email ?? '',
+    createdAt: toIso(user.metadata.creationTime),
+    lastLogin: toIso(user.metadata.lastSignInTime),
+    confirmed: user.emailVerified,
+    onboarded: !!profile?.onboardedAt,
+    paused: user.disabled,
+    pro: typeof plan?.expiresOn === 'string' && plan.expiresOn >= today && plan.sandbox !== true,
+    language: language === 'fr' ? 'French' : language === 'en' ? 'English' : null,
+  };
+}

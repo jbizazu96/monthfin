@@ -196,8 +196,8 @@ export function CoachControls({
                 }, then see the MonthFin Pro plans. `
               : ''}
             The app, Coach’s answers and the paywall follow it from the next question. Switching
-            between month and day starts everyone again at the full number. The website, Terms
-            and store text still say 3 a month: change them too if this stays.
+            between month and day starts everyone again at the full number. The website, Terms and
+            store text still say 3 a month: change them too if this stays.
           </p>
 
           <label className="field">
