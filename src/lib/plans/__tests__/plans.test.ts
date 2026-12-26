@@ -3,6 +3,7 @@ import {
   bestYearlySaving,
   billingNote,
   canSwitchToSingle,
+  canWrite,
   hasProFeature,
   inviteBlock,
   planPrice,
@@ -13,19 +14,22 @@ import {
   type ProAccess,
 } from '..';
 
-const single = PRO_PLANS[0];
-const couple = PRO_PLANS[1];
+const basic = PRO_PLANS[0];
+const single = PRO_PLANS[1];
+const couple = PRO_PLANS[2];
 
 describe('prices', () => {
-  it('has Single and Couple at the agreed prices', () => {
-    expect(PRO_PLANS.map((p) => [p.id, p.people, p.monthlyCents, p.yearlyCents])).toEqual([
-      ['single', 1, 499, 3999],
-      ['couple', 2, 799, 5999],
+  it('has MonthFin, Single and Couple at the agreed prices', () => {
+    expect(PRO_PLANS.map((p) => [p.id, p.pro, p.people, p.monthlyCents, p.yearlyCents])).toEqual([
+      ['basic', false, 1, 399, 2999],
+      ['single', true, 1, 599, 4499],
+      ['couple', true, 2, 799, 5999],
     ]);
   });
 
   it('rounds the yearly saving down', () => {
-    expect(yearlySavingPercent(499, 3999)).toBe(33);
+    expect(yearlySavingPercent(basic.monthlyCents, basic.yearlyCents)).toBe(37);
+    expect(yearlySavingPercent(599, 4499)).toBe(37);
     expect(yearlySavingPercent(799, 5999)).toBe(37);
     expect(bestYearlySaving(PRO_PLANS)).toBe(37);
   });
@@ -38,10 +42,10 @@ describe('prices', () => {
 
   it('shows the yearly price with its monthly share, rounded down', () => {
     expect(planPrice(single, 'yearly')).toEqual({
-      price: '$39.99',
+      price: '$44.99',
       per: '/year',
-      perMonth: '$3.33 a month',
-      cents: 3999,
+      perMonth: '$3.74 a month',
+      cents: 4499,
     });
     expect(planPrice(couple, 'yearly').perMonth).toBe('$4.99 a month');
   });
@@ -60,20 +64,24 @@ describe('prices', () => {
     expect(planPrice(single, 'yearly', store)).toMatchObject({ price: '42,99 €', cents: 4299 });
   });
 
-  it('writes the small print without a free trial', () => {
+  it('writes the small print, with the free trial while the account gets it', () => {
     expect(billingNote(single, 'yearly')).toBe(
-      '$39.99 a year, renews automatically. Billed through the App Store or Google Play. ' +
-        'Cancel anytime in your store settings. Your tracking stays free.',
+      '$44.99 a year, renews automatically. Billed through the App Store or Google Play. ' +
+        'Cancel anytime in your store settings.',
     );
     expect(billingNote(couple, 'monthly')).toMatch(/^\$7\.99 a month, /);
     expect(billingNote(single, 'yearly')).not.toMatch(/trial/i);
+    expect(billingNote(basic, 'monthly', undefined, 14)).toBe(
+      'Free for 14 days, then $3.99 a month. Renews automatically. Cancel in your App Store ' +
+        'or Google Play settings at least a day before the trial ends and you won’t be charged.',
+    );
   });
 });
 
 describe('proAccess', () => {
   const today = '2026-12-19';
   const own = (
-    plan: 'single' | 'couple',
+    plan: 'basic' | 'single' | 'couple',
     expiresOn: string,
     willRenew = true,
   ): OwnSubscription => ({
@@ -83,11 +91,13 @@ describe('proAccess', () => {
     willRenew,
   });
 
-  it('is free with nothing paid', () => {
+  it('has no plan with nothing bought', () => {
     expect(proAccess({ uid: 'a', own: null, couple: null, today })).toEqual({
-      plan: 'free',
+      plan: 'none',
       pro: false,
-      status: 'free',
+      hasPlan: false,
+      trial: false,
+      status: 'none',
       via: null,
       graceEndsOn: null,
       renews: false,
@@ -100,6 +110,8 @@ describe('proAccess', () => {
     expect(proAccess({ uid: 'a', own: own('single', today), couple: null, today })).toEqual({
       plan: 'single',
       pro: true,
+      hasPlan: true,
+      trial: false,
       status: 'active',
       via: 'own',
       graceEndsOn: null,
@@ -108,14 +120,22 @@ describe('proAccess', () => {
       given: false,
     });
     expect(
+      proAccess({
+        uid: 'a',
+        own: { ...own('basic', '2027-01-02'), trial: true },
+        couple: null,
+        today,
+      }),
+    ).toMatchObject({ plan: 'basic', pro: false, hasPlan: true, trial: true });
+    expect(
       proAccess({ uid: 'a', own: own('single', '2027-01-01', false), couple: null, today }).renews,
     ).toBe(false);
   });
 
-  it('is free once their own plan expired', () => {
+  it('has no plan once their own plan expired', () => {
     expect(
-      proAccess({ uid: 'a', own: own('single', '2026-12-18'), couple: null, today }).status,
-    ).toBe('free');
+      proAccess({ uid: 'a', own: own('single', '2026-12-18'), couple: null, today }),
+    ).toMatchObject({ status: 'none', hasPlan: false });
   });
 
   it('gives the partner Pro while the owner pays for Couple', () => {
@@ -144,7 +164,12 @@ describe('proAccess', () => {
       graceEndsOn: '2026-12-22',
     });
     expect(day('2026-12-22').status).toBe('grace');
-    expect(day('2026-12-23')).toMatchObject({ pro: false, status: 'ended', plan: 'free' });
+    expect(day('2026-12-23')).toMatchObject({
+      pro: false,
+      hasPlan: false,
+      status: 'ended',
+      plan: 'none',
+    });
   });
 
   it('tells the owner their partner leaves soon, without Pro for them', () => {
@@ -152,7 +177,7 @@ describe('proAccess', () => {
     expect(
       proAccess({ uid: 'owner', own: own('couple', '2026-12-15'), couple, today }),
     ).toMatchObject({ pro: false, status: 'lapsed', graceEndsOn: '2026-12-22' });
-    expect(proAccess({ uid: 'owner', own: null, couple, today: '2026-12-23' }).status).toBe('free');
+    expect(proAccess({ uid: 'owner', own: null, couple, today: '2026-12-23' }).status).toBe('none');
   });
 
   it('lets a partner with their own plan keep it', () => {
@@ -161,13 +186,22 @@ describe('proAccess', () => {
       proAccess({ uid: 'partner', own: own('single', '2027-02-01'), couple, today }),
     ).toMatchObject({ plan: 'single', via: 'own' });
   });
+
+  it('puts a partner with their own MonthFin plan on the Couple plan while it runs', () => {
+    const couple = { ownerId: 'owner', expiresOn: '2027-01-10' };
+    expect(
+      proAccess({ uid: 'partner', own: own('basic', '2027-02-01'), couple, today }),
+    ).toMatchObject({ plan: 'couple', via: 'partner', pro: true });
+  });
 });
 
 describe('what each person can do', () => {
   const access = (over: Partial<ProAccess>): ProAccess => ({
-    plan: 'free',
+    plan: 'none',
     pro: false,
-    status: 'free',
+    hasPlan: false,
+    trial: false,
+    status: 'none',
     via: null,
     graceEndsOn: null,
     renews: false,
@@ -175,9 +209,11 @@ describe('what each person can do', () => {
     given: false,
     ...over,
   });
-  const ownCouple = access({ plan: 'couple', pro: true, status: 'active', via: 'own' });
-  const partner = access({ plan: 'couple', pro: true, status: 'active', via: 'partner' });
-  const ownSingle = access({ plan: 'single', pro: true, status: 'active', via: 'own' });
+  const on = { hasPlan: true, status: 'active' as const };
+  const ownCouple = access({ ...on, plan: 'couple', pro: true, via: 'own' });
+  const partner = access({ ...on, plan: 'couple', pro: true, via: 'partner' });
+  const ownSingle = access({ ...on, plan: 'single', pro: true, via: 'own' });
+  const ownBasic = access({ ...on, plan: 'basic', via: 'own' });
 
   it('lets only the owner on Couple invite one person', () => {
     expect(inviteBlock(ownCouple, true, 1)).toBeNull();
@@ -194,7 +230,8 @@ describe('what each person can do', () => {
   });
 
   it('offers the right upgrade', () => {
-    expect(upgradeOffer(access({}))).toBe('pro');
+    expect(upgradeOffer(access({}))).toBe('all');
+    expect(upgradeOffer(ownBasic)).toBe('pro');
     expect(upgradeOffer(ownSingle)).toBe('couple');
     expect(upgradeOffer(ownCouple)).toBeNull();
     expect(upgradeOffer(partner)).toBeNull();
@@ -204,5 +241,13 @@ describe('what each person can do', () => {
     expect(hasProFeature(access({}), false)).toBe(true);
     expect(hasProFeature(access({}), true)).toBe(false);
     expect(hasProFeature(ownSingle, true)).toBe(true);
+    expect(hasProFeature(ownBasic, true)).toBe(false);
+  });
+
+  it('is read only without a plan, once plans can be bought', () => {
+    expect(canWrite(access({}), true)).toBe(false);
+    expect(canWrite(access({}), false)).toBe(true);
+    expect(canWrite(ownBasic, true)).toBe(true);
+    expect(canWrite(partner, true)).toBe(true);
   });
 });

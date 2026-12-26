@@ -63,7 +63,7 @@ function ModelPicker({
 
 /**
  * Coach's switches (owner only): on or resting (phones show "Coach is taking a short break"),
- * a daily limit that can only go below the 30 MonthFin Pro offers, MonthFin Free's questions
+ * a daily limit that can only go below the 30 MonthFin Pro offers, the MonthFin plan's questions
  * (how many, each month or each day), and notes: facts Coach reads
  * with every question. "Try a question" asks Coach with the notes being written, on a made-up
  * household (never a real budget).
@@ -113,7 +113,7 @@ export function CoachControls({
     }
     if (!freeOk) {
       setMissing('free');
-      setMessage(`Type how many free questions, from 1 to ${FREE_MAX}.`);
+      setMessage(`Type how many questions, from 1 to ${FREE_MAX}.`);
       return;
     }
     setMessage('');
@@ -218,7 +218,7 @@ export function CoachControls({
           </p>
 
           <label className="field">
-            <span>Free questions on MonthFin Free (1 to {FREE_MAX})</span>
+            <span>Coach questions on the MonthFin plan (1 to {FREE_MAX})</span>
             <span className={`input-wrap${missing === 'free' ? ' invalid' : ''}`}>
               <Icon name="gauge" size={18} />
               <input
@@ -236,7 +236,7 @@ export function CoachControls({
               />
             </span>
           </label>
-          <div className="segmented" role="radiogroup" aria-label="Free questions come back">
+          <div className="segmented" role="radiogroup" aria-label="Questions come back">
             {(['month', 'day'] as const).map((value) => (
               <button
                 key={value}
@@ -263,7 +263,7 @@ export function CoachControls({
           </p>
 
           <ModelPicker
-            label="Model for free questions"
+            label="Model for the MonthFin plan"
             value={freeModel}
             models={models}
             disabled={!owner}

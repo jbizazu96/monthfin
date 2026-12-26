@@ -1,3 +1,4 @@
+import { paywallInstead } from '@/lib/paywall';
 import {
   collection,
   deleteField,
@@ -69,6 +70,7 @@ export function createDebt(
   debt: NewDebt,
   options: { uid: string; today: DateKey; remind: boolean },
 ): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   addDebtToBatch(batch, hid, debt, options);
   return batch.commit();
@@ -96,6 +98,7 @@ export function updateDebt(
   repeat: RecurringItem | undefined,
   options: { uid: string; remind: boolean },
 ): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   const name = changes.name.trim().slice(0, 40);
   batch.update(doc(db, paths.sub(hid, 'accounts'), account.id), {
@@ -144,6 +147,7 @@ export function setDebtPayment(
   repeat: RecurringItem | undefined,
   options: { uid: string; remind: boolean; next: { dueDay: number; nextDate: DateKey } },
 ): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   if (repeat) {
     return updateDoc(refs.recurringItem(hid, repeat.id).withConverter(null), {
       'template.amountCents': cents,
@@ -174,6 +178,7 @@ export function deleteDebt(
   recurring: RecurringItem[],
   goals: Goal[],
 ): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   batch.delete(doc(db, paths.sub(hid, 'accounts'), accountId));
   for (const item of recurring) {

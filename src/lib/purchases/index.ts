@@ -11,11 +11,15 @@ import { showNotice } from '@/lib/dialog';
 import { t } from '@/lib/i18n';
 import type { Billing, ProPlanId } from '@/lib/plans';
 
+import { markJustBought } from '@/lib/paywall';
+
 import {
-  ENTITLEMENT_ID,
+  hasOurEntitlement,
+  planForProduct,
   PRODUCT_IDS,
   pricesFromProducts,
   REVENUECAT_KEYS,
+  storeHasTrial,
   type StorePrices,
 } from './logic';
 
@@ -25,6 +29,11 @@ export type BuyResult = 'coming-soon' | 'bought' | 'cancelled' | 'failed';
 export type RestoreResult = 'coming-soon' | 'restored' | 'nothing' | 'failed';
 
 type Purchases = typeof PurchasesType;
+
+/** Whether this phone can buy a plan (its store is set up in RevenueCat). */
+export function storeReady(): boolean {
+  return !!storeKey();
+}
 
 /** This phone's RevenueCat key, or null when this store isn't set up yet. */
 function storeKey(): string | null {
@@ -106,7 +115,10 @@ export async function buyPlan(plan: ProPlanId, billing: Billing): Promise<BuyRes
     const pack = packages.find((p) => p.product.identifier === productId);
     if (!pack) return 'failed';
     const { customerInfo } = await Purchases.purchasePackage(pack);
-    return customerInfo.entitlements.active[ENTITLEMENT_ID] ? 'bought' : 'failed';
+    if (!hasOurEntitlement(customerInfo.entitlements.active)) return 'failed';
+    // The server's copy (subscriptions/{uid}) follows within seconds; open things meanwhile.
+    markJustBought(plan);
+    return 'bought';
   } catch (error) {
     return cancelledByPerson(error) ? 'cancelled' : 'failed';
   }
@@ -119,7 +131,10 @@ export async function restorePurchases(): Promise<RestoreResult> {
   if (!Purchases) return 'failed';
   try {
     const info = await Purchases.restorePurchases();
-    return info.entitlements.active[ENTITLEMENT_ID] ? 'restored' : 'nothing';
+    if (!hasOurEntitlement(info.entitlements.active)) return 'nothing';
+    const found = info.activeSubscriptions.map(planForProduct).find((p) => p !== null);
+    markJustBought(found?.plan ?? 'basic');
+    return 'restored';
   } catch {
     return 'failed';
   }
@@ -127,24 +142,47 @@ export async function restorePurchases(): Promise<RestoreResult> {
 
 /** The store's prices in the person's currency (Apple and Google require showing these). */
 export function useStorePrices(): StorePrices {
-  const [prices, setPrices] = useState<StorePrices>({});
+  return useStoreOffer().prices;
+}
+
+/**
+ * The store's prices and whether this store account still gets the free trial (Apple gives it
+ * once per account across the plans). `trial` is null until the store answers (or with no
+ * store): screens then say "2-week free trial", since that's what a new account gets.
+ */
+export function useStoreOffer(): { prices: StorePrices; trial: boolean | null } {
+  const [offer, setOffer] = useState<{ prices: StorePrices; trial: boolean | null }>({
+    prices: {},
+    trial: null,
+  });
   useEffect(() => {
     const Purchases = ready();
     if (!Purchases) return;
     let live = true;
     Purchases.getOfferings()
-      .then((offerings) => {
+      .then(async (offerings) => {
         const products = Object.values(offerings.all).flatMap((offering) =>
           offering.availablePackages.map((p) => p.product),
         );
-        if (live) setPrices(pricesFromProducts(products));
+        let trial = storeHasTrial(products);
+        if (trial) {
+          // Apple only: has this store account already used the trial? (2 = eligible)
+          const ids = products.map((p) => p.identifier);
+          const eligibility = await Purchases.checkTrialOrIntroductoryPriceEligibility(ids).catch(
+            () => null,
+          );
+          if (eligibility) {
+            trial = Object.values(eligibility).some((e) => e.status === 2);
+          }
+        }
+        if (live) setOffer({ prices: pricesFromProducts(products), trial });
       })
       .catch(() => undefined);
     return () => {
       live = false;
     };
   }, []);
-  return prices;
+  return offer;
 }
 
 /** Where people change or cancel a subscription: the store's own page (we can't cancel it). */

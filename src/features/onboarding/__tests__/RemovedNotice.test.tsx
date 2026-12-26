@@ -64,8 +64,8 @@ describe('Removed from a household', () => {
   it('explains calmly when the owner’s Couple plan ended', async () => {
     await open('plan-ended');
     expect(screen.getByText('Josue’s Couple plan has ended')).toBeTruthy();
-    expect(screen.getByText(/continue on MonthFin Free with a budget of your own/)).toBeTruthy();
-    await fireEvent.press(screen.getByText('Continue with MonthFin Free'));
+    expect(screen.getByText(/can start a budget of your own/)).toBeTruthy();
+    await fireEvent.press(screen.getAllByText('Start my own budget')[0]);
     expect(clearRemovedNote).toHaveBeenCalledWith('kerene');
   });
 });

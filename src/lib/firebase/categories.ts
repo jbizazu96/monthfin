@@ -1,3 +1,4 @@
+import { paywallInstead } from '@/lib/paywall';
 import {
   collection,
   deleteField,
@@ -23,6 +24,7 @@ import { paths, refs } from './paths';
  * entries stay, and it can be restored in Categories and budgets. Not awaited by screens.
  */
 export function archiveCategory(hid: string, id: string): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   return updateDoc(doc(db, paths.sub(hid, 'categories'), id), { archived: true, quick: false });
 }
 
@@ -73,6 +75,7 @@ export async function deleteCategory(
   categoryId: string,
   moveTo: string | null,
 ): Promise<void> {
+  if (paywallInstead()) return;
   const [entries, bills, months, budgets] = await Promise.all([
     getDocs(query(refs.entries(hid), where('categoryId', '==', categoryId))),
     getDocs(query(refs.recurring(hid), where('template.categoryId', '==', categoryId))),

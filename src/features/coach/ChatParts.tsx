@@ -536,17 +536,31 @@ export function DailyCapCard({ limit }: { limit: number }) {
  * The month's free questions are used: shown instead of the question box until the 1st of next
  * month. The plans are on the page above it; in a past chat, "See plans" opens them.
  */
-export function FreeUsedCard({ date, onPlans }: { date: string; onPlans?: () => void }) {
+export function FreeUsedCard({
+  date,
+  onPlans,
+  title,
+  body,
+}: {
+  date?: string;
+  onPlans?: () => void;
+  /** Its own words (no plan at all) instead of "no questions left". */
+  title?: string;
+  body?: string;
+}) {
   // It floats over the page (Screen floatFooter): see-through amber, so the plans show under it.
   return (
     <View style={[styles.cap, styles.capGlass]} accessibilityLiveRegion="polite">
       <Moon size={sizes.iconSmall} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
       <View style={styles.capText}>
         <AppText variant="bodyStrong">
-          {t(coachFreeRule().period === 'day' ? 'coach.freeUsedTitleToday' : 'coach.freeUsedTitle')}
+          {title ??
+            t(
+              coachFreeRule().period === 'day' ? 'coach.freeUsedTitleToday' : 'coach.freeUsedTitle',
+            )}
         </AppText>
         <AppText variant="caption" color="inkMuted">
-          {t('coach.freeUsedBody', { date })}
+          {body ?? t('coach.freeUsedBody', { date: date ?? '' })}
         </AppText>
         {onPlans ? (
           <Button

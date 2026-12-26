@@ -2,8 +2,16 @@
 // are in functions/src/plans.ts, App Store Connect, the Play Console and RevenueCat.
 import type { Billing, ProPlanId, StorePrice } from '@/lib/plans';
 
-/** RevenueCat's entitlement that every MonthFin Pro product unlocks. */
-export const ENTITLEMENT_ID = 'monthfin_pro';
+/**
+ * RevenueCat's entitlements: `monthfin` comes with every plan (MonthFin and Pro), `monthfin_pro`
+ * with Single and Couple. Either one active means the purchase went through.
+ */
+export const ENTITLEMENT_IDS = ['monthfin', 'monthfin_pro'] as const;
+
+/** Whether RevenueCat's active entitlements include one of ours. */
+export function hasOurEntitlement(active: Record<string, unknown>): boolean {
+  return ENTITLEMENT_IDS.some((id) => !!active[id]);
+}
 
 /** RevenueCat's public SDK keys (meant to ship in the app). Android: once Google Play is set up. */
 export const REVENUECAT_KEYS: { ios: string | null; android: string | null } = {
@@ -12,6 +20,8 @@ export const REVENUECAT_KEYS: { ios: string | null; android: string | null } = {
 };
 
 export const PRODUCT_IDS: Record<`${ProPlanId}-${Billing}`, string> = {
+  'basic-monthly': 'monthfin_basic_monthly',
+  'basic-yearly': 'monthfin_basic_yearly',
   'single-monthly': 'monthfin_pro_single_monthly',
   'single-yearly': 'monthfin_pro_single_yearly',
   'couple-monthly': 'monthfin_pro_couple_monthly',
@@ -38,6 +48,13 @@ export interface StoreProductInfo {
   identifier: string;
   price: number;
   priceString: string;
+  /** The store's introductory offer (the free trial): price 0. */
+  introPrice?: { price: number } | null;
+}
+
+/** Whether the store offers these products with a free trial (some product has a $0 intro). */
+export function storeHasTrial(products: StoreProductInfo[]): boolean {
+  return products.some((p) => planForProduct(p.identifier) && p.introPrice?.price === 0);
 }
 
 /** The store's prices, from the products in RevenueCat's offering. */

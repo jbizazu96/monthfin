@@ -1,3 +1,4 @@
+import { paywallInstead } from '@/lib/paywall';
 import {
   collection,
   deleteDoc,
@@ -44,6 +45,7 @@ export function recordPayday(
    */
   advance = true,
 ): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   addEntryToBatch(batch, hid, {
     type: 'income',
@@ -64,6 +66,7 @@ export function recordPayday(
 
 /** "No paycheck this time": move to the next payday without recording anything. */
 export function skipPayday(hid: string, item: RecurringItem): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   return updateDoc(refs.recurringItem(hid, item.id).withConverter(null), {
     nextDate: advanced(item),
   });
@@ -79,6 +82,7 @@ export function markBillPaid(
   item: RecurringItem,
   paid: { date: DateKey; memberId: string; amountCents?: Cents },
 ): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   addEntryToBatch(batch, hid, {
     type: item.template.type,
@@ -113,6 +117,7 @@ export function createPayment(
   entry: NewEntry,
   options: PaymentOptions,
 ): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   addEntryToBatch(batch, hid, { ...entry, recurringId: options.covers?.id });
   if (options.covers) {
@@ -180,6 +185,7 @@ function recurringData(input: RecurringInput): Record<string, unknown> {
 
 /** Add a bill or repeating item (mockup 25). Not awaited by screens. */
 export function createRecurring(hid: string, input: RecurringInput): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   return setDoc(doc(collection(db, paths.sub(hid, 'recurring'))), recurringData(input));
 }
 
@@ -197,10 +203,12 @@ export function snoozeBillHint(uid: string, key: string, today: DateKey): Promis
 
 /** Change a bill or repeating item. Replaces it, so cleared fields go away. */
 export function updateRecurring(hid: string, id: string, input: RecurringInput): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   return setDoc(refs.recurringItem(hid, id).withConverter(null), recurringData(input));
 }
 
 /** Stop a bill or repeating item. Entries already logged for it stay. */
 export function deleteRecurring(hid: string, id: string): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   return deleteDoc(refs.recurringItem(hid, id).withConverter(null));
 }

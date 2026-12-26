@@ -74,31 +74,41 @@ test('the day is the date where the person is', () => {
   assert.equal(coachDayKey(noonUtc, 'Not/AZone'), '2026-12-17');
 });
 
-test('free questions count to 3, then the paywall when limits are on', () => {
+test('plan questions count to the limit, then the paywall when limits are on', () => {
+  const THREE = { limit: 3, period: 'month' as const };
   let state = free;
-  for (let i = 0; i < COACH_FREE_QUESTIONS; i++) {
-    const r = reserveQuestion(state, '2026-12-18', ALL);
+  for (let i = 0; i < 3; i++) {
+    const r = reserveQuestion(state, '2026-12-18', ALL, COACH_DAILY_LIMIT, THREE);
     assert.ok(r.ok);
     state = r.state;
   }
   assert.equal(state.freeUsed, 3);
   assert.equal(state.dayCount, 3);
-  assert.deepEqual(reserveQuestion(state, '2026-12-18', ALL), { ok: false, stop: 'paywall' });
+  assert.deepEqual(reserveQuestion(state, '2026-12-18', ALL, COACH_DAILY_LIMIT, THREE), {
+    ok: false,
+    stop: 'paywall',
+  });
   assert.equal(state.freeMonth, '2026-12');
 });
 
-test('a new month brings 3 new free questions', () => {
-  const used = { ...free, freeUsed: 3, freeMonth: '2026-12', dayKey: '2026-12-31', dayCount: 3 };
+test('a new month brings the questions back', () => {
+  const used = {
+    ...free,
+    freeUsed: COACH_FREE_QUESTIONS,
+    freeMonth: '2026-12',
+    dayKey: '2026-12-31',
+    dayCount: 3,
+  };
   assert.deepEqual(reserveQuestion(used, '2026-12-31', ALL), { ok: false, stop: 'paywall' });
   const r = reserveQuestion(used, '2027-01-01', ALL);
   assert.ok(r.ok);
   assert.equal(r.state.freeUsed, 1);
   assert.equal(r.state.freeMonth, '2027-01');
-  assert.equal(questionsLeft(used, '2027-01-01').freeLeft, 3);
+  assert.equal(questionsLeft(used, '2027-01-01').freeLeft, COACH_FREE_QUESTIONS);
   // Counters saved before monthly free questions (no month) start fresh.
-  assert.equal(questionsLeft({ ...free, freeUsed: 3 }, '2026-12-18').freeLeft, 3);
+  assert.equal(questionsLeft({ ...free, freeUsed: 3 }, '2026-12-18').freeLeft, COACH_FREE_QUESTIONS);
   // A refund in a new month doesn't touch last month's count.
-  assert.equal(refundQuestion(used, '2027-01-01').freeUsed, 3);
+  assert.equal(refundQuestion(used, '2027-01-01').freeUsed, COACH_FREE_QUESTIONS);
 });
 
 test('with limits off, nobody is stopped but questions still count', () => {
@@ -156,12 +166,12 @@ test('a question Coach could not answer is given back', () => {
 test('questions left for the pill', () => {
   assert.deepEqual(questionsLeft({ ...free, freeUsed: 1, freeMonth: '2026-12' }, '2026-12-18'), {
     plan: 'free',
-    freeLeft: 2,
+    freeLeft: COACH_FREE_QUESTIONS - 1,
     todayLeft: COACH_DAILY_LIMIT,
   });
   assert.deepEqual(questionsLeft({ ...pro, dayCount: 3 }, '2026-12-18').todayLeft, 27);
   assert.equal(
-    questionsLeft({ ...free, freeUsed: 9, freeMonth: '2026-12' }, '2026-12-18').freeLeft,
+    questionsLeft({ ...free, freeUsed: 99, freeMonth: '2026-12' }, '2026-12-18').freeLeft,
     0,
   );
 });
@@ -562,8 +572,8 @@ test('free questions can be set per month or per day from the dashboard', () => 
 });
 
 test('Coach is told the free questions as set', () => {
-  assert.match(limitsBlock({ limit: 10, period: 'day' }, 30), /10 free Coach questions a day/);
-  assert.match(limitsBlock({ limit: 1, period: 'month' }, 30), /1 free Coach question a month/);
+  assert.match(limitsBlock({ limit: 10, period: 'day' }, 30), /MonthFin plan: 10 Coach questions a day/);
+  assert.match(limitsBlock({ limit: 1, period: 'month' }, 30), /MonthFin plan: 1 Coach question a month/);
 });
 
 test('every Claude model on the dashboard gets settings it accepts', () => {

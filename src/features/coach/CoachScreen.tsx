@@ -23,7 +23,8 @@ import {
 } from '@/lib/firebase';
 import { ProPlans, ProSheet } from '@/features/pro/ProSheet';
 import { useProAccess } from '@/features/pro/useProAccess';
-import { hasProFeature, SUBSCRIPTIONS_LIVE } from '@/lib/plans';
+import { canWrite, hasProFeature, SUBSCRIPTIONS_LIVE } from '@/lib/plans';
+import { storeReady } from '@/lib/purchases';
 import { useToday } from '@/lib/hooks/useToday';
 import {
   emptySummary,
@@ -207,6 +208,8 @@ function CoachChat({
   const limit = coachLimit(coachState ?? null, today, COACH_LIMITS, dailyLimit);
   // Free questions used up this month: the plans stay on screen until the 1st (Josue's rule).
   const outOfFree = limit === 'paywall' && !paused;
+  // No plan (the trial ended): Coach shows the plans instead, like the rest of MonthFin.
+  const noPlan = !paused && !!access && !canWrite(access, SUBSCRIPTIONS_LIVE && storeReady());
 
   // The welcome plays (dots, typing, sliding in) only when the Coach tab button opens Coach
   // (Josue's rule): back from Past chats or a new chat shows it at once, without repeating it.
@@ -250,7 +253,7 @@ function CoachChat({
   async function send(text: string, chat: string | null = threadId) {
     const question = text.trim();
     if (!question || busy || summary === undefined) return;
-    if (limit === 'paywall') {
+    if (limit === 'paywall' || noPlan) {
       setSheet(true);
       return;
     }
@@ -339,7 +342,7 @@ function CoachChat({
   const showEcho =
     echo && echo.threadId === threadId && saved.length < echo.before + 2 ? echo : null;
   const empty = saved.length === 0 && !showEcho && !busy;
-  const showPlans = empty && outOfFree;
+  const showPlans = empty && (outOfFree || noPlan);
   const lastCoach = showEcho?.answer
     ? null
     : [...saved].reverse().find((m) => m.role === 'coach')?.id;
@@ -375,6 +378,12 @@ function CoachChat({
       footer={
         paused ? (
           <PausedCard />
+        ) : noPlan ? (
+          <FreeUsedCard
+            title={t('coach.noPlanTitle')}
+            body={t('coach.noPlanBody')}
+            onPlans={showPlans ? undefined : () => setSheet(true)}
+          />
         ) : outOfFree ? (
           <FreeUsedCard
             date={freeBackDate(today)}
@@ -469,7 +478,11 @@ function CoachChat({
           }}
         >
           {showPlans ? (
-            <ProPlans reason={{ kind: 'coach', month }} note={freeBackText(today)} />
+            noPlan ? (
+              <ProPlans reason={{ kind: 'locked' }} />
+            ) : (
+              <ProPlans reason={{ kind: 'coach', month }} note={freeBackText(today)} />
+            )
           ) : empty ? (
             <>
               <CoachWelcome
@@ -538,7 +551,11 @@ function CoachChat({
         </ScrollView>
       </View>
 
-      <ProSheet visible={sheet} reason={{ kind: 'coach', month }} onClose={() => setSheet(false)} />
+      <ProSheet
+        visible={sheet}
+        reason={noPlan ? { kind: 'locked' } : { kind: 'coach', month }}
+        onClose={() => setSheet(false)}
+      />
     </Screen>
   );
 }

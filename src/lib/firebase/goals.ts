@@ -1,3 +1,4 @@
+import { paywallInstead } from '@/lib/paywall';
 import {
   collection,
   doc,
@@ -44,6 +45,7 @@ export interface NewGoal {
  * the same batch, so money put toward it counts. Not awaited by screens.
  */
 export function createGoal(hid: string, goal: NewGoal, today: DateKey): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   addGoalToBatch(batch, hid, goal, today);
   return batch.commit();
@@ -87,6 +89,7 @@ export function startPurchaseFund(
   today: DateKey,
   trims: { month: MonthKey; plannedCents: Record<string, Cents> } | null,
 ): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   addGoalToBatch(batch, hid, goal, today);
   if (trims) {
@@ -108,6 +111,7 @@ export function deleteGoal(
   goalId: string,
   removal: { accountId: string | null; recurringIds: string[] },
 ): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   batch.delete(doc(db, paths.sub(hid, 'goals'), goalId));
   deleteSavingsToBatch(
@@ -159,20 +163,24 @@ export async function readSavingsData(
  * goal's page. Deposits logged since stay. Not awaited by screens.
  */
 export function setSavingsStart(hid: string, accountId: string, cents: Cents): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   return updateDoc(doc(db, paths.sub(hid, 'accounts'), accountId), { openingBalanceCents: cents });
 }
 
 /** Move a goal's "by when" month (keeping its monthly amount). Not awaited by screens. */
 export function setGoalDate(hid: string, goalId: string, targetDate: MonthKey): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   return updateDoc(doc(db, paths.sub(hid, 'goals'), goalId), { targetDate });
 }
 
 /** Set the month a savings goal starts saving. Not awaited by screens. */
 export function setGoalStart(hid: string, goalId: string, startMonth: MonthKey): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   return updateDoc(doc(db, paths.sub(hid, 'goals'), goalId), { startMonth });
 }
 
 /** Set a goal's planned monthly amount. Not awaited by screens. */
 export function setGoalMonthly(hid: string, goalId: string, monthlyCents: Cents): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   return updateDoc(doc(db, paths.sub(hid, 'goals'), goalId), { monthlyCents });
 }

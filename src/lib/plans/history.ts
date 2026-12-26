@@ -1,12 +1,12 @@
 import { addMonthsToKey } from '@/lib/money/dates';
 import type { MonthKey } from '@/types';
 
-/** MonthFin Free looks back this many months, this one included (Josue's rule). Pro: all. */
+/** the MonthFin plan looks back this many months, this one included (Josue's rule). Pro: all. */
 export const FREE_HISTORY_MONTHS = 12;
 
 /**
  * Why a month can't be shown: before the person started with MonthFin (nothing was logged
- * then), or older than MonthFin Free's last 12 months. Null when it can be shown.
+ * then), or older than the MonthFin plan's last 12 months. Null when it can be shown.
  */
 export type HistoryGate = 'before-start' | 'pro' | null;
 
@@ -19,7 +19,7 @@ export interface HistoryLimits {
   pro: boolean;
 }
 
-/** The oldest month MonthFin Free shows, or null when every month can be shown. */
+/** The oldest month the MonthFin plan shows, or null when every month can be shown. */
 export function oldestFreeMonth(current: MonthKey, pro: boolean): MonthKey | null {
   return pro ? null : addMonthsToKey(current, -(FREE_HISTORY_MONTHS - 1));
 }

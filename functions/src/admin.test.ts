@@ -364,18 +364,18 @@ test('Coach settings from the dashboard are checked', () => {
   assert.equal(typeof cleanCoachSettings({ ...ok, dailyLimit: 2.5 }, 1000), 'string');
   assert.equal(
     cleanCoachSettings({ ...ok, freeLimit: 0 }, 1000),
-    'Free questions are a whole number from 1 to 30.',
+    'The MonthFin plan\'s questions are a whole number from 1 to 30.',
   );
   assert.equal(typeof cleanCoachSettings({ ...ok, freeLimit: 31 }, 1000), 'string');
   assert.equal(
     cleanCoachSettings({ ...ok, freePeriod: 'week' }, 1000),
-    'Pick whether free questions come back each month or each day.',
+    'Pick whether the questions come back each month or each day.',
   );
   assert.equal(typeof cleanCoachSettings({ ...ok, notes: 'x'.repeat(1001) }, 1000), 'string');
   assert.equal((cleanCoachSettings(ok, 1000) as { on: boolean }).on, true);
   assert.equal(
     cleanCoachSettings({ ...ok, proModel: 'gpt-5' }, 1000),
-    'Pick a Claude model for free questions and for MonthFin Pro.',
+    'Pick a Claude model for the MonthFin plan and for MonthFin Pro.',
   );
 });
 
@@ -389,7 +389,7 @@ test('stored Coach settings fall back to the defaults', () => {
     {
       on: false,
       dailyLimit: 30,
-      freeLimit: 3,
+      freeLimit: 30,
       freePeriod: 'month',
       notes: 'hi',
       freeModel: 'claude-haiku-5-5',
@@ -445,23 +445,26 @@ test('subscriptionOverview counts real plans and keeps test purchases apart', ()
       row({ expiresOn: '2026-10-01' }),
       row({ sandbox: true }),
       row({ given: true, willRenew: false }),
+      row({ plan: 'basic', trial: true }),
       row({ given: true, expiresOn: '2026-12-01' }),
     ],
     '2027-01-01',
   );
   assert.deepEqual(result, {
-    active: 4,
+    active: 5,
+    basic: 1,
     single: 3,
     couple: 1,
-    monthly: 3,
+    monthly: 4,
     yearly: 1,
-    renewing: 2,
+    renewing: 3,
     cancelled: 2,
     endingSoon: 1,
     endedRecently: 1,
-    monthlyRevenueCents: Math.round(499 * 3 + 5999 / 12),
+    monthlyRevenueCents: Math.round(599 * 3 + 5999 / 12),
     tests: 1,
     given: 1,
+    trials: 1,
   });
 });
 
@@ -494,13 +497,22 @@ test('All people: a row holds account status only, and store tests are not Pro',
     confirmed: true,
     onboarded: true,
     paused: false,
-    pro: true,
+    plan: 'single',
     language: 'French',
   });
-  assert.equal(userRow(user, undefined, { expiresOn: '2026-12-20' }, '2026-12-26').pro, false);
+  assert.equal(userRow(user, undefined, { expiresOn: '2026-12-20' }, '2026-12-26').plan, null);
   assert.equal(
-    userRow(user, undefined, { expiresOn: '2027-01-20', sandbox: true }, '2026-12-26').pro,
-    false,
+    userRow(user, undefined, { plan: 'basic', expiresOn: '2027-01-20', trial: true }, '2026-12-26')
+      .plan,
+    'trial',
+  );
+  assert.equal(
+    userRow(user, undefined, { plan: 'basic', expiresOn: '2027-01-20' }, '2026-12-26').plan,
+    'basic',
+  );
+  assert.equal(
+    userRow(user, undefined, { expiresOn: '2027-01-20', sandbox: true }, '2026-12-26').plan,
+    null,
   );
   const bare = userRow({ ...user, email: undefined }, undefined, undefined, '2026-12-26');
   assert.equal(bare.email, '');

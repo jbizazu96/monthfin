@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -16,6 +16,7 @@ import { appVersion } from '@/lib/device/current';
 import { DeviceSync } from '@/lib/device/DeviceSync';
 import { reportCrash } from '@/lib/firebase/functions';
 import { PurchasesSync } from '@/lib/purchases/PurchasesSync';
+import { setPaywallOpener } from '@/lib/paywall';
 import { useLanguage } from '@/lib/i18n';
 import { LanguageSync } from '@/lib/i18n/LanguageSync';
 import { SessionProvider, useSession } from '@/lib/session';
@@ -98,6 +99,12 @@ function RootNavigator({ ready }: { ready: boolean }) {
     if (!loading) SplashScreen.hideAsync().catch(() => undefined);
   }, [loading]);
 
+  // Adding or changing something with no plan opens the plans as a page over the current one.
+  useEffect(() => {
+    setPaywallOpener(() => router.push('/paywall'));
+    return () => setPaywallOpener(null);
+  }, []);
+
   if (loading) return null;
 
   return (
@@ -108,6 +115,7 @@ function RootNavigator({ ready }: { ready: boolean }) {
       <Stack.Protected guard={status === 'ready'}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="add" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
         <Stack.Screen name="category/[id]" />
         <Stack.Screen name="entry/[id]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="debts/[id]/index" />

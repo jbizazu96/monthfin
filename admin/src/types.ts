@@ -86,11 +86,11 @@ export interface Inbox {
 export interface CoachSettings {
   on: boolean;
   dailyLimit: number;
-  /** MonthFin Free's Coach questions: how many, and whether they come back each month or day. */
+  /** The MonthFin plan's Coach questions: how many, and whether they come back each month or day. */
   freeLimit: number;
   freePeriod: 'month' | 'day';
   notes: string;
-  /** Coach's Claude model for free questions and for MonthFin Pro. */
+  /** Coach's Claude model for the MonthFin plan and for MonthFin Pro. */
   freeModel: string;
   proModel: string;
 }
@@ -201,6 +201,8 @@ export type FoundUser =
         willRenew: boolean;
         /** Given by the team from Support, not bought. */
         given: boolean;
+        /** In the store's 2-week free trial. */
+        trial: boolean;
       } | null;
       /** Their last emails, newest first (kept from Dec 26, 2026). */
       emails: { kind: string; at: string; result: 'sent' | 'failed' | 'blocked' | 'paused' }[];
@@ -261,6 +263,8 @@ export interface Team {
 export interface SubscriptionStats {
   overview: {
     active: number;
+    /** The MonthFin plan (one person, no Pro). */
+    basic: number;
     single: number;
     couple: number;
     monthly: number;
@@ -273,6 +277,8 @@ export interface SubscriptionStats {
     tests: number;
     /** Plans the team gave that are still running. */
     given: number;
+    /** In the 2-week free trial (counted in active, not in revenue). */
+    trials: number;
   };
   perDay: {
     day: string;
@@ -299,6 +305,7 @@ export interface UserRow {
   confirmed: boolean;
   onboarded: boolean;
   paused: boolean;
-  pro: boolean;
+  /** Their own plan today; trial = in the store's free trial. */
+  plan: 'trial' | 'basic' | 'single' | 'couple' | null;
   language: 'English' | 'French' | null;
 }

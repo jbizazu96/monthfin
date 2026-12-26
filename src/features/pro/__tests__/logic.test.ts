@@ -15,8 +15,11 @@ describe('MonthFin Pro sheet', () => {
     expect(proSheetText({ kind: 'coach', month: '2026-12' })).toEqual({
       title: 'Keep the conversation going',
       message:
-        'You’ve used your 3 free questions for December. Pick a plan for up to 30 questions a day.',
+        'You’ve used your 30 Coach questions for December. MonthFin Pro gives you up to 30 questions a day.',
     });
+    expect(proSheetText({ kind: 'start' }).title).toBe('Start your 14-day free trial');
+    expect(proSheetText({ kind: 'start' }, false).title).toBe('Pick your plan');
+    expect(proSheetText({ kind: 'locked' }).title).toBe('Pick a plan to keep going');
     expect(proSheetText({ kind: 'couple' }).title).toBe('Budget together with Couple');
     expect(proSheetText({ kind: 'upgrade' }).title).toBe('Get MonthFin Pro');
   });
@@ -24,20 +27,27 @@ describe('MonthFin Pro sheet', () => {
   it('offers only Couple when inviting a partner', () => {
     expect(sheetPlans({ kind: 'couple' }).map((p) => p.id)).toEqual(['couple']);
     expect(sheetPlans({ kind: 'upgrade' }).map((p) => p.id)).toEqual(['single', 'couple']);
+    expect(sheetPlans({ kind: 'start' }).map((p) => p.id)).toEqual(['basic', 'single', 'couple']);
+    expect(sheetPlans({ kind: 'locked' })).toHaveLength(3);
     expect(startingPlan({ kind: 'couple' })).toBe('couple');
+    expect(startingPlan({ kind: 'start', couple: true })).toBe('couple');
+    expect(startingPlan({ kind: 'start' })).toBe('single');
     expect(startingPlan({ kind: 'coach', month: '2026-12' })).toBe('single');
   });
 
-  it('names the plan on the button, with no free trial', () => {
+  it('starts the free trial, or names the plan once the trial is used', () => {
     expect(buyLabel(sheetPlans({ kind: 'upgrade' })[1])).toBe('Continue with Couple');
+    expect(buyLabel(sheetPlans({ kind: 'upgrade' })[1], true)).toBe('Start 14-day free trial');
   });
 });
 
 describe('Your plan page', () => {
   const access = (over: Partial<ProAccess>): ProAccess => ({
-    plan: 'free',
+    plan: 'none',
     pro: false,
-    status: 'free',
+    hasPlan: false,
+    trial: false,
+    status: 'none',
     via: null,
     graceEndsOn: null,
     renews: false,
@@ -47,14 +57,14 @@ describe('Your plan page', () => {
   });
   const people = { ownerName: 'Alex', partnerName: 'Sam', memberCount: 1 };
 
-  it('shows Free with an upgrade', () => {
+  it('shows no plan, with every plan to choose from', () => {
     const view = planView(access({}), people);
-    expect(view).toMatchObject({ name: 'MonthFin Free', tone: 'free', upgrade: 'pro' });
+    expect(view).toMatchObject({ name: 'No plan', tone: 'warning', upgrade: 'all' });
     expect(view.manage).toBe(false);
   });
 
   it('shows when their own plan renews or ends', () => {
-    const own = access({ plan: 'single', pro: true, status: 'active', via: 'own' });
+    const own = access({ plan: 'single', pro: true, hasPlan: true, status: 'active', via: 'own' });
     expect(planView({ ...own, renews: true, endsOn: '2027-01-18' }, people)).toMatchObject({
       name: 'MonthFin Pro Single',
       status: 'Renews Jan 18, 2027.',
@@ -62,12 +72,27 @@ describe('Your plan page', () => {
       manage: true,
     });
     expect(planView({ ...own, endsOn: '2027-01-18' }, people).status).toBe(
-      'Cancelled. MonthFin Pro stays on until Jan 18, 2027.',
+      'Cancelled. Your plan stays on until Jan 18, 2027.',
+    );
+  });
+
+  it('shows the MonthFin plan and the free trial', () => {
+    const basic = access({ plan: 'basic', hasPlan: true, status: 'active', via: 'own' });
+    expect(
+      planView({ ...basic, trial: true, renews: true, endsOn: '2027-01-08' }, people),
+    ).toMatchObject({
+      name: 'MonthFin',
+      status: 'Free trial until Jan 8, 2027. Then your plan starts and renews automatically.',
+      upgrade: 'pro',
+      manage: true,
+    });
+    expect(planView({ ...basic, trial: true, endsOn: '2027-01-08' }, people).status).toBe(
+      'Free trial until Jan 8, 2027. Cancelled, so nothing will be charged.',
     );
   });
 
   it('shows a plan the team gave, with nothing to manage in the store', () => {
-    const own = access({ plan: 'single', pro: true, status: 'active', via: 'own' });
+    const own = access({ plan: 'single', pro: true, hasPlan: true, status: 'active', via: 'own' });
     expect(planView({ ...own, given: true, endsOn: '2027-03-25' }, people)).toMatchObject({
       status: 'A gift from the MonthFin team, until Mar 25, 2027. Nothing to pay.',
       manage: false,
@@ -79,6 +104,7 @@ describe('Your plan page', () => {
     const couple = access({
       plan: 'couple',
       pro: true,
+      hasPlan: true,
       status: 'active',
       via: 'own',
       endsOn: '2027-01-18',
@@ -91,7 +117,13 @@ describe('Your plan page', () => {
   });
 
   it('shows a partner whose plan comes from the owner', () => {
-    const partner = access({ plan: 'couple', pro: true, status: 'active', via: 'partner' });
+    const partner = access({
+      plan: 'couple',
+      pro: true,
+      hasPlan: true,
+      status: 'active',
+      via: 'partner',
+    });
     expect(planView(partner, people)).toMatchObject({
       status: 'Included with Alex’s Couple plan.',
       manage: false,
@@ -119,9 +151,11 @@ describe('Your plan page', () => {
 
 describe('MonthFin Pro notices', () => {
   const free: ProAccess = {
-    plan: 'free',
+    plan: 'none',
     pro: false,
-    status: 'free',
+    hasPlan: false,
+    trial: false,
+    status: 'none',
     via: null,
     graceEndsOn: null,
     renews: false,
@@ -147,6 +181,7 @@ describe('MonthFin Pro notices', () => {
       ...free,
       plan: 'couple' as const,
       pro: true,
+      hasPlan: true,
       status: 'grace' as const,
       via: 'partner' as const,
       graceEndsOn: '2026-12-26',
@@ -191,6 +226,7 @@ describe('MonthFin Pro notices', () => {
       ...free,
       plan: 'single' as const,
       pro: true,
+      hasPlan: true,
       status: 'active' as const,
       via: 'own' as const,
     };

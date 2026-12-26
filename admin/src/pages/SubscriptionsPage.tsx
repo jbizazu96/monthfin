@@ -38,14 +38,14 @@ export function SubscriptionsPage() {
                   icon="card"
                   label="Active plans"
                   value={n(o.active)}
-                  note={`${n(o.single)} Single · ${n(o.couple)} Couple`}
+                  note={`${n(o.basic)} MonthFin · ${n(o.single)} Single · ${n(o.couple)} Couple · ${n(o.trials)} in free trial`}
                 />
                 <Stat
                   icon="dollar"
                   tone="harvest"
                   label="Revenue a month"
                   value={dollars(o.monthlyRevenueCents)}
-                  note="At list price, before Apple’s and Google’s share"
+                  note="At list price, before Apple’s and Google’s share; free trials left out"
                 />
                 <Stat
                   icon="refresh"
@@ -99,8 +99,10 @@ export function SubscriptionsPage() {
                   tone="green"
                   empty="No active plans yet"
                   items={[
-                    { name: 'Single', count: o.single },
-                    { name: 'Couple', count: o.couple },
+                    { name: 'MonthFin', count: o.basic },
+                    { name: 'Pro Single', count: o.single },
+                    { name: 'Pro Couple', count: o.couple },
+                    { name: 'In free trial', count: o.trials },
                   ].filter((item) => item.count > 0)}
                 />
                 <CountList

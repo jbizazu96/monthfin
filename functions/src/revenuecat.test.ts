@@ -104,3 +104,29 @@ test('subscriptionFromSubscriber: nothing without the entitlement or a known pro
   assert.equal(subscriptionFromSubscriber(subscriber({ expires_date: null }), NOW), null);
   assert.equal(subscriptionFromSubscriber(null, NOW), null);
 });
+
+test('subscriptionFromSubscriber: the MonthFin plan and the free trial', () => {
+  const basic = {
+    entitlements: {
+      monthfin: {
+        product_identifier: 'monthfin_basic_yearly',
+        expires_date: '2027-01-20T08:00:00Z',
+      },
+    },
+    subscriptions: { monthfin_basic_yearly: { period_type: 'trial' } },
+  };
+  assert.deepEqual(subscriptionFromSubscriber(basic, NOW), {
+    plan: 'basic',
+    billing: 'yearly',
+    expiresOn: '2027-01-20',
+    willRenew: true,
+    trial: true,
+  });
+  // Both entitlements on a Pro product: the one that lasts longest is read.
+  const both = subscriber();
+  (both.entitlements as Record<string, unknown>).monthfin = {
+    product_identifier: 'monthfin_pro_couple_monthly',
+    expires_date: '2027-03-09T08:00:00Z',
+  };
+  assert.equal(subscriptionFromSubscriber(both, NOW)?.expiresOn, '2027-03-09');
+});

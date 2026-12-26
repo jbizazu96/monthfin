@@ -153,7 +153,7 @@ import {
   asSubscription,
   coupleStep,
   graceEndsOn,
-  hasPro,
+  planNow,
   paysForCouple,
   PRO_LIVE,
   GIFT_MONTHS,
@@ -792,17 +792,22 @@ export const askCoach = onCall(
       throw new HttpsError('not-found', errors.chatDeleted);
     }
     const dayKey = coachDayKey(Date.now(), input.timeZone);
-    // MonthFin Free's questions, as set on the dashboard (3 a month by default).
+    // The MonthFin plan's questions, as set on the dashboard (30 a month by default).
     const free = { limit: settings.freeLimit, period: settings.freePeriod };
-    // MonthFin Pro (their own plan, or their partner's Couple): more questions and charts.
-    const pro = PRO_LIVE
-      ? hasPro({
+    // Their plan today: none (no trial or plan) can't ask; the MonthFin plan counts its
+    // questions; MonthFin Pro (their own, or their partner's Couple) gets more and charts.
+    const plan = PRO_LIVE
+      ? planNow({
           uid,
           own: await ownSubscription(uid),
           couple: await householdCouple(user.get('householdId')),
           today: utcToday(),
         })
-      : false;
+      : 'single';
+    if (plan === 'none') {
+      throw new HttpsError('resource-exhausted', errors.noPlan, { reason: 'no-plan' });
+    }
+    const pro = plan === 'single' || plan === 'couple';
 
     // Count the question first, so two at once can't both slip past a limit.
     const reserved = await db.runTransaction(async (tx) => {
@@ -1975,7 +1980,7 @@ export const adminListUsers = onCall(async (request) => {
   await requireAdmin(request.auth);
   const { people, profiles } = await customers(['onboardedAt', 'language', 'phoneLanguage']);
   const plans = new Map(
-    (await db.collection('subscriptions').select('expiresOn', 'sandbox').get()).docs.map((d) => [
+    (await db.collection('subscriptions').select('plan', 'expiresOn', 'sandbox', 'trial').get()).docs.map((d) => [
       d.id,
       d.data(),
     ]),
@@ -2147,6 +2152,7 @@ export const adminFindUser = onCall(async (request) => {
           expiresOn: subscription.get('expiresOn'),
           willRenew: subscription.get('willRenew') === true,
           given: subscription.get('given') === true,
+          trial: subscription.get('trial') === true,
         }
       : null,
     // Their last emails: kind, time and what happened (never the text). Kept from Dec 26, 2026.
@@ -2228,18 +2234,19 @@ export const adminAction = onCall({ secrets: [resendKey] }, async (request) => {
       await getAuth().revokeRefreshTokens(uid);
       result = 'logged out everywhere';
     } else if (action === 'givePro') {
-      const plan = request.data?.plan === 'couple' ? 'couple' : 'single';
+      const asked = request.data?.plan;
+      const plan = asked === 'couple' || asked === 'basic' ? asked : 'single';
       const months = Number(request.data?.months);
       if (!(GIFT_MONTHS as readonly number[]).includes(months)) {
         throw new HttpsError('invalid-argument', 'Pick 1, 3, 6 or 12 months.');
       }
       const current = asSubscription((await db.doc(`subscriptions/${uid}`).get()).data());
       if (current && !current.given && current.expiresOn >= utcToday()) {
-        throw new HttpsError('failed-precondition', 'They already pay for MonthFin Pro.');
+        throw new HttpsError('failed-precondition', 'They already have a plan or a free trial from the store.');
       }
       const gift = giftPlan(plan, months, utcToday());
       await saveOwnPlan(uid, gift);
-      result = `gave Pro ${plan === 'couple' ? 'Couple' : 'Single'} until ${gift.expiresOn}`;
+      result = `gave ${plan === 'couple' ? 'Pro Couple' : plan === 'basic' ? 'MonthFin' : 'Pro Single'} until ${gift.expiresOn}`;
     } else if (action === 'takeBackPro') {
       const current = asSubscription((await db.doc(`subscriptions/${uid}`).get()).data());
       if (!current?.given) {

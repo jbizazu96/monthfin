@@ -52,9 +52,19 @@ export function planPrice(plan: ProPlan, billing: Billing, store?: StorePrice): 
   };
 }
 
-/** The small print under the buy button (no free trial, Josue's rule). */
-export function billingNote(plan: ProPlan, billing: Billing, store?: StorePrice): string {
+/**
+ * The small print under the buy button. `trialDays` > 0: the store account still gets the free
+ * trial, so it says when billing starts and how not to be charged.
+ */
+export function billingNote(
+  plan: ProPlan,
+  billing: Billing,
+  store?: StorePrice,
+  trialDays: number = 0,
+): string {
   const { price } = planPrice(plan, billing, store);
   const period = billing === 'yearly' ? t('pro.periodYear') : t('pro.periodMonth');
-  return t('pro.billingNote', { price, period });
+  return trialDays > 0
+    ? t('pro.trialNote', { price, period, days: trialDays })
+    : t('pro.billingNote', { price, period });
 }

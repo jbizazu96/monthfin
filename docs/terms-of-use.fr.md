@@ -29,7 +29,7 @@ MonthFin, y compris Coach, ne donne que des informations et des conseils génér
 
 - Un foyer partage un budget. Tous ses membres peuvent voir et modifier le budget et les opérations du foyer.
 - La personne qui a créé le foyer en est le propriétaire. Seul le propriétaire peut inviter des personnes, retirer des membres et changer la formule du foyer.
-- Un foyer gratuit est pour 1 personne. Partager un budget avec un partenaire (2 personnes) est inclus dans MonthFin Pro Couple, payé par le propriétaire (voir « Formules payantes »). Un code d’invitation ne fonctionne qu’une fois.
+- Un foyer en formule MonthFin ou MonthFin Pro Single est pour 1 personne. Partager un budget avec un partenaire (2 personnes) est inclus dans MonthFin Pro Couple, payé par le propriétaire (voir « Formules payantes »). Un code d’invitation ne fonctionne qu’une fois.
 - Si vous êtes retiré d’un foyer ou le quittez, les opérations que vous avez saisies restent dans ce foyer.
 - N’invitez que des personnes à qui vous confiez les informations financières de votre foyer.
 
@@ -37,24 +37,26 @@ MonthFin, y compris Coach, ne donne que des informations et des conseils génér
 
 - Coach est un assistant IA facultatif. Avant votre première question, il vous dit ce qu’il voit et vous demande votre accord.
 - Les réponses de Coach sont écrites par un modèle d’IA (Claude, d’Anthropic). Elles peuvent être incomplètes ou fausses. Ne vous y fiez pas seules.
-- Les comptes gratuits ont 3 questions par mois. MonthFin Pro donne jusqu’à 30 questions par jour, des graphiques dans les réponses de Coach et un regard sur 12 mois. La limite quotidienne s’applique à tous, pour que le service reste équitable et abordable.
+- La formule MonthFin a 30 questions par mois. MonthFin Pro donne jusqu’à 30 questions par jour, des graphiques dans les réponses de Coach et un regard sur 12 mois. La limite quotidienne s’applique à tous, pour que le service reste équitable et abordable.
 - N’utilisez pas Coach pour lui faire produire du contenu nuisible, illégal ou trompeur.
 
 ## Formules payantes
 
-MonthFin est gratuit pour 1 personne. **MonthFin Pro** est un abonnement facultatif avec deux formules :
+MonthFin est un abonnement. Il existe trois formules, et chacune commence par un essai gratuit :
 
-- **Single** (1 personne) : jusqu’à 30 questions à Coach par jour, des graphiques dans les réponses de Coach, Coach qui regarde 12 mois en arrière, un rapport mensuel en PDF et un bilan de l’année.
-- **Couple** (2 personnes) : tout Single pour vous deux, chacun avec son propre compte, et un budget partagé. Seul le propriétaire du foyer paie ; le partenaire qui rejoint avec le code d’invitation du propriétaire a MonthFin Pro tant que la formule est active.
+- **MonthFin** (1 personne) : toute l’application de budget, vos 12 derniers mois d’historique, l’export CSV et 30 questions à Coach par mois.
+- **MonthFin Pro Single** (1 personne) : tout MonthFin, plus jusqu’à 30 questions à Coach par jour, des graphiques dans les réponses de Coach, Coach qui regarde 12 mois en arrière, tout votre historique, un rapport mensuel en PDF et un bilan de l’année.
+- **MonthFin Pro Couple** (2 personnes) : tout Pro Single pour vous deux, chacun avec son propre compte, et un budget partagé. Seul le propriétaire du foyer paie ; le partenaire qui rejoint avec le code d’invitation du propriétaire a MonthFin Pro tant que la formule est active.
 
 Fonctionnement :
 
-- **Facturation :** vous achetez MonthFin Pro via l’App Store (Apple) ou Google Play. Leurs conditions et moyens de paiement s’appliquent, et ce sont eux qui facturent. Le prix est affiché dans l’application avant l’achat, dans votre devise locale.
-- **Pas d’essai gratuit :** les 3 questions gratuites à Coach chaque mois vous permettent d’essayer Coach d’abord.
-- **Historique :** MonthFin Free ouvre les 12 derniers mois (ce mois-ci compris) ; MonthFin Pro ouvre tous les mois. Rien n’est supprimé : les mois plus anciens comptent toujours dans vos totaux, vos soldes et l’export CSV, et s’ouvrent de nouveau avec MonthFin Pro.
+- **Facturation :** vous achetez une formule via l’App Store (Apple) ou Google Play. Leurs conditions et moyens de paiement s’appliquent, et ce sont eux qui facturent. Le prix est affiché dans l’application avant l’achat, dans votre devise locale.
+- **Essai gratuit :** chaque formule commence par un essai gratuit de 2 semaines, une fois par compte App Store ou Google Play. Rien n’est facturé pendant l’essai. Sauf si vous résiliez au moins 24 heures avant sa fin, la formule choisie commence et est facturée à la fin de l’essai.
+- **Après l’essai ou la fin d’une formule :** sans formule, MonthFin est en lecture seule. Vous pouvez toujours voir votre budget, l’exporter et supprimer votre compte, mais vous ne pouvez rien ajouter ni modifier tant que vous n’avez pas choisi de formule. Rien n’est supprimé.
+- **Historique :** la formule MonthFin ouvre les 12 derniers mois (ce mois-ci compris) ; MonthFin Pro ouvre tous les mois. Rien n’est supprimé : les mois plus anciens comptent toujours dans vos totaux, vos soldes et l’export CSV, et s’ouvrent de nouveau avec MonthFin Pro.
 - **Renouvellement :** les abonnements se renouvellent automatiquement à la fin de chaque période (mensuelle ou annuelle) au prix affiché lors de l’achat, jusqu’à ce que vous les résiliiez.
-- **Résiliation :** résiliez à tout moment dans les réglages de votre compte App Store ou Google Play (dans MonthFin : Profil → Ma formule → Gérer l’abonnement), au moins 24 heures avant la fin de la période. Vous gardez MonthFin Pro jusqu’à la fin de la période payée. Votre budget et vos opérations restent ; vous continuez avec la formule gratuite.
-- **Quand une formule Couple se termine :** le partenaire reçoit un e-mail et un avis dans l’application, et garde MonthFin Pro et le budget partagé pendant 7 jours de plus. Ensuite, le partenaire continue avec son propre budget gratuit. Les opérations qu’il a saisies restent dans le foyer.
+- **Résiliation :** résiliez à tout moment dans les réglages de votre compte App Store ou Google Play (dans MonthFin : Profil → Ma formule → Gérer l’abonnement), au moins 24 heures avant la fin de la période. Vous gardez votre formule jusqu’à la fin de la période payée. Votre budget et vos opérations restent, en lecture seule, jusqu’à ce que vous choisissiez de nouveau une formule.
+- **Quand une formule Couple se termine :** le partenaire reçoit un e-mail et un avis dans l’application, et garde MonthFin Pro et le budget partagé pendant 7 jours de plus. Ensuite, le partenaire peut créer son propre budget, avec sa propre formule. Les opérations qu’il a saisies restent dans le foyer.
 - **Changer de formule :** pour passer de Couple à Single, le propriétaire retire d’abord le partenaire. Si vous rejoignez le budget Couple de quelqu’un tout en payant votre propre formule Single, résiliez votre formule Single dans le store pour ne pas payer deux fois ; nous vous le rappelons dans l’application.
 - **Restauration :** sur un nouveau téléphone, connectez-vous avec le même compte et touchez Restaurer un achat.
 - **Remboursements :** Apple et Google décident des remboursements selon leurs propres règles. Nous ne pouvons pas rembourser nous-mêmes les achats faits dans un store.

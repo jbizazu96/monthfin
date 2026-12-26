@@ -5,7 +5,16 @@ import { Avatar, Badge, Paged, Panel, timeAgo } from '../components/parts';
 import { call, errorText } from '../firebase';
 import type { UserRow } from '../types';
 
-type Show = 'all' | 'unconfirmed' | 'onboarding' | 'onboarded' | 'pro' | 'free' | 'paused';
+type Show =
+  | 'all'
+  | 'unconfirmed'
+  | 'onboarding'
+  | 'onboarded'
+  | 'trial'
+  | 'basic'
+  | 'pro'
+  | 'none'
+  | 'paused';
 type Order = 'newest' | 'oldest' | 'lastLogin';
 
 const SHOW: { value: Show; label: string; keep: (u: UserRow) => boolean }[] = [
@@ -17,8 +26,10 @@ const SHOW: { value: Show; label: string; keep: (u: UserRow) => boolean }[] = [
     keep: (u) => u.confirmed && !u.onboarded,
   },
   { value: 'onboarded', label: 'Onboarded', keep: (u) => u.onboarded },
-  { value: 'pro', label: 'MonthFin Pro', keep: (u) => u.pro },
-  { value: 'free', label: 'MonthFin Free', keep: (u) => !u.pro },
+  { value: 'trial', label: 'In free trial', keep: (u) => u.plan === 'trial' },
+  { value: 'basic', label: 'MonthFin', keep: (u) => u.plan === 'basic' },
+  { value: 'pro', label: 'MonthFin Pro', keep: (u) => u.plan === 'single' || u.plan === 'couple' },
+  { value: 'none', label: 'No plan', keep: (u) => u.plan === null },
   { value: 'paused', label: 'Paused', keep: (u) => u.paused },
 ];
 
@@ -175,7 +186,15 @@ export function AllPeople({ onOpen }: { onOpen: (email: string) => void }) {
                           {u.confirmed && !u.onboarded ? (
                             <Badge tone="harvest">Onboarding</Badge>
                           ) : null}
-                          {u.pro ? <Badge tone="green">Pro</Badge> : null}
+                          {u.plan ? (
+                            <Badge tone="green">
+                              {u.plan === 'trial'
+                                ? 'Trial'
+                                : u.plan === 'basic'
+                                  ? 'MonthFin'
+                                  : 'Pro'}
+                            </Badge>
+                          ) : null}
                           {u.paused ? <Badge tone="red">Paused</Badge> : null}
                         </span>
                       </button>

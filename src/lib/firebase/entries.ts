@@ -1,3 +1,4 @@
+import { paywallInstead } from '@/lib/paywall';
 import {
   collection,
   deleteField,
@@ -84,6 +85,7 @@ export function createEntryForNewGoalSavings(
   goal: { id: string; name: string },
   entry: Omit<NewEntry, 'accountId'>,
 ): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   const account = doc(collection(db, paths.sub(hid, 'accounts')));
   batch.set(account, {
@@ -99,6 +101,7 @@ export function createEntryForNewGoalSavings(
 
 /** Create one entry. Not awaited by screens: it applies locally at once and syncs when online. */
 export function createEntry(hid: string, entry: NewEntry): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   addEntryToBatch(batch, hid, entry);
   return batch.commit();
@@ -114,6 +117,7 @@ export function updateEntry(
   before: Entry,
   after: Omit<NewEntry, 'memberId'>,
 ): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   const month = monthOfDateKey(after.date);
   batch.update(doc(db, paths.sub(hid, 'entries'), before.id), {
@@ -139,6 +143,7 @@ export function updateEntry(
 
 /** Delete an entry and take it off its month's totals, in one batch. Not awaited by screens. */
 export function deleteEntry(hid: string, entry: Entry): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   batch.delete(doc(db, paths.sub(hid, 'entries'), entry.id));
   for (const [key, delta] of Object.entries(monthDeltasForChange(entry, null))) {
@@ -159,6 +164,7 @@ export function setPlannedAmount(
   categoryId: string,
   cents: Cents,
 ): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   batch.set(doc(db, paths.sub(hid, 'budgets'), month), {
     plannedCents: { ...basePlan, [categoryId]: cents },

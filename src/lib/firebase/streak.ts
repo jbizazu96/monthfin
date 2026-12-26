@@ -1,3 +1,4 @@
+import { paywallInstead } from '@/lib/paywall';
 import { setDoc, writeBatch, type WriteBatch } from '@react-native-firebase/firestore';
 
 import { toDateKey } from '@/lib/money';
@@ -41,6 +42,7 @@ export function addStreakToBatch(batch: WriteBatch, memberId: string): void {
 
 /** "Nothing spent today": keeps the streak on a day with nothing to log. Not awaited. */
 export function logNothingSpent(uid: string): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   addStreakToBatch(batch, uid);
   return batch.commit();

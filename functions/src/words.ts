@@ -166,7 +166,7 @@ const en = {
     body1:
       '{hi} {whose} MonthFin Pro Couple plan has ended. Nothing changes for now: you keep MonthFin Pro and your shared budget until {until}.',
     body2:
-      'If {owner} renews before then, everything carries on. If not, you’ll continue on MonthFin Free with your own budget. The entries you logged stay in the shared budget.',
+      'If {owner} renews before then, everything carries on. If not, you’ll continue with your own budget, on a plan of your own. The entries you logged stay in the shared budget.',
     footer: 'You got this because you share a budget in MonthFin.',
   },
   coupleEndedOwner: {
@@ -229,8 +229,9 @@ const en = {
     questionLong: 'Questions can be up to 500 characters.',
     meetCoach: 'Meet Coach first.',
     chatDeleted: 'That chat was deleted.',
-    paywall: 'You’ve used this month’s free questions.',
-    paywallToday: 'You’ve used today’s free questions.',
+    paywall: 'You’ve used this month’s Coach questions on the MonthFin plan.',
+    paywallToday: 'You’ve used today’s Coach questions on the MonthFin plan.',
+    noPlan: 'Coach comes with a MonthFin plan. Start your free trial or pick a plan to ask.',
     dailyCap: 'That’s all the questions for today. Coach is back tomorrow.',
     coachUnavailable: 'Coach couldn’t answer just now. Try again in a moment.',
     chartsPro: 'Charts come with MonthFin Pro.',
@@ -412,7 +413,7 @@ const fr: Words = {
     body1:
       '{hi} la formule MonthFin Pro Couple {whose} est terminée. Rien ne change pour l’instant : vous gardez MonthFin Pro et votre budget partagé jusqu’au {until}.',
     body2:
-      'Si {owner} la renouvelle d’ici là, tout continue. Sinon, vous passerez à MonthFin Gratuit avec votre propre budget. Les opérations que vous avez saisies restent dans le budget partagé.',
+      'Si {owner} la renouvelle d’ici là, tout continue. Sinon, vous continuerez avec votre propre budget, avec votre propre formule. Les opérations que vous avez saisies restent dans le budget partagé.',
     footer: 'Vous recevez cet e-mail car vous partagez un budget dans MonthFin.',
   },
   coupleEndedOwner: {
@@ -476,8 +477,9 @@ const fr: Words = {
     questionLong: 'Les questions peuvent faire jusqu’à 500 caractères.',
     meetCoach: 'Découvrez d’abord Coach.',
     chatDeleted: 'Cette conversation a été supprimée.',
-    paywall: 'Vous avez utilisé les questions gratuites de ce mois-ci.',
-    paywallToday: 'Vous avez utilisé les questions gratuites d’aujourd’hui.',
+    paywall: 'Vous avez utilisé les questions au Coach de ce mois-ci avec la formule MonthFin.',
+    paywallToday: 'Vous avez utilisé les questions au Coach d’aujourd’hui avec la formule MonthFin.',
+    noPlan: 'Coach est inclus dans les formules MonthFin. Commencez votre essai gratuit ou choisissez une formule.',
     dailyCap: 'C’est tout pour les questions d’aujourd’hui. Coach revient demain.',
     coachUnavailable: 'Coach n’a pas pu répondre pour l’instant. Réessayez dans un moment.',
     chartsPro: 'Les graphiques sont inclus dans MonthFin Pro.',

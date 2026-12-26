@@ -120,3 +120,25 @@ test('a plan given from the dashboard runs whole months and never renews', () =>
   assert.equal(keepGiven(null, given, '2027-02-01'), null);
   assert.equal(keepGiven(null, { ...bought, given: undefined }, '2026-12-27'), null);
 });
+
+import { planNow } from './plans';
+
+test('the plan today: their own (trial too), or the partner’s Couple, whichever is more', () => {
+  const today = '2026-12-26';
+  const basic: OwnSubscription = {
+    plan: 'basic',
+    billing: 'monthly',
+    expiresOn: '2027-01-08',
+    willRenew: true,
+    trial: true,
+  };
+  assert.equal(planNow({ uid: 'a', own: null, couple: null, today }), 'none');
+  assert.equal(planNow({ uid: 'a', own: basic, couple: null, today }), 'basic');
+  assert.equal(hasPro({ uid: 'a', own: basic, couple: null, today }), false);
+  // The trial or plan ended: nothing.
+  assert.equal(planNow({ uid: 'a', own: basic, couple: null, today: '2027-01-09' }), 'none');
+  const couple = { ownerId: 'o', expiresOn: '2027-06-01' };
+  assert.equal(planNow({ uid: 'p', own: basic, couple, today }), 'couple');
+  assert.equal(planNow({ uid: 'p', own: own('single', '2027-06-01'), couple, today }), 'single');
+  assert.equal(planNow({ uid: 'o', own: null, couple, today }), 'none');
+});

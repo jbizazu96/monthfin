@@ -4,8 +4,10 @@ import {
   CalendarRange,
   ChartNoAxesColumn,
   Check,
+  Download,
   FileText,
   History,
+  LayoutGrid,
   MessageCircle,
   Sparkles,
   Users,
@@ -27,6 +29,7 @@ import {
   usePageTop,
   type RowIconTint,
 } from '@/components';
+import { freeRuleText } from '@/features/coach/logic';
 import { HeroGradient } from '@/features/home/HeroGradient';
 import { Rise } from '@/features/home/Rise';
 import type { TextKey } from '@/lib/i18n';
@@ -36,16 +39,24 @@ import { openPage, privacyUrl, termsUrl } from '@/lib/links';
 import {
   bestYearlySaving,
   billingNote,
+  TRIAL_DAYS,
   planPrice,
   yearlySavingPercent,
   type Billing,
   type ProPlan,
   type ProPlanId,
 } from '@/lib/plans';
-import { buyPlan, restorePurchases, useStorePrices } from '@/lib/purchases';
+import { buyPlan, restorePurchases, useStoreOffer } from '@/lib/purchases';
 import { colors, radius, screenPadding, sizes, space } from '@/theme';
 
-import { buyLabel, proSheetText, sheetPlans, startingPlan, type ProSheetReason } from './logic';
+import {
+  buyLabel,
+  offersEveryPlan,
+  proSheetText,
+  sheetPlans,
+  startingPlan,
+  type ProSheetReason,
+} from './logic';
 import { t, useT } from '@/lib/i18n';
 import { NoRevealProvider } from '@/components/revealMissing';
 
@@ -63,8 +74,8 @@ function somethingWentWrong() {
 }
 
 /**
- * The MonthFin Pro sheet (design: Josue's mockup, without the free trial): why it opened,
- * Yearly or Monthly, the plan cards (Single and Couple, or only Couple for inviting), the buy
+ * The plans sheet (design: Josue's mockup): why it opened, Yearly or Monthly, the plan cards
+ * (every plan, MonthFin Pro's two, or only Couple for inviting), the buy
  * button, Restore purchase, Not now, and the store's small print with Terms and Privacy
  * (Apple requires them). Buying goes through src/lib/purchases.
  */
@@ -131,6 +142,14 @@ export function ProSheet({
   );
 }
 
+/** What every plan includes (the MonthFin plan), when the sheet offers it. */
+const BASE_FEATURES: readonly { key: TextKey; icon: LucideIcon; tint: RowIconTint }[] = [
+  { key: 'pro.fWhole', icon: LayoutGrid, tint: 'green' },
+  { key: 'pro.fCoachMonth', icon: MessageCircle, tint: 'blue' },
+  { key: 'pro.fFreeHistory', icon: CalendarRange, tint: 'purple' },
+  { key: 'pro.fExport', icon: Download, tint: 'teal' },
+];
+
 /** The Pro features in "What you get", each with its round icon. */
 const PRO_FEATURES: readonly { key: TextKey; icon: LucideIcon; tint: RowIconTint }[] = [
   { key: 'pro.fCoachDay', icon: MessageCircle, tint: 'green' },
@@ -151,12 +170,15 @@ export function ProPlans({
   reason,
   onClose,
   onBought,
+  onRestored,
   note,
 }: {
   reason: ProSheetReason;
   onClose?: () => void;
   onBought?: () => void;
-  /** A line under the message (Coach: when the free questions come back). */
+  /** After "Restore purchase" found a plan (onboarding: save and open Home). */
+  onRestored?: () => void;
+  /** A line under the message (Coach: when the questions come back). */
   note?: string;
 }) {
   useT();
@@ -164,10 +186,14 @@ export function ProPlans({
   const [picked, setPicked] = useState<ProPlanId | null>(null);
   const [billing, setBilling] = useState<Billing>('yearly');
   const [busy, setBusy] = useState(false);
-  const prices = useStorePrices();
+  const offer = useStoreOffer();
+  const prices = offer.prices;
+  // Until the store answers, say what a new account gets: the free trial.
+  const trial = offer.trial !== false;
+  const everyPlan = offersEveryPlan(reason);
   const planId = picked && plans.some((p) => p.id === picked) ? picked : startingPlan(reason);
   const plan = plans.find((p) => p.id === planId) ?? plans[0];
-  const text = proSheetText(reason);
+  const text = proSheetText(reason, trial);
   const store = (p: ProPlan) => prices[`${p.id}-${billing}`];
 
   async function buy() {
@@ -192,7 +218,8 @@ export function ProPlans({
       showNotice({ title: t('pro.nothing'), message: t('pro.nothingBody') });
     else {
       onClose?.();
-      showNotice({ title: t('pro.restored'), message: t('pro.restoredBody') });
+      if (onRestored) onRestored();
+      else showNotice({ title: t('pro.restored'), message: t('pro.restoredBody') });
     }
   }
 
@@ -230,13 +257,13 @@ export function ProPlans({
 
       <Rise order={1} style={styles.section}>
         <AppText variant="h2" accessibilityRole="header">
-          {t('pro.whatYouGet')}
+          {everyPlan ? t('pro.everyPlan') : t('pro.whatYouGet')}
         </AppText>
         <Card style={styles.featureCard}>
-          {PRO_FEATURES.map((feature) => (
+          {(everyPlan ? BASE_FEATURES : PRO_FEATURES).map((feature) => (
             <View key={feature.key} style={styles.featureRow}>
               <RowIcon icon={feature.icon} tint={feature.tint} />
-              <AppText style={styles.flex}>{t(feature.key)}</AppText>
+              <AppText style={styles.flex}>{t(feature.key, { rule: freeRuleText() })}</AppText>
             </View>
           ))}
         </Card>
@@ -263,6 +290,7 @@ export function ProPlans({
               billing={billing}
               store={store(p)}
               selected={p.id === plan.id}
+              showFeatures={everyPlan ? p.pro : p.people > 1}
               onPress={() => setPicked(p.id)}
             />
           ))}
@@ -270,9 +298,9 @@ export function ProPlans({
       </Rise>
 
       <Rise order={3} style={styles.section}>
-        <Button label={buyLabel(plan)} onPress={buy} loading={busy} />
+        <Button label={buyLabel(plan, trial)} onPress={buy} loading={busy} />
         <AppText variant="caption" color="inkMuted" align="center">
-          {billingNote(plan, billing, store(plan))}
+          {billingNote(plan, billing, store(plan), trial ? TRIAL_DAYS : 0)}
         </AppText>
         <View style={onClose ? styles.links : styles.linksCentered}>
           <Button variant="text" label={t('pro.restore')} onPress={restore} style={styles.link} />
@@ -304,20 +332,22 @@ function PlanCard({
   billing,
   store,
   selected,
+  showFeatures,
   onPress,
 }: {
   plan: ProPlan;
   billing: Billing;
   store: Parameters<typeof planPrice>[2];
   selected: boolean;
+  /** Its own lines under it (what "What you get" above doesn't already say). */
+  showFeatures: boolean;
   onPress: () => void;
 }) {
   const large = useLargeText();
   const price = planPrice(plan, billing, store);
   const saving =
     billing === 'yearly' ? yearlySavingPercent(plan.monthlyCents, plan.yearlyCents) : 0;
-  // Single's features are "What you get" above; Couple adds its own lines.
-  const extras = plan.people > 1 ? plan.features : [];
+  const extras = showFeatures ? plan.features : [];
   const label = [
     plan.name,
     plan.people === 2 ? t('pro.twoPeople') : null,
@@ -327,7 +357,7 @@ function PlanCard({
       : t('pro.aMonth', { amount: price.price }),
     price.perMonth,
     saving ? t('pro.savePercent', { percent: saving }) : null,
-    ...plan.features.map((feature) => t(feature)),
+    ...plan.features.map((feature) => t(feature, { rule: freeRuleText() })),
   ]
     .filter(Boolean)
     .join('. ');
@@ -392,7 +422,7 @@ function PlanCard({
                 strokeWidth={sizes.iconStroke}
               />
               <AppText variant="caption" style={styles.flex}>
-                {t(feature)}
+                {t(feature, { rule: freeRuleText() })}
               </AppText>
             </View>
           ))}

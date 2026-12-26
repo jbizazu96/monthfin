@@ -481,7 +481,7 @@ export { shortDate };
 
 /**
  * To the partner, the day after the owner's MonthFin Pro Couple plan ended: nothing changes
- * until `lastDay`, then they continue on their own free budget. Calm, no blame, no amounts.
+ * until `lastDay`, then they continue on their own budget (with a plan of their own). Calm, no blame, no amounts.
  */
 export function coupleEndedPartnerEmail(
   partnerName: string,

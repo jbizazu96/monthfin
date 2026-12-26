@@ -479,11 +479,11 @@ export interface AppConfig {
 export interface CoachSettings {
   on: boolean;
   dailyLimit: number;
-  /** MonthFin Free's questions (Josue's choice: 3 a month by default; can be a day). */
+  /** The MonthFin plan's Coach questions (30 a month by default; can be a day). */
   freeLimit: number;
   freePeriod: 'month' | 'day';
   notes: string;
-  /** Coach's model for free questions and for MonthFin Pro (any of COACH_MODEL_LIST). */
+  /** Coach's model for the MonthFin plan and for MonthFin Pro (any of COACH_MODEL_LIST). */
   freeModel: string;
   proModel: string;
 }
@@ -494,7 +494,7 @@ export const COACH_FREE_MAX = 30;
 export const COACH_SETTINGS_DEFAULT: CoachSettings = {
   on: true,
   dailyLimit: COACH_LIMIT_MAX,
-  freeLimit: 3,
+  freeLimit: 30,
   freePeriod: 'month',
   notes: '',
   freeModel: COACH_MODELS.free,
@@ -550,17 +550,17 @@ export function cleanCoachSettings(input: unknown, notesMax: number): CoachSetti
   }
   const freeLimit = wholeIn(d.freeLimit, COACH_FREE_MAX);
   if (freeLimit === null) {
-    return `Free questions are a whole number from 1 to ${COACH_FREE_MAX}.`;
+    return `The MonthFin plan's questions are a whole number from 1 to ${COACH_FREE_MAX}.`;
   }
   if (d.freePeriod !== 'month' && d.freePeriod !== 'day') {
-    return 'Pick whether free questions come back each month or each day.';
+    return 'Pick whether the questions come back each month or each day.';
   }
   const notes = typeof d.notes === 'string' ? d.notes.trim() : '';
   if (notes.length > notesMax) return `Keep the notes under ${notesMax} characters.`;
   const freeModel = coachModelInfo(d.freeModel)?.id;
   const proModel = coachModelInfo(d.proModel)?.id;
   if (!freeModel || !proModel) {
-    return 'Pick a Claude model for free questions and for MonthFin Pro.';
+    return 'Pick a Claude model for the MonthFin plan and for MonthFin Pro.';
   }
   return {
     on: d.on !== false,
@@ -628,13 +628,14 @@ export const FEEDBACK_MAX = 1000;
 
 /** MonthFin Pro list prices in cents (USD, before the store's share), for the revenue estimate. */
 export const PRO_PRICE_CENTS = {
-  single: { monthly: 499, yearly: 3999 },
+  basic: { monthly: 399, yearly: 2999 },
+  single: { monthly: 599, yearly: 4499 },
   couple: { monthly: 799, yearly: 5999 },
 } as const;
 
 /** One `subscriptions/{uid}` record as the dashboard reads it. */
 export interface SubscriptionRow {
-  plan: 'single' | 'couple';
+  plan: 'basic' | 'single' | 'couple';
   billing: 'monthly' | 'yearly';
   expiresOn: string;
   willRenew: boolean;
@@ -642,10 +643,13 @@ export interface SubscriptionRow {
   sandbox: boolean;
   /** Given by the team (no money): counted in `given` only while it runs. */
   given?: boolean;
+  /** In the store's 2-week free trial: counted in `trials`, not in revenue. */
+  trial?: boolean;
 }
 
 export interface SubscriptionOverview {
   active: number;
+  basic: number;
   single: number;
   couple: number;
   monthly: number;
@@ -664,6 +668,8 @@ export interface SubscriptionOverview {
   tests: number;
   /** Plans the team gave that are still running, not counted above. */
   given: number;
+  /** In the free trial now (counted in active and by plan, not in revenue). */
+  trials: number;
 }
 
 /** Counts for the Subscriptions page. `today` is 'YYYY-MM-DD' (UTC). */
@@ -677,6 +683,7 @@ export function subscriptionOverview(rows: SubscriptionRow[], today: string): Su
   const monthAgo = inDays(-30);
   const out: SubscriptionOverview = {
     active: 0,
+    basic: 0,
     single: 0,
     couple: 0,
     monthly: 0,
@@ -688,6 +695,7 @@ export function subscriptionOverview(rows: SubscriptionRow[], today: string): Su
     monthlyRevenueCents: 0,
     tests: 0,
     given: 0,
+    trials: 0,
   };
   for (const row of rows) {
     if (row.sandbox) {
@@ -709,6 +717,10 @@ export function subscriptionOverview(rows: SubscriptionRow[], today: string): Su
     else {
       out.cancelled += 1;
       if (row.expiresOn <= soon) out.endingSoon += 1;
+    }
+    if (row.trial) {
+      out.trials += 1;
+      continue;
     }
     const price = PRO_PRICE_CENTS[row.plan][row.billing];
     out.monthlyRevenueCents += row.billing === 'yearly' ? price / 12 : price;
@@ -744,7 +756,8 @@ export interface UserRow {
   confirmed: boolean;
   onboarded: boolean;
   paused: boolean;
-  pro: boolean;
+  /** Their own plan today (a trial shows as trial); a partner on a Couple plan shows none. */
+  plan: 'trial' | 'basic' | 'single' | 'couple' | null;
   language: 'English' | 'French' | null;
 }
 
@@ -758,9 +771,12 @@ export function userRow(
     metadata: { creationTime?: string; lastSignInTime?: string };
   },
   profile: { onboardedAt?: unknown; language?: unknown; phoneLanguage?: unknown } | undefined,
-  plan: { expiresOn?: unknown; sandbox?: unknown } | undefined,
+  plan: { plan?: unknown; expiresOn?: unknown; sandbox?: unknown; trial?: unknown } | undefined,
   today: string,
 ): UserRow {
+  const active =
+    typeof plan?.expiresOn === 'string' && plan.expiresOn >= today && plan.sandbox !== true;
+  const kind = plan?.plan === 'basic' || plan?.plan === 'couple' ? plan.plan : 'single';
   const language = profile?.language ?? profile?.phoneLanguage;
   const toIso = (value?: string) => (value ? new Date(value).toISOString() : null);
   return {
@@ -771,7 +787,7 @@ export function userRow(
     confirmed: user.emailVerified,
     onboarded: !!profile?.onboardedAt,
     paused: user.disabled,
-    pro: typeof plan?.expiresOn === 'string' && plan.expiresOn >= today && plan.sandbox !== true,
+    plan: !active ? null : plan?.trial === true ? 'trial' : kind,
     language: language === 'fr' ? 'French' : language === 'en' ? 'English' : null,
   };
 }

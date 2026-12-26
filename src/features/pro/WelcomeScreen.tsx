@@ -3,6 +3,7 @@ import { Check, Sparkles } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Screen } from '@/components';
+import { freeRuleText } from '@/features/coach/logic';
 import { PRO_PLANS } from '@/lib/plans';
 import { useHousehold } from '@/lib/session';
 import { colors, sizes, space } from '@/theme';
@@ -16,7 +17,7 @@ export function WelcomeScreen() {
   useT();
   const { plan: planId } = useLocalSearchParams<{ plan?: string }>();
   const session = useHousehold();
-  const plan = PRO_PLANS.find((p) => p.id === planId) ?? PRO_PLANS[0];
+  const plan = PRO_PLANS.find((p) => p.id === planId) ?? PRO_PLANS[1];
   const invite =
     plan.id === 'couple' &&
     !!session &&
@@ -56,7 +57,7 @@ export function WelcomeScreen() {
           <Sparkles size={sizes.icon * 3} color={colors.white} strokeWidth={2} />
         </View>
         <AppText variant="label" color="harvest" style={styles.eyebrow}>
-          {t('pro.welcomeEyebrow')}
+          {plan.pro ? t('pro.welcomeEyebrow') : t('pro.welcomeBasicEyebrow')}
         </AppText>
         <AppText variant="h1" color="white" align="center" accessibilityRole="header">
           {t('pro.youreOn', { plan: plan.name })}
@@ -69,7 +70,7 @@ export function WelcomeScreen() {
             <View key={feature} style={styles.feature}>
               <Check size={sizes.iconSmall} color={colors.harvest} strokeWidth={sizes.iconStroke} />
               <AppText color="white" style={styles.flex}>
-                {t(feature)}
+                {t(feature, { rule: freeRuleText() })}
               </AppText>
             </View>
           ))}

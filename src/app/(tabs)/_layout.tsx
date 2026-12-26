@@ -8,6 +8,8 @@ import { TabBar } from '@/components/TabBar';
 import { AlertsWatcher } from '@/features/alerts/useAlerts';
 import { WinsWatcher } from '@/features/wins/WinsWatcher';
 import { PaydayPrompt } from '@/features/paydays';
+import { WriteLockSync } from '@/features/pro/WriteLockSync';
+import { useWriteLocked } from '@/lib/paywall';
 import { useNotificationLinks } from '@/lib/notifications/useNotificationLinks';
 import { useT } from '@/lib/i18n';
 import { useHousehold } from '@/lib/session';
@@ -54,6 +56,8 @@ function AppleTabs() {
  */
 export default function TabsLayout() {
   const session = useHousehold();
+  // Read only (no plan): no payday popup, it would only ask to log something.
+  const locked = useWriteLocked();
   useNotificationLinks();
   return (
     <>
@@ -76,7 +80,10 @@ export default function TabsLayout() {
       )}
       {session ? (
         <>
-          <PaydayPrompt householdId={session.household.id} uid={session.user.uid} />
+          <WriteLockSync />
+          {locked ? null : (
+            <PaydayPrompt householdId={session.household.id} uid={session.user.uid} />
+          )}
           <AlertsWatcher hid={session.household.id} uid={session.user.uid} />
           <WinsWatcher hid={session.household.id} uid={session.user.uid} />
         </>

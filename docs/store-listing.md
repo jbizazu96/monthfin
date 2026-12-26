@@ -6,7 +6,7 @@ Text to paste into App Store Connect and the Google Play Console. Character limi
 
 - **App name** [30]: MonthFin
 - **Category:** Finance
-- **Price:** Free, with in-app purchases (MonthFin Pro subscriptions)
+- **Price:** Free to download, with in-app subscriptions (every plan starts with a 2-week free trial)
 - **Age rating:** 4+ (App Store) / Everyone (Play). No ads, no user-to-user chat, no gambling.
 - **Privacy policy URL:** https://www.monthfin.com/privacy
 - **Support URL / email:** https://www.monthfin.com/help · info@monthfin.com
@@ -51,9 +51,11 @@ GENTLE REMINDERS
 • A daily nudge, bills due soon, paydays and the month-end check-in
 • Quiet hours, and no amounts ever shown on your lock screen
 
-MONTHFIN PRO (OPTIONAL)
-• Single: up to 30 Coach questions a day, charts in Coach's answers, Coach looks back 12 months, a PDF monthly report and your year in review
-• Couple: everything in Single for both of you, each with your own login, in one shared budget
+PLANS (2 WEEKS FREE)
+• MonthFin: the whole budgeting app for one person, your last 12 months, and 30 Coach questions a month
+• MonthFin Pro Single: up to 30 Coach questions a day, charts in Coach's answers, Coach looks back 12 months, all your history, a PDF monthly report and your year in review
+• MonthFin Pro Couple: everything in Pro Single for both of you, each with your own login, in one shared budget
+• Every plan starts with a 2-week free trial. After it, without a plan, MonthFin is read only.
 • Subscriptions renew automatically until cancelled in your App Store or Google Play settings. Terms: https://www.monthfin.com/terms · Privacy: https://www.monthfin.com/privacy
 
 PRIVATE BY DESIGN
@@ -111,9 +113,11 @@ DES RAPPELS EN DOUCEUR
 • Un petit rappel quotidien, les factures à venir, les jours de paie et le bilan de fin de mois
 • Des heures calmes, et jamais de montant sur l’écran verrouillé
 
-MONTHFIN PRO (FACULTATIF)
-• Single : jusqu’à 30 questions par jour à Coach, des graphiques dans ses réponses, Coach regarde 12 mois en arrière, un rapport PDF mensuel et votre bilan de l’année
-• Couple : tout ce qui est dans Single pour vous deux, chacun avec son propre compte, dans un budget commun
+FORMULES (2 SEMAINES GRATUITES)
+• MonthFin : toute l’application de budget pour une personne, vos 12 derniers mois et 30 questions par mois à Coach
+• MonthFin Pro Single : jusqu’à 30 questions par jour à Coach, des graphiques dans ses réponses, Coach regarde 12 mois en arrière, tout votre historique, un rapport PDF mensuel et votre bilan de l’année
+• MonthFin Pro Couple : tout Pro Single pour vous deux, chacun avec son propre compte, dans un budget commun
+• Chaque formule commence par un essai gratuit de 2 semaines. Ensuite, sans formule, MonthFin est en lecture seule.
 • Les abonnements se renouvellent automatiquement jusqu’à leur résiliation dans les réglages de l’App Store ou de Google Play. Conditions : https://www.monthfin.com/fr/conditions · Confidentialité : https://www.monthfin.com/fr/confidentialite
 
 PRIVÉ PAR CONCEPTION
@@ -129,6 +133,8 @@ PRIVÉ PAR CONCEPTION
 
 | Product         | Display name                | Description [45]                             |
 | --------------- | --------------------------- | -------------------------------------------- |
+| MonthFin, monthly | MonthFin                  | Tout votre budget, 30 questions Coach/mois   |
+| MonthFin, yearly  | MonthFin, annuel          | Tout votre budget, 30 questions Coach/mois   |
 | Single, monthly | MonthFin Pro Single         | Coach chaque jour, rapport PDF, bilan annuel |
 | Single, yearly  | MonthFin Pro Single, annuel | Coach chaque jour, rapport PDF, bilan annuel |
 | Couple, monthly | MonthFin Pro Couple         | Tout Single, pour vous deux                  |
@@ -136,18 +142,20 @@ PRIVÉ PAR CONCEPTION
 
 Screenshots: take a French set too, with the demo account's phone in French (Profile → Language → Français).
 
-## In-app subscriptions (MonthFin Pro)
+## In-app subscriptions
 
-Create the same products in App Store Connect and the Play Console (ids `monthfin_pro_single_monthly`, `monthfin_pro_single_yearly`, `monthfin_pro_couple_monthly`, `monthfin_pro_couple_yearly`), in one subscription group "MonthFin Pro" (Couple ranked above Single), no free trial or intro offer. (Checked against RevenueCat: the app loads all four.)
+Create the same products in App Store Connect and the Play Console (ids `monthfin_basic_monthly`, `monthfin_basic_yearly`, `monthfin_pro_single_monthly`, `monthfin_pro_single_yearly`, `monthfin_pro_couple_monthly`, `monthfin_pro_couple_yearly`), in one subscription group "MonthFin" (levels: Couple 1, Single 2, MonthFin 3), each with an introductory offer: free, 2 weeks, for new subscribers (Apple gives it once per account across the group). RevenueCat: entitlement `monthfin` on all six, `monthfin_pro` on the four Pro products; offering packages `basic_monthly`, `basic_yearly`, `single_monthly` … `couple_yearly`.
 
-| Product         | Price  | Period  | Display name                | Description [45]                         |
-| --------------- | ------ | ------- | --------------------------- | ---------------------------------------- |
-| Single, monthly | $4.99  | 1 month | MonthFin Pro Single         | Coach every day, PDF report, year review |
-| Single, yearly  | $39.99 | 1 year  | MonthFin Pro Single, yearly | Coach every day, PDF report, year review |
+| Product           | Price  | Period  | Display name                | Description [45]                         |
+| ----------------- | ------ | ------- | --------------------------- | ---------------------------------------- |
+| MonthFin, monthly | $3.99  | 1 month | MonthFin                    | Your whole budget, 30 Coach questions/mo |
+| MonthFin, yearly  | $29.99 | 1 year  | MonthFin, yearly            | Your whole budget, 30 Coach questions/mo |
+| Single, monthly   | $5.99  | 1 month | MonthFin Pro Single         | Coach every day, PDF report, year review |
+| Single, yearly    | $44.99 | 1 year  | MonthFin Pro Single, yearly | Coach every day, PDF report, year review |
 | Couple, monthly | $7.99  | 1 month | MonthFin Pro Couple         | Everything in Single, for both of you    |
 | Couple, yearly  | $59.99 | 1 year  | MonthFin Pro Couple, yearly | Everything in Single, for both of you    |
 
-App Store review of subscriptions needs, in the app (all in `ProSheet`): price and length of each plan, Restore purchase, and links to the Terms of Use and Privacy Policy; the App Store description above links them too. Add a screenshot of the subscription sheet for review.
+App Store review of subscriptions needs, in the app (all in `ProPlans`, also the last page of onboarding): price and length of each plan, what happens after the free trial, Restore purchase, and links to the Terms of Use and Privacy Policy; the App Store description above links them too. Add a screenshot of the subscription sheet for review.
 
 ## App privacy (App Store "nutrition label")
 
@@ -193,11 +201,11 @@ Paste into App Store Connect → App Review Information → Notes:
 
 > MonthFin is a family budget app. People type in their own expenses, income, debts and savings; there is no bank connection.
 >
-> Review account (email already confirmed, on the free plan, with made-up sample data): see the sign-in fields above.
+> Review account (email already confirmed, with made-up sample data): see the sign-in fields above. If its trial has ended it is read only: tap any + or Save to see the plans, and start the trial with your sandbox account.
 >
 > Coach (the Coach tab) is an AI assistant. Before anything is sent, the person reads what Coach sees and agrees on the "Meet Coach" screen; only then are their question and a summary of their month's totals sent to the AI provider to answer. Names and emails are never sent.
 >
-> MonthFin Pro subscriptions: Profile → Account → Your plan → See MonthFin Pro, or ask Coach 3 questions (3 free a month) to see the plans. Restore purchase is on that screen and on Your plan.
+> Plans: every new account picks a plan on the last page of setting up, with a 2-week free trial (introductory offer). After the trial, without a plan, MonthFin is read only (see, export, delete account) and adding anything shows the plans. Profile → Account → Your plan also opens them. Restore purchase is on every plans screen.
 >
 > Account deletion: Profile → Delete account (at the bottom).
 >
@@ -205,7 +213,7 @@ Paste into App Store Connect → App Review Information → Notes:
 
 Checklist behind those notes:
 
-- **App Store review account:** give Apple a demo email and password with sample data already entered. The email must already be confirmed (the app shows only "Check your email" until it is), and the account should be on the free plan.
+- **App Store review account:** give Apple a demo email and password with sample data already entered. The email must already be confirmed (the app shows only "Check your email" until it is). Set it up through onboarding with a sandbox trial, so it opens on Home.
 - **Sign in with Apple** is offered next to Google sign-in, as Apple requires.
 - **Account deletion** is in Profile → Delete account (Apple guideline 5.1.1(v)). With an active subscription it first says to cancel it in the store (Manage subscription).
-- **Subscriptions:** the subscription sheet opens from Profile → Your plan, and after the 3 free Coach questions of the month. Apple's reviewers buy with their own sandbox accounts; the review account should start on the free plan.
+- **Subscriptions:** the plans show on the last page of onboarding, from Profile → Your plan, on any add or change without a plan, and on Coach once the MonthFin plan's questions are used. Apple's reviewers buy with their own sandbox accounts.

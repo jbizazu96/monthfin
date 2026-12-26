@@ -1,3 +1,4 @@
+import { paywallInstead } from '@/lib/paywall';
 import { doc, getDocs, setDoc, writeBatch } from '@react-native-firebase/firestore';
 
 import type { Cents, Entry, MonthKey, ReminderSettings } from '@/types';
@@ -28,6 +29,7 @@ export function saveCategories(
   month: MonthKey,
   plannedCents: Record<string, Cents>,
 ): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   for (const change of changes) {
     batch.update(doc(db, paths.sub(hid, 'categories'), change.id), {

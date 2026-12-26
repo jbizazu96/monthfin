@@ -65,6 +65,7 @@ import { categoryColors, colors, radius, sizes, space } from '@/theme';
 import type { Goal, RecurringItem } from '@/types';
 
 import { BillHintCard } from '@/features/bills/BillHintCard';
+import { useWriteLocked } from '@/lib/paywall';
 import { PaidSheet } from '@/features/bills/PaidSheet';
 import { planForMonth } from '@/features/activity/logic';
 import { AskCoachCard } from '@/features/coach/AskCoachCard';
@@ -121,6 +122,7 @@ export function HomeScreen() {
   const loanCalculator = useFeature('loanCalculator');
   const payCalculator = useFeature('payCalculator');
   const billHints = useFeature('billHints');
+  const locked = useWriteLocked();
   const yearReview = useFeature('yearReview');
   const session = useHousehold();
   const hid = session?.household.id ?? '';
@@ -334,7 +336,7 @@ export function HomeScreen() {
         />
       ) : null}
 
-      {billHints ? <BillHintCard hid={hid} uid={uid} today={today} /> : null}
+      {billHints && !locked ? <BillHintCard hid={hid} uid={uid} today={today} /> : null}
       <PaidSheet hid={hid} uid={uid} today={today} item={paying} onClose={() => setPaying(null)} />
 
       {bills.length > 0 ? (

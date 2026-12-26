@@ -111,22 +111,29 @@ function HeroStat({
   );
 }
 
-/** "Free", "Pro Single", "Pro Couple". */
-function planLabel(plan: 'free' | 'single' | 'couple'): string {
+/** "No plan", "MonthFin", "Pro Single", "Pro Couple". */
+function planLabel(plan: 'none' | 'basic' | 'single' | 'couple'): string {
   return t(
-    plan === 'free'
-      ? 'profile.free'
-      : plan === 'single'
-        ? 'profile.proSingle'
-        : 'profile.proCouple',
+    plan === 'none'
+      ? 'profile.noPlan'
+      : plan === 'basic'
+        ? 'profile.basic'
+        : plan === 'single'
+          ? 'profile.proSingle'
+          : 'profile.proCouple',
   );
 }
 
-/** The harvest "Upgrade" tag on a Profile row. */
-function UpgradePill() {
+/** The plan chip: "Free trial" during the trial. */
+function chipLabel(access: { plan: 'none' | 'basic' | 'single' | 'couple'; trial: boolean }) {
+  return access.trial ? t('profile.trial') : planLabel(access.plan);
+}
+
+/** The harvest tag on a Profile row ("Upgrade", "Choose a plan"). */
+function Pill({ label }: { label: string }) {
   return (
     <View style={styles.pill}>
-      <AppText variant="label">{t('profile.upgrade')}</AppText>
+      <AppText variant="label">{label}</AppText>
     </View>
   );
 }
@@ -248,7 +255,7 @@ export function ProfileScreen() {
             <View style={styles.planChip}>
               <Crown size={14} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
               <AppText variant="label" color="evergreen">
-                {access.status === 'free' ? t('profile.free') : planLabel(access.plan)}
+                {chipLabel(access)}
               </AppText>
             </View>
           ) : null}
@@ -317,13 +324,13 @@ export function ProfileScreen() {
           accessibilityLabel={t('profile.membersLabel', { names: memberNames.join(', ') })}
           onPress={() => router.push('/settings/invite')}
         />
-        {access?.plan === 'single' && access.via === 'own' ? (
+        {(access?.plan === 'single' || access?.plan === 'basic') && access.via === 'own' ? (
           <ListRow
             divider
             left={<RowIcon icon={HeartHandshake} tint="amber" />}
             title={t('profile.upgradeCouple')}
             subtitle={t('profile.upgradeCoupleSub')}
-            right={<UpgradePill />}
+            right={<Pill label={t('profile.upgrade')} />}
             accessibilityLabel={t('profile.upgradeCoupleLabel')}
             onPress={() => setProSheet({ kind: 'couple' })}
           />
@@ -397,16 +404,16 @@ export function ProfileScreen() {
         <ListRow
           left={<RowIcon icon={Crown} tint="amber" />}
           title={t('profile.yourPlan')}
-          value={access?.status === 'free' ? undefined : access ? planLabel(access.plan) : ''}
-          right={access?.status === 'free' ? <UpgradePill /> : undefined}
-          showChevron={access?.status !== 'free'}
+          value={!access || !access.hasPlan ? undefined : chipLabel(access)}
+          right={access && !access.hasPlan ? <Pill label={t('profile.choosePlan')} /> : undefined}
+          showChevron={!!access?.hasPlan}
           accessibilityLabel={
-            access?.status === 'free'
+            access && !access.hasPlan
               ? t('profile.planFreeLabel')
-              : t('profile.planLabel', { plan: access ? planLabel(access.plan) : '' })
+              : t('profile.planLabel', { plan: access ? chipLabel(access) : '' })
           }
           onPress={() =>
-            access?.status === 'free' ? setProSheet({ kind: 'upgrade' }) : router.push('/plan')
+            access && !access.hasPlan ? setProSheet({ kind: 'locked' }) : router.push('/plan')
           }
         />
         <ListRow

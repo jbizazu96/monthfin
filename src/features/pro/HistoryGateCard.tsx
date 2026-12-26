@@ -13,7 +13,7 @@ import { ProSheet } from './ProSheet';
 
 /**
  * Shown instead of a month that can't be opened: before the person started with MonthFin
- * ("nothing before January 2027"), or older than MonthFin Free's last 12 months (See plans).
+ * ("nothing before January 2027"), or older than the MonthFin plan's last 12 months (See plans).
  */
 export function HistoryGateCard({
   gate,

@@ -12,7 +12,7 @@ export interface AppNotice {
 export interface CoachSwitch {
   on: boolean;
   dailyLimit: number;
-  /** MonthFin Free's questions: how many, a month or a day. */
+  /** the MonthFin plan's questions: how many, a month or a day. */
   free: FreeRule;
 }
 

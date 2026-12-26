@@ -1,4 +1,10 @@
-import { planForProduct, pricesFromProducts, PRODUCT_IDS } from '../logic';
+import {
+  hasOurEntitlement,
+  planForProduct,
+  pricesFromProducts,
+  PRODUCT_IDS,
+  storeHasTrial,
+} from '../logic';
 
 describe('store products', () => {
   it('map product ids to plans', () => {
@@ -11,7 +17,21 @@ describe('store products', () => {
       billing: 'monthly',
     });
     expect(planForProduct('something_else')).toBeNull();
-    expect(Object.keys(PRODUCT_IDS)).toHaveLength(4);
+    expect(planForProduct('monthfin_basic_yearly')).toEqual({ plan: 'basic', billing: 'yearly' });
+    expect(Object.keys(PRODUCT_IDS)).toHaveLength(6);
+  });
+
+  it('knows a purchase went through from either entitlement', () => {
+    expect(hasOurEntitlement({ monthfin: {} })).toBe(true);
+    expect(hasOurEntitlement({ monthfin_pro: {} })).toBe(true);
+    expect(hasOurEntitlement({ other: {} })).toBe(false);
+  });
+
+  it('sees the free trial in the store products', () => {
+    const product = { identifier: 'monthfin_basic_monthly', price: 3.99, priceString: '$3.99' };
+    expect(storeHasTrial([product])).toBe(false);
+    expect(storeHasTrial([{ ...product, introPrice: { price: 0 } }])).toBe(true);
+    expect(storeHasTrial([{ ...product, identifier: 'x', introPrice: { price: 0 } }])).toBe(false);
   });
 
   it('read the store prices', () => {

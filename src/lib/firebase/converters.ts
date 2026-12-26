@@ -133,7 +133,7 @@ function asCouple(value: unknown): Household['couple'] {
 /** subscriptions/{uid}: their own MonthFin Pro plan, kept by the server from the store. */
 export function asOwnSubscription(d: DocumentData | undefined): OwnSubscription | null {
   if (!d) return null;
-  const plan = d.plan === 'single' || d.plan === 'couple' ? d.plan : null;
+  const plan = d.plan === 'basic' || d.plan === 'single' || d.plan === 'couple' ? d.plan : null;
   const expiresOn = asString(d.expiresOn);
   if (!plan || !DAY_KEY.test(expiresOn)) return null;
   return {
@@ -142,6 +142,7 @@ export function asOwnSubscription(d: DocumentData | undefined): OwnSubscription 
     expiresOn,
     willRenew: d.willRenew === true,
     ...(d.given === true ? { given: true } : {}),
+    ...(d.trial === true ? { trial: true } : {}),
   };
 }
 

@@ -8,7 +8,7 @@ import { useProAccess } from './useProAccess';
 
 /**
  * How far back this person can look (Josue's rule): never before they started with MonthFin,
- * and MonthFin Free only the last 12 months (Pro: all history). Nothing is deleted; totals,
+ * and the MonthFin plan only the last 12 months (Pro: all history). Nothing is deleted; totals,
  * balances and the CSV export always count everything. undefined while loading.
  */
 export function useHistoryLimits(): HistoryLimits | undefined {

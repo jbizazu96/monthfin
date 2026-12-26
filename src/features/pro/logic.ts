@@ -1,12 +1,11 @@
 import { formatDate, monthInText, parseDateKey } from '@/lib/money';
 import { possessive, t, type TextKey } from '@/lib/i18n';
 import { COACH_DAILY_LIMIT, coachFreeRule } from '@/lib/coach';
-import { freeRuleText } from '@/features/coach/logic';
 import type { MonthKey } from '@/types';
 import {
   canSwitchToSingle,
-  FREE_FEATURES,
   PRO_PLANS,
+  TRIAL_DAYS,
   upgradeOffer,
   type OwnSubscription,
   type ProAccess,
@@ -15,17 +14,32 @@ import {
 } from '@/lib/plans';
 
 /**
- * Why the MonthFin Pro sheet opened:
- * - coach: this month's free Coach questions are used up.
- * - upgrade: "Upgrade" in Profile (both plans).
+ * Why the plans opened:
+ * - start: the end of onboarding (every plan, with the free trial; no Not now).
+ * - locked: no plan (the trial ended) and they tried to add or change something (every plan).
+ * - coach: the MonthFin plan's Coach questions are used up (MonthFin Pro).
+ * - upgrade: a MonthFin Pro feature, or "Upgrade" in Profile (MonthFin Pro).
  * - couple: inviting a partner, or "Upgrade to Couple" (only Couple).
  */
 export type ProSheetReason =
-  { kind: 'coach'; month: MonthKey } | { kind: 'upgrade' } | { kind: 'couple' };
+  | { kind: 'start'; couple?: boolean }
+  | { kind: 'locked' }
+  | { kind: 'coach'; month: MonthKey }
+  | { kind: 'upgrade' }
+  | { kind: 'couple' };
 
-/** The sheet's title and the line under it. */
-export function proSheetText(reason: ProSheetReason): { title: string; message: string } {
+/** The sheet's title and the line under it. `trial`: this store account still gets the trial. */
+export function proSheetText(
+  reason: ProSheetReason,
+  trial: boolean = true,
+): { title: string; message: string } {
   switch (reason.kind) {
+    case 'start':
+      return trial
+        ? { title: t('pro.startTitle', { days: TRIAL_DAYS }), message: t('pro.startBody') }
+        : { title: t('pro.pickTitle'), message: t('pro.pickBody') };
+    case 'locked':
+      return { title: t('pro.lockedTitle'), message: t('pro.lockedBody') };
     case 'coach':
       return {
         title: t('pro.keepGoing'),
@@ -48,32 +62,44 @@ export function proSheetText(reason: ProSheetReason): { title: string; message: 
   }
 }
 
-/** The plans the sheet offers: only Couple when that's what they came for. */
+/** Whether the sheet offers the MonthFin plan too (someone with no plan yet). */
+export function offersEveryPlan(reason: ProSheetReason): boolean {
+  return reason.kind === 'start' || reason.kind === 'locked';
+}
+
+/**
+ * The plans the sheet offers: every plan to someone without one, only Couple when that's what
+ * they came for, else MonthFin Pro (Single and Couple).
+ */
 export function sheetPlans(reason: ProSheetReason): readonly ProPlan[] {
-  return reason.kind === 'couple' ? PRO_PLANS.filter((p) => p.id === 'couple') : PRO_PLANS;
+  if (reason.kind === 'couple') return PRO_PLANS.filter((p) => p.id === 'couple');
+  return offersEveryPlan(reason) ? PRO_PLANS : PRO_PLANS.filter((p) => p.pro);
 }
 
 /** The plan picked when the sheet opens. */
 export function startingPlan(reason: ProSheetReason): ProPlanId {
+  if (reason.kind === 'start' && reason.couple) return 'couple';
   return reason.kind === 'couple' ? 'couple' : 'single';
 }
 
-/** The buy button. */
-export function buyLabel(plan: ProPlan): string {
-  return t('pro.continueWith', { plan: plan.name });
+/** The buy button: the free trial while this store account still gets it. */
+export function buyLabel(plan: ProPlan, trial: boolean = false): string {
+  return trial
+    ? t('pro.startTrial', { days: TRIAL_DAYS })
+    : t('pro.continueWith', { plan: plan.name });
 }
 
 /** What the Your plan page shows for this person. */
 export interface PlanView {
-  /** "MonthFin Pro Single", "MonthFin Free". */
+  /** "MonthFin Pro Single", "MonthFin", "No plan". */
   name: string;
   /** The line under the name. */
   status: string;
-  /** warning: a Couple plan that ended (amber). */
+  /** warning: no plan, or a Couple plan that ended (amber). */
   tone: 'pro' | 'free' | 'warning';
   features: readonly TextKey[];
-  /** Which sheet "Upgrade" opens, or no button. */
-  upgrade: 'pro' | 'couple' | null;
+  /** Which plans "Upgrade" / "Choose a plan" opens, or no button. */
+  upgrade: 'all' | 'pro' | 'couple' | null;
   /** "Manage subscription" (their own store subscription). */
   manage: boolean;
   /** "Restore purchase" (not for a partner on someone else's plan). */
@@ -93,11 +119,11 @@ export function planView(
   const owner = people.ownerName || t('pro.yourPartner');
   const partner = people.partnerName || t('pro.yourPartner');
   const free: PlanView = {
-    name: t('pro.freeName'),
-    status: t('pro.freeStatus', { rule: freeRuleText() }),
-    tone: 'free',
-    features: FREE_FEATURES,
-    upgrade: 'pro',
+    name: t('pro.noPlanName'),
+    status: t('pro.noPlanStatus'),
+    tone: 'warning',
+    features: [],
+    upgrade: 'all',
     manage: false,
     restore: true,
     switchNote: null,
@@ -110,8 +136,8 @@ export function planView(
       upgrade: 'couple',
     };
   }
-  if (!plan || !access.pro) return free;
-  const name = t('pro.proName', { plan: plan.name });
+  if (!plan || !access.hasPlan) return free;
+  const name = plan.pro ? t('pro.proName', { plan: plan.name }) : t('pro.basicName');
   if (access.via === 'partner') {
     return {
       name,
@@ -146,7 +172,13 @@ export function planView(
   }
   return {
     name,
-    status: access.renews ? t('pro.renews', { date: ends }) : t('pro.cancelled', { date: ends }),
+    status: access.trial
+      ? access.renews
+        ? t('pro.trialRenews', { date: ends })
+        : t('pro.trialCancelled', { date: ends })
+      : access.renews
+        ? t('pro.renews', { date: ends })
+        : t('pro.cancelled', { date: ends }),
     tone: 'pro',
     features: plan.features,
     upgrade: upgradeOffer(access),
@@ -211,5 +243,5 @@ export function proNotice(input: {
 
 /** Before deleting an account: a subscription that still renews keeps billing until cancelled. */
 export function deleteWarning(access: ProAccess | undefined): boolean {
-  return !!access && access.via === 'own' && access.pro && access.renews;
+  return !!access && access.via === 'own' && access.hasPlan && access.renews && !access.given;
 }

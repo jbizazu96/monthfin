@@ -18,8 +18,8 @@ MonthFin is a money app for families. You type in your own expenses, income, deb
 | The MonthFin version you use and your phone's model and system version (for example "iPhone 15, iOS 18.2")                               | To help when you write to us, and to know which versions are still in use.                                  |
 | Feedback you send (Profile → Send feedback): what it's about, your message, the MonthFin version and phone model, linked to your account | To read it, fix problems and answer you. It never includes your budget.                                     |
 | Your logging streak and the badges you've earned                                                                                         | To show your streak and badges.                                                                             |
-| Coach (only if you use it): your questions, Coach's answers, how many questions you've asked, and when you agreed to use Coach           | To answer your questions, keep your past chats, and count free and MonthFin Pro questions.                  |
-| MonthFin Pro (only if you subscribe): your plan (Single or Couple), monthly or yearly, when it renews or ends, and whether it will renew | To give you, and your partner on a Couple plan, the features you paid for.                                  |
+| Coach (only if you use it): your questions, Coach's answers, how many questions you've asked, and when you agreed to use Coach           | To answer your questions, keep your past chats, and count your plan's questions.                  |
+| Your plan (from the store): MonthFin, Pro Single or Pro Couple, monthly or yearly, whether you're in the free trial, when it renews or ends, and whether it will renew | To give you, and your partner on a Couple plan, the features you paid for.                                  |
 
 We don't collect your location, contacts, photos, bank details or card numbers, or any advertising identifier. Payments are handled by Apple or Google; we never see your card.
 
@@ -30,7 +30,7 @@ We don't collect your location, contacts, photos, bank details or card numbers, 
 - **Google Firebase**, which stores the data and handles sign-in for us. Google processes it only to provide that service. Data is encrypted between your phone and the server.
 - **Apple and Google notification services**, which deliver partner-activity notifications. These notifications never include amounts or categories.
 - **Resend**, which sends MonthFin's emails for us (confirming your email, resetting your password, account notices and reminders). It gets your email address and first name, and the email itself. For a "someone joined your budget" email, it also gets the name the new member typed and your household's name. Our emails never include amounts, balances or categories. If an email to you bounces or is marked as spam, Resend tells us and we stop sending you reminder emails (payday, check-in, wins); account emails like password resets still go out. Write to us to turn them back on.
-- **RevenueCat**, only if you buy or restore MonthFin Pro. RevenueCat checks your App Store or Google Play purchase for us and tells us which plan you have and when it renews or ends. It gets your MonthFin account ID (a random code, not your name or email), your purchase receipts and plan, and basic technical details such as your device type, app version, country and IP address. It never gets your budget, amounts or notes. [Check RevenueCat's current privacy terms and data list before publishing.]
+- **RevenueCat**, when you start a trial, buy or restore a plan. RevenueCat checks your App Store or Google Play purchase for us and tells us which plan you have and when it renews or ends. It gets your MonthFin account ID (a random code, not your name or email), your purchase receipts and plan, and basic technical details such as your device type, app version, country and IP address. It never gets your budget, amounts or notes. [Check RevenueCat's current privacy terms and data list before publishing.]
 - **Apple and Google**, when you subscribe: they handle payment under their own privacy policies.
 - **Your partner, on a Couple plan:** they can see that your Couple plan is active and when it ends, because it gives them MonthFin Pro. They never see your payment details.
 - **Anthropic**, only when you use Coach. See "Coach" below.
@@ -71,7 +71,7 @@ Go to Profile → Delete account. What happens next depends on whether others st
 - **If you are the last member**, we delete your account and the whole household: entries, budgets, debts, goals and bills.
 - **If other members remain**, you leave the household and we delete your account and your personal settings. The entries you logged stay in the shared budget for the others.
 
-Either way, your Coach chats, question counts and MonthFin Pro record are deleted with your account. Deleting your account doesn't cancel a store subscription: cancel it in the App Store or Google Play first. Apple, Google and RevenueCat keep purchase records under their own rules, for example for tax and refunds.
+Either way, your Coach chats, question counts and plan record are deleted with your account. Deleting your account doesn't cancel a store subscription: cancel it in the App Store or Google Play first. Apple, Google and RevenueCat keep purchase records under their own rules, for example for tax and refunds.
 
 ## Your rights, wherever you live
 

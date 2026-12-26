@@ -1,7 +1,9 @@
 import type { TextKey } from '@/lib/i18n';
 
-// MonthFin Pro (Josue's choices, Dec 2026): the free app is for one person; Single and Couple
-// are paid. Prices here are the fallback until RevenueCat gives the store's own (local) prices.
+// MonthFin's plans (Josue's choices, Dec 26, 2026): no free plan. Every plan starts with a
+// 2-week free trial (Apple's introductory offer, once per store account); after it, without a
+// plan, MonthFin is read only. MonthFin (one person) and MonthFin Pro Single and Couple.
+// Prices here are the fallback until RevenueCat gives the store's own (local) prices.
 // The Cloud Functions keep their own copy of the rules (a separate package).
 
 /** The paid plans' family name, shown on the subscription screens. */
@@ -19,15 +21,21 @@ export const SUBSCRIPTIONS_LIVE = true;
  */
 export const COUPLE_GRACE_DAYS = 7;
 
-/** People in a free budget. */
+/** Days of the free trial every plan starts with (the store's introductory offer). */
+export const TRIAL_DAYS = 14;
+
+/** People in a one-person budget (MonthFin and Pro Single). */
 export const FREE_PEOPLE = 1;
 
-export type ProPlanId = 'single' | 'couple';
+/** basic: the MonthFin plan; single and couple: MonthFin Pro. */
+export type ProPlanId = 'basic' | 'single' | 'couple';
 export type Billing = 'monthly' | 'yearly';
 
 export interface ProPlan {
   id: ProPlanId;
   name: string;
+  /** MonthFin Pro (Single, Couple): Pro features. False for the MonthFin plan. */
+  pro: boolean;
   people: number;
   /** Under the name on the plan card. */
   blurb: TextKey;
@@ -37,32 +45,36 @@ export interface ProPlan {
   features: readonly TextKey[];
 }
 
-/** No free trial (Josue's rule): the 3 free Coach questions a month are the trial. */
+/** Every plan, cheapest first. Each starts with the free trial. */
 export const PRO_PLANS: readonly ProPlan[] = [
+  {
+    id: 'basic',
+    name: 'MonthFin',
+    pro: false,
+    people: 1,
+    blurb: 'pro.basicBlurb',
+    monthlyCents: 399,
+    yearlyCents: 2999,
+    features: ['pro.fWhole', 'pro.fCoachMonth', 'pro.fFreeHistory', 'pro.fExport'],
+  },
   {
     id: 'single',
     name: 'Single',
+    pro: true,
     people: 1,
     blurb: 'pro.singleBlurb',
-    monthlyCents: 499,
-    yearlyCents: 3999,
+    monthlyCents: 599,
+    yearlyCents: 4499,
     features: ['pro.fCoachDay', 'pro.fCharts', 'pro.fLookBack', 'pro.fAllHistory', 'pro.fReport'],
   },
   {
     id: 'couple',
     name: 'Couple',
+    pro: true,
     people: 2,
     blurb: 'pro.coupleBlurb',
     monthlyCents: 799,
     yearlyCents: 5999,
     features: ['pro.fCoachDayEach', 'pro.fShared', 'pro.fWho'],
   },
-];
-
-/** What MonthFin Free includes, for the Your plan page. */
-export const FREE_FEATURES: readonly TextKey[] = [
-  'pro.fWhole',
-  'pro.fFreeHistory',
-  'pro.fFreeCoach',
-  'pro.fExport',
 ];

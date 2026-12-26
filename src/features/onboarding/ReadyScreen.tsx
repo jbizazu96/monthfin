@@ -1,17 +1,18 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { CalendarCheck, PartyPopper, Plus, Sparkles } from 'lucide-react-native';
+import { CalendarCheck, PartyPopper, Plus } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, Money, RowIcon, Screen } from '@/components';
-import { ProSheet } from '@/features/pro';
+import { ProPlans } from '@/features/pro/ProSheet';
+import { signOutUser } from '@/lib/firebase';
+import { storeReady } from '@/lib/purchases';
 import { Rise } from '@/features/home/Rise';
 import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import { formatMonth, formatMoney, toDateKey, toMonthKey } from '@/lib/money';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { useT } from '@/lib/i18n';
 import { useHousehold } from '@/lib/session';
-import { colors, radius, sizes, space } from '@/theme';
+import { colors, space } from '@/theme';
 import type { Cents } from '@/types';
 
 import { OnboardingHero } from './OnboardingHero';
@@ -30,7 +31,10 @@ function Line({ label, cents }: { label: string; cents: Cents }) {
   );
 }
 
-/** Mockup 9: You're all set. "Go to Home" saves everything in one batch. */
+/**
+ * Mockup 9: You're all set, then the plans with the free trial. Starting the trial (or a plan)
+ * saves everything in one batch and opens Home; there's no way past it without one.
+ */
 export function ReadyScreen() {
   const t = useT();
   const session = useHousehold();
@@ -39,8 +43,8 @@ export function ReadyScreen() {
   const plan = monthPlan(draft, currentMonth);
   const debtFree = debtFreeEstimate(draft.debts, currentMonth);
   const couple = session?.household.audience === 'couple';
-  const [plans, setPlans] = useState(false);
   const large = useLargeText();
+  const store = storeReady();
 
   function finish() {
     if (!session) return;
@@ -56,8 +60,8 @@ export function ReadyScreen() {
   return (
     <Screen
       backdrop={<WashBackdrop color={colors.mintWash} />}
-      floatFooter
-      footer={<Button label={t('onboarding.ready.goHome')} onPress={finish} />}
+      floatFooter={!store}
+      footer={store ? undefined : <Button label={t('onboarding.ready.goHome')} onPress={finish} />}
     >
       <Button
         variant="text"
@@ -132,33 +136,23 @@ export function ReadyScreen() {
         </Card>
       </Rise>
 
-      {/* MonthFin Pro (Josue's choice): a card with a button, never a page in the way. */}
-      <Rise order={3}>
-        <Card tone="mint" style={styles.pro}>
-          <View style={styles.proHeader}>
-            <View style={styles.proIcon}>
-              <Sparkles size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-            </View>
-            <AppText variant="h2" style={styles.flex}>
-              {t(couple ? 'onboarding.ready.proCoupleTitle' : 'onboarding.ready.proTitle')}
-            </AppText>
-          </View>
-          <AppText color="inkMuted">
-            {t(couple ? 'onboarding.ready.proCouple' : 'onboarding.ready.proFree')}
-          </AppText>
+      {/* The last page is the plans, with the free trial (Josue's rule, Dec 26, 2026): the
+          budget is saved once a plan or the trial starts. */}
+      {/* A phone whose store isn't set up yet (Android until Google Play) can't buy anything:
+          it goes straight to Home, everything open. */}
+      {store ? (
+        <>
+          <Rise order={3}>
+            <ProPlans reason={{ kind: 'start', couple }} onBought={finish} onRestored={finish} />
+          </Rise>
           <Button
-            variant="secondary"
-            label={t('onboarding.ready.seePlans')}
-            onPress={() => setPlans(true)}
+            variant="dangerText"
+            label={t('onboarding.ready.logOut')}
+            onPress={() => void signOutUser()}
+            style={styles.logOut}
           />
-        </Card>
-      </Rise>
-      <ProSheet
-        visible={plans}
-        reason={couple ? { kind: 'couple' } : { kind: 'upgrade' }}
-        onClose={() => setPlans(false)}
-        onBought={() => setPlans(false)}
-      />
+        </>
+      ) : null}
     </Screen>
   );
 }
@@ -175,14 +169,5 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: colors.evergreen700, marginVertical: space.xs },
   flex: { flex: 1 },
   left: { fontSize: 32 },
-  pro: { gap: space.md },
-  proHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  proIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    backgroundColor: colors.card,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  logOut: { alignSelf: 'center', paddingHorizontal: space.lg },
 });

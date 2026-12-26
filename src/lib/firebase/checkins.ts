@@ -1,3 +1,4 @@
+import { paywallInstead } from '@/lib/paywall';
 import { doc, serverTimestamp, setDoc, writeBatch } from '@react-native-firebase/firestore';
 
 import type { Cents, DateKey, MonthKey } from '@/types';
@@ -19,6 +20,7 @@ export interface CheckinInput {
  * check-in is never recorded without its plan. Not awaited by screens (works offline).
  */
 export function saveCheckin(hid: string, input: CheckinInput): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   batch.set(refs.budget(hid, input.plannedMonth), {
     id: input.plannedMonth,

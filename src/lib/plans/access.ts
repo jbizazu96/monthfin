@@ -16,6 +16,8 @@ export interface OwnSubscription {
   willRenew: boolean;
   /** Given by the MonthFin team (dashboard), not bought: nothing to manage in the store. */
   given?: boolean;
+  /** In the store's free trial: it turns into the paid plan on expiresOn unless cancelled. */
+  trial?: boolean;
 }
 
 /** The owner's Couple plan, copied onto the household so the partner can read it. */
@@ -25,17 +27,22 @@ export interface HouseholdCouple {
 }
 
 /**
- * - free: never paid, or paid long ago.
- * - active: Pro now.
+ * - none: no plan (never started the trial, or the plan ended): MonthFin is read only.
+ * - active: a plan now (the trial included).
  * - grace: the owner's Couple plan ended; the partner keeps Pro until graceEndsOn.
  * - lapsed: the owner, whose Couple plan ended; their partner leaves on graceEndsOn.
- * - ended: the partner, after the grace days: they continue on their own free budget.
+ * - ended: the partner, after the grace days: they continue on their own budget (with a plan).
  */
-export type ProStatus = 'free' | 'active' | 'grace' | 'lapsed' | 'ended';
+export type ProStatus = 'none' | 'active' | 'grace' | 'lapsed' | 'ended';
 
 export interface ProAccess {
-  plan: 'free' | ProPlanId;
+  plan: 'none' | ProPlanId;
+  /** MonthFin Pro (Single or Couple): charts, the report, all history, 30 Coach questions a day. */
   pro: boolean;
+  /** Any plan, the trial included: they can add and change things. False: read only. */
+  hasPlan: boolean;
+  /** active and own: in the store's free trial. */
+  trial: boolean;
   status: ProStatus;
   /** own: they pay. partner: the household owner's Couple plan. */
   via: 'own' | 'partner' | null;
@@ -50,9 +57,11 @@ export interface ProAccess {
 }
 
 const FREE: ProAccess = {
-  plan: 'free',
+  plan: 'none',
   pro: false,
-  status: 'free',
+  hasPlan: false,
+  trial: false,
+  status: 'none',
   via: null,
   graceEndsOn: null,
   renews: false,
@@ -72,10 +81,14 @@ export function proAccess(input: {
   today: DateKey;
 }): ProAccess {
   const { uid, own, couple, today } = input;
-  if (own && today <= own.expiresOn) {
+  const partnerCoupleOn = !!couple && couple.ownerId !== uid && today <= couple.expiresOn;
+  // A partner's Couple plan beats their own MonthFin plan (it gives Pro).
+  if (own && today <= own.expiresOn && !(own.plan === 'basic' && partnerCoupleOn)) {
     return {
       plan: own.plan,
-      pro: true,
+      pro: own.plan !== 'basic',
+      hasPlan: true,
+      trial: own.trial === true,
       status: 'active',
       via: 'own',
       graceEndsOn: null,
@@ -91,10 +104,18 @@ export function proAccess(input: {
     return today <= graceEndsOn ? { ...FREE, status: 'lapsed', graceEndsOn } : FREE;
   }
   if (today <= couple.expiresOn) {
-    return { ...FREE, plan: 'couple', pro: true, status: 'active', via: 'partner' };
+    return { ...FREE, plan: 'couple', pro: true, hasPlan: true, status: 'active', via: 'partner' };
   }
   if (today <= graceEndsOn) {
-    return { ...FREE, plan: 'couple', pro: true, status: 'grace', via: 'partner', graceEndsOn };
+    return {
+      ...FREE,
+      plan: 'couple',
+      pro: true,
+      hasPlan: true,
+      status: 'grace',
+      via: 'partner',
+      graceEndsOn,
+    };
   }
   return { ...FREE, status: 'ended' };
 }
@@ -119,12 +140,22 @@ export function canSwitchToSingle(memberCount: number): boolean {
 }
 
 /**
- * Which upgrade to offer: both plans to someone free, Couple to a Single subscriber, nothing
- * to Couple (they have it all, or it's their partner's to manage).
+ * Which plans to offer: every plan to someone without one, Single and Couple to the MonthFin
+ * plan, Couple to a Single subscriber, nothing to Couple (they have it all, or it's their
+ * partner's to manage).
  */
-export function upgradeOffer(access: ProAccess): 'pro' | 'couple' | null {
+export function upgradeOffer(access: ProAccess): 'all' | 'pro' | 'couple' | null {
+  if (!access.hasPlan) return 'all';
   if (!access.pro) return 'pro';
   return access.plan === 'single' ? 'couple' : null;
+}
+
+/**
+ * Whether they can add and change things: any plan or the trial. Without one MonthFin is read
+ * only (Josue's rule); `live` false (no store on this phone yet) keeps everything open.
+ */
+export function canWrite(access: ProAccess, live: boolean): boolean {
+  return !live || access.hasPlan;
 }
 
 /**

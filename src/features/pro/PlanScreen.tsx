@@ -73,36 +73,48 @@ export function PlanScreen() {
         </View>
       ) : null}
 
-      <View style={styles.section}>
-        <AppText variant="h2" accessibilityRole="header">
-          {t('pro.whatsIncluded')}
-        </AppText>
-        <Card style={styles.features}>
-          {view.features.map((feature) => (
-            <View key={feature} style={styles.feature}>
-              <Check
-                size={sizes.iconSmall}
-                color={colors.evergreen}
-                strokeWidth={sizes.iconStroke}
-              />
-              {/* "Coach: 3 free questions a month" follows the dashboard's setting. */}
-              <AppText style={styles.flex}>{t(feature, { rule: freeRuleText() })}</AppText>
-            </View>
-          ))}
-        </Card>
-      </View>
+      {view.features.length ? (
+        <View style={styles.section}>
+          <AppText variant="h2" accessibilityRole="header">
+            {t('pro.whatsIncluded')}
+          </AppText>
+          <Card style={styles.features}>
+            {view.features.map((feature) => (
+              <View key={feature} style={styles.feature}>
+                <Check
+                  size={sizes.iconSmall}
+                  color={colors.evergreen}
+                  strokeWidth={sizes.iconStroke}
+                />
+                <AppText style={styles.flex}>{t(feature, { rule: freeRuleText() })}</AppText>
+              </View>
+            ))}
+          </Card>
+        </View>
+      ) : null}
 
       <View style={styles.actions}>
         {view.upgrade ? (
           <Button
             label={
-              view.tone === 'warning'
-                ? t('pro.renewCouple')
+              view.upgrade === 'all'
+                ? t('profile.choosePlan')
                 : view.upgrade === 'couple'
-                  ? t('pro.upgradeCouple')
+                  ? view.tone === 'warning'
+                    ? t('pro.renewCouple')
+                    : t('pro.upgradeCouple')
                   : t('pro.seePro')
             }
-            onPress={() => setSheet({ kind: view.upgrade === 'couple' ? 'couple' : 'upgrade' })}
+            onPress={() =>
+              setSheet({
+                kind:
+                  view.upgrade === 'all'
+                    ? 'locked'
+                    : view.upgrade === 'couple'
+                      ? 'couple'
+                      : 'upgrade',
+              })
+            }
           />
         ) : null}
         {view.manage ? (

@@ -30,6 +30,12 @@ import {
 } from '../logic';
 
 const today = '2026-12-17';
+// These tests count with 3 questions a month (the MonthFin plan's default is 30, set on the
+// dashboard), so the numbers stay small.
+const THREE = { limit: 3, period: 'month' as const };
+beforeEach(() => setCoachFreeRule(THREE));
+afterAll(() => setCoachFreeRule(COACH_FREE_DEFAULT));
+
 const free = (freeUsed: number): CoachState => ({
   plan: 'free',
   freeUsed,
@@ -54,7 +60,7 @@ describe('questions left', () => {
     expect(questionsLeft(pro(30, '2026-12-16'), today).todayLeft).toBe(30);
     expect(questionsLeft(free(5), today).freeLeft).toBe(0);
   });
-  it('gives 3 new free questions each month', () => {
+  it('gives 3 new questions each month', () => {
     expect(questionsLeft(free(3), '2027-01-01').freeLeft).toBe(3);
     expect(questionsLeft({ ...free(3), freeMonth: '' }, today).freeLeft).toBe(3);
   });
@@ -69,16 +75,16 @@ describe('pill and limits', () => {
     expect(pillText(free(30), today, NONE)).toBeNull();
     expect(coachLimit(free(30), today, NONE)).toBeNull();
   });
-  it('counts down free questions', () => {
-    expect(pillText(null, today, ALL)).toBe('3 free questions left this month');
-    expect(pillText(free(2), today, ALL)).toBe('1 free question left this month');
-    expect(pillText(free(3), today, ALL)).toBe('No free questions left this month');
+  it('counts down questions', () => {
+    expect(pillText(null, today, ALL)).toBe('3 questions left this month');
+    expect(pillText(free(2), today, ALL)).toBe('1 question left this month');
+    expect(pillText(free(3), today, ALL)).toBe('No questions left this month');
     expect(coachLimit(free(2), today, ALL)).toBeNull();
     expect(coachLimit(free(3), today, ALL)).toBe('paywall');
   });
   it('shows Pro questions left today and the cap', () => {
-    expect(pillText(pro(3), today, ALL)).toBe('Coach Pro · 27 left today');
-    expect(pillText(pro(30), today, ALL)).toBe('Coach Pro · back at midnight');
+    expect(pillText(pro(3), today, ALL)).toBe('MonthFin Pro · 27 left today');
+    expect(pillText(pro(30), today, ALL)).toBe('MonthFin Pro · back at midnight');
     expect(coachLimit(pro(29), today, ALL)).toBeNull();
     expect(coachLimit(pro(30), today, ALL)).toBe('daily-cap');
   });
@@ -397,18 +403,14 @@ describe('withPlan', () => {
 
 describe('freeBackText', () => {
   it('names the first day of next month', () => {
-    expect(freeBackText('2026-12-17')).toBe(
-      'Your 3 free questions come back on Friday, January 1.',
-    );
-    expect(freeBackText('2027-01-31')).toBe(
-      'Your 3 free questions come back on Monday, February 1.',
-    );
+    expect(freeBackText('2026-12-17')).toBe('Your 3 questions come back on Friday, January 1.');
+    expect(freeBackText('2027-01-31')).toBe('Your 3 questions come back on Monday, February 1.');
   });
 });
 
 describe('free questions set on the dashboard', () => {
   const daily = { limit: 10, period: 'day' as const };
-  afterEach(() => setCoachFreeRule(COACH_FREE_DEFAULT));
+  afterEach(() => setCoachFreeRule(THREE));
   const used = (n: number, key: string) => ({
     plan: 'free' as const,
     freeUsed: n,
@@ -423,22 +425,18 @@ describe('free questions set on the dashboard', () => {
     // Moving from a month to a day starts again at the full number.
     expect(questionsLeft(used(3, '2026-12'), '2026-12-26', 30, daily).freeLeft).toBe(10);
     expect(freeBackText('2026-12-26', daily)).toBe(
-      'Your 10 free questions come back on Sunday, December 27.',
+      'Your 10 questions come back on Sunday, December 27.',
     );
   });
 
   it('says the rule and "today" in the texts', () => {
-    expect(freeRuleText()).toBe('3 free questions a month');
+    expect(freeRuleText()).toBe('3 questions a month');
     setCoachFreeRule(daily);
-    expect(freeRuleText()).toBe('10 free questions a day');
+    expect(freeRuleText()).toBe('10 questions a day');
     const paywall = { paywall: true, dailyCap: true };
-    expect(pillText(used(4, '2026-12-26'), '2026-12-26', paywall)).toBe(
-      '6 free questions left today',
-    );
-    expect(pillText(used(10, '2026-12-26'), '2026-12-26', paywall)).toBe(
-      'No free questions left today',
-    );
-    expect(problemText('paywall')).toBe('You’ve used today’s free questions.');
-    expect(freeRuleText({ limit: 1, period: 'month' })).toBe('1 free question a month');
+    expect(pillText(used(4, '2026-12-26'), '2026-12-26', paywall)).toBe('6 questions left today');
+    expect(pillText(used(10, '2026-12-26'), '2026-12-26', paywall)).toBe('No questions left today');
+    expect(problemText('paywall')).toBe('You’ve used today’s questions.');
+    expect(freeRuleText({ limit: 1, period: 'month' })).toBe('1 question a month');
   });
 });

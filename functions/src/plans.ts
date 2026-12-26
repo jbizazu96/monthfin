@@ -1,5 +1,7 @@
-// MonthFin Pro on the server: who has Pro and what happens when a Couple plan ends. Pure (no
-// Firebase), so it can be tested. Same rules as src/lib/plans in the app (a separate package).
+// MonthFin's plans on the server (Josue's choice, Dec 26, 2026: no free plan; a 2-week free
+// trial through the store, then MonthFin $3.99, MonthFin Pro Single $5.99 or Couple $7.99):
+// who has which plan and what happens when a Couple plan ends. Pure (no Firebase), so it can be
+// tested. Same rules as src/lib/plans in the app (a separate package).
 
 /** On since RevenueCat is in; off skips the Pro checks. Same as SUBSCRIPTIONS_LIVE in the app. */
 export const PRO_LIVE = true;
@@ -7,7 +9,11 @@ export const PRO_LIVE = true;
 /** Days the partner keeps Pro and the shared budget after the owner's Couple plan ends. */
 export const COUPLE_GRACE_DAYS = 7;
 
-export type ProPlanId = 'single' | 'couple';
+/** basic: the MonthFin plan. single and couple: MonthFin Pro. */
+export type ProPlanId = 'basic' | 'single' | 'couple';
+
+/** What someone has today: a plan, or none (never subscribed, or the trial or plan ended). */
+export type PlanNow = ProPlanId | 'none';
 
 /** subscriptions/{uid}: written only by the server, from the store (RevenueCat). */
 export interface OwnSubscription {
@@ -20,6 +26,8 @@ export interface OwnSubscription {
   sandbox?: boolean;
   /** Given by the team from the dashboard (Support → Give MonthFin Pro): no store, no money. */
   given?: boolean;
+  /** In the store's free trial (2 weeks): nothing paid yet. */
+  trial?: boolean;
 }
 
 /** households/{hid}.couple: the owner's Couple plan, so the partner's Pro can be checked. */
@@ -34,7 +42,8 @@ const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
 export function asSubscription(data: Record<string, unknown> | undefined): OwnSubscription | null {
   if (!data) return null;
-  const plan = data.plan === 'single' || data.plan === 'couple' ? data.plan : null;
+  const plan =
+    data.plan === 'basic' || data.plan === 'single' || data.plan === 'couple' ? data.plan : null;
   if (!plan || typeof data.expiresOn !== 'string' || !DAY_KEY.test(data.expiresOn)) return null;
   return {
     plan,
@@ -42,6 +51,7 @@ export function asSubscription(data: Record<string, unknown> | undefined): OwnSu
     expiresOn: data.expiresOn,
     willRenew: data.willRenew === true,
     ...(data.given === true ? { given: true } : {}),
+    ...(data.trial === true ? { trial: true } : {}),
   };
 }
 
@@ -69,17 +79,28 @@ export function graceEndsOn(couple: HouseholdCouple): string {
   return addDaysToKey(couple.expiresOn, COUPLE_GRACE_DAYS);
 }
 
-/** Whether this person has Pro today: their own plan, or their household owner's Couple plan. */
-export function hasPro(input: {
+/**
+ * The plan this person has today: their own (trial included), or their household owner's
+ * Couple plan (through its grace days), whichever is more; 'none' without either.
+ */
+export function planNow(input: {
   uid: string;
   own: OwnSubscription | null;
   couple: HouseholdCouple | null;
   today: string;
-}): boolean {
+}): PlanNow {
   const { uid, own, couple, today } = input;
-  if (own && today <= own.expiresOn) return true;
-  if (!couple || couple.ownerId === uid) return false;
-  return today <= graceEndsOn(couple);
+  const mine = own && today <= own.expiresOn ? own.plan : 'none';
+  const partners =
+    couple && couple.ownerId !== uid && today <= graceEndsOn(couple) ? 'couple' : 'none';
+  if (mine === 'none') return partners;
+  return partners === 'couple' && mine === 'basic' ? 'couple' : mine;
+}
+
+/** Whether this person has MonthFin Pro today (Single or Couple, their own or their partner's). */
+export function hasPro(input: Parameters<typeof planNow>[0]): boolean {
+  const plan = planNow(input);
+  return plan === 'single' || plan === 'couple';
 }
 
 /** Whether the owner pays for Couple today (needed to invite a partner). */

@@ -5,10 +5,15 @@ import { timingSafeEqual } from 'node:crypto';
 
 import type { OwnSubscription, ProPlanId } from './plans';
 
-/** RevenueCat's entitlement that every MonthFin Pro product unlocks. */
-export const ENTITLEMENT_ID = 'monthfin_pro';
+/**
+ * RevenueCat's entitlements: `monthfin` is on all six products (Dec 26, 2026); `monthfin_pro`
+ * only on the four MonthFin Pro ones (from before). The plan comes from the product id.
+ */
+export const ENTITLEMENT_IDS = ['monthfin', 'monthfin_pro'];
 
 export const PRODUCT_IDS: Record<string, { plan: ProPlanId; billing: 'monthly' | 'yearly' }> = {
+  monthfin_basic_monthly: { plan: 'basic', billing: 'monthly' },
+  monthfin_basic_yearly: { plan: 'basic', billing: 'yearly' },
   monthfin_pro_single_monthly: { plan: 'single', billing: 'monthly' },
   monthfin_pro_single_yearly: { plan: 'single', billing: 'yearly' },
   monthfin_pro_couple_monthly: { plan: 'couple', billing: 'monthly' },
@@ -77,7 +82,12 @@ export function subscriptionFromSubscriber(
   if (!subscriber || typeof subscriber !== 'object') return null;
   const data = subscriber as Record<string, unknown>;
   const entitlements = (data.entitlements ?? {}) as Record<string, unknown>;
-  const entitlement = entitlements[ENTITLEMENT_ID] as Record<string, unknown> | undefined;
+  // The one that lasts longest (both name the same product when it is a MonthFin Pro one).
+  const entitlement = ENTITLEMENT_IDS.map(
+    (id) => entitlements[id] as Record<string, unknown> | undefined,
+  )
+    .filter((e): e is Record<string, unknown> => !!e)
+    .sort((a, b) => String(b.expires_date ?? '').localeCompare(String(a.expires_date ?? '')))[0];
   if (!entitlement) return null;
   const product = planForProduct(entitlement.product_identifier);
   const expiresOn = dayOf(entitlement.expires_date);
@@ -94,5 +104,7 @@ export function subscriptionFromSubscriber(
     willRenew: stillOn && !cancelled,
     // A store test purchase (TestFlight, sandbox): kept apart on the dashboard.
     ...(sub?.is_sandbox === true ? { sandbox: true } : {}),
+    // The 2-week free trial: nothing paid yet.
+    ...(sub?.period_type === 'trial' && stillOn ? { trial: true } : {}),
   };
 }

@@ -37,7 +37,7 @@ const RESULTS: Record<string, { text: string; tone: 'done' | 'info' }> = {
     text: 'Email block cleared. Reminder emails go to them again.',
     tone: 'done',
   },
-  'free questions back': { text: 'Their free Coach questions are back.', tone: 'done' },
+  'free questions back': { text: 'Their MonthFin plan Coach questions are back.', tone: 'done' },
   'logged out everywhere': {
     text: 'Logged out everywhere. Each phone asks them to log in within the hour.',
     tone: 'done',
@@ -48,8 +48,8 @@ const RESULTS: Record<string, { text: string; tone: 'done' | 'info' }> = {
 /** Results that carry details ("gave Pro Single until 2027-03-25"). */
 function resultText(result: string): { text: string; tone: 'done' | 'info' } {
   if (result.startsWith('gave Pro')) {
-    const [, plan, day] = /gave Pro (\w+) until (\S+)/.exec(result) ?? [];
-    return { text: `MonthFin Pro ${plan} given until ${plainDate(day)}.`, tone: 'done' };
+    const [, plan, day] = /gave (.+) until (\S+)/.exec(result) ?? [];
+    return { text: `${planTitle(plan)} given until ${plainDate(day)}.`, tone: 'done' };
   }
   return RESULTS[result] ?? { text: result, tone: 'info' };
 }
@@ -363,12 +363,12 @@ function Person({
     actions.push({
       action: 'resetCoachFree',
       icon: 'coach',
-      title: 'Give free Coach questions back',
+      title: 'Give Coach questions back',
       text: `They used ${user.coach.freeUsed}. Give them all back now, for example after Coach failed on them.`,
       button: 'Give back',
       ask: {
-        title: 'Give their free questions back?',
-        message: 'Their free Coach questions start again at the full number.',
+        title: 'Give their Coach questions back?',
+        message: 'Their MonthFin plan Coach questions start again at the full number.',
         confirmLabel: 'Give back',
       },
     });
@@ -392,12 +392,13 @@ function Person({
       action: 'takeBackPro',
       icon: 'card',
       title: 'End the MonthFin Pro you gave',
-      text: `Given until ${plainDate(user.plan.expiresOn)}. They go back to MonthFin Free now.`,
+      text: `Given until ${plainDate(user.plan.expiresOn)}. They have no plan after this (read only).`,
       button: 'End it',
       tone: 'danger',
       ask: {
         title: 'End their MonthFin Pro now?',
-        message: 'They go back to MonthFin Free. Their budget stays as it is.',
+        message:
+          'They have no plan after this, so MonthFin is read only for them. Their budget stays as it is.',
         confirmLabel: 'End MonthFin Pro',
       },
     });
@@ -459,7 +460,13 @@ function Person({
             ) : (
               <Badge tone="harvest">Onboarding not finished</Badge>
             )}
-            {user.plan ? <Badge tone="green">MonthFin Pro</Badge> : <Badge tone="ink">Free</Badge>}
+            {user.plan && !ended(user.plan.expiresOn) ? (
+              <Badge tone="green">
+                {user.plan.trial ? 'Free trial' : planName(user.plan.plan)}
+              </Badge>
+            ) : (
+              <Badge tone="ink">No plan</Badge>
+            )}
             {user.joinLocked ? (
               <Badge tone="amber" icon="lock">
                 Invite codes locked
@@ -521,8 +528,9 @@ function Person({
             {user.plan ? (
               <>
                 <Fact label="Plan">
-                  MonthFin Pro {user.plan.plan === 'couple' ? 'Couple' : 'Single'}
+                  {planName(user.plan.plan)}
                   {user.plan.given ? ' (given by the team)' : ''}
+                  {user.plan.trial ? ' (free trial)' : ''}
                 </Fact>
                 {user.plan.given ? null : (
                   <Fact label="Billing">
@@ -534,14 +542,14 @@ function Person({
                 </Fact>
               </>
             ) : (
-              <Fact label="Plan">MonthFin Free</Fact>
+              <Fact label="Plan">No plan</Fact>
             )}
           </dl>
         </Panel>
         <Panel icon="coach" title="Coach">
           <dl className="facts">
             <Fact label="Using Coach">{user.coach.agreed ? 'Yes' : 'No'}</Fact>
-            <Fact label="Free questions">
+            <Fact label="MonthFin plan questions">
               {user.coach.freeMonth
                 ? `${user.coach.freeUsed} in ${plainDate(user.coach.freeMonth)}`
                 : 'None yet'}
@@ -662,6 +670,18 @@ function Person({
 }
 
 /** Whether a plan's last day has passed. */
+/** "MonthFin", "MonthFin Pro Single", "MonthFin Pro Couple". */
+function planName(plan: string): string {
+  if (plan === 'basic') return 'MonthFin';
+  return `MonthFin Pro ${plan === 'couple' ? 'Couple' : 'Single'}`;
+}
+
+/** The server's log words ("Pro Couple", "MonthFin") as a plan name. */
+function planTitle(words: string | undefined): string {
+  if (!words) return 'A plan';
+  return words === 'MonthFin' ? 'MonthFin' : `MonthFin ${words}`;
+}
+
 function ended(expiresOn: string): boolean {
   return expiresOn < new Date().toISOString().slice(0, 10);
 }
@@ -680,11 +700,11 @@ function GivePro({
   busy: boolean;
   onAsk: (ask: Ask & { action: Action; extra?: Record<string, unknown> }) => void;
 }) {
-  const [plan, setPlan] = useState<'single' | 'couple'>('single');
+  const [plan, setPlan] = useState<'basic' | 'single' | 'couple'>('single');
   const [months, setMonths] = useState(3);
-  const planName = plan === 'couple' ? 'Couple' : 'Single';
+  const name = planName(plan);
   return (
-    <Panel icon="card" title={given ? 'Give MonthFin Pro again' : 'Give MonthFin Pro'}>
+    <Panel icon="card" title={given ? 'Give a plan again' : 'Give a plan'}>
       <p className="muted small">
         For testers, friends or early users: no store and no money. It never renews; a real purchase
         replaces it. {given ? 'This replaces the plan you gave before.' : ''}
@@ -695,10 +715,11 @@ function GivePro({
           <select
             className="select"
             value={plan}
-            onChange={(e) => setPlan(e.target.value as 'single' | 'couple')}
+            onChange={(e) => setPlan(e.target.value as 'basic' | 'single' | 'couple')}
           >
-            <option value="single">Single</option>
-            <option value="couple">Couple (their partner gets it too)</option>
+            <option value="basic">MonthFin</option>
+            <option value="single">MonthFin Pro Single</option>
+            <option value="couple">MonthFin Pro Couple (their partner gets it too)</option>
           </select>
         </label>
         <label className="field">
@@ -725,11 +746,11 @@ function GivePro({
               extra: { plan, months },
               icon: 'card',
               tone: 'question',
-              title: `Give MonthFin Pro ${planName}?`,
-              message: `They get MonthFin Pro ${planName} for ${months} ${
+              title: `Give ${name}?`,
+              message: `They get ${name} for ${months} ${
                 months === 1 ? 'month' : 'months'
               }, right away. Nothing is charged.`,
-              confirmLabel: 'Give MonthFin Pro',
+              confirmLabel: `Give ${name}`,
             })
           }
         >
