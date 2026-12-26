@@ -2265,7 +2265,7 @@ export const fr: Texts = {
     fShared: 'Budget, dettes et objectifs partagés',
     fWho: 'Voir qui a dépensé quoi, ensemble ou séparément',
     fWhole: 'Tout votre budget : dépenses, factures, objectifs et outils',
-    fFreeCoach: '3 questions à Coach par mois',
+    fFreeCoach: 'Coach : {rule}',
     fExport: 'Exporter vos opérations (CSV)',
     perYear: '/an',
     perMonth: '/mois',
@@ -2278,6 +2278,8 @@ export const fr: Texts = {
     keepGoing: 'Continuez la conversation',
     keepGoingBody:
       'Vous avez utilisé vos {free} questions gratuites de {month}. Choisissez une formule pour poser jusqu’à {daily} questions par jour.',
+    keepGoingBodyToday:
+      'Vous avez utilisé vos {free} questions gratuites d’aujourd’hui. Choisissez une formule pour poser jusqu’à {daily} questions par jour.',
     together: 'Gérez votre budget à deux avec Couple',
     togetherBody:
       'Invitez votre partenaire dans un budget partagé. Vous avez tous les deux MonthFin Pro, chacun avec son propre compte.',
@@ -2287,7 +2289,7 @@ export const fr: Texts = {
     continueWith: 'Continuer avec {plan}',
     yourPartner: 'Votre partenaire',
     freeName: 'MonthFin Gratuit',
-    freeStatus: 'Votre budget est gratuit. Coach répond à 3 questions par mois.',
+    freeStatus: 'Votre budget est gratuit. Coach : {rule}.',
     lapsedStatus:
       'Votre formule Couple est terminée. {partner} garde votre budget partagé jusqu’au {date}. Renouvelez-la pour continuer à deux.',
     proName: 'MonthFin Pro {plan}',
@@ -2455,14 +2457,20 @@ export const fr: Texts = {
     proMidnight: 'Coach Pro · de retour à minuit',
     proLeft: 'Coach Pro · {count} restantes aujourd’hui',
     noFree: 'Plus de questions gratuites ce mois-ci',
+    noFreeToday: 'Plus de questions gratuites aujourd’hui',
     freeLeft: {
       one: '{count} question gratuite restante ce mois-ci',
       other: '{count} questions gratuites restantes ce mois-ci',
+    },
+    freeLeftToday: {
+      one: '{count} question gratuite restante aujourd’hui',
+      other: '{count} questions gratuites restantes aujourd’hui',
     },
     offline: 'Coach a besoin d’une connexion. Vos saisies s’enregistrent quand même hors ligne.',
     failed: 'Coach n’a pas pu répondre pour l’instant. Réessayez.',
     deleted: 'Cette conversation a été supprimée. Commencez-en une nouvelle.',
     paywall: 'Vous avez utilisé les questions gratuites de ce mois-ci.',
+    paywallToday: 'Vous avez utilisé les questions gratuites d’aujourd’hui.',
     dailyCap: 'C’est tout pour les questions d’aujourd’hui. Coach revient à minuit.',
     subtitle: 'Répond avec vos chiffres de {month}',
     answerNote: 'D’après vos totaux de {month}',
@@ -2509,6 +2517,7 @@ export const fr: Texts = {
     },
     seePlans: 'Voir les formules',
     freeUsedTitle: 'Plus de questions gratuites ce mois-ci',
+    freeUsedTitleToday: 'Plus de questions gratuites aujourd’hui',
     freeUsedBody: 'Choisissez une formule pour continuer, ou revenez le {date}.',
     capBody:
       'Coach revient à minuit. Vos conversations sont enregistrées, et le reste de MonthFin fonctionne normalement.',
@@ -2529,7 +2538,15 @@ export const fr: Texts = {
       '{greeting} {name} ! Je suis Coach, votre compagnon personnel dans MonthFin.\n\nJe suis là pour toutes vos questions sur votre argent, petites ou grandes : comment se passe votre mois, où part votre argent, comment rester dans votre budget, quand vos dettes seront remboursées, si vous pouvez vous offrir quelque chose, ou où trouver une fonction dans l’app. Je regarde vos propres chiffres MonthFin et je vous réponds simplement, sans jamais vous juger.\n\nVoyez-moi comme un ami doué avec les chiffres, qui a toujours du temps pour vous. Voici où en est votre mois :',
     welcome:
       '{greeting} ! Je suis Coach, votre compagnon personnel dans MonthFin.\n\nJe suis là pour toutes vos questions sur votre argent, petites ou grandes : comment se passe votre mois, où part votre argent, comment rester dans votre budget, quand vos dettes seront remboursées, si vous pouvez vous offrir quelque chose, ou où trouver une fonction dans l’app. Je regarde vos propres chiffres MonthFin et je vous réponds simplement, sans jamais vous juger.\n\nVoyez-moi comme un ami doué avec les chiffres, qui a toujours du temps pour vous. Voici où en est votre mois :',
-    tryFree: 'Essayer {count} questions gratuites par mois',
+    tryFree: 'Essayer : {rule}',
+    freeRuleMonth: {
+      one: '{count} question gratuite par mois',
+      other: '{count} questions gratuites par mois',
+    },
+    freeRuleDay: {
+      one: '{count} question gratuite par jour',
+      other: '{count} questions gratuites par jour',
+    },
     start: 'Commencer avec Coach',
     notNow: 'Pas maintenant',
     meet: 'Voici Coach',

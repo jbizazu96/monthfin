@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react-native';
+import { freeRuleText } from '@/features/coach/logic';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -84,7 +85,8 @@ export function PlanScreen() {
                 color={colors.evergreen}
                 strokeWidth={sizes.iconStroke}
               />
-              <AppText style={styles.flex}>{t(feature)}</AppText>
+              {/* "Coach: 3 free questions a month" follows the dashboard's setting. */}
+              <AppText style={styles.flex}>{t(feature, { rule: freeRuleText() })}</AppText>
             </View>
           ))}
         </Card>

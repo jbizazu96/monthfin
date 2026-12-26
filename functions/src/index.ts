@@ -81,6 +81,7 @@ import {
   looksGarbled,
   retryModel,
   COACH_SYSTEM_PROMPT,
+  limitsBlock,
   questionsLeft,
   refundQuestion,
   reserveQuestion,
@@ -709,6 +710,7 @@ async function coachSettings() {
 function askClaude(
   client: Anthropic,
   model: string,
+  limits: string,
   notes: string,
   summary: string,
   history: StoredMessage[],
@@ -722,6 +724,7 @@ function askClaude(
     system: [
       // Same for everyone: cached. The team's notes and the summary change, so they come after.
       { type: 'text', text: COACH_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } },
+      { type: 'text', text: limits },
       ...(notes ? [{ type: 'text' as const, text: notesBlock(notes) }] : []),
       { type: 'text', text: summaryBlock(summary) },
     ],
@@ -765,6 +768,8 @@ export const askCoach = onCall(
       throw new HttpsError('not-found', errors.chatDeleted);
     }
     const dayKey = coachDayKey(Date.now(), input.timeZone);
+    // MonthFin Free's questions, as set on the dashboard (3 a month by default).
+    const free = { limit: settings.freeLimit, period: settings.freePeriod };
     // MonthFin Pro (their own plan, or their partner's Couple): more questions and charts.
     const pro = PRO_LIVE
       ? hasPro({
@@ -781,21 +786,25 @@ export const askCoach = onCall(
       const state = PRO_LIVE
         ? { ...stored, plan: pro ? ('pro' as const) : ('free' as const) }
         : stored;
-      const result = reserveQuestion(state, dayKey, COACH_LIMITS, settings.dailyLimit);
+      const result = reserveQuestion(state, dayKey, COACH_LIMITS, settings.dailyLimit, free);
       if (result.ok) tx.set(coachRef, result.state);
       return result;
     });
     if (!reserved.ok) {
       throw new HttpsError(
         'resource-exhausted',
-        reserved.stop === 'paywall' ? errors.paywall : errors.dailyCap,
+        reserved.stop === 'paywall'
+          ? free.period === 'day'
+            ? errors.paywallToday
+            : errors.paywall
+          : errors.dailyCap,
         { reason: reserved.stop },
       );
     }
     const refund = () =>
       db.runTransaction(async (tx) => {
         const state = asCoachState((await tx.get(coachRef)).data());
-        tx.set(coachRef, refundQuestion(state, dayKey));
+        tx.set(coachRef, refundQuestion(state, dayKey, free.period));
       });
 
     const recent = input.threadId
@@ -826,7 +835,15 @@ export const askCoach = onCall(
       });
       const model = coachModel(pro);
       const ask = (askModel: string) =>
-        askClaude(client, askModel, settings.notes, input.summary, history, input.question);
+        askClaude(
+          client,
+          askModel,
+          limitsBlock(free, settings.dailyLimit),
+          settings.notes,
+          input.summary,
+          history,
+          input.question,
+        );
       let answeredBy = model;
       let response = await ask(model);
       await countCoachTokens(model, response.usage);
@@ -923,7 +940,7 @@ export const askCoach = onCall(
       answer,
       chart,
       link,
-      left: questionsLeft(reserved.state, dayKey),
+      left: questionsLeft(reserved.state, dayKey, free, settings.dailyLimit),
     };
   },
 );
@@ -2439,7 +2456,12 @@ export const adminSaveCoach = onCall(async (request) => {
   if (typeof clean === 'string') throw new HttpsError('invalid-argument', clean);
   await db.doc('config/app').set(
     {
-      coach: { on: clean.on, dailyLimit: clean.dailyLimit },
+      coach: {
+        on: clean.on,
+        dailyLimit: clean.dailyLimit,
+        freeLimit: clean.freeLimit,
+        freePeriod: clean.freePeriod,
+      },
       updatedAt: FieldValue.serverTimestamp(),
     },
     { merge: true },
@@ -2457,6 +2479,7 @@ export const adminSaveCoach = onCall(async (request) => {
     result: [
       clean.on ? 'Coach on' : 'Coach resting',
       `${clean.dailyLimit} a day`,
+      `${clean.freeLimit} free a ${clean.freePeriod}`,
       clean.notes ? `notes (${clean.notes.length} characters)` : 'no notes',
     ].join(', '),
   });
@@ -2490,7 +2513,12 @@ export const adminTryCoach = onCall(
     const model = coachModel(false);
     const summary = sampleSummary();
     try {
-      const response = await askClaude(client, model, notes, summary, [], question);
+      const live = await coachSettings();
+      const limits = limitsBlock(
+        { limit: live.freeLimit, period: live.freePeriod },
+        live.dailyLimit,
+      );
+      const response = await askClaude(client, model, limits, notes, summary, [], question);
       await countCoachTokens(model, response.usage);
       const reply = response.stop_reason === 'end_turn' ? response.parsed_output : null;
       if (!reply) throw new HttpsError('unavailable', 'Coach couldn’t answer just now. Try again.');

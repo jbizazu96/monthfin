@@ -1,6 +1,7 @@
 import { doc, onSnapshot } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
 
+import { setCoachFreeRule } from '@/lib/coach/freeRule';
 import { db } from '@/lib/firebase/app';
 import { paths } from '@/lib/firebase/paths';
 
@@ -16,7 +17,12 @@ export function useAppConfig(): AppConfig | undefined {
     () =>
       onSnapshot(
         doc(db, paths.appConfig()),
-        (snapshot) => setConfig(parseAppConfig(snapshot.data())),
+        (snapshot) => {
+          const next = parseAppConfig(snapshot.data());
+          // Every text about free Coach questions reads this (Meet Coach, the pill, the plans).
+          setCoachFreeRule(next.coach.free);
+          setConfig(next);
+        },
         () => setConfig(NO_APP_CONFIG),
       ),
     [],

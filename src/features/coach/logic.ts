@@ -1,14 +1,16 @@
 // Coach screens: pure rules (no React, no Firebase), tested in __tests__/logic.test.ts.
 
-import { differenceInCalendarDays, format, parseISO } from 'date-fns';
+import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns';
 
 import {
   COACH_CHAT_DAYS,
   COACH_DAILY_LIMIT,
   COACH_FEW_LEFT,
-  COACH_FREE_QUESTIONS,
   COACH_QUESTION_MAX_CHARS,
+  coachFreeRule,
+  freeKey,
   type CoachLimits,
+  type FreeRule,
 } from '@/lib/coach';
 import { addMonthsToKey, formatDate, formatMoney, monthInText, monthOfDateKey } from '@/lib/money';
 import type { Category, CoachChart, CoachLink, CoachState, DateKey, MonthKey } from '@/types';
@@ -48,12 +50,14 @@ export function questionsLeft(
   state: CoachState | null,
   today: DateKey,
   dailyLimit: number = COACH_DAILY_LIMIT,
+  free: FreeRule = coachFreeRule(),
 ): { freeLeft: number; todayLeft: number } {
   const usedToday = state && state.dayKey === today ? state.dayCount : 0;
-  // Free questions are per month: a new month starts again at 3.
-  const freeUsed = state && state.freeMonth === today.slice(0, 7) ? state.freeUsed : 0;
+  // Free questions count in a month or a day (set on the admin dashboard); a new one starts
+  // again at the full number.
+  const freeUsed = state && state.freeMonth === freeKey(free.period, today) ? state.freeUsed : 0;
   return {
-    freeLeft: Math.max(0, COACH_FREE_QUESTIONS - freeUsed),
+    freeLeft: Math.max(0, free.limit - freeUsed),
     todayLeft: Math.max(0, dailyLimit - usedToday),
   };
 }
@@ -69,14 +73,28 @@ export function withPlan(state: CoachState | null, pro: boolean): CoachState | n
   return pro ? { plan, freeUsed: 0, freeMonth: '', dayKey: '', dayCount: 0 } : null;
 }
 
-/** When the free questions come back: "Friday, January 1", the 1st of next month. */
-export function freeBackDate(today: DateKey): string {
-  return formatDate(parseISO(`${addMonthsToKey(monthOfDateKey(today), 1)}-01`), t('dates.dayLong'));
+/**
+ * When the free questions come back: "Friday, January 1", the 1st of next month, or tomorrow
+ * when they come back each day.
+ */
+export function freeBackDate(today: DateKey, free: FreeRule = coachFreeRule()): string {
+  const back =
+    free.period === 'day'
+      ? addDays(parseISO(today), 1)
+      : parseISO(`${addMonthsToKey(monthOfDateKey(today), 1)}-01`);
+  return formatDate(back, t('dates.dayLong'));
 }
 
 /** "Your 3 free questions come back on Friday, January 1." */
-export function freeBackText(today: DateKey): string {
-  return t('coach.freeBack', { count: COACH_FREE_QUESTIONS, date: freeBackDate(today) });
+export function freeBackText(today: DateKey, free: FreeRule = coachFreeRule()): string {
+  return t('coach.freeBack', { count: free.limit, date: freeBackDate(today, free) });
+}
+
+/** "3 free questions a month" or "10 free questions a day", as set on the dashboard. */
+export function freeRuleText(free: FreeRule = coachFreeRule()): string {
+  return t(free.period === 'day' ? 'coach.freeRuleDay' : 'coach.freeRuleMonth', {
+    count: free.limit,
+  });
 }
 
 /** Whether the next question is stopped, by the limits that are on (the function checks too). */
@@ -111,8 +129,9 @@ export function pillText(
   if (state?.plan === 'pro') {
     return todayLeft === 0 ? t('coach.proMidnight') : t('coach.proLeft', { count: todayLeft });
   }
-  if (freeLeft === 0) return t('coach.noFree');
-  return t('coach.freeLeft', { count: freeLeft });
+  const daily = coachFreeRule().period === 'day';
+  if (freeLeft === 0) return t(daily ? 'coach.noFreeToday' : 'coach.noFree');
+  return t(daily ? 'coach.freeLeftToday' : 'coach.freeLeft', { count: freeLeft });
 }
 
 /** A question can be sent when it has words and fits the 500 characters. */
@@ -147,6 +166,7 @@ const PROBLEM_KEYS = {
 
 /** The words shown in the chat for a problem (the paywall and the cap have their own cards). */
 export function problemText(problem: CoachProblem): string {
+  if (problem === 'paywall' && coachFreeRule().period === 'day') return t('coach.paywallToday');
   return t(PROBLEM_KEYS[problem]);
 }
 

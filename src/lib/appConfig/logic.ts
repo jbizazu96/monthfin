@@ -1,3 +1,4 @@
+import { COACH_FREE_DEFAULT, COACH_FREE_MAX, type FreeRule } from '@/lib/coach/constants';
 import type { Language } from '@/types';
 
 /** A short message for everyone, set on the admin dashboard, shown on Home. */
@@ -11,6 +12,8 @@ export interface AppNotice {
 export interface CoachSwitch {
   on: boolean;
   dailyLimit: number;
+  /** MonthFin Free's questions: how many, a month or a day. */
+  free: FreeRule;
 }
 
 /**
@@ -46,7 +49,7 @@ const COACH_LIMIT_MAX = 30;
 export const NO_APP_CONFIG: AppConfig = {
   minVersion: null,
   notice: null,
-  coach: { on: true, dailyLimit: COACH_LIMIT_MAX },
+  coach: { on: true, dailyLimit: COACH_LIMIT_MAX, free: COACH_FREE_DEFAULT },
   off: [],
 };
 
@@ -67,12 +70,25 @@ export function parseAppConfig(data: unknown): AppConfig {
     n && typeof n.en === 'string' && typeof n.fr === 'string' && n.en.trim() && n.fr.trim()
       ? { en: n.en.trim(), fr: n.fr.trim(), tone: n.tone === 'warning' ? 'warning' : 'info' }
       : null;
-  const c = (d.coach ?? {}) as { on?: unknown; dailyLimit?: unknown };
+  const c = (d.coach ?? {}) as {
+    on?: unknown;
+    dailyLimit?: unknown;
+    freeLimit?: unknown;
+    freePeriod?: unknown;
+  };
   const limit = Number(c.dailyLimit);
-  const coach = {
+  const freeLimit = Number(c.freeLimit);
+  const coach: CoachSwitch = {
     on: c.on !== false,
     dailyLimit:
       Number.isInteger(limit) && limit >= 1 && limit <= COACH_LIMIT_MAX ? limit : COACH_LIMIT_MAX,
+    free: {
+      limit:
+        Number.isInteger(freeLimit) && freeLimit >= 1 && freeLimit <= COACH_FREE_MAX
+          ? freeLimit
+          : COACH_FREE_DEFAULT.limit,
+      period: c.freePeriod === 'day' ? 'day' : 'month',
+    },
   };
   // Only a feature stored as `false` is off: a missing or odd value keeps it on.
   const features = (d.features ?? {}) as Record<string, unknown>;

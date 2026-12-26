@@ -149,6 +149,8 @@ async function askCoach(client, c) {
     output_config: { effort: 'low', format: zodOutputFormat(coach.coachReply) },
     system: [
       { type: 'text', text: coach.COACH_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } },
+      // Like askCoach: the free questions as set on the dashboard (the default here).
+      { type: 'text', text: coach.limitsBlock(coach.COACH_FREE_DEFAULT, coach.COACH_DAILY_LIMIT) },
       { type: 'text', text: coach.summaryBlock(c.summary) },
     ],
     messages: coach.claudeMessages(c.history ?? [], c.question),

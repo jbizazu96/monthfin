@@ -324,35 +324,67 @@ test('checks the app settings typed on the dashboard', () => {
 import { cleanCoachSettings, readCoachSettings, COACH_SETTINGS_DEFAULT } from './admin';
 
 test('Coach settings from the dashboard are checked', () => {
+  const ok = { dailyLimit: 5, freeLimit: 3, freePeriod: 'month' };
   assert.deepEqual(
-    cleanCoachSettings({ on: false, dailyLimit: 10, notes: '  Pro launches Jan 5 ' }, 1000),
+    cleanCoachSettings(
+      {
+        on: false,
+        dailyLimit: 10,
+        freeLimit: 10,
+        freePeriod: 'day',
+        notes: '  Pro launches Jan 5 ',
+      },
+      1000,
+    ),
     {
       on: false,
       dailyLimit: 10,
+      freeLimit: 10,
+      freePeriod: 'day',
       notes: 'Pro launches Jan 5',
     },
   );
   assert.equal(
-    cleanCoachSettings({ dailyLimit: 31 }, 1000),
+    cleanCoachSettings({ ...ok, dailyLimit: 31 }, 1000),
     'The daily limit is a whole number from 1 to 30.',
   );
-  assert.equal(typeof cleanCoachSettings({ dailyLimit: 0 }, 1000), 'string');
-  assert.equal(typeof cleanCoachSettings({ dailyLimit: 2.5 }, 1000), 'string');
+  assert.equal(typeof cleanCoachSettings({ ...ok, dailyLimit: 0 }, 1000), 'string');
+  assert.equal(typeof cleanCoachSettings({ ...ok, dailyLimit: 2.5 }, 1000), 'string');
   assert.equal(
-    typeof cleanCoachSettings({ dailyLimit: 5, notes: 'x'.repeat(1001) }, 1000),
-    'string',
+    cleanCoachSettings({ ...ok, freeLimit: 0 }, 1000),
+    'Free questions are a whole number from 1 to 30.',
   );
-  assert.equal((cleanCoachSettings({ dailyLimit: 5 }, 1000) as { on: boolean }).on, true);
+  assert.equal(typeof cleanCoachSettings({ ...ok, freeLimit: 31 }, 1000), 'string');
+  assert.equal(
+    cleanCoachSettings({ ...ok, freePeriod: 'week' }, 1000),
+    'Pick whether free questions come back each month or each day.',
+  );
+  assert.equal(typeof cleanCoachSettings({ ...ok, notes: 'x'.repeat(1001) }, 1000), 'string');
+  assert.equal((cleanCoachSettings(ok, 1000) as { on: boolean }).on, true);
 });
 
 test('stored Coach settings fall back to the defaults', () => {
   assert.deepEqual(readCoachSettings(undefined, undefined), COACH_SETTINGS_DEFAULT);
-  assert.deepEqual(readCoachSettings({ coach: { on: false, dailyLimit: 99 } }, ' hi '), {
-    on: false,
-    dailyLimit: 30,
-    notes: 'hi',
-  });
-  assert.equal(readCoachSettings({ coach: { dailyLimit: 12 } }, null).dailyLimit, 12);
+  assert.deepEqual(
+    readCoachSettings(
+      { coach: { on: false, dailyLimit: 99, freeLimit: 0, freePeriod: 'x' } },
+      ' hi ',
+    ),
+    {
+      on: false,
+      dailyLimit: 30,
+      freeLimit: 3,
+      freePeriod: 'month',
+      notes: 'hi',
+    },
+  );
+  const read = readCoachSettings(
+    { coach: { dailyLimit: 12, freeLimit: 10, freePeriod: 'day' } },
+    null,
+  );
+  assert.equal(read.dailyLimit, 12);
+  assert.equal(read.freeLimit, 10);
+  assert.equal(read.freePeriod, 'day');
 });
 
 import { cleanFeatures, FEATURE_KEYS } from './admin';

@@ -2200,7 +2200,7 @@ export const en = {
     fShared: 'Shared budget, debts and goals',
     fWho: 'See who spent what, together or apart',
     fWhole: 'Your whole budget: entries, bills, goals and planners',
-    fFreeCoach: '3 Coach questions a month',
+    fFreeCoach: 'Coach: {rule}',
     fExport: 'Export your entries (CSV)',
     perYear: '/year',
     perMonth: '/month',
@@ -2213,6 +2213,8 @@ export const en = {
     keepGoing: 'Keep the conversation going',
     keepGoingBody:
       'You’ve used your {free} free questions for {month}. Pick a plan for up to {daily} questions a day.',
+    keepGoingBodyToday:
+      'You’ve used your {free} free questions for today. Pick a plan for up to {daily} questions a day.',
     together: 'Budget together with Couple',
     togetherBody:
       'Invite your partner to one shared budget. You both get MonthFin Pro, each with your own login.',
@@ -2221,7 +2223,7 @@ export const en = {
     continueWith: 'Continue with {plan}',
     yourPartner: 'Your partner',
     freeName: 'MonthFin Free',
-    freeStatus: 'Your budgeting is free. Coach answers 3 questions a month.',
+    freeStatus: 'Your budgeting is free. Coach: {rule}.',
     lapsedStatus:
       'Your Couple plan has ended. {partner} keeps your shared budget until {date}. Renew to keep budgeting together.',
     proName: 'MonthFin Pro {plan}',
@@ -2383,14 +2385,20 @@ export const en = {
     proMidnight: 'Coach Pro · back at midnight',
     proLeft: 'Coach Pro · {count} left today',
     noFree: 'No free questions left this month',
+    noFreeToday: 'No free questions left today',
     freeLeft: {
       one: '{count} free question left this month',
       other: '{count} free questions left this month',
+    },
+    freeLeftToday: {
+      one: '{count} free question left today',
+      other: '{count} free questions left today',
     },
     offline: 'Coach needs a connection. Your entries still save offline.',
     failed: 'Coach couldn’t answer just now. Try again.',
     deleted: 'That chat was deleted. Start a new one.',
     paywall: 'You’ve used this month’s free questions.',
+    paywallToday: 'You’ve used today’s free questions.',
     dailyCap: 'That’s all the questions for today. Coach is back at midnight.',
     subtitle: 'Answers from your {month} numbers',
     answerNote: 'Based on your {month} totals',
@@ -2436,6 +2444,7 @@ export const en = {
     },
     seePlans: 'See plans',
     freeUsedTitle: 'No free questions left this month',
+    freeUsedTitleToday: 'No free questions left today',
     freeUsedBody: 'Pick a plan to keep asking, or come back on {date}.',
     capBody:
       'Coach is back at midnight. Your chats are saved, and the rest of MonthFin works as usual.',
@@ -2456,7 +2465,12 @@ export const en = {
       '{greeting}, {name}! I’m Coach, your personal companion here in MonthFin.\n\nI’m here for any question about your money, big or small: how your month is going, where your money goes, how to stay within your plan, when your debts will be paid off, whether you can afford something, or where to find things in the app. I look at your own MonthFin numbers and answer in plain words, never with judgment.\n\nThink of me as a friend who’s good with numbers and always has time for you. Here’s where your month stands so far:',
     welcome:
       '{greeting}! I’m Coach, your personal companion here in MonthFin.\n\nI’m here for any question about your money, big or small: how your month is going, where your money goes, how to stay within your plan, when your debts will be paid off, whether you can afford something, or where to find things in the app. I look at your own MonthFin numbers and answer in plain words, never with judgment.\n\nThink of me as a friend who’s good with numbers and always has time for you. Here’s where your month stands so far:',
-    tryFree: 'Try {count} free questions a month',
+    tryFree: 'Try {rule}',
+    freeRuleMonth: {
+      one: '{count} free question a month',
+      other: '{count} free questions a month',
+    },
+    freeRuleDay: { one: '{count} free question a day', other: '{count} free questions a day' },
     start: 'Start with Coach',
     notNow: 'Not now',
     meet: 'Meet Coach',

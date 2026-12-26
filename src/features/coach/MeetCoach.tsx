@@ -1,10 +1,11 @@
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, Screen } from '@/components';
-import { COACH_FREE_QUESTIONS, COACH_LIMITS } from '@/lib/coach';
+import { COACH_LIMITS } from '@/lib/coach';
 import { colors, space } from '@/theme';
 
 import { CoachMark } from './ChatParts';
+import { freeRuleText } from './logic';
 import { t, useT } from '@/lib/i18n';
 
 /**
@@ -31,9 +32,7 @@ export function MeetCoach({
         <>
           <Button
             label={
-              COACH_LIMITS.paywall
-                ? t('coach.tryFree', { count: COACH_FREE_QUESTIONS })
-                : t('coach.start')
+              COACH_LIMITS.paywall ? t('coach.tryFree', { rule: freeRuleText() }) : t('coach.start')
             }
             onPress={onAgree}
           />

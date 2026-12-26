@@ -5,8 +5,22 @@ import { z } from 'zod';
 
 import { GUIDES } from './guides.gen';
 
-/** Free questions every person gets each month (Josue's choice), before Coach Pro. */
+/** Free questions every person gets each month by default (Josue's choice), before Coach Pro. */
 export const COACH_FREE_QUESTIONS = 3;
+/**
+ * How many free questions, and whether they come back each month or each day. Set on the admin
+ * dashboard (`config/app.coach.freeLimit` / `freePeriod`); the same in src/lib/coach.
+ */
+export interface FreeRule {
+  limit: number;
+  period: 'month' | 'day';
+}
+export const COACH_FREE_DEFAULT: FreeRule = { limit: COACH_FREE_QUESTIONS, period: 'month' };
+
+/** The period free questions count in: 'YYYY-MM' (month) or 'YYYY-MM-DD' (day). */
+export function freeKey(period: FreeRule['period'], dayKey: string): string {
+  return period === 'day' ? dayKey : dayKey.slice(0, 7);
+}
 /** Coach Pro: questions a day, reset at midnight in the person's time zone. */
 export const COACH_DAILY_LIMIT = 30;
 /** Which limits stop a question. Every question is counted either way. */
@@ -292,17 +306,25 @@ export function checkChart(
 /** coach/{uid}: the person's counters. Written only by askCoach. */
 export interface CoachState {
   plan: 'free' | 'pro';
-  /** Free questions used in `freeMonth`. A new month starts again at 0. */
+  /** Free questions used in `freeMonth`'s period. A new period starts again at 0. */
   freeUsed: number;
-  /** The month `freeUsed` counts, 'YYYY-MM' where the person is ('' before the first one). */
+  /**
+   * The period `freeUsed` counts (the name stayed from when it was always a month): 'YYYY-MM'
+   * for monthly free questions, 'YYYY-MM-DD' for daily ones ('' before the first one). Moving
+   * between month and day on the dashboard starts everyone again at 0.
+   */
   freeMonth: string;
   dayKey: string;
   dayCount: number;
 }
 
-/** Free questions used this month (`dayKey`'s month); 0 in a new month. */
-export function freeUsedIn(state: CoachState, dayKey: string): number {
-  return state.freeMonth === dayKey.slice(0, 7) ? state.freeUsed : 0;
+/** Free questions used in the current period (`dayKey`'s month or day); 0 in a new one. */
+export function freeUsedIn(
+  state: CoachState,
+  dayKey: string,
+  period: FreeRule['period'] = 'month',
+): number {
+  return state.freeMonth === freeKey(period, dayKey) ? state.freeUsed : 0;
 }
 
 export function asCoachState(data: Record<string, unknown> | undefined): CoachState {
@@ -335,8 +357,8 @@ export function coachDayKey(nowMs: number, timeZone: string): string {
 export type CoachStop = 'paywall' | 'daily-cap';
 
 /**
- * Reserve one question. Free: counts toward this month's 3 free ones (a new month starts again
- * at 0). Every question counts toward today's 30 (a new day starts again at 0). `limits` says
+ * Reserve one question. Free: counts toward the period's free ones (`free`: 3 a month by
+ * default, set on the dashboard; a new period starts again at 0). Every question counts toward today's 30 (a new day starts again at 0). `limits` says
  * which of the two stop a question. The returned state is what to save.
  */
 export function reserveQuestion(
@@ -344,10 +366,11 @@ export function reserveQuestion(
   dayKey: string,
   limits: CoachLimits,
   dailyLimit: number = COACH_DAILY_LIMIT,
+  free: FreeRule = COACH_FREE_DEFAULT,
 ): { ok: true; state: CoachState } | { ok: false; stop: CoachStop } {
   const dayCount = state.dayKey === dayKey ? state.dayCount : 0;
-  const freeUsed = freeUsedIn(state, dayKey);
-  if (limits.paywall && state.plan === 'free' && freeUsed >= COACH_FREE_QUESTIONS) {
+  const freeUsed = freeUsedIn(state, dayKey, free.period);
+  if (limits.paywall && state.plan === 'free' && freeUsed >= free.limit) {
     return { ok: false, stop: 'paywall' };
   }
   if (limits.dailyCap && dayCount >= dailyLimit) {
@@ -357,7 +380,9 @@ export function reserveQuestion(
     ok: true,
     state: {
       ...state,
-      ...(state.plan === 'free' ? { freeUsed: freeUsed + 1, freeMonth: dayKey.slice(0, 7) } : {}),
+      ...(state.plan === 'free'
+        ? { freeUsed: freeUsed + 1, freeMonth: freeKey(free.period, dayKey) }
+        : {}),
       dayKey,
       dayCount: dayCount + 1,
     },
@@ -365,11 +390,15 @@ export function reserveQuestion(
 }
 
 /** Give a reserved question back (Coach couldn't answer). */
-export function refundQuestion(state: CoachState, dayKey: string): CoachState {
+export function refundQuestion(
+  state: CoachState,
+  dayKey: string,
+  period: FreeRule['period'] = 'month',
+): CoachState {
   return {
     ...state,
     freeUsed:
-      state.plan === 'free' && state.freeMonth === dayKey.slice(0, 7)
+      state.plan === 'free' && state.freeMonth === freeKey(period, dayKey)
         ? Math.max(0, state.freeUsed - 1)
         : state.freeUsed,
     dayCount: state.dayKey === dayKey ? Math.max(0, state.dayCount - 1) : state.dayCount,
@@ -380,6 +409,8 @@ export function refundQuestion(state: CoachState, dayKey: string): CoachState {
 export function questionsLeft(
   state: CoachState,
   dayKey: string,
+  free: FreeRule = COACH_FREE_DEFAULT,
+  dailyLimit: number = COACH_DAILY_LIMIT,
 ): {
   plan: 'free' | 'pro';
   freeLeft: number;
@@ -388,8 +419,8 @@ export function questionsLeft(
   const today = state.dayKey === dayKey ? state.dayCount : 0;
   return {
     plan: state.plan,
-    freeLeft: Math.max(0, COACH_FREE_QUESTIONS - freeUsedIn(state, dayKey)),
-    todayLeft: Math.max(0, COACH_DAILY_LIMIT - today),
+    freeLeft: Math.max(0, free.limit - freeUsedIn(state, dayKey, free.period)),
+    todayLeft: Math.max(0, dailyLimit - today),
   };
 }
 
@@ -426,6 +457,15 @@ export function claudeMessages(
 /** The household's numbers for Claude, marked as data. */
 /** The longest Coach notes the team can write on the dashboard. */
 export const COACH_NOTES_MAX = 1000;
+
+/**
+ * The free questions as set on the dashboard, after the cached instructions (so changing them
+ * keeps the cache): Coach says the real number when asked.
+ */
+export function limitsBlock(free: FreeRule, dailyLimit: number): string {
+  const each = free.period === 'day' ? 'a day (back at midnight)' : 'a month (back on the 1st)';
+  return `<coach_limits>\nMonthFin Free: ${free.limit} free Coach ${free.limit === 1 ? 'question' : 'questions'} ${each}. MonthFin Pro: up to ${dailyLimit} questions a day.\n</coach_limits>`;
+}
 
 /** The team's notes from the dashboard, marked as facts (after the cached instructions). */
 export function notesBlock(notes: string): string {
@@ -516,7 +556,7 @@ Where things are in MonthFin:
   - Help: Send feedback (a message to the MonthFin team: something's wrong, an idea, or something else), Contact us (email info@monthfin.com), Rate MonthFin, Take the tour again (the short walk-through on Home that shows where things are; it also plays once the first time the app opens).
   - Legal ("Mentions légales" in French): Privacy Policy, Terms of Use.
   - Then Log out and Delete account.
-- Coach: the clock button at the top opens Past chats (swipe left to delete one; a chat unused for 30 days is deleted), and "Stop using Coach" is there too. Free use is 3 questions a month; MonthFin Pro gives up to 30 a day, charts and a 12-month look-back.
+- Coach: the clock button at the top opens Past chats (swipe left to delete one; a chat unused for 30 days is deleted), and "Stop using Coach" is there too. Free use is a set number of questions a month or a day, given in <coach_limits> (say it as given); MonthFin Pro gives more questions a day, charts and a 12-month look-back.
 - MonthFin Pro (Single, or Couple for two people): see Profile, then Your plan. It adds all history (Free shows the last 12 months), the PDF report, the year in review, and Coach's extras.
 - If the summary has a saved debt payoff plan, explain debt advice in terms of that plan's method (snowball pays the smallest balance first, avalanche the highest rate first) instead of recommending the other one. If they ask which is better, give the honest trade-off. When the debt with the highest rate is also the smallest, say that both methods start with it. With no saved plan, give the trade-off and point to Debt payoff plan on Home to compare both and save one.
 - Debts: each debt line in the summary gives its set payment, what was really paid a month on average over the last 3 finished months, the share paid off, and its debt-free month as Activity shows it (at what's really paid); "all paid off by" is Activity's "Debt-free by". Use those dates as they are; never work out your own. When what's really paid differs from the set payment, say so plainly (paying more than the set amount is good news). The "Debt payoff plan steps" lines say what to pay on each debt and until when under the saved plan: answer "what should I pay?" or "what's my plan?" from them, step by step. The plan's dates assume they follow it, while Activity's follow what's really paid, so the two can differ: say which one you mean. The "Now vs the plan's step 1" line says whether they follow the plan: when they don't, say where the money really goes compared with the plan (for example, the extra going to a different debt), and offer the choice of following the plan or changing it (Home, Debt payoff plan). A debt's plan date is the end of the step where it is paid off.

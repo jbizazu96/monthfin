@@ -6,10 +6,12 @@ import { call, errorText } from '../firebase';
 import type { CoachSettings, CoachTry } from '../types';
 
 const LIMIT_MAX = 30;
+const FREE_MAX = 30;
 
 /**
  * Coach's switches (owner only): on or resting (phones show "Coach is taking a short break"),
- * a daily limit that can only go below the 30 MonthFin Pro offers, and notes: facts Coach reads
+ * a daily limit that can only go below the 30 MonthFin Pro offers, MonthFin Free's questions
+ * (how many, each month or each day), and notes: facts Coach reads
  * with every question. "Try a question" asks Coach with the notes being written, on a made-up
  * household (never a real budget).
  */
@@ -26,8 +28,10 @@ export function CoachControls({
 }) {
   const [on, setOn] = useState(settings.on);
   const [limit, setLimit] = useState(String(settings.dailyLimit));
+  const [free, setFree] = useState(String(settings.freeLimit));
+  const [period, setPeriod] = useState<'month' | 'day'>(settings.freePeriod);
   const [notes, setNotes] = useState(settings.notes);
-  const [missing, setMissing] = useState<'limit' | 'question' | null>(null);
+  const [missing, setMissing] = useState<'limit' | 'free' | 'question' | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState<Ask | null>(null);
@@ -39,12 +43,19 @@ export function CoachControls({
 
   const limitNumber = Number(limit);
   const limitOk = Number.isInteger(limitNumber) && limitNumber >= 1 && limitNumber <= LIMIT_MAX;
+  const freeNumber = Number(free);
+  const freeOk = Number.isInteger(freeNumber) && freeNumber >= 1 && freeNumber <= FREE_MAX;
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!limitOk) {
       setMissing('limit');
       setMessage(`Type a daily limit from 1 to ${LIMIT_MAX}.`);
+      return;
+    }
+    if (!freeOk) {
+      setMissing('free');
+      setMessage(`Type how many free questions, from 1 to ${FREE_MAX}.`);
       return;
     }
     setMessage('');
@@ -66,7 +77,13 @@ export function CoachControls({
     setAsk(null);
     setBusy(true);
     try {
-      await call('adminSaveCoach', { on, dailyLimit: limitNumber, notes: notes.trim() });
+      await call('adminSaveCoach', {
+        on,
+        dailyLimit: limitNumber,
+        freeLimit: freeNumber,
+        freePeriod: period,
+        notes: notes.trim(),
+      });
       toast.show(on ? 'Saved. Coach uses it from the next question.' : 'Saved. Coach is resting.');
       onSaved();
     } catch (err) {
@@ -136,6 +153,51 @@ export function CoachControls({
           </label>
           <p className="muted small">
             MonthFin Pro offers {LIMIT_MAX} a day, so this can only go lower, as a brake.
+          </p>
+
+          <label className="field">
+            <span>Free questions on MonthFin Free (1 to {FREE_MAX})</span>
+            <span className={`input-wrap${missing === 'free' ? ' invalid' : ''}`}>
+              <Icon name="gauge" size={18} />
+              <input
+                inputMode="numeric"
+                value={free}
+                disabled={!owner}
+                onChange={(e) => {
+                  setFree(e.target.value.replace(/\D/g, ''));
+                  if (missing === 'free') {
+                    setMissing(null);
+                    setMessage('');
+                  }
+                }}
+                aria-invalid={missing === 'free'}
+              />
+            </span>
+          </label>
+          <div className="segmented" role="radiogroup" aria-label="Free questions come back">
+            {(['month', 'day'] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={period === value}
+                disabled={!owner}
+                className="segment"
+                onClick={() => setPeriod(value)}
+              >
+                {value === 'month' ? 'Each month' : 'Each day'}
+              </button>
+            ))}
+          </div>
+          <p className="muted small">
+            {freeOk
+              ? `Free users get ${freeNumber} ${freeNumber === 1 ? 'question' : 'questions'} ${
+                  period === 'day' ? 'a day, back at midnight' : 'a month, back on the 1st'
+                }, then see the MonthFin Pro plans. `
+              : ''}
+            The app, Coach’s answers and the paywall follow it from the next question. Switching
+            between month and day starts everyone again at the full number. The website, Terms
+            and store text still say 3 a month: change them too if this stays.
           </p>
 
           <label className="field">

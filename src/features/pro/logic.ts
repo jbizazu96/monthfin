@@ -1,6 +1,7 @@
 import { formatDate, monthInText, parseDateKey } from '@/lib/money';
 import { possessive, t, type TextKey } from '@/lib/i18n';
-import { COACH_DAILY_LIMIT, COACH_FREE_QUESTIONS } from '@/lib/coach';
+import { COACH_DAILY_LIMIT, coachFreeRule } from '@/lib/coach';
+import { freeRuleText } from '@/features/coach/logic';
 import type { MonthKey } from '@/types';
 import {
   canSwitchToSingle,
@@ -28,11 +29,17 @@ export function proSheetText(reason: ProSheetReason): { title: string; message: 
     case 'coach':
       return {
         title: t('pro.keepGoing'),
-        message: t('pro.keepGoingBody', {
-          free: COACH_FREE_QUESTIONS,
-          month: monthInText(reason.month, 'MMMM'),
-          daily: COACH_DAILY_LIMIT,
-        }),
+        message:
+          coachFreeRule().period === 'day'
+            ? t('pro.keepGoingBodyToday', {
+                free: coachFreeRule().limit,
+                daily: COACH_DAILY_LIMIT,
+              })
+            : t('pro.keepGoingBody', {
+                free: coachFreeRule().limit,
+                month: monthInText(reason.month, 'MMMM'),
+                daily: COACH_DAILY_LIMIT,
+              }),
       };
     case 'couple':
       return { title: t('pro.together'), message: t('pro.togetherBody') };
@@ -87,7 +94,7 @@ export function planView(
   const partner = people.partnerName || t('pro.yourPartner');
   const free: PlanView = {
     name: t('pro.freeName'),
-    status: t('pro.freeStatus'),
+    status: t('pro.freeStatus', { rule: freeRuleText() }),
     tone: 'free',
     features: FREE_FEATURES,
     upgrade: 'pro',

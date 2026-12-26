@@ -18,7 +18,7 @@ import Svg, { Path } from 'react-native-svg';
 import { AppText, Button } from '@/components';
 import { CountUpMoney } from '@/features/home/CountUpMoney';
 import { HeroGradient } from '@/features/home/HeroGradient';
-import { COACH_QUESTION_MAX_CHARS } from '@/lib/coach';
+import { COACH_QUESTION_MAX_CHARS, coachFreeRule } from '@/lib/coach';
 import { chartColors, colors, radius, sizes, space, type } from '@/theme';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { openPage } from '@/lib/links';
@@ -542,7 +542,9 @@ export function FreeUsedCard({ date, onPlans }: { date: string; onPlans?: () => 
     <View style={[styles.cap, styles.capGlass]} accessibilityLiveRegion="polite">
       <Moon size={sizes.iconSmall} color={colors.amberInk} strokeWidth={sizes.iconStroke} />
       <View style={styles.capText}>
-        <AppText variant="bodyStrong">{t('coach.freeUsedTitle')}</AppText>
+        <AppText variant="bodyStrong">
+          {t(coachFreeRule().period === 'day' ? 'coach.freeUsedTitleToday' : 'coach.freeUsedTitle')}
+        </AppText>
         <AppText variant="caption" color="inkMuted">
           {t('coach.freeUsedBody', { date })}
         </AppText>

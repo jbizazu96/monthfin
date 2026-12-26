@@ -455,14 +455,26 @@ export interface AppConfig {
 export interface CoachSettings {
   on: boolean;
   dailyLimit: number;
+  /** MonthFin Free's questions (Josue's choice: 3 a month by default; can be a day). */
+  freeLimit: number;
+  freePeriod: 'month' | 'day';
   notes: string;
 }
 
 export const COACH_LIMIT_MAX = 30;
+/** The most free questions the dashboard allows (never more than MonthFin Pro's day). */
+export const COACH_FREE_MAX = 30;
 export const COACH_SETTINGS_DEFAULT: CoachSettings = {
   on: true,
   dailyLimit: COACH_LIMIT_MAX,
+  freeLimit: 3,
+  freePeriod: 'month',
   notes: '',
+};
+
+const wholeIn = (value: unknown, max: number): number | null => {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 && n <= max ? n : null;
 };
 
 /**
@@ -494,24 +506,42 @@ export function cleanFeatures(input: unknown): Record<FeatureKey, boolean> {
 
 /** The Coach settings typed on the dashboard, checked; or what's wrong, as a sentence. */
 export function cleanCoachSettings(input: unknown, notesMax: number): CoachSettings | string {
-  const d = (input ?? {}) as { on?: unknown; dailyLimit?: unknown; notes?: unknown };
-  const limit = Number(d.dailyLimit);
-  if (!Number.isInteger(limit) || limit < 1 || limit > COACH_LIMIT_MAX) {
+  const d = (input ?? {}) as {
+    on?: unknown;
+    dailyLimit?: unknown;
+    freeLimit?: unknown;
+    freePeriod?: unknown;
+    notes?: unknown;
+  };
+  const limit = wholeIn(d.dailyLimit, COACH_LIMIT_MAX);
+  if (limit === null) {
     return `The daily limit is a whole number from 1 to ${COACH_LIMIT_MAX}.`;
+  }
+  const freeLimit = wholeIn(d.freeLimit, COACH_FREE_MAX);
+  if (freeLimit === null) {
+    return `Free questions are a whole number from 1 to ${COACH_FREE_MAX}.`;
+  }
+  if (d.freePeriod !== 'month' && d.freePeriod !== 'day') {
+    return 'Pick whether free questions come back each month or each day.';
   }
   const notes = typeof d.notes === 'string' ? d.notes.trim() : '';
   if (notes.length > notesMax) return `Keep the notes under ${notesMax} characters.`;
-  return { on: d.on !== false, dailyLimit: limit, notes };
+  return { on: d.on !== false, dailyLimit: limit, freeLimit, freePeriod: d.freePeriod, notes };
 }
 
 /** What's stored, read safely: anything odd falls back to the defaults. */
 export function readCoachSettings(app: unknown, notes: unknown): CoachSettings {
-  const c = ((app ?? {}) as { coach?: { on?: unknown; dailyLimit?: unknown } }).coach ?? {};
-  const limit = Number(c.dailyLimit);
+  const c =
+    (
+      (app ?? {}) as {
+        coach?: { on?: unknown; dailyLimit?: unknown; freeLimit?: unknown; freePeriod?: unknown };
+      }
+    ).coach ?? {};
   return {
     on: c.on !== false,
-    dailyLimit:
-      Number.isInteger(limit) && limit >= 1 && limit <= COACH_LIMIT_MAX ? limit : COACH_LIMIT_MAX,
+    dailyLimit: wholeIn(c.dailyLimit, COACH_LIMIT_MAX) ?? COACH_LIMIT_MAX,
+    freeLimit: wholeIn(c.freeLimit, COACH_FREE_MAX) ?? COACH_SETTINGS_DEFAULT.freeLimit,
+    freePeriod: c.freePeriod === 'day' ? 'day' : 'month',
     notes: typeof notes === 'string' ? notes.trim() : '',
   };
 }

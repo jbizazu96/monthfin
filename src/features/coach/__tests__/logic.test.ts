@@ -1,5 +1,6 @@
 import type { CoachLink, CoachState } from '@/types';
 
+import { COACH_FREE_DEFAULT, setCoachFreeRule } from '@/lib/coach';
 import {
   linkTarget,
   activityQuestions,
@@ -10,6 +11,7 @@ import {
   coachProblem,
   coachSubtitle,
   freeBackText,
+  freeRuleText,
   withPlan,
   donutPath,
   mostOverCategory,
@@ -401,5 +403,42 @@ describe('freeBackText', () => {
     expect(freeBackText('2027-01-31')).toBe(
       'Your 3 free questions come back on Monday, February 1.',
     );
+  });
+});
+
+describe('free questions set on the dashboard', () => {
+  const daily = { limit: 10, period: 'day' as const };
+  afterEach(() => setCoachFreeRule(COACH_FREE_DEFAULT));
+  const used = (n: number, key: string) => ({
+    plan: 'free' as const,
+    freeUsed: n,
+    freeMonth: key,
+    dayKey: '2026-12-26',
+    dayCount: n,
+  });
+
+  it('counts a day, and they come back tomorrow', () => {
+    expect(questionsLeft(used(4, '2026-12-26'), '2026-12-26', 30, daily).freeLeft).toBe(6);
+    expect(questionsLeft(used(10, '2026-12-26'), '2026-12-27', 30, daily).freeLeft).toBe(10);
+    // Moving from a month to a day starts again at the full number.
+    expect(questionsLeft(used(3, '2026-12'), '2026-12-26', 30, daily).freeLeft).toBe(10);
+    expect(freeBackText('2026-12-26', daily)).toBe(
+      'Your 10 free questions come back on Sunday, December 27.',
+    );
+  });
+
+  it('says the rule and "today" in the texts', () => {
+    expect(freeRuleText()).toBe('3 free questions a month');
+    setCoachFreeRule(daily);
+    expect(freeRuleText()).toBe('10 free questions a day');
+    const paywall = { paywall: true, dailyCap: true };
+    expect(pillText(used(4, '2026-12-26'), '2026-12-26', paywall)).toBe(
+      '6 free questions left today',
+    );
+    expect(pillText(used(10, '2026-12-26'), '2026-12-26', paywall)).toBe(
+      'No free questions left today',
+    );
+    expect(problemText('paywall')).toBe('You’ve used today’s free questions.');
+    expect(freeRuleText({ limit: 1, period: 'month' })).toBe('1 free question a month');
   });
 });

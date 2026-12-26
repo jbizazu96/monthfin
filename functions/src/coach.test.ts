@@ -505,3 +505,56 @@ test('team notes are marked, and the sample household is dated today', () => {
   assert.match(sample, /Today is 2026-12-23; December 2026 has 9 days left/);
   assert.ok(sample.length < 3000);
 });
+
+import {
+  freeKey,
+  limitsBlock,
+  questionsLeft as leftWith,
+  refundQuestion as refundWith,
+} from './coach';
+import type { CoachState as CoachStateFor } from './coach';
+
+test('free questions can be set per month or per day from the dashboard', () => {
+  const fresh = { plan: 'free' as const, freeUsed: 0, freeMonth: '', dayKey: '', dayCount: 0 };
+  const limits = { paywall: true, dailyCap: true };
+  const daily = { limit: 2, period: 'day' as const };
+  assert.equal(freeKey('day', '2026-12-26'), '2026-12-26');
+  assert.equal(freeKey('month', '2026-12-26'), '2026-12');
+
+  const one = reserveWithLimit(fresh, '2026-12-26', limits, 30, daily);
+  assert.ok(one.ok);
+  if (!one.ok) return;
+  assert.equal(one.state.freeMonth, '2026-12-26');
+  const two = reserveWithLimit(one.state, '2026-12-26', limits, 30, daily);
+  assert.ok(two.ok);
+  if (!two.ok) return;
+  assert.deepEqual(reserveWithLimit(two.state, '2026-12-26', limits, 30, daily), {
+    ok: false,
+    stop: 'paywall',
+  });
+  // The next day they come back.
+  assert.ok(reserveWithLimit(two.state, '2026-12-27', limits, 30, daily).ok);
+  assert.equal(leftWith(two.state, '2026-12-26', daily).freeLeft, 0);
+  assert.equal(leftWith(two.state, '2026-12-27', daily).freeLeft, 2);
+  assert.equal(refundWith(two.state, '2026-12-26', 'day').freeUsed, 1);
+
+  // 10 a month: the 4th question still goes through.
+  let state: CoachStateFor = fresh;
+  for (let i = 0; i < 10; i++) {
+    const r = reserveWithLimit(state, '2026-12-26', limits, 30, { limit: 10, period: 'month' });
+    assert.ok(r.ok);
+    if (r.ok) state = r.state;
+  }
+  assert.equal(state.freeMonth, '2026-12');
+  assert.equal(
+    reserveWithLimit(state, '2026-12-27', limits, 30, { limit: 10, period: 'month' }).ok,
+    false,
+  );
+  // Moving from month to day starts again at 0.
+  assert.equal(leftWith(state, '2026-12-27', { limit: 3, period: 'day' }).freeLeft, 3);
+});
+
+test('Coach is told the free questions as set', () => {
+  assert.match(limitsBlock({ limit: 10, period: 'day' }, 30), /10 free Coach questions a day/);
+  assert.match(limitsBlock({ limit: 1, period: 'month' }, 30), /1 free Coach question a month/);
+});

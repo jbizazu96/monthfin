@@ -7,7 +7,7 @@ describe('parseAppConfig', () => {
     ).toEqual({
       minVersion: '1.2.0',
       notice: { en: 'Hi', fr: 'Salut', tone: 'warning' },
-      coach: { on: true, dailyLimit: 30 },
+      coach: { on: true, dailyLimit: 30, free: { limit: 3, period: 'month' } },
       off: [],
     });
   });
@@ -21,14 +21,14 @@ describe('parseAppConfig', () => {
   });
 
   it("reads Coach's switches, and falls back to on with 30 a day", () => {
-    expect(parseAppConfig({ coach: { on: false, dailyLimit: 10 } }).coach).toEqual({
-      on: false,
-      dailyLimit: 10,
-    });
-    expect(parseAppConfig({ coach: { on: 'no', dailyLimit: 99 } }).coach).toEqual({
-      on: true,
-      dailyLimit: 30,
-    });
+    expect(
+      parseAppConfig({ coach: { on: false, dailyLimit: 10, freeLimit: 10, freePeriod: 'day' } })
+        .coach,
+    ).toEqual({ on: false, dailyLimit: 10, free: { limit: 10, period: 'day' } });
+    expect(
+      parseAppConfig({ coach: { on: 'no', dailyLimit: 99, freeLimit: 31, freePeriod: 'week' } })
+        .coach,
+    ).toEqual({ on: true, dailyLimit: 30, free: { limit: 3, period: 'month' } });
     expect(parseAppConfig({ coach: { dailyLimit: 0 } }).coach.dailyLimit).toBe(30);
   });
 

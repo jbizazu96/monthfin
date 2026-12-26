@@ -79,6 +79,9 @@ export interface Inbox {
 export interface CoachSettings {
   on: boolean;
   dailyLimit: number;
+  /** MonthFin Free's Coach questions: how many, and whether they come back each month or day. */
+  freeLimit: number;
+  freePeriod: 'month' | 'day';
   notes: string;
 }
 
