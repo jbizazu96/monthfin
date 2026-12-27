@@ -8,12 +8,14 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentRef,
   type ReactNode,
   type RefObject,
 } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
+  LayoutAnimation,
   Platform,
   ScrollView,
   StyleSheet,
@@ -125,6 +127,36 @@ function useKeyboardUp(enabled: boolean): boolean {
   return up;
 }
 
+/**
+ * iOS, a page with its own scroll view and a floating footer (Coach): how much the keyboard
+ * covers the page, so the footer (the question box) rides just above it, like Messages.
+ * Measured on the page itself, since on tab pages it runs under Apple's tab bar.
+ */
+function useKeyboardLift(page: RefObject<ComponentRef<typeof View> | null>, enabled: boolean): number {
+  const [lift, setLift] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    const move = (duration: number, next: number) => {
+      LayoutAnimation.configureNext({
+        duration: duration || 250,
+        update: { type: LayoutAnimation.Types.keyboard },
+      });
+      setLift(next);
+    };
+    const show = Keyboard.addListener('keyboardWillShow', (e) => {
+      page.current?.measureInWindow((_x, y, _width, height) => {
+        move(e.duration, Math.max(0, y + height - e.endCoordinates.screenY));
+      });
+    });
+    const hide = Keyboard.addListener('keyboardWillHide', (e) => move(e.duration, 0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [enabled, page]);
+  return lift;
+}
+
 /** Page wrapper: safe areas, linen background, 20pt side padding, keyboard handling, popups. */
 export function Screen({
   children,
@@ -147,6 +179,11 @@ export function Screen({
   const toTop = useCallback(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), []);
   const barSpace = useTabBarSpace();
   const keyboardUp = useKeyboardUp(underTabBar && Platform.OS === 'ios');
+  // Coach's question box: lifted by hand above the keyboard (the padding below didn't move a
+  // footer floating over a page that runs under Apple's tab bar).
+  const pageRef = useRef<ComponentRef<typeof View>>(null);
+  const liftByHand = Platform.OS === 'ios' && overlaid && !scroll;
+  const lift = useKeyboardLift(pageRef, liftByHand);
   const room = underTabBar && !keyboardUp ? barSpace : 0;
   // iPhone uses Apple's tab bar: scroll views get its room by themselves, and its height is in
   // the screen's bottom safe area, so a footer (Coach's question box) sits above it that way.
@@ -210,7 +247,7 @@ export function Screen({
         viewRoom ? { paddingBottom: space.xxl + viewRoom } : null,
       ]}
     >
-      <FooterRoomContext.Provider value={overlaid ? footerHeight : 0}>
+      <FooterRoomContext.Provider value={overlaid ? footerHeight + lift : 0}>
         {children}
       </FooterRoomContext.Provider>
     </View>
@@ -229,9 +266,9 @@ export function Screen({
             {scroll && popups && !keepPlace ? <TopOnReturn scrollRef={scrollRef} /> : null}
             <KeyboardAvoidingView
               style={styles.fill}
-              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+              behavior={Platform.OS === 'ios' && !liftByHand ? 'padding' : undefined}
             >
-              <View style={styles.fill}>
+              <View ref={pageRef} style={styles.fill}>
                 {body}
                 {floating ? (
                   <View
@@ -252,6 +289,7 @@ export function Screen({
                     overlaid && styles.footerOver,
                     room ? { paddingBottom: space.md + room } : null,
                     bottomInset ? { paddingBottom: space.md + bottomInset } : null,
+                    lift ? { bottom: lift } : null,
                   ]}
                 >
                   <FloatingFooterContext.Provider value={overlaid}>
