@@ -200,6 +200,14 @@ describe('trends', () => {
     expect(bars[1]).toMatchObject({ month: '2026-11', plan: 700 });
   });
 
+  it('shows the first plan for months logged before any plan was saved', () => {
+    const bars = categoryTrend('food', ['2026-09', '2026-10', '2026-11'], summaries, [
+      { id: '2026-11', plannedCents: { food: 50000 } },
+      { id: '2026-10', plannedCents: { food: 70000 } },
+    ]);
+    expect(bars.map((b) => b.plan)).toEqual([700, 700, 500]);
+  });
+
   it('starts on the category with the most spent', () => {
     const categories = [
       { id: 'food', kind: 'expense' as const },

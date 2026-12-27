@@ -254,12 +254,18 @@ export function categoryTrend(
   summaries: Record<MonthKey, MonthSummary>,
   budgets: Budget[],
 ): TrendBar[] {
-  return months.map((month) => ({
-    month,
-    label: formatDate(parseMonthKey(month), 'MMM'),
-    spent: (summaries[month]?.byCategory[categoryId] ?? 0) / 100,
-    plan: (planForMonth(budgets, month)[categoryId] ?? 0) / 100,
-  }));
+  // Months logged before the first plan was saved (Trends can start earlier, with entries
+  // added for past months) show that first plan, so every month has its plan bar.
+  const first = [...budgets].sort((a, b) => a.id.localeCompare(b.id))[0];
+  return months.map((month) => {
+    const plan = first && month < first.id ? first.plannedCents : planForMonth(budgets, month);
+    return {
+      month,
+      label: formatDate(parseMonthKey(month), 'MMM'),
+      spent: (summaries[month]?.byCategory[categoryId] ?? 0) / 100,
+      plan: (plan[categoryId] ?? 0) / 100,
+    };
+  });
 }
 
 /** The spending category with the most spent over these months, to show first; null if none. */
