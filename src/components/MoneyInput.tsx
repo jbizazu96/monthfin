@@ -11,7 +11,7 @@ import {
 } from '@/lib/money';
 import { colors, fonts, radius, space, tabularNums, sizes } from '@/theme';
 import type { Cents } from '@/types';
-import { useRevealWhenMissing } from './revealMissing';
+import { useRevealOnFocus, useRevealWhenMissing } from './revealMissing';
 
 export interface MoneyInputProps {
   /** null when empty. */
@@ -43,6 +43,7 @@ export function MoneyInput({
   const t = useT();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const revealRef = useRevealWhenMissing(!!error);
+  const revealFocused = useRevealOnFocus();
   // Anything that isn't a real amount (null, or a missing value from saved data) shows empty.
   const amount = typeof cents === 'number' && Number.isFinite(cents) ? cents : null;
   const [text, setText] = useState(amountText(amount));
@@ -70,6 +71,7 @@ export function MoneyInput({
         accessibilityLabel={accessibilityLabel}
         accessibilityValue={sign ? { text: amountBoxText(plainAmountText(text)) } : undefined}
         value={text}
+        onFocus={revealFocused}
         onChangeText={(next) => {
           const plain = plainAmountText(next);
           setText(amountTypedText(plain));

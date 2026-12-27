@@ -19,6 +19,7 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
+  TextInput,
   View,
   type ScrollViewInstance,
   type StyleProp,
@@ -223,6 +224,13 @@ export function Screen({
   const viewRoom = endRoom - (overlaid ? footerHeight : 0);
   const background = tone === 'green' ? colors.evergreen : colors.linen;
   const reveal = useReveal(scrollRef, overlaid ? footerHeight : 0);
+  // Every page (Josue's rule): the keyboard never hides the box being typed in.
+  const revealFocused = reveal.api.revealFocused;
+  useEffect(() => {
+    if (!scroll) return;
+    const shown = Keyboard.addListener('keyboardDidShow', revealFocused);
+    return () => shown.remove();
+  }, [scroll, revealFocused]);
   const body = scroll ? (
     <ScrollView
       ref={scrollRef}
@@ -327,6 +335,11 @@ function useReveal(scrollRef: RefObject<ScrollViewInstance | null>, coveredBotto
   const height = useRef(0);
   const covered = useRef(coveredBottom);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => (focusTimer.current ? clearTimeout(focusTimer.current) : undefined),
+    [],
+  );
   useEffect(() => {
     covered.current = coveredBottom;
   }, [coveredBottom]);
@@ -364,7 +377,32 @@ function useReveal(scrollRef: RefObject<ScrollViewInstance | null>, coveredBotto
         );
       }
     };
+    // The box being typed in: once the keyboard is up, scroll it into the part of the page the
+    // keyboard (and a floating footer) leaves, with a little room under it.
+    const showFocused = () => {
+      const scroller = scrollRef.current;
+      const input = TextInput.State.currentlyFocusedInput();
+      const keyboard = Keyboard.metrics();
+      if (!scroller || !input || !keyboard) return;
+      scroller.measureInWindow((_sx, top, _sw, h) => {
+        const bottom = Math.min(top + h - covered.current, keyboard.screenY) - space.lg;
+        input.measureInWindow((_x, y, _w, inputHeight) => {
+          let move = 0;
+          if (y + inputHeight > bottom) move = y + inputHeight - bottom;
+          else if (y < top + space.lg) move = y - top - space.lg;
+          if (move !== 0) {
+            scroller.scrollTo({ y: Math.max(0, scrollY.current + move), animated: true });
+          }
+        });
+      });
+    };
     return {
+      revealFocused: () => {
+        // After the keyboard and the page have settled (switching boxes, or a box tapped while
+        // the keyboard is already up).
+        if (focusTimer.current) clearTimeout(focusTimer.current);
+        focusTimer.current = setTimeout(showFocused, 350);
+      },
       register: (target) => {
         targets.current.add(target);
         return () => targets.current.delete(target);

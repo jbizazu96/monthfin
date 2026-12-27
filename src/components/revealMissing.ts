@@ -26,6 +26,8 @@ export interface RevealApi {
   register: (target: RevealTarget) => () => void;
   /** Look a moment later (after the tap has set the errors) and scroll to the first missing. */
   request: () => void;
+  /** Scroll so the box being typed in isn't hidden by the keyboard (or a floating footer). */
+  revealFocused: () => void;
 }
 
 export const RevealContext = createContext<RevealApi | null>(null);
@@ -37,6 +39,15 @@ export function useRevealRequest(): () => void {
 }
 
 const noop = () => undefined;
+
+/**
+ * For a text box: call when it gets focus, so the page scrolls it above the phone's keyboard
+ * (Josue's rule, every page). The page also does it each time the keyboard opens.
+ */
+export function useRevealOnFocus(): () => void {
+  const api = useContext(RevealContext);
+  return api?.revealFocused ?? noop;
+}
 
 /**
  * For a field that can be outlined in red: put the returned ref on its outer View. While

@@ -4,7 +4,7 @@ import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { colors, fonts, radius, sizes, space, type } from '@/theme';
 
 import { AppText } from './AppText';
-import { useRevealWhenMissing } from './revealMissing';
+import { useRevealOnFocus, useRevealWhenMissing } from './revealMissing';
 
 export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'ref'> {
   label: string;
@@ -32,6 +32,7 @@ export function TextField({
 }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
   const revealRef = useRevealWhenMissing(!!error);
+  const revealFocused = useRevealOnFocus();
   return (
     <View ref={revealRef} style={styles.container}>
       {hideLabel ? null : (
@@ -49,6 +50,7 @@ export function TextField({
           maxFontSizeMultiplier={2}
           onFocus={(event) => {
             setFocused(true);
+            revealFocused();
             onFocus?.(event);
           }}
           onBlur={(event) => {
