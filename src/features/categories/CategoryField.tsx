@@ -169,7 +169,12 @@ function CategorySheet({
         <AppText variant="h2" accessibilityRole="header">
           {title}
         </AppText>
-        <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+        <ScrollView
+          style={styles.list}
+          contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
           {options.map((category) => {
             const selected = category.id === value;
             return (

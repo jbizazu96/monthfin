@@ -478,7 +478,8 @@ function CoachChat({
             empty && !showPlans && styles.listEmpty,
           ]}
           keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
+          // Any scroll closes the keyboard (Josue's rule), not only a drag down into it.
+          keyboardDismissMode="on-drag"
           onContentSizeChange={() => {
             if (!showPlans) scroll.current?.scrollToEnd({ animated: true });
           }}

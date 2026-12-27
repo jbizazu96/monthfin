@@ -109,6 +109,11 @@ export function useFooterRoom(): number {
   return useContext(FooterRoomContext);
 }
 
+function dismissKeyboard(): boolean {
+  Keyboard.dismiss();
+  return false;
+}
+
 /** Room left at the end of a page for its floating button. */
 const FLOATING_ROOM = 72;
 
@@ -240,6 +245,9 @@ export function Screen({
     </ScrollView>
   ) : (
     <View
+      // A tap anywhere that nothing else takes (Coach's title, empty space) closes the keyboard.
+      // Returns false, so the tap still goes where it would have.
+      onStartShouldSetResponder={dismissKeyboard}
       style={[
         styles.content,
         styles.fill,

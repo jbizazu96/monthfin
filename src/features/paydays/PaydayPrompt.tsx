@@ -180,7 +180,11 @@ function PaydayForm({ item, today, position, onSave, onNotYet, onSkip, leaveRef 
       style={[styles.sheet, { paddingBottom: insets.bottom + space.lg }]}
       accessibilityViewIsModal
     >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
         <View style={styles.top}>
           <View style={styles.icon}>
             <Wallet size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />

@@ -88,6 +88,7 @@ function PasswordForm({ onClose }: { onClose: () => void }) {
               <ScrollView
                 contentContainerStyle={styles.content}
                 keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
                 showsVerticalScrollIndicator={false}
               >
                 <View style={styles.icon}>
