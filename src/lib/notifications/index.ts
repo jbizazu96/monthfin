@@ -223,6 +223,23 @@ export const reminderContent = {
 
 // Taps open the page in `data.url` (see useNotificationLinks).
 
+/** Marks over-budget heads-ups (in `data.kind`), so rescheduling the reminders leaves them alone. */
+const HEADS_UP = 'heads-up';
+
+/**
+ * Cancel the scheduled reminders, but never a heads-up: logging an expense sends one and
+ * reschedules the reminders at the same moment, and cancelling everything used to remove the
+ * heads-up before it showed (or the one held back until quiet hours end).
+ */
+async function cancelRemindersOnly(): Promise<void> {
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  await Promise.all(
+    scheduled
+      .filter((request) => request.content.data?.kind !== HEADS_UP)
+      .map((request) => Notifications.cancelScheduledNotificationAsync(request.identifier)),
+  );
+}
+
 /** Replace all scheduled reminders with the ones these settings ask for. */
 export async function scheduleReminders(
   settings: ReminderSettings,
@@ -231,7 +248,7 @@ export async function scheduleReminders(
   loggedToday = false,
 ): Promise<void> {
   const allowed = (await Notifications.getPermissionsAsync()).granted;
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  await cancelRemindersOnly();
   if (!allowed) {
     // Nothing was scheduled: let the next sync try again (once the phone allows notifications).
     lastSync = '';
@@ -325,7 +342,7 @@ export async function notifySoon(
     content: {
       title: content.title,
       body: content.body,
-      data: content.url ? { url: content.url } : undefined,
+      data: content.url ? { url: content.url, kind: HEADS_UP } : { kind: HEADS_UP },
     },
     trigger:
       at === now
