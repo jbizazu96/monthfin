@@ -7,6 +7,8 @@ import { formatDate, formatMoney, formatMonth, parseMonthKey } from '@/lib/money
 import { colors, space } from '@/theme';
 import type { Cents, MonthKey } from '@/types';
 
+import { MAX_MONTH_SLOT } from './barSpacing';
+
 const HEIGHT = 140;
 
 /**
@@ -73,13 +75,14 @@ export function MoneyLeftChart({ bars }: { bars: { month: MonthKey; cents: Cents
 }
 
 const styles = StyleSheet.create({
-  columns: { flexDirection: 'row', gap: space.xs },
-  column: { flex: 1 },
+  // A few months stay slim and centered, like the other month charts (barSpacing.ts).
+  columns: { flexDirection: 'row', gap: space.xs, justifyContent: 'center' },
+  column: { flex: 1, maxWidth: MAX_MONTH_SLOT },
   half: { alignItems: 'center' },
   top: { justifyContent: 'flex-end' },
   bar: { width: '70%', minWidth: 6, borderRadius: 3 },
   green: { backgroundColor: colors.evergreen },
   red: { backgroundColor: colors.overBar },
   zero: { height: 1, backgroundColor: colors.border },
-  label: { flex: 1, textAlign: 'center', paddingTop: space.xs },
+  label: { flex: 1, maxWidth: MAX_MONTH_SLOT, textAlign: 'center', paddingTop: space.xs },
 });

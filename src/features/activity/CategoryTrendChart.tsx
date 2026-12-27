@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useFont } from 'react-native-skia';
 import { StyleSheet, View } from 'react-native';
 import { BarGroup, CartesianChart } from 'victory-native';
@@ -6,6 +7,7 @@ import { useT } from '@/lib/i18n';
 import { formatMoney } from '@/lib/money';
 import { colors } from '@/theme';
 
+import { barChartLayout } from './barSpacing';
 import type { TrendBar } from './logic';
 
 // Inter for the month labels, drawn by Skia (the chart library's graphics engine).
@@ -15,6 +17,7 @@ const HEIGHT = 160;
 
 /** Trends: one category's plan (green) and spending (yellow) for each month, oldest on the left. */
 export function CategoryTrendChart({ name, bars }: { name: string; bars: TrendBar[] }) {
+  const [width, setWidth] = useState(0);
   const font = useFont(INTER, 11);
   const t = useT();
   const top = Math.max(1, ...bars.map((b) => Math.max(b.spent, b.plan)));
@@ -28,39 +31,45 @@ export function CategoryTrendChart({ name, bars }: { name: string; bars: TrendBa
       }),
     )
     .join('. ');
+  const { chartWidth, side } = barChartLayout(width, bars.length, 0.3, 20);
   return (
     <View
       style={styles.chart}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       accessible
       accessibilityRole="image"
       accessibilityLabel={t('activity.trendChartLabel', { name, summary })}
     >
-      <CartesianChart
-        data={bars}
-        xKey="label"
-        yKeys={['plan', 'spent']}
-        domain={{ y: [0, top * 1.1] }}
-        domainPadding={{ left: 20, right: 20 }}
-        xAxis={{ font, labelColor: colors.inkMuted, lineWidth: 0 }}
-        yAxis={[{ lineWidth: 0 }]}
-        frame={{ lineWidth: 0 }}
-      >
-        {({ points, chartBounds }) => (
-          <BarGroup
-            chartBounds={chartBounds}
-            betweenGroupPadding={0.3}
-            withinGroupPadding={0.15}
-            roundedCorners={{ topLeft: 3, topRight: 3 }}
-          >
-            <BarGroup.Bar points={points.plan} color={colors.evergreen} />
-            <BarGroup.Bar points={points.spent} color={colors.harvest} />
-          </BarGroup>
-        )}
-      </CartesianChart>
+      <View style={[styles.plot, { width: chartWidth }]}>
+        <CartesianChart
+          data={bars}
+          xKey="label"
+          yKeys={['plan', 'spent']}
+          domain={{ y: [0, top * 1.1] }}
+          domainPadding={{ left: side, right: side }}
+          xAxis={{ font, labelColor: colors.inkMuted, lineWidth: 0 }}
+          yAxis={[{ lineWidth: 0 }]}
+          frame={{ lineWidth: 0 }}
+        >
+          {({ points, chartBounds }) => (
+            <BarGroup
+              chartBounds={chartBounds}
+              betweenGroupPadding={0.3}
+              withinGroupPadding={0.15}
+              roundedCorners={{ topLeft: 3, topRight: 3 }}
+            >
+              <BarGroup.Bar points={points.plan} color={colors.evergreen} />
+              <BarGroup.Bar points={points.spent} color={colors.harvest} />
+            </BarGroup>
+          )}
+        </CartesianChart>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  chart: { height: HEIGHT },
+  chart: { height: HEIGHT, alignItems: 'center' },
+  // Narrower than the card when there are only a few months (barChartLayout).
+  plot: { height: '100%' },
 });
