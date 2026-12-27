@@ -159,7 +159,7 @@ function GoalPage({
   const currentMonth = toMonthKey(new Date());
   const account = accounts.find((a) => a.id === goal.accountId);
   const saved = account ? savingsBalance(account, entries) : 0;
-  const net = monthNet(account?.id, entries, currentMonth);
+  const net = monthNet(account?.id, entries, currentMonth, account?.openedOn);
   // What the page shows: the goal with the changes not saved yet.
   const liveSaved = draft.savedCents ?? saved;
   const liveMonth = draft.targetDate ?? goal.targetDate;

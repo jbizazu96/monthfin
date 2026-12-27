@@ -588,6 +588,8 @@ export const en = {
     impactGoalThere: '{percent}% of the way there',
     impactSaved: '{amount} saved',
     impactBalance: 'Balance with this',
+    impactInStart:
+      'Counted in your {month} budget. Your starting amount of {amount} already includes it.',
     savedDone: 'Saved',
     streakTag: '{count}-day streak',
     moreCategories: 'More categories',

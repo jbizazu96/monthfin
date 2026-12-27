@@ -439,7 +439,7 @@ export function behindGoals(
     | 'accountId'
     | 'monthlyCents'
   >[],
-  accounts: Pick<Account, 'id' | 'openingBalanceCents'>[],
+  accounts: (Pick<Account, 'id' | 'openingBalanceCents'> & Partial<Pick<Account, 'openedOn'>>)[],
   entries: (BalanceEntry & { date: DateKey })[],
   month: MonthKey,
 ): BehindGoal[] {
@@ -455,7 +455,12 @@ export function behindGoals(
     if (!fallsShort(goalNeed(goal, saved, plannedMonth).monthlyCents, planned)) return [];
     const ways = replanChoices(goal, saved, planned, plannedMonth);
     if (!ways) return [];
-    const progress = monthProgress(goal, saved, monthNet(account.id, byMonthEnd, month), month);
+    const progress = monthProgress(
+      goal,
+      saved,
+      monthNet(account.id, byMonthEnd, month, account.openedOn),
+      month,
+    );
     return [
       {
         goal,

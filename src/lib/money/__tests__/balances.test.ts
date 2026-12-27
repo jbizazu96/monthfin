@@ -3,6 +3,7 @@ import type { Account } from '@/types';
 import {
   type BalanceEntry,
   debtBalance,
+  inStartingAmount,
   isDebtAccount,
   savingsBalance,
   totalDebt,
@@ -74,5 +75,25 @@ describe('totals', () => {
     expect(isDebtAccount(car)).toBe(true);
     expect(isDebtAccount(card)).toBe(true);
     expect(isDebtAccount(emergency)).toBe(false);
+  });
+});
+
+describe('the starting amount already holds earlier entries', () => {
+  const goal = { id: 'goal', openingBalanceCents: 200000, openedOn: '2026-12-10' };
+
+  it('leaves out entries dated before the account was added', () => {
+    const entries: BalanceEntry[] = [
+      { type: 'savings_deposit', amountCents: 50000, accountId: 'goal', date: '2026-11-15' },
+      { type: 'savings_deposit', amountCents: 30000, accountId: 'goal', date: '2026-12-10' },
+      { type: 'debt_payment', amountCents: 35000, accountId: 'goal', date: '2026-11-27' },
+    ];
+    expect(savingsBalance(goal, entries)).toBe(230000);
+    expect(debtBalance(goal, entries)).toBe(200000);
+  });
+
+  it('counts entries without a date, and every entry of an account without one', () => {
+    expect(inStartingAmount(goal, {})).toBe(false);
+    expect(inStartingAmount({}, { date: '2020-01-01' })).toBe(false);
+    expect(inStartingAmount(goal, { date: '2026-12-09' })).toBe(true);
   });
 });

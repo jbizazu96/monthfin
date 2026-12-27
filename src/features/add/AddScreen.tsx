@@ -50,6 +50,7 @@ import {
   amountTextToCents,
   debtBalance,
   formatMoney,
+  inStartingAmount,
   isDebtAccount,
   isValidDateKey,
   monthInText,
@@ -506,11 +507,18 @@ export function AddScreen() {
     if (kind === 'debt') {
       const account = accounts.find((a) => a.id === selectedId);
       if (!account) return null;
-      const d = debtImpact(account, balanceEntries, type, cents);
+      // Dated before the debt was added: its starting amount already holds it (Josue's rule).
+      const early = inStartingAmount(account, { date: day });
+      const d = debtImpact(account, balanceEntries, type, early ? 0 : cents);
       return {
         title: account.name,
         value: t('add.impactLeft', { amount: money(d.leftCents) }),
-        caption: t('add.impactPaidOff', { percent: Math.round(d.share * 100) }),
+        caption: early
+          ? t('add.impactInStart', {
+              month: monthWord,
+              amount: money(account.openingBalanceCents),
+            })
+          : t('add.impactPaidOff', { percent: Math.round(d.share * 100) }),
         share: d.share,
         tone: 'evergreen',
       };
@@ -519,7 +527,16 @@ export function AddScreen() {
     const goal = selectedId.startsWith(GOAL_PREFIX)
       ? goals.find((g) => `${GOAL_PREFIX}${g.id}` === selectedId)
       : goals.find((g) => g.type === 'save' && !!account && g.accountId === account.id);
-    const saved = savingsImpact(account, balanceEntries, type, cents);
+    // Dated before the goal was made: its starting amount already holds it (Josue's rule).
+    const early = !!account && inStartingAmount(account, { date: day });
+    const saved = savingsImpact(account, balanceEntries, type, early ? 0 : cents);
+    const startNote =
+      early && account
+        ? t('add.impactInStart', {
+            month: monthWord,
+            amount: money(account.openingBalanceCents),
+          })
+        : null;
     const title = account?.name ?? goal?.name ?? '';
     if (goal && goal.targetCents > 0) {
       const share = saved / goal.targetCents;
@@ -528,8 +545,9 @@ export function AddScreen() {
         value: t('add.impactOfGoal', { saved: money(saved), target: money(goal.targetCents) }),
         valueColor: 'evergreen',
         // "6% of the way there" when the account has the goal's name already.
-        caption:
-          goal.name === title
+        caption: startNote
+          ? startNote
+          : goal.name === title
             ? t('add.impactGoalThere', { percent: Math.min(100, Math.round(share * 100)) })
             : t('add.impactGoalShare', {
                 percent: Math.min(100, Math.round(share * 100)),
@@ -543,7 +561,7 @@ export function AddScreen() {
       title,
       value: t('add.impactSaved', { amount: money(saved) }),
       valueColor: 'evergreen',
-      caption: t('add.impactBalance'),
+      caption: startNote ?? t('add.impactBalance'),
       share: null,
     };
   }

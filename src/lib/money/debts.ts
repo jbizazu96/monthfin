@@ -1,6 +1,13 @@
 import type { Account, Cents, DateKey, Entry, MonthKey } from '@/types';
 
-import { debtBalance, isDebtAccount, savingsBalance, type BalanceEntry } from './balances';
+import {
+  debtBalance,
+  isDebtAccount,
+  inStartingAmount,
+  savingsBalance,
+  type BalanceAccount,
+  type BalanceEntry,
+} from './balances';
 import { addMonthsToKey, monthOfDateKey } from './dates';
 import { simulatePayoff } from './payoff';
 
@@ -12,61 +19,88 @@ function monthEndKey(month: MonthKey): DateKey {
   return `${month}-31`;
 }
 
+/**
+ * An account's balance at the end of a month. Before the month it was added, the line walks back
+ * from its starting amount (Josue's rule): a goal added in December with $2,000 and a $500
+ * deposit dated in November shows $1,500 for November, so the chart climbs where the money went
+ * in instead of staying flat.
+ */
+function balanceAtMonthEnd(
+  account: BalanceAccount,
+  entries: DatedBalanceEntry[],
+  month: MonthKey,
+  balance: (account: BalanceAccount, entries: BalanceEntry[]) => Cents,
+): Cents {
+  const opened = account.openedOn;
+  if (!opened || month >= monthOfDateKey(opened)) {
+    return balance(
+      account,
+      entries.filter((e) => e.date <= monthEndKey(month)),
+    );
+  }
+  // What the entries from that month up to the day it was added did, taken back out.
+  const since = entries.filter(
+    (e) => e.accountId === account.id && e.date >= `${month}-01` && e.date < opened,
+  );
+  return account.openingBalanceCents - balance({ id: account.id, openingBalanceCents: 0 }, since);
+}
+
+/** The first month an account counts in: when it was added, or an earlier month it has entries in. */
+function firstMonth(account: BalanceAccount, entries: DatedBalanceEntry[]): MonthKey | null {
+  if (!account.openedOn) return null;
+  return entries
+    .filter((e) => e.accountId === account.id)
+    .reduce(
+      (first, e) => (monthOfDateKey(e.date) < first ? monthOfDateKey(e.date) : first),
+      monthOfDateKey(account.openedOn),
+    );
+}
+
 /** A debt's balance at the end of each month (entries dated after a month don't count for it). */
 export function debtBalanceHistory(
-  account: Pick<Account, 'id' | 'openingBalanceCents'>,
+  account: BalanceAccount,
   entries: DatedBalanceEntry[],
   months: MonthKey[],
 ): Cents[] {
-  return months.map((month) =>
-    debtBalance(
-      account,
-      entries.filter((entry) => entry.date <= monthEndKey(month)),
-    ),
-  );
+  return months.map((month) => balanceAtMonthEnd(account, entries, month, debtBalance));
 }
 
-/** Total debt at the end of each month, counting only debts already added by then. */
+/** Total debt at the end of each month, counting only debts already there by then. */
 export function totalDebtHistory(
-  accounts: Pick<Account, 'id' | 'type' | 'openingBalanceCents' | 'openedOn'>[],
+  accounts: (BalanceAccount & Pick<Account, 'type' | 'openedOn'>)[],
   entries: DatedBalanceEntry[],
   months: MonthKey[],
 ): Cents[] {
-  const debts = accounts.filter(isDebtAccount);
-  return months.map((month) =>
-    debts
-      .filter((account) => account.openedOn <= monthEndKey(month))
-      .reduce(
-        (sum, account) =>
-          sum +
-          debtBalance(
-            account,
-            entries.filter((e) => e.date <= monthEndKey(month)),
-          ),
-        0,
-      ),
+  return totalHistory(accounts.filter(isDebtAccount), entries, months, debtBalance);
+}
+
+/** All savings accounts together at the end of each month (accounts not there yet count as 0). */
+export function totalSavingsHistory(
+  accounts: (BalanceAccount & Pick<Account, 'type' | 'openedOn'>)[],
+  entries: DatedBalanceEntry[],
+  months: MonthKey[],
+): Cents[] {
+  return totalHistory(
+    accounts.filter((account) => account.type === 'savings'),
+    entries,
+    months,
+    savingsBalance,
   );
 }
 
-/** All savings accounts together at the end of each month (accounts opened later count as 0). */
-export function totalSavingsHistory(
-  accounts: Pick<Account, 'id' | 'type' | 'openingBalanceCents' | 'openedOn'>[],
+function totalHistory(
+  accounts: (BalanceAccount & Pick<Account, 'openedOn'>)[],
   entries: DatedBalanceEntry[],
   months: MonthKey[],
+  balance: (account: BalanceAccount, entries: BalanceEntry[]) => Cents,
 ): Cents[] {
-  const savings = accounts.filter((account) => account.type === 'savings');
+  const starts = accounts.map((account) => firstMonth(account, entries) ?? '');
   return months.map((month) =>
-    savings
-      .filter((account) => account.openedOn <= monthEndKey(month))
-      .reduce(
-        (sum, account) =>
-          sum +
-          savingsBalance(
-            account,
-            entries.filter((e) => e.date <= monthEndKey(month)),
-          ),
-        0,
-      ),
+    accounts.reduce(
+      (sum, account, i) =>
+        month >= starts[i] ? sum + balanceAtMonthEnd(account, entries, month, balance) : sum,
+      0,
+    ),
   );
 }
 
@@ -78,20 +112,16 @@ export function paidSince(accountId: string, entries: DatedBalanceEntry[], from:
 }
 
 /** Everything owed on a debt so far: the balance it started with plus anything borrowed since. */
-export function originalDebt(
-  account: Pick<Account, 'id' | 'openingBalanceCents'>,
-  entries: BalanceEntry[],
-): Cents {
+export function originalDebt(account: BalanceAccount, entries: BalanceEntry[]): Cents {
   return entries
-    .filter((e) => e.accountId === account.id && e.type === 'new_debt')
+    .filter(
+      (e) => e.accountId === account.id && e.type === 'new_debt' && !inStartingAmount(account, e),
+    )
     .reduce((sum, e) => sum + e.amountCents, account.openingBalanceCents);
 }
 
 /** How much of a debt is paid off, 0 to 1. A debt that started at $0 counts as paid. */
-export function paidOffShare(
-  account: Pick<Account, 'id' | 'openingBalanceCents'>,
-  entries: BalanceEntry[],
-): number {
+export function paidOffShare(account: BalanceAccount, entries: BalanceEntry[]): number {
   const original = originalDebt(account, entries);
   if (original <= 0) return 1;
   const share = 1 - debtBalance(account, entries) / original;

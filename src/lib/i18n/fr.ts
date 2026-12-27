@@ -608,6 +608,8 @@ export const fr: Texts = {
     impactGoalThere: '{percent} % du chemin',
     impactSaved: '{amount} épargnés',
     impactBalance: 'Solde avec celle-ci',
+    impactInStart:
+      'Compté dans votre budget de {month}. Votre montant de départ de {amount} l’inclut déjà.',
     savedDone: 'Enregistré',
     streakTag: '{count} jours d’affilée',
     moreCategories: 'Plus de catégories',

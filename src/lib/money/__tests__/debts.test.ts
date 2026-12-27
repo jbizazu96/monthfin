@@ -61,6 +61,53 @@ describe('savings over time', () => {
   });
 });
 
+describe('entries dated before an account was added (already in its starting amount)', () => {
+  // A goal added Dec 10 with $2,000, and a $500 deposit dated in November.
+  const goal = {
+    id: 'goal',
+    type: 'savings' as const,
+    openingBalanceCents: 200000,
+    openedOn: '2026-12-10',
+  };
+  const loan = {
+    id: 'loan',
+    type: 'debt' as const,
+    openingBalanceCents: 1200000,
+    openedOn: '2026-12-10',
+  };
+  const later: DatedBalanceEntry[] = [
+    { type: 'savings_deposit', amountCents: 50000, accountId: 'goal', date: '2026-11-15' },
+    { type: 'savings_deposit', amountCents: 10000, accountId: 'goal', date: '2026-12-02' },
+    { type: 'savings_deposit', amountCents: 30000, accountId: 'goal', date: '2026-12-20' },
+    { type: 'debt_payment', amountCents: 35000, accountId: 'loan', date: '2026-11-27' },
+    { type: 'new_debt', amountCents: 5000, accountId: 'loan', date: '2026-11-28' },
+  ];
+
+  it('walks the chart back from the starting amount, so it climbs where the money went in', () => {
+    expect(totalSavingsHistory([goal], later, ['2026-10', '2026-11', '2026-12'])).toEqual([
+      0,
+      200000 - 50000 - 10000,
+      230000,
+    ]);
+    expect(debtBalanceHistory(loan, later, ['2026-11', '2026-12'])).toEqual([
+      1200000 + 35000 - 5000,
+      1200000,
+    ]);
+    expect(totalDebtHistory([loan], later, ['2026-10', '2026-11'])).toEqual([0, 1230000]);
+  });
+
+  it('never changes the balance or the debt it started with', () => {
+    expect(originalDebt(loan, later)).toBe(1200000);
+    expect(paidOffShare(loan, later)).toBe(0);
+  });
+
+  it('counts every entry for an account with no added date', () => {
+    const old = { id: 'goal', type: 'savings' as const, openingBalanceCents: 200000 };
+    expect(debtBalanceHistory(old, later, ['2026-12'])).toEqual([200000]);
+    expect(totalSavingsHistory([{ ...old, openedOn: '' }], later, ['2026-12'])).toEqual([290000]);
+  });
+});
+
 describe('paying a debt off', () => {
   it('sums payments since a date', () => {
     expect(paidSince('car', entries, '2026-11-01')).toBe(70000);

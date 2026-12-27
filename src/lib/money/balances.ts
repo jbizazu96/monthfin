@@ -1,19 +1,38 @@
 import type { Account, Cents, Entry } from '@/types';
 
-export type BalanceEntry = Pick<Entry, 'type' | 'amountCents' | 'accountId'>;
+export type BalanceEntry = Pick<Entry, 'type' | 'amountCents' | 'accountId'> &
+  Partial<Pick<Entry, 'date'>>;
 
-function entriesFor(account: Pick<Account, 'id'>, entries: BalanceEntry[]): BalanceEntry[] {
-  return entries.filter((entry) => entry.accountId === account.id);
+/** An account as balances read it; `openedOn` is the day its starting amount was typed. */
+export type BalanceAccount = Pick<Account, 'id' | 'openingBalanceCents'> &
+  Partial<Pick<Account, 'openedOn'>>;
+
+/**
+ * Whether an entry was already part of the account's starting amount (Josue's rule): a debt or
+ * savings goal added in December with $2,000 already includes a deposit dated in November, so
+ * that deposit counts in November's budget but never changes the balance.
+ */
+export function inStartingAmount(
+  account: Partial<Pick<Account, 'openedOn'>>,
+  entry: Partial<Pick<Entry, 'date'>>,
+): boolean {
+  return !!account.openedOn && !!entry.date && entry.date < account.openedOn;
+}
+
+function entriesFor(
+  account: Pick<Account, 'id'> & Partial<Pick<Account, 'openedOn'>>,
+  entries: BalanceEntry[],
+): BalanceEntry[] {
+  return entries.filter(
+    (entry) => entry.accountId === account.id && !inStartingAmount(account, entry),
+  );
 }
 
 /**
  * Debt left on a loan or credit card:
  * opening + new debt - payments ± adjustments (an adjustment's amount carries its own sign).
  */
-export function debtBalance(
-  account: Pick<Account, 'id' | 'openingBalanceCents'>,
-  entries: BalanceEntry[],
-): Cents {
+export function debtBalance(account: BalanceAccount, entries: BalanceEntry[]): Cents {
   return entriesFor(account, entries).reduce((balance, entry) => {
     switch (entry.type) {
       case 'new_debt':
@@ -29,10 +48,7 @@ export function debtBalance(
 }
 
 /** Savings: opening + deposits - withdrawals ± adjustments. */
-export function savingsBalance(
-  account: Pick<Account, 'id' | 'openingBalanceCents'>,
-  entries: BalanceEntry[],
-): Cents {
+export function savingsBalance(account: BalanceAccount, entries: BalanceEntry[]): Cents {
   return entriesFor(account, entries).reduce((balance, entry) => {
     switch (entry.type) {
       case 'savings_deposit':

@@ -10,7 +10,16 @@ import {
 } from '@/lib/money';
 import { monthlyPayment } from '@/features/debts/logic';
 import { purchaseKind } from '@/features/purchase/logic';
-import type { Account, Cents, Entry, Goal, MonthKey, MonthSummary, RecurringItem } from '@/types';
+import type {
+  Account,
+  Cents,
+  DateKey,
+  Entry,
+  Goal,
+  MonthKey,
+  MonthSummary,
+  RecurringItem,
+} from '@/types';
 import { t } from '@/lib/i18n';
 
 /** Everything a goal card shows (mockup 21). */
@@ -65,15 +74,20 @@ export function goalStatus(
     : payOffStatus(goal, account, entries, recurring, currentMonth);
 }
 
-/** Deposits minus withdrawals to a savings account dated in `month` (corrections left out). */
+/**
+ * Deposits minus withdrawals to a savings account dated in `month` (corrections left out, and
+ * entries dated before the goal was made, which its starting amount already holds).
+ */
 export function monthNet(
   accountId: string | undefined,
   entries: DatedEntry[],
   month: MonthKey,
+  openedOn?: DateKey,
 ): Cents {
   if (!accountId) return 0;
   return entries.reduce((sum, e) => {
     if (e.accountId !== accountId || !e.date.startsWith(month)) return sum;
+    if (openedOn && e.date < openedOn) return sum;
     if (e.type === 'savings_deposit') return sum + e.amountCents;
     if (e.type === 'savings_withdrawal') return sum - e.amountCents;
     return sum;
@@ -119,7 +133,7 @@ function saveStatus(
   const progress = monthProgress(
     goal,
     saved,
-    monthNet(account?.id, entries, currentMonth),
+    monthNet(account?.id, entries, currentMonth, account?.openedOn),
     currentMonth,
   );
   const pace = progress.dueCents;
