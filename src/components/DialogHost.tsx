@@ -53,7 +53,7 @@ export function DialogHost({
       animationType="fade"
       statusBarTranslucent
       onRequestClose={() => {
-        if (dialog?.dismissible) answerDialog(dialog.id, dialog.cancel);
+        if (dialog?.dismissible) answerDialog(dialog.id, dialog.dismiss ?? dialog.cancel);
       }}
     >
       {dialog ? <DialogCard dialog={dialog} /> : null}
@@ -76,7 +76,7 @@ function DialogCard({ dialog }: { dialog: Dialog }) {
         style={StyleSheet.absoluteFill}
         accessible={false}
         onPress={() => {
-          if (dialog.dismissible) answerDialog(dialog.id, dialog.cancel);
+          if (dialog.dismissible) answerDialog(dialog.id, dialog.dismiss ?? dialog.cancel);
         }}
       />
       <View style={styles.card} accessibilityViewIsModal accessibilityLiveRegion="assertive">

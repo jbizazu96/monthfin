@@ -97,6 +97,41 @@ export interface BillLine {
   state: BillState;
   /** Only the next due one can be marked paid (marking moves the item to its next date). */
   canPay: boolean;
+  /** A paid line: the entry that paid it (this month's), so its amount can be changed. */
+  entry?: Entry;
+  /**
+   * A paid line that can go back to not paid: the item's last payment, logged this month
+   * (Josue's rule: never a payment from an earlier month).
+   */
+  canUndo?: boolean;
+}
+
+/** The latest payment of a bill among `entries` (latest date, then latest logged). */
+export function latestPayment(item: RecurringItem, entries: Entry[]): Entry | undefined {
+  return entries
+    .filter((e) => paidThisItem(e, item))
+    .sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) ||
+        (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0),
+    )[0];
+}
+
+/**
+ * Where a bill's next due date goes back to when `entry` (its payment) is undone: the due date
+ * before the next one. Only for the item's last payment, so an older payment never moves the
+ * bill back past a newer one; null when it can't be undone (income, or not the last one).
+ */
+export function undoPaidDate(
+  item: RecurringItem,
+  entry: Entry,
+  entries: Entry[],
+  today: DateKey,
+): DateKey | null {
+  if (!item.template || item.template.type === 'income') return null;
+  if (entry.month !== today.slice(0, 7)) return null;
+  if (latestPayment(item, entries)?.id !== entry.id) return null;
+  return previousDue(item.nextDate, item.frequency, item.dueDay);
 }
 
 /**
@@ -130,6 +165,10 @@ export function billsForMonth(
             amountCents: payment.amountCents,
             state: 'paid',
             canPay: false,
+            entry: payment,
+            canUndo:
+              payment.month === today.slice(0, 7) &&
+              undoPaidDate(item, payment, entries, today) === date,
           });
         }
         continue;
@@ -154,17 +193,30 @@ export function billsForMonth(
  * Next month's bills and repeating payments (not income), every due date. Ones already behind
  * the item's next date were paid ahead (rent for the 1st paid in late December).
  */
-export function billsNextMonth(items: RecurringItem[], nextMonth: MonthKey): BillLine[] {
+export function billsNextMonth(
+  items: RecurringItem[],
+  nextMonth: MonthKey,
+  /** This month's entries and today: a bill paid ahead this month can be undone or changed. */
+  thisMonth?: { entries: Entry[]; today: DateKey },
+): BillLine[] {
   const lines: BillLine[] = [];
   for (const item of items) {
     if (!item.template || item.template.type === 'income') continue;
     for (const date of dueDatesInMonth(item, nextMonth)) {
+      const paid = date < item.nextDate;
+      const last = paid && thisMonth ? latestPayment(item, thisMonth.entries) : undefined;
+      // The payment logged this month for the last due date paid ahead.
+      const entry =
+        last && undoPaidDate(item, last, thisMonth!.entries, thisMonth!.today) === date
+          ? last
+          : undefined;
       lines.push({
         item,
         date,
-        amountCents: item.template.amountCents,
-        state: date < item.nextDate ? 'paid' : 'upcoming',
+        amountCents: entry?.amountCents ?? item.template.amountCents,
+        state: paid ? 'paid' : 'upcoming',
         canPay: false,
+        ...(entry ? { entry, canUndo: true } : {}),
       });
     }
   }

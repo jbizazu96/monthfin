@@ -10,7 +10,7 @@ import {
 } from '@react-native-firebase/firestore';
 
 import { entryDelta, monthDeltasForChange, monthOfDateKey, type MonthDelta } from '@/lib/money';
-import type { Cents, Entry, MonthKey } from '@/types';
+import type { Cents, DateKey, Entry, MonthKey } from '@/types';
 
 import { db } from './app';
 import { paths, refs } from './paths';
@@ -142,12 +142,22 @@ export function updateEntry(
 }
 
 /** Delete an entry and take it off its month's totals, in one batch. Not awaited by screens. */
-export function deleteEntry(hid: string, entry: Entry): Promise<void> {
+export function deleteEntry(
+  hid: string,
+  entry: Entry,
+  /** A bill this entry was the last payment of: its next due date goes back to `nextDate`. */
+  bill?: { id: string; nextDate: DateKey },
+): Promise<void> {
   if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   batch.delete(doc(db, paths.sub(hid, 'entries'), entry.id));
   for (const [key, delta] of Object.entries(monthDeltasForChange(entry, null))) {
     batch.set(refs.monthRaw(hid, key), monthIncrements(delta), { merge: true });
+  }
+  if (bill) {
+    batch.update(refs.recurringItem(hid, bill.id).withConverter(null), {
+      nextDate: bill.nextDate,
+    });
   }
   return batch.commit();
 }

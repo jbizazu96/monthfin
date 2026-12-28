@@ -33,6 +33,12 @@ export interface DialogOptions {
    */
   dismissible?: boolean;
   /**
+   * What tapping outside (or Android back) does when it shouldn't run `cancel`: two actions
+   * where neither is "no" (a paid bill: Change amount / Mark as not paid). Leave out to run
+   * `cancel`.
+   */
+  dismiss?: DialogButton;
+  /**
    * Two real choices (like "Keep Dec 2027" or "Keep $400 a month"): the second button is
    * outlined green instead of red, since it isn't a NO.
    */

@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import {
   CalendarClock,
   Check,
+  ChevronDown,
   CircleCheck,
   type LucideIcon,
   ReceiptText,
@@ -23,9 +24,17 @@ import {
 import { dateBadge } from '@/features/home/logic';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { pageOf } from '@/lib/hooks/usePaged';
-import { useEntriesInMonth, useRecurring } from '@/lib/firebase';
+import { deleteEntry, reportWriteError, useEntriesInMonth, useRecurring } from '@/lib/firebase';
+import { confirmDanger, showDialog } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
-import { addMonthsToKey, formatDate, monthInText, monthOfDateKey, parseDateKey } from '@/lib/money';
+import {
+  addMonthsToKey,
+  formatDate,
+  formatMoney,
+  monthInText,
+  monthOfDateKey,
+  parseDateKey,
+} from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { goBack } from '@/lib/navigation';
 import { categoryColors, colors, radius, sizes, space } from '@/theme';
@@ -33,7 +42,7 @@ import { CountUpMoney } from '@/features/home/CountUpMoney';
 import { HeroGradient } from '@/features/home/HeroGradient';
 import { Rise } from '@/features/home/Rise';
 import { WashBackdrop } from '@/features/purchase/WashBackdrop';
-import type { RecurringItem } from '@/types';
+import type { Entry, RecurringItem } from '@/types';
 
 import {
   billSubtitle,
@@ -43,7 +52,7 @@ import {
   nextPaycheckLine,
   type BillLine,
 } from './logic';
-import { PaidSheet } from './PaidSheet';
+import { ChangePaidSheet, PaidSheet } from './PaidSheet';
 import { t, useT } from '@/lib/i18n';
 
 type Tint = keyof typeof categoryColors;
@@ -96,6 +105,7 @@ export function BillsScreen() {
   const [pagesLater, setPagesLater] = useState(1);
   // The bill whose Paid was tapped: its popup asks what was really paid.
   const [paying, setPaying] = useState<RecurringItem | null>(null);
+  const [changing, setChanging] = useState<{ item: RecurringItem; entry: Entry } | null>(null);
   // The total counts up from $0 each time the page comes into view.
   const [visits, setVisits] = useState(0);
   useFocusEffect(useCallback(() => setVisits((n) => n + 1), []));
@@ -106,7 +116,7 @@ export function BillsScreen() {
   const lines = billsForMonth(items, entries ?? [], month, today);
   const totals = billTotals(lines);
   const nextMonth = addMonthsToKey(month, 1);
-  const later = billsNextMonth(items, nextMonth);
+  const later = billsNextMonth(items, nextMonth, { entries: entries ?? [], today });
   const laterTotal = billTotals(later);
   const monthTotal = totals.paidCents + totals.leftCents;
   const paycheck = nextPaycheckLine(items, (d) => formatDate(parseDateKey(d), t('dates.monthDay')));
@@ -114,6 +124,7 @@ export function BillsScreen() {
   return (
     <Screen backdrop={<WashBackdrop color={colors.mintWash} />}>
       <PaidSheet hid={hid} uid={uid} today={today} item={paying} onClose={() => setPaying(null)} />
+      <ChangePaidSheet hid={hid} editing={changing} onClose={() => setChanging(null)} />
       <NavHeader
         title={t('bills.title')}
         left={{ label: t('common.back'), onPress: () => goBack('/') }}
@@ -183,6 +194,7 @@ export function BillsScreen() {
                     line={line}
                     divider={index > 0}
                     onPaid={() => setPaying(line.item)}
+                    onPaidTap={() => askAboutPaid(line, setChanging, hid)}
                   />
                 ))}
                 <ViewMore
@@ -216,6 +228,7 @@ export function BillsScreen() {
                   line={line}
                   divider={index > 0}
                   onPaid={() => undefined}
+                  onPaidTap={() => askAboutPaid(line, setChanging, hid)}
                 />
               ))}
               <ViewMore
@@ -285,14 +298,65 @@ function HeroStat({
   );
 }
 
+/**
+ * A paid bill tapped (Josue's request: Paid tapped by mistake, or the wrong amount typed): its
+ * payment can get another amount, or, for the bill's last payment logged this month, be taken
+ * back so the bill is due again (here and on Home). Older payments are changed in All entries.
+ */
+function askAboutPaid(
+  line: BillLine,
+  setChanging: (editing: { item: RecurringItem; entry: Entry } | null) => void,
+  hid: string,
+) {
+  const { entry, item } = line;
+  if (!entry) return;
+  const change = () => setChanging({ item, entry });
+  const amount = formatMoney(entry.amountCents);
+  const paidOn = formatDate(parseDateKey(entry.date), t('dates.monthDay'));
+  if (!line.canUndo) {
+    change();
+    return;
+  }
+  showDialog({
+    tone: 'question',
+    title: t('bills.paidAskTitle', { name: item.name }),
+    message: t('bills.paidAskBody', { amount, date: paidOn }),
+    confirm: { label: t('bills.changeAmount'), onPress: change },
+    cancel: {
+      label: t('bills.markUnpaid'),
+      onPress: () =>
+        confirmDanger({
+          title: t('bills.unpaidTitle', { name: item.name }),
+          message: t('bills.unpaidBody', {
+            amount,
+            month: monthInText(entry.month, 'MMMM'),
+            name: item.name,
+            date: formatDate(parseDateKey(line.date), t('dates.monthDay')),
+          }),
+          confirmLabel: t('bills.markUnpaid'),
+          onConfirm: () =>
+            deleteEntry(hid, entry, { id: item.id, nextDate: line.date }).catch(
+              reportWriteError('deleteEntry'),
+            ),
+        }),
+    },
+    dismissible: true,
+    // Tapping outside just closes it: it must never mean "Mark as not paid".
+    dismiss: { label: t('common.cancel') },
+  });
+}
+
 function BillLineRow({
   line,
   divider,
   onPaid,
+  onPaidTap,
 }: {
   line: BillLine;
   divider: boolean;
   onPaid: () => void;
+  /** A paid line with this month's payment: change it or mark it not paid. */
+  onPaidTap: () => void;
 }) {
   const badge = dateBadge(line.date);
   const paid = line.state === 'paid';
@@ -306,12 +370,32 @@ function BillLineRow({
   // With large text the status goes under the name instead of squeezing it.
   const large = useLargeText();
   const status = paid ? (
-    <View style={styles.status}>
-      <Check size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
-      <AppText variant="label" color="evergreen">
-        {t('bills.paid')}
-      </AppText>
-    </View>
+    line.entry ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('bills.paidOptions', { name: line.item.name })}
+        onPress={onPaidTap}
+        hitSlop={6}
+        style={({ pressed }) => [styles.status, styles.paidDone, pressed && styles.pressed]}
+      >
+        <Check size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+        <AppText variant="label" color="evergreen">
+          {t('bills.paid')}
+        </AppText>
+        <ChevronDown
+          size={sizes.iconSmall}
+          color={colors.evergreen}
+          strokeWidth={sizes.iconStroke}
+        />
+      </Pressable>
+    ) : (
+      <View style={styles.status}>
+        <Check size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+        <AppText variant="label" color="evergreen">
+          {t('bills.paid')}
+        </AppText>
+      </View>
+    )
   ) : line.canPay ? (
     <Pressable
       accessibilityRole="button"
@@ -431,6 +515,12 @@ const styles = StyleSheet.create({
   badgeLater: { backgroundColor: colors.track },
   flex: { flex: 1 },
   status: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  paidDone: {
+    minHeight: 36,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.mintWash,
+  },
   paidButton: {
     minHeight: 36,
     paddingHorizontal: space.md,

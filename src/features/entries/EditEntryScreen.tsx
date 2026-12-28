@@ -19,8 +19,11 @@ import {
   updateEntry,
   useAccounts,
   useCategories,
+  useEntriesInMonth,
   useEntry,
+  useRecurring,
 } from '@/lib/firebase';
+import { undoPaidDate } from '@/features/bills/logic';
 import { askToSave } from '@/lib/hooks/useUnsavedChanges';
 import { confirmDanger } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
@@ -87,6 +90,9 @@ interface FormProps {
 function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
   const t = useT();
   const today = useToday();
+  // A bill this entry is the last payment of goes back to due when the entry is deleted.
+  const recurring = useRecurring(hid);
+  const monthEntries = useEntriesInMonth(hid, entry.month);
   const [amountCents, setAmountCents] = useState(entry.amountCents);
   const [showPad, setShowPad] = useState(false);
   const [categoryId, setCategoryId] = useState(entry.categoryId);
@@ -171,7 +177,11 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
         month: monthInText(monthOfDateKey(entry.date), 'MMMM'),
       }),
       onConfirm: () => {
-        deleteEntry(hid, entry).catch(reportWriteError('deleteEntry'));
+        const bill = recurring?.find((item) => item.id === entry.recurringId);
+        const back = bill && monthEntries ? undoPaidDate(bill, entry, monthEntries, today) : null;
+        deleteEntry(hid, entry, bill && back ? { id: bill.id, nextDate: back } : undefined).catch(
+          reportWriteError('deleteEntry'),
+        );
         allowLeaving();
         router.back();
       },
