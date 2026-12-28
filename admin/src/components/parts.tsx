@@ -431,13 +431,16 @@ export function timeAgo(iso: string | null, now = Date.now()): string {
 }
 
 export interface Ask {
-  tone: 'question' | 'danger';
+  /** warning: something didn't work (one OK button, amber icon). */
+  tone: 'question' | 'danger' | 'warning';
   icon: IconName;
   title: string;
   message: string;
   confirmLabel: string;
   /** For deleting: the text to type again before the red button works. */
   typeToConfirm?: string;
+  /** Only the main button (an FYI, like an action that didn't work): no Cancel. */
+  notice?: boolean;
 }
 
 /**
@@ -536,14 +539,43 @@ export function ConfirmDialog({
             >
               {ask.confirmLabel}
             </button>
-            <button type="button" className="btn secondary" onClick={onCancel}>
-              Cancel
-            </button>
+            {ask.notice ? null : (
+              <button type="button" className="btn secondary" onClick={onCancel}>
+                Cancel
+              </button>
+            )}
           </div>
         </form>
       ) : null}
     </dialog>
   );
+}
+
+/**
+ * When an action doesn't work: the reason in the dashboard's own popup (amber icon, one OK),
+ * not a toast that slides away (Josue's request). Render `view` once on the page.
+ */
+export function useProblem() {
+  const [problem, setProblem] = useState<Ask | null>(null);
+  const view = (
+    <ConfirmDialog
+      ask={problem}
+      onCancel={() => setProblem(null)}
+      onConfirm={() => setProblem(null)}
+    />
+  );
+  return {
+    show: (message: string) =>
+      setProblem({
+        tone: 'warning',
+        icon: 'alert',
+        title: 'That didn’t work',
+        message,
+        confirmLabel: 'OK',
+        notice: true,
+      }),
+    view,
+  };
 }
 
 /** A short message that slides in at the bottom and leaves on its own after 5 seconds. */

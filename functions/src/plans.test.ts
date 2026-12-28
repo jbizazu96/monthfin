@@ -31,6 +31,11 @@ test('reads a subscription and refuses a broken one', () => {
     { plan: 'couple', billing: 'monthly', expiresOn: '2027-01-10', willRenew: true },
   );
   assert.equal(asSubscription({ plan: 'single', expiresOn: '2027-01-10' })?.billing, 'yearly');
+  // A store test purchase stays marked, so the dashboard can give a plan over it.
+  assert.equal(
+    asSubscription({ plan: 'couple', expiresOn: '2027-01-10', sandbox: true })?.sandbox,
+    true,
+  );
   assert.equal(asSubscription({ plan: 'family', expiresOn: '2027-01-10' }), null);
   assert.equal(asSubscription({ plan: 'single', expiresOn: 'soon' }), null);
   assert.equal(asSubscription(undefined), null);

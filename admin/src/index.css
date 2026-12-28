@@ -1378,6 +1378,10 @@ code {
   background: var(--mint-wash);
   color: var(--accent);
 }
+.dialog-icon.warning {
+  background: var(--amber-wash);
+  color: var(--amber-ink);
+}
 .dialog-icon.danger {
   background: var(--over-wash);
   color: var(--over-ink);

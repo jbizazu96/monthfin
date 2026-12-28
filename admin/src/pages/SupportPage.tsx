@@ -13,6 +13,7 @@ import {
   timeAgo,
   useToast,
   type Ask,
+  useProblem,
 } from '../components/parts';
 import { call, errorText } from '../firebase';
 import type { Action, FoundUser, Role } from '../types';
@@ -108,6 +109,7 @@ export function SupportPage({ role }: { role: Role }) {
   const [error, setError] = useState('');
   const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const problem = useProblem();
   const [ask, setAsk] = useState<
     (Ask & { action: Action; extra?: Record<string, unknown> }) | null
   >(null);
@@ -164,7 +166,8 @@ export function SupportPage({ role }: { role: Role }) {
         await find(user.email);
       }
     } catch (err) {
-      toast.show(errorText(err), 'info');
+      // In the dashboard's own popup (Josue's request), not a toast that slides away.
+      problem.show(errorText(err));
       setBusy(false);
     }
   }
@@ -238,6 +241,7 @@ export function SupportPage({ role }: { role: Role }) {
         onCancel={() => setAsk(null)}
         onConfirm={() => ask && void run(ask.action, ask.extra)}
       />
+      {problem.view}
       {toast.view}
     </>
   );

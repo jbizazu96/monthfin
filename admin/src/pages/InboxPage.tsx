@@ -9,6 +9,7 @@ import {
   PageHeader,
   Paged,
   timeAgo,
+  useProblem,
   useToast,
   type Tone,
 } from '../components/parts';
@@ -41,6 +42,7 @@ export function InboxPage() {
   const [replying, setReplying] = useState<FeedbackItem | null>(null);
   const drafts = useRef(new Map<string, string>()).current;
   const toast = useToast();
+  const problem = useProblem();
 
   const load = useCallback(() => {
     setLoading(true);
@@ -64,7 +66,7 @@ export function InboxPage() {
       toast.show(status === 'done' ? 'Marked done.' : 'Moved back to New.');
       load();
     } catch (err) {
-      toast.show(errorText(err), 'info');
+      problem.show(errorText(err));
     }
     setBusy('');
   }
@@ -221,6 +223,7 @@ export function InboxPage() {
         }}
       />
       {toast.view}
+      {problem.view}
     </>
   );
 }

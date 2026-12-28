@@ -52,6 +52,7 @@ export function asSubscription(data: Record<string, unknown> | undefined): OwnSu
     willRenew: data.willRenew === true,
     ...(data.given === true ? { given: true } : {}),
     ...(data.trial === true ? { trial: true } : {}),
+    ...(data.sandbox === true ? { sandbox: true } : {}),
   };
 }
 

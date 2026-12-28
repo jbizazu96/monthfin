@@ -72,5 +72,6 @@ export function errorText(error: unknown): string {
   ) {
     return 'That took too long. Log in again.';
   }
-  return message || 'Something went wrong. Try again.';
+  // Plain words only: never a status code like "[400]" at the end.
+  return message.replace(/\s*\[\d{3}\]\s*$/, '') || 'Something went wrong. Try again.';
 }

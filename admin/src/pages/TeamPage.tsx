@@ -10,6 +10,7 @@ import {
   Panel,
   timeAgo,
   useCall,
+  useProblem,
   useToast,
   type Ask,
   Paged,
@@ -51,6 +52,7 @@ export function TeamPage({ me }: { me: Me }) {
   const [ask, setAsk] = useState<(Ask & { go: () => Promise<void> }) | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  const problem = useProblem();
   const owner = me.role === 'owner';
 
   async function resetTwoStep(uid: string) {
@@ -61,7 +63,7 @@ export function TeamPage({ me }: { me: Me }) {
       toast.show('Two-step login reset. They set up their app again at their next login.');
       reload();
     } catch (err) {
-      toast.show(errorText(err), 'info');
+      problem.show(errorText(err));
     }
     setBusy(false);
   }
@@ -83,7 +85,7 @@ export function TeamPage({ me }: { me: Me }) {
       reload();
       ok = true;
     } catch (err) {
-      toast.show(errorText(err), 'info');
+      problem.show(errorText(err));
     }
     setBusy(false);
     return ok;
@@ -355,6 +357,7 @@ export function TeamPage({ me }: { me: Me }) {
         onCancel={() => setAsk(null)}
       />
       {toast.view}
+      {problem.view}
     </>
   );
 }
