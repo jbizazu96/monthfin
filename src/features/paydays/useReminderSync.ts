@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
+
+import { useToday } from '@/lib/hooks/useToday';
 import { AppState } from 'react-native';
 
 import {
   reportWriteError,
+  useRecurring,
   useCheckinsSettled,
   useMonths,
   useReminderSettings,
@@ -14,6 +17,16 @@ import type { DateKey, RecurringItem } from '@/types';
 
 import { reminderInputs } from './logic';
 import { useLanguage } from '@/lib/i18n';
+
+/**
+ * Renders nothing. Mounted by the tabs for everyone, read only included (it used to live in the
+ * payday popup, which hides without a plan, and then the phone's reminders stopped updating).
+ */
+export function ReminderSync({ hid, uid }: { hid: string; uid: string }): null {
+  const today = useToday();
+  useReminderSync(uid, hid, useRecurring(hid), today);
+  return null;
+}
 
 /**
  * Keep scheduled reminders (paydays, bills, daily, check-in) up to date while the app is open:

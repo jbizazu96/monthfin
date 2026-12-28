@@ -13,7 +13,6 @@ import { colors, radius, screenPadding, sizes, space } from '@/theme';
 import type { Cents, DateKey, RecurringItem } from '@/types';
 
 import { countInChoices, duePaychecks, isFirstPayday, paidOnDays, recordedPayDate } from './logic';
-import { useReminderSync } from './useReminderSync';
 import { setTourBlocked } from '@/features/tour/store';
 import { t, useT } from '@/lib/i18n';
 import { NoRevealProvider } from '@/components/revealMissing';
@@ -34,7 +33,6 @@ const occurrence = (item: RecurringItem) => `${item.id}@${item.nextDate}`;
 export function PaydayPrompt({ householdId, uid }: Props) {
   const today = useToday();
   const items = useRecurring(householdId);
-  useReminderSync(uid, householdId, items, today);
 
   // Answered or "not yet" in this session: hidden until the app restarts or the date moves on.
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());

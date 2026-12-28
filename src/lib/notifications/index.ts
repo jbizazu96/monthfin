@@ -76,8 +76,10 @@ export function configureNotifications(): void {
   if (Platform.OS === 'android') {
     Notifications.setNotificationChannelAsync(CHANNEL_ID, {
       name: 'Reminders',
+      // HIGH: shows at the top of the screen like other apps' reminders (DEFAULT only adds an
+      // icon to the status bar, which looked like nothing came).
       // eslint-disable-next-line import/namespace -- exported via `export *`; the lint plugin misses it
-      importance: Notifications.AndroidImportance.DEFAULT,
+      importance: Notifications.AndroidImportance.HIGH,
     }).catch(() => undefined);
   }
 }
@@ -403,7 +405,11 @@ export function syncReminders(
   lastSync = key;
   syncQueue = syncQueue
     .then(() => scheduleReminders(settings, bills, paydays, loggedToday, checkin))
-    .catch(onError);
+    .catch((error: unknown) => {
+      // Try again at the next sync instead of waiting for something to change.
+      lastSync = '';
+      onError(error);
+    });
 }
 
 /**

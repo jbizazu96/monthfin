@@ -67,7 +67,7 @@ export function BillHintCard({ hid, uid, today }: { hid: string; uid: string; to
       frequency: 'monthly',
       dueDay: hint.dueDay,
       nextDate: hint.nextDate,
-      remind: reminders?.bills ?? true,
+      remind: true,
     }).catch(reportWriteError('createRecurring'));
     showToast(
       t('cards.addedToBills'),

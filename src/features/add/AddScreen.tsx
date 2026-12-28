@@ -331,7 +331,7 @@ export function AddScreen() {
           covers,
           repeat:
             repeat && !existingRepeat
-              ? { name: debtAccount.name, remind: reminders?.bills ?? true, ...repeatFrom(day) }
+              ? { name: debtAccount.name, remind: true, ...repeatFrom(day) }
               : undefined,
         },
       ).catch(reportWriteError('createPayment'));
@@ -347,7 +347,7 @@ export function AddScreen() {
       createPayment(
         hid,
         { ...base, categoryId: selectedId },
-        { repeat: { name, remind: reminders?.bills ?? true, ...next } },
+        { repeat: { name, remind: true, ...next } },
       ).catch(reportWriteError('createPayment'));
       showToast(
         t('cards.addedToBills'),

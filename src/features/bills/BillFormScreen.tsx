@@ -127,7 +127,7 @@ function BillForm({
   const [picked, setPicked] = useState<string | undefined>(
     existing?.template.categoryId ?? existing?.template.accountId,
   );
-  const [remind, setRemind] = useState(existing?.remind ?? reminders?.bills ?? true);
+  const [remind, setRemind] = useState(existing?.remind ?? true);
   const [error, setError] = useState<string | null>(null);
   // Adding a debt payment means adding the debt itself, like in onboarding.
   const [debtForm, setDebtForm] = useState<DebtFormState>(debtFormFrom());

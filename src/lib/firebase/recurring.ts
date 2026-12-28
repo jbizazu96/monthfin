@@ -183,6 +183,20 @@ function recurringData(input: RecurringInput): Record<string, unknown> {
   return data;
 }
 
+/**
+ * Bill reminders turned on in Reminders: bills and repeating payments saved while they were
+ * off were saved without a reminder of their own, so they never reminded anyone. Turn theirs on.
+ */
+export function remindAllBills(hid: string, items: RecurringItem[]): Promise<void> {
+  const off = items.filter((item) => !item.remind && item.template?.type !== 'income');
+  // No paywall check: this only fixes a flag, it adds nothing.
+  if (off.length === 0) return Promise.resolve();
+  const batch = writeBatch(db);
+  for (const item of off)
+    batch.update(doc(db, paths.sub(hid, 'recurring'), item.id), { remind: true });
+  return batch.commit();
+}
+
 /** Add a bill or repeating item (mockup 25). Not awaited by screens. */
 export function createRecurring(hid: string, input: RecurringInput): Promise<void> {
   if (paywallInstead()) return Promise.resolve();

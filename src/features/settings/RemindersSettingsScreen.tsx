@@ -34,6 +34,7 @@ import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import {
   reportWriteError,
+  remindAllBills,
   resetAlertRecord,
   saveReminderSettings,
   useRecurring,
@@ -187,6 +188,10 @@ export function RemindersSettingsScreen() {
       // Heads-ups turned back on: start from where things are, without a burst of old ones.
       if (next.budgetAlerts && !before.budgetAlerts) {
         resetAlertRecord(uid).catch(reportWriteError('resetAlertRecord'));
+      }
+      // Bill reminders turned back on: bills saved while they were off get theirs too.
+      if (next.bills && !before.bills && recurring && session) {
+        remindAllBills(session.household.id, recurring).catch(reportWriteError('remindAllBills'));
       }
       setDraft(null);
     }

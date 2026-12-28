@@ -82,7 +82,7 @@ export function commitOnboarding({ householdId: hid, uid, draft, today }: Commit
           frequency: 'monthly',
           dueDay,
           nextDate,
-          remind: draft.reminders.bills,
+          remind: true,
         });
         rentBills.push({ name: category.name.trim(), nextDate, frequency: 'monthly', dueDay });
       }
@@ -131,7 +131,7 @@ export function commitOnboarding({ householdId: hid, uid, draft, today }: Commit
       batch,
       hid,
       { ...debt, nextDate },
-      { uid, today, remind: draft.reminders.bills },
+      { uid, today, remind: true },
     );
     if (debt.minPaymentCents > 0) {
       bills.push({ name: debt.name.trim(), nextDate, frequency: 'monthly', dueDay: debt.dueDay });

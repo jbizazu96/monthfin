@@ -11,7 +11,6 @@ import {
   useBalanceEntries,
   useGoals,
   useRecurring,
-  useReminderSettings,
 } from '@/lib/firebase';
 import { confirmDanger } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
@@ -74,7 +73,6 @@ interface FormProps {
 function EditDebtForm({ hid, uid, account, entries, recurring, goals }: FormProps) {
   useT();
   const today = useToday();
-  const reminders = useReminderSettings(uid);
   const repeat = repeatingPayment(recurring, account.id);
   const left = Math.max(0, debtBalance(account, entries));
   const [form, setForm] = useState<DebtFormState>(() =>
@@ -104,7 +102,7 @@ function EditDebtForm({ hid, uid, account, entries, recurring, goals }: FormProp
     // Not awaited: saved on the phone at once and sent when online.
     updateDebt(hid, account, { ...rest, openingBalanceCents: opening, nextDate: nextDue }, repeat, {
       uid,
-      remind: reminders?.bills ?? true,
+      remind: true,
     }).catch(reportWriteError('updateDebt'));
     return true;
   }

@@ -94,6 +94,7 @@ export {
   type RecurringInput,
   markBillPaid,
   recordPayday,
+  remindAllBills,
   skipPayday,
   snoozeBillHint,
   type PaymentOptions,
