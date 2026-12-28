@@ -65,7 +65,14 @@ export const PRO_PLANS: readonly ProPlan[] = [
     blurb: 'pro.singleBlurb',
     monthlyCents: 599,
     yearlyCents: 4499,
-    features: ['pro.fCoachPro', 'pro.fCharts', 'pro.fLookBack', 'pro.fAllHistory', 'pro.fReport'],
+    features: [
+      'pro.fCoachPro',
+      'pro.fCharts',
+      'pro.fLookBack',
+      'pro.fAllHistory',
+      'pro.fReport',
+      'pro.fYearReview',
+    ],
   },
   {
     id: 'couple',

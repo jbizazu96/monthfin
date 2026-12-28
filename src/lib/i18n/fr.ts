@@ -2365,6 +2365,7 @@ export const fr: Texts = {
     fCharts: 'Des graphiques dans les réponses de Coach',
     fLookBack: 'Coach voit tout votre historique',
     fReport: 'Rapport mensuel en PDF',
+    fYearReview: 'Votre bilan de l’année, pour chaque année',
     fAllHistory: 'Tout votre historique, depuis votre premier mois',
     fFreeHistory: 'Vos 12 derniers mois d’historique',
     fCoachProEach: '{pro} questions à Coach par mois chacun',

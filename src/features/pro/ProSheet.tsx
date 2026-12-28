@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import {
+  CalendarCheck,
   CalendarClock,
   CalendarRange,
   ChartNoAxesColumn,
@@ -157,6 +158,7 @@ const PRO_FEATURES: readonly { key: TextKey; icon: LucideIcon; tint: RowIconTint
   { key: 'pro.fLookBack', icon: History, tint: 'purple' },
   { key: 'pro.fAllHistory', icon: CalendarRange, tint: 'teal' },
   { key: 'pro.fReport', icon: FileText, tint: 'clay' },
+  { key: 'pro.fYearReview', icon: CalendarCheck, tint: 'amber' },
 ];
 
 /**

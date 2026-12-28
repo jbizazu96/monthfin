@@ -2296,6 +2296,7 @@ export const en = {
     fCharts: 'Charts in Coach’s answers',
     fLookBack: 'Coach sees all your history',
     fReport: 'PDF monthly report',
+    fYearReview: 'Your year in review, for every year',
     fAllHistory: 'All your history, back to your first month',
     fFreeHistory: 'Your last 12 months of history',
     fCoachProEach: '{pro} Coach questions a month each',
