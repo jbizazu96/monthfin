@@ -1,4 +1,4 @@
-import { setDateLanguage } from '@/lib/money/dates';
+import { addMonthsToKey, setDateLanguage } from '@/lib/money/dates';
 import { setMoneyLanguage } from '@/lib/money/format';
 import { emptySummary } from '@/lib/money/summary';
 import type { MonthSummary } from '@/types';
@@ -9,6 +9,7 @@ import {
   daysLeftInMonth,
   debtPlanLine,
   type CoachSummaryInput,
+  yearLines,
 } from '../summary';
 
 const december: MonthSummary = {
@@ -278,6 +279,45 @@ describe('buildCoachSummary', () => {
     expect(text).toContain('- Jan 2025: income');
   });
 
+  it('adds up each calendar year with its most spent-on categories', () => {
+    const lines = yearLines(
+      [
+        { month: '2026-11', summary: { ...december, byCategory: { a: 40000, b: 0 } } },
+        { month: '2025-03', summary: { ...december, byCategory: { a: 10000, c: 20000, x: 5 } } },
+      ],
+      '2026-12',
+      { ...december, byCategory: { a: 1000 } },
+      { a: 'Groceries', b: 'Gas', c: 'Rent' },
+    );
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^- 2026 \(2 months logged, so far\): income /);
+    expect(lines[0]).toContain('most spent on Groceries $410');
+    expect(lines[0]).not.toContain('Gas');
+    expect(lines[1]).toMatch(/^- 2025 \(1 month logged\)/);
+    expect(lines[1]).toContain('most spent on Rent $200, Groceries $100');
+    // No names, no categories; nothing logged this month leaves it out.
+    expect(yearLines([{ month: '2024-01', summary: december }], '2026-12', null)[0]).not.toContain(
+      'most spent',
+    );
+  });
+
+  it('keeps every month when there is room, and trims months older than 12 first', () => {
+    const years = Array.from({ length: 36 }, (_, i) => ({
+      month: addMonthsToKey('2026-11', -i),
+      summary: december,
+    }));
+    const all = buildCoachSummary({ ...base, pastMonths: years });
+    expect(all.match(/^- \w{3} \d{4}: income/gm)).toHaveLength(36);
+    expect(all).toContain('- 2024 (12 months logged)');
+    const tight = buildCoachSummary({ ...base, pastMonths: years, debtPlan: 'p'.repeat(4500) });
+    expect(tight.length).toBeLessThanOrEqual(COACH_SUMMARY_MAX_CHARS);
+    const kept = tight.match(/^- \w{3} \d{4}: income/gm) ?? [];
+    expect(kept.length).toBeGreaterThanOrEqual(12);
+    expect(kept.length).toBeLessThan(36);
+    expect(tight).toContain('(older months: see Years)');
+    expect(tight).toContain('- 2023 (');
+  });
+
   it('trims lists to stay under the limit, then cuts as a last resort', () => {
     const long = (n: number) => 'x'.repeat(28) + n;
     const big: CoachSummaryInput = {
@@ -312,14 +352,15 @@ describe('buildCoachSummary', () => {
         paydays: [],
       },
     };
-    const text = buildCoachSummary({ ...big, debtPlan: 'p'.repeat(900) });
+    const text = buildCoachSummary({ ...big, debtPlan: 'p'.repeat(6700) });
     expect(text.length).toBeLessThanOrEqual(COACH_SUMMARY_MAX_CHARS);
     expect(text).toMatch(/- and \d+ more/);
     expect(text).toContain('Debts (total');
-    // Months past the usual 3 went first.
+    // The months go down to 3 last, and the year totals stay.
     expect(text.match(/^- \w{3} \d{4}: income/gm)).toHaveLength(3);
+    expect(text).toContain('- 2025 (12 months logged)');
 
-    const huge = buildCoachSummary({ ...big, debtPlan: 'y'.repeat(4000) });
+    const huge = buildCoachSummary({ ...big, debtPlan: 'y'.repeat(9000) });
     expect(huge.length).toBe(COACH_SUMMARY_MAX_CHARS);
     expect(huge.endsWith('…')).toBe(true);
   });

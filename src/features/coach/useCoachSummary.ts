@@ -52,7 +52,7 @@ export function useCoachSummary(hid: string): string | undefined {
   const recurring = useRecurring(hid);
   const goals = useGoals(hid);
   const plan = useDebtPlan(hid);
-  // MonthFin Pro: Coach looks back 12 finished months instead of 3.
+  // MonthFin Pro: Coach sees every month logged; Essential its last 12 months.
   const access = useProAccess();
   const pro = access ? hasProFeature(access, SUBSCRIPTIONS_LIVE) : false;
   // This month's entries, for the biggest ones of over-plan categories and their notes.
@@ -135,10 +135,18 @@ export function useCoachSummary(hid: string): string | undefined {
       };
     }),
     pastMonths: Object.entries(months)
-      .filter(([key, summary]) => key < month && summary.entryCount > 0)
+      // MonthFin Pro: every month logged; Essential: its 12 months of history (this one included).
+      .filter(
+        ([key, summary]) =>
+          key < month &&
+          summary.entryCount > 0 &&
+          (pro || key >= addMonthsToKey(month, -COACH_PAST_MONTHS.essential)),
+      )
       .sort(([a], [b]) => b.localeCompare(a))
-      .slice(0, pro ? COACH_PAST_MONTHS.pro : COACH_PAST_MONTHS.free)
       .map(([key, summary]) => ({ month: key, summary })),
+    categoryNames: Object.fromEntries(
+      categories.filter((c) => c.kind === 'expense').map((c) => [c.id, c.name]),
+    ),
     entries: monthEntries
       .filter((e) => e.type === 'expense' && e.categoryId)
       .map((e) => ({

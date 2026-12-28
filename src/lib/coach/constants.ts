@@ -38,10 +38,14 @@ export const COACH_FEW_LEFT = 5;
 
 /** Longest question a person can type. */
 export const COACH_QUESTION_MAX_CHARS = 500;
-/** Longest month summary sent with a question (room for 12 past months with MonthFin Pro). */
-export const COACH_SUMMARY_MAX_CHARS = 3000;
-/** Finished months Coach sees: 3 on Free, 12 with MonthFin Pro ("Coach looks back 12 months"). */
-export const COACH_PAST_MONTHS = { free: 3, pro: 12 } as const;
+/** Longest summary sent with a question (room for years of months). Must match functions/src/coach.ts. */
+export const COACH_SUMMARY_MAX_CHARS = 8000;
+/**
+ * Finished months Coach sees (Josue's rule, Dec 2026): MonthFin Essential its 12 months of
+ * history (11 finished plus this one), MonthFin Pro every month logged. A long summary trims
+ * months older than `keep` first (the year totals still hold them), and never below `min`.
+ */
+export const COACH_PAST_MONTHS = { essential: 11, keep: 12, min: 3 } as const;
 /** Earlier messages of the chat sent with a question. */
 export const COACH_HISTORY_MESSAGES = 6;
 

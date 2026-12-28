@@ -2294,7 +2294,7 @@ export const fr: Texts = {
     fCoachPro: '{pro} questions à Coach par mois',
     fCoachMonth: 'Coach : {rule}',
     fCharts: 'Des graphiques dans les réponses de Coach',
-    fLookBack: 'Coach regarde 12 mois en arrière',
+    fLookBack: 'Coach voit tout votre historique',
     fReport: 'Rapport mensuel en PDF',
     fAllHistory: 'Tout votre historique, depuis votre premier mois',
     fFreeHistory: 'Vos 12 derniers mois d’historique',
@@ -2618,7 +2618,7 @@ export const fr: Texts = {
       'Posez toutes vos questions sur votre argent. Coach répond simplement, avec vos propres chiffres MonthFin.',
     sees: 'Ce que Coach voit',
     seesBody:
-      'Les totaux de votre foyer pour ce mois, le prévu et le réel par catégorie, le solde de vos dettes et de votre épargne, vos objectifs, les 3 derniers mois, les factures encore dues ce mois-ci (nom, montant, échéance), les prochaines paies (date seulement) et quelques tendances d’Activité (jours sans dépense, jour de la semaine le plus dépensier, plus grands changements, mois avec une paie de plus). Pour les catégories qui dépassent leur budget, aussi les plus grosses opérations du mois : montant et note (ni noms ni dates). Cela inclut ce que saisit votre partenaire.',
+      'Les totaux de votre foyer pour ce mois, le prévu et le réel par catégorie, le solde de vos dettes et de votre épargne, vos objectifs, les mois et années passés (tout l’historique avec MonthFin Pro, sinon les 12 derniers mois), les factures encore dues ce mois-ci (nom, montant, échéance), les prochaines paies (date seulement) et quelques tendances d’Activité (jours sans dépense, jour de la semaine le plus dépensier, plus grands changements, mois avec une paie de plus). Pour les catégories qui dépassent leur budget, aussi les plus grosses opérations du mois : montant et note (ni noms ni dates). Cela inclut ce que saisit votre partenaire.',
     notSees: 'Ce qu’il ne voit pas',
     notSeesBody:
       'Les noms, les e-mails ou les coordonnées bancaires, ni qui a saisi une opération ou quand. MonthFin n’est relié à aucune banque.',

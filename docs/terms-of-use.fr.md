@@ -37,7 +37,7 @@ MonthFin, y compris Coach, ne donne que des informations et des conseils génér
 
 - Coach est un assistant IA facultatif. Avant votre première question, il vous dit ce qu’il voit et vous demande votre accord.
 - Les réponses de Coach sont écrites par un modèle d’IA (Claude, d’Anthropic). Elles peuvent être incomplètes ou fausses. Ne vous y fiez pas seules.
-- La formule Essential a 30 questions par mois. MonthFin Pro donne 120 questions par mois, des graphiques dans les réponses de Coach et un regard sur 12 mois. Quelle que soit la formule, Coach répond aussi à 30 questions par jour au plus, pour que le service reste équitable et abordable.
+- La formule Essential a 30 questions par mois. MonthFin Pro donne 120 questions par mois, des graphiques dans les réponses de Coach et Coach voit tout votre historique (avec Essential, les 12 derniers mois). Quelle que soit la formule, Coach répond aussi à 30 questions par jour au plus, pour que le service reste équitable et abordable.
 - N’utilisez pas Coach pour lui faire produire du contenu nuisible, illégal ou trompeur.
 
 ## Formules payantes
@@ -45,7 +45,7 @@ MonthFin, y compris Coach, ne donne que des informations et des conseils génér
 MonthFin est un abonnement. Il existe trois formules, et chacune commence par un essai gratuit :
 
 - **MonthFin Essential** (1 personne) : toute l’application de budget, vos 12 derniers mois d’historique, l’export CSV et 30 questions à Coach par mois.
-- **MonthFin Pro Single** (1 personne) : tout MonthFin, plus 120 questions à Coach par mois, des graphiques dans les réponses de Coach, Coach qui regarde 12 mois en arrière, tout votre historique, un rapport mensuel en PDF et un bilan de l’année.
+- **MonthFin Pro Single** (1 personne) : tout MonthFin, plus 120 questions à Coach par mois, des graphiques dans les réponses de Coach, Coach qui voit tout votre historique, tout votre historique, un rapport mensuel en PDF et un bilan de l’année.
 - **MonthFin Pro Couple** (2 personnes) : tout Pro Single pour vous deux, chacun avec son propre compte, et un budget partagé. Seul le propriétaire du foyer paie ; le partenaire qui rejoint avec le code d’invitation du propriétaire a MonthFin Pro tant que la formule est active.
 
 Fonctionnement :

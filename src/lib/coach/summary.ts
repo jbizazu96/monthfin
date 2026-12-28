@@ -121,8 +121,13 @@ export interface CoachSummaryInput {
   debts: CoachDebt[];
   savings: CoachSaving[];
   goals: CoachGoal[];
-  /** The last finished months that have entries, newest first (3 on Free, 12 with Pro). */
+  /**
+   * Finished months that have entries, newest first: every one with MonthFin Pro, the last 11
+   * (MonthFin Essential's 12 months of history) otherwise.
+   */
   pastMonths: CoachPastMonth[];
+  /** Spending category names by id, for each year's top categories (left out: no names). */
+  categoryNames?: Record<string, string>;
   /** The saved payoff plan, if any: "Snowball, +$200 a month, debt-free May 2028". */
   debtPlan?: string | null;
   /** The saved plan as steps to follow (left out without a plan). */
@@ -354,6 +359,44 @@ function goalLine(g: CoachGoal): string {
   return `- ${name(g.name)}: ${money(g.doneCents)} of ${money(g.targetCents)} ${verb}, by ${monthName(g.targetMonth, 'MMM yyyy')}${start}${month}`;
 }
 
+/** How many spending categories each year line names. */
+const YEAR_TOP_CATEGORIES = 5;
+
+/** Calendar-year totals from every month logged (this year includes this month so far). */
+export function yearLines(
+  pastMonths: CoachPastMonth[],
+  month: MonthKey,
+  totals: MonthSummary | null,
+  names: Record<string, string> = {},
+): string[] {
+  const all = [...pastMonths];
+  if (totals && totals.entryCount > 0) all.push({ month, summary: totals });
+  const years = [...new Set(all.map((item) => item.month.slice(0, 4)))].sort((a, b) =>
+    b.localeCompare(a),
+  );
+  return years.map((year) => {
+    const list = all.filter((item) => item.month.startsWith(year));
+    const sum = (pick: (m: MonthSummary) => number) =>
+      list.reduce((total, item) => total + pick(item.summary), 0);
+    const income = sum((m) => m.incomeCents);
+    const spent = sum((m) => m.spentCents);
+    const debtPaid = sum((m) => m.debtPaidCents);
+    const saved = sum((m) => m.savedCents);
+    const byCategory: Record<string, number> = {};
+    for (const item of list)
+      for (const [id, cents] of Object.entries(item.summary.byCategory))
+        if (names[id]) byCategory[id] = (byCategory[id] ?? 0) + cents;
+    const top = Object.entries(byCategory)
+      .filter(([, cents]) => cents > 0)
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, YEAR_TOP_CATEGORIES)
+      .map(([id, cents]) => `${name(names[id])} ${money(cents)}`);
+    const current = year === month.slice(0, 4);
+    const label = `${year} (${list.length} ${list.length === 1 ? 'month' : 'months'} logged${current ? ', so far' : ''})`;
+    return `- ${label}: income ${money(income)}, spending ${money(spent + debtPaid)} (expenses ${money(spent)}, debt payments ${money(debtPaid)}), saved ${money(saved)}, left over ${money(income - spent - debtPaid)}${top.length > 0 ? `; most spent on ${top.join(', ')}` : ''}`;
+  });
+}
+
 function pastLine({ month, summary }: CoachPastMonth): string {
   const left = summary.incomeCents - spending(summary);
   return `- ${monthName(month, 'MMM yyyy')}: income ${money(summary.incomeCents)}, spending ${money(spending(summary))}, saved ${money(summary.savedCents)}, left over ${money(left)}`;
@@ -463,8 +506,8 @@ export function buildCoachSummary(input: CoachSummaryInput): string {
       hidden: 0,
     },
     {
-      title: 'Last finished months:',
-      lines: input.pastMonths.slice(0, COACH_PAST_MONTHS.pro).map(pastLine),
+      title: 'Finished months logged, newest first (income, spending, saved, left over):',
+      lines: input.pastMonths.map(pastLine),
       hidden: 0,
     },
     {
@@ -485,16 +528,40 @@ export function buildCoachSummary(input: CoachSummaryInput): string {
     },
   ];
 
+  const at = (title: string) => sections.findIndex((s) => s.title.startsWith(title));
+  // Every year in totals, so years can be compared even when old months are trimmed below.
+  if (input.pastMonths.length > 0) {
+    sections.splice(6, 0, {
+      title: 'Years (calendar-year totals of every month logged; the most spent-on categories):',
+      lines: yearLines(input.pastMonths, input.month, totals, input.categoryNames),
+      hidden: 0,
+    });
+  }
+  const past = sections[at('Finished months logged')];
+
   // Too long: drop list items, least useful first (entries, patterns, plan steps, categories,
   // goals, bills, savings, debts), one at a time, each counted in "and N more".
-  const trimOrder = [7, 5, 8, 0, 3, 4, 2, 1];
+  const trimOrder = [
+    at('Biggest entries'),
+    at('Patterns'),
+    at('Debt payoff plan steps'),
+    at('Spending by category'),
+    at('Goals'),
+    at('Bills not paid'),
+    at('Savings'),
+    at('Debts'),
+  ];
   let text = render(header, sections);
-  // Months past the usual 3 go first (oldest first), then the lists.
-  const past = sections[6];
-  while (text.length > COACH_SUMMARY_MAX_CHARS && past.lines.length > COACH_PAST_MONTHS.free) {
-    past.lines.pop();
-    text = render(header, sections);
-  }
+  const trimPast = (keep: number) => {
+    while (text.length > COACH_SUMMARY_MAX_CHARS && past.lines.length > keep) {
+      past.lines.pop();
+      if (past.hidden === 0) past.title = past.title.replace(':', ' (older months: see Years):');
+      past.hidden += 1;
+      text = render(header, sections);
+    }
+  };
+  // Months older than the last 12 go first (oldest first); the year totals keep them.
+  trimPast(COACH_PAST_MONTHS.keep);
   for (const index of trimOrder) {
     const s = sections[index];
     while (text.length > COACH_SUMMARY_MAX_CHARS && s.lines.length > 0) {
@@ -503,6 +570,7 @@ export function buildCoachSummary(input: CoachSummaryInput): string {
       text = render(header, sections);
     }
   }
+  trimPast(COACH_PAST_MONTHS.min);
   return text.length > COACH_SUMMARY_MAX_CHARS
     ? `${text.slice(0, COACH_SUMMARY_MAX_CHARS - 1)}…`
     : text;

@@ -53,7 +53,7 @@ GENTLE REMINDERS
 
 PLANS (2 WEEKS FREE)
 • MonthFin Essential: the whole budgeting app for one person, your last 12 months, and 30 Coach questions a month
-• MonthFin Pro Single: 120 Coach questions a month, charts in Coach's answers, Coach looks back 12 months, all your history, a PDF monthly report and your year in review
+• MonthFin Pro Single: 120 Coach questions a month, charts in Coach's answers, Coach sees all your history, all your history, a PDF monthly report and your year in review
 • MonthFin Pro Couple: everything in Pro Single for both of you, each with your own login, in one shared budget
 • Every plan starts with a 2-week free trial. After it, without a plan, MonthFin is read only.
 • Subscriptions renew automatically until cancelled in your App Store or Google Play settings. Terms: https://www.monthfin.com/terms · Privacy: https://www.monthfin.com/privacy
@@ -115,7 +115,7 @@ DES RAPPELS EN DOUCEUR
 
 FORMULES (2 SEMAINES GRATUITES)
 • MonthFin Essential : toute l’application de budget pour une personne, vos 12 derniers mois et 30 questions par mois à Coach
-• MonthFin Pro Single : 120 questions par mois à Coach, des graphiques dans ses réponses, Coach regarde 12 mois en arrière, tout votre historique, un rapport PDF mensuel et votre bilan de l’année
+• MonthFin Pro Single : 120 questions par mois à Coach, des graphiques dans ses réponses, Coach voit tout votre historique, tout votre historique, un rapport PDF mensuel et votre bilan de l’année
 • MonthFin Pro Couple : tout Pro Single pour vous deux, chacun avec son propre compte, dans un budget commun
 • Chaque formule commence par un essai gratuit de 2 semaines. Ensuite, sans formule, MonthFin est en lecture seule.
 • Les abonnements se renouvellent automatiquement jusqu’à leur résiliation dans les réglages de l’App Store ou de Google Play. Conditions : https://www.monthfin.com/fr/conditions · Confidentialité : https://www.monthfin.com/fr/confidentialite
