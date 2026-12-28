@@ -163,6 +163,8 @@ export function CalendarView({
             </View>
           ) : (
             <>
+              {/* Two by two: income and spent, then saved and money left, so a month where more
+                  went to savings than was left shows why money left is below zero. */}
               <View style={[styles.totals, large && styles.totalsStacked]}>
                 <Total
                   label={t('activity.income')}
@@ -174,12 +176,26 @@ export function CalendarView({
                   cents={spending(totals)}
                   replay={`${month}-${category}-${visits}`}
                 />
+              </View>
+              <View style={[styles.totals, large && styles.totalsStacked]}>
+                <Total
+                  label={t('activity.saved')}
+                  cents={totals.savedCents}
+                  replay={`${month}-${category}-${visits}`}
+                />
                 <Total
                   label={t('activity.calLeft')}
                   cents={moneyLeft(totals)}
                   replay={`${month}-${category}-${visits}`}
                 />
               </View>
+              {totals.savedCents > 0 && moneyLeft(totals) < 0 ? (
+                <AppText variant="caption" color="onGreenMuted">
+                  {t('activity.calSavedNote', {
+                    amount: formatMoney(totals.savedCents, { whole: true }),
+                  })}
+                </AppText>
+              ) : null}
               {due > 0 ? (
                 <View style={[styles.heroLine, large && styles.lineStacked]}>
                   <View style={styles.flex}>
@@ -595,7 +611,7 @@ const styles = StyleSheet.create({
   pattern: { gap: space.md },
   patternTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   totalsStacked: { flexDirection: 'column' },
-  total: { gap: 2 },
+  total: { gap: 2, flex: 1 },
   upcoming: {
     flexDirection: 'row',
     alignItems: 'center',

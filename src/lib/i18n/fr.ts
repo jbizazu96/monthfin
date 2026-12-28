@@ -694,6 +694,8 @@ export const fr: Texts = {
     calBill: 'Facture à payer',
     calPayday: 'Jour de paie',
     calLeft: 'Reste',
+    calSavedNote:
+      'Vous avez mis {amount} de côté, plus qu’il ne restait après les dépenses. Cet argent n’est pas perdu : il est dans votre épargne.',
     calDue: 'À payer',
     calDayNoSpend: 'Rien dépensé ce jour-là. Bravo.',
     calDayAhead: 'Rien de prévu ce jour-là.',

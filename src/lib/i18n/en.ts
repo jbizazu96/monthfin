@@ -673,6 +673,8 @@ export const en = {
     calBill: 'Bill due',
     calPayday: 'Payday',
     calLeft: 'Money left',
+    calSavedNote:
+      'You put {amount} into savings, more than was left after spending. That money isn’t gone: it’s in your savings.',
     calDue: 'Due',
     calDayNoSpend: 'Nothing spent this day. Nice.',
     calDayAhead: 'Nothing planned this day.',
