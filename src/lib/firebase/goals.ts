@@ -179,6 +179,12 @@ export function setGoalStart(hid: string, goalId: string, startMonth: MonthKey):
   return updateDoc(doc(db, paths.sub(hid, 'goals'), goalId), { startMonth });
 }
 
+/** Set how much a savings goal is for. Not awaited by screens. */
+export function setGoalTarget(hid: string, goalId: string, targetCents: Cents): Promise<void> {
+  if (paywallInstead()) return Promise.resolve();
+  return updateDoc(doc(db, paths.sub(hid, 'goals'), goalId), { targetCents });
+}
+
 /** Set a goal's planned monthly amount. Not awaited by screens. */
 export function setGoalMonthly(hid: string, goalId: string, monthlyCents: Cents): Promise<void> {
   if (paywallInstead()) return Promise.resolve();

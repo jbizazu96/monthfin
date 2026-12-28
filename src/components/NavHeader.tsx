@@ -72,6 +72,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', minHeight: sizes.touchTarget },
   side: { flex: 1, alignItems: 'flex-start' },
   right: { alignItems: 'flex-end' },
-  title: { flex: 2 },
+  // Only the room it needs (at most about half the row), so the buttons on both sides fit
+  // ("Nouveau" broke over two lines with a fixed half); the sides stay equal, so it stays centered.
+  title: { flexShrink: 1, maxWidth: '55%' },
   action: { paddingHorizontal: space.lg, minHeight: sizes.touchTarget },
 });

@@ -1201,6 +1201,13 @@ export const fr: Texts = {
     upBody: '{goal} a maintenant {saved} sur {target}. Que voulez-vous faire ?',
     finishSooner: 'Finir plus tôt : {month}',
     saveLess: 'Épargner moins : {amount} par mois',
+    targetSheet: 'Montant de l’objectif',
+    targetHint: 'Combien voulez-vous pour {name} ?',
+    targetTooLow: 'Vous avez déjà épargné {saved}. Choisissez un montant plus élevé.',
+    targetTitle: 'Passer l’objectif à {target} ?',
+    targetBody:
+      '{name} passe de {before} à {target}. Pour être prêt en {month}, cela fait {amount} par mois.',
+    targetChoose: '{name} passe de {before} à {target}. Comment voulez-vous y arriver ?',
     deleteGoal: 'Supprimer l’objectif',
     deleteHint: 'Demande d’abord. L’objectif et son compte épargne disparaissent.',
     addTo: 'Ajouter à {name}',

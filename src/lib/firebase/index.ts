@@ -80,6 +80,7 @@ export {
   deleteSavingsAccounts,
   readSavingsData,
   setGoalMonthly,
+  setGoalTarget,
   setGoalDate,
   setGoalStart,
   setSavingsStart,

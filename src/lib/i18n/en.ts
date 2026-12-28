@@ -1164,6 +1164,13 @@ export const en = {
     upBody: '{goal} now has {saved} of {target}. What would you like to do?',
     finishSooner: 'Finish sooner: {month}',
     saveLess: 'Save less: {amount} a month',
+    targetSheet: 'Goal amount',
+    targetHint: 'How much do you want for {name}?',
+    targetTooLow: 'You’ve already saved {saved}. Pick an amount bigger than that.',
+    targetTitle: 'Change the goal to {target}?',
+    targetBody:
+      '{name} goes from {before} to {target}. To be ready by {month}, that’s {amount} a month.',
+    targetChoose: '{name} goes from {before} to {target}. How do you want to get there?',
     deleteGoal: 'Delete goal',
     deleteHint: 'Asks first. The goal and its savings account go away.',
     addTo: 'Add to {name}',
