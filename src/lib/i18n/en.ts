@@ -987,6 +987,12 @@ export const en = {
     paidAskTitle: '{name} is marked paid',
     paidAskBody: 'You paid {amount} on {date}. Tapped Paid by mistake, or typed the wrong amount?',
     changeAmount: 'Change amount',
+    whichTitle: 'Which {name} payment is this?',
+    whichBody:
+      '{name} was due {earlier} and is due again {next}. Nothing is logged for {month} yet.',
+    whichFor: '{month} · due {date}',
+    whichPick: 'Pick which payment this is.',
+    whichHint: 'Pick below which payment this is.',
     markUnpaid: 'Mark as not paid',
     unpaidTitle: 'Mark {name} as not paid?',
     unpaidBody: 'The {amount} payment comes off {month}, and {name} is due again on {date}.',

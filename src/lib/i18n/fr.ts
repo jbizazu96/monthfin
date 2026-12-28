@@ -1011,6 +1011,12 @@ export const fr: Texts = {
     paidAskTitle: '{name} est marqué payé',
     paidAskBody: 'Vous avez payé {amount} le {date}. Payé touché par erreur, ou mauvais montant ?',
     changeAmount: 'Modifier le montant',
+    whichTitle: 'Quel paiement de {name} est-ce ?',
+    whichBody:
+      '{name} était à payer le {earlier} et l’est de nouveau le {next}. Rien n’est encore saisi pour {month}.',
+    whichFor: '{month} · le {date}',
+    whichPick: 'Choisissez quel paiement c’est.',
+    whichHint: 'Choisissez ci-dessous quel paiement c’est.',
     markUnpaid: 'Marquer comme non payé',
     unpaidTitle: 'Marquer {name} comme non payé ?',
     unpaidBody:

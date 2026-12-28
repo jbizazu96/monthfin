@@ -8,6 +8,7 @@ import {
   billsForMonth,
   billsNextMonth,
   dueDatesInMonth,
+  earlierOpenDue,
   latestPayment,
   nextPaycheckLine,
   ordinal,
@@ -329,5 +330,24 @@ describe('a bill paid ahead', () => {
       ['2026-12-15', 'paid'],
       ['2026-12-29', 'upcoming'],
     ]);
+  });
+});
+
+describe('which payment a bill payment is', () => {
+  const rent = item({}); // next due Jan 1
+  it('asks when this month’s due date is still open', () => {
+    expect(earlierOpenDue(rent, [], '2026-12-28')).toBe('2026-12-01');
+  });
+
+  it('doesn’t ask when it is already paid, not due yet, in another month, or income', () => {
+    const paid = entry({ recurringId: 'rent', date: '2026-12-02' });
+    expect(earlierOpenDue(rent, [paid], '2026-12-28')).toBeNull();
+    expect(
+      earlierOpenDue(item({ dueDay: 30, nextDate: '2027-01-30' }), [], '2026-12-28'),
+    ).toBeNull();
+    expect(earlierOpenDue(rent, [], '2027-01-02')).toBeNull();
+    const pay = item({ template: { type: 'income', amountCents: 1, memberId: 'u' } });
+    expect(earlierOpenDue(pay, [], '2026-12-28')).toBeNull();
+    expect(earlierOpenDue(item({ template: undefined as never }), [], '2026-12-28')).toBeNull();
   });
 });

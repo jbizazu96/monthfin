@@ -81,6 +81,11 @@ export function markBillPaid(
   hid: string,
   item: RecurringItem,
   paid: { date: DateKey; memberId: string; amountCents?: Cents },
+  /**
+   * False when it pays the due date before the next one (December's rent, paid late, while
+   * January's is next): the entry is linked to the bill and the next due date stays.
+   */
+  advance = true,
 ): Promise<void> {
   if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
@@ -94,13 +99,19 @@ export function markBillPaid(
     note: item.name,
     recurringId: item.id,
   });
-  batch.update(refs.recurringItem(hid, item.id).withConverter(null), { nextDate: advanced(item) });
+  if (advance) {
+    batch.update(refs.recurringItem(hid, item.id).withConverter(null), {
+      nextDate: advanced(item),
+    });
+  }
   return batch.commit();
 }
 
 export interface PaymentOptions {
   /** A repeating payment this one takes the place of: it moves on to its next due date. */
   covers?: RecurringItem;
+  /** It pays the due date before `covers`' next one: linked to it, the next date stays. */
+  coversEarlier?: boolean;
   /**
    * "Repeat every month": a debt payment sets up the debt's monthly payment; an expense becomes
    * a monthly bill in its category (Bills, reminders, "Bills coming up").
@@ -120,7 +131,7 @@ export function createPayment(
   if (paywallInstead()) return Promise.resolve();
   const batch = writeBatch(db);
   addEntryToBatch(batch, hid, { ...entry, recurringId: options.covers?.id });
-  if (options.covers) {
+  if (options.covers && !options.coversEarlier) {
     batch.update(refs.recurringItem(hid, options.covers.id).withConverter(null), {
       nextDate: advanced(options.covers),
     });

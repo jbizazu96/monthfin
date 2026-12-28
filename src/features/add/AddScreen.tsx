@@ -62,7 +62,8 @@ import { colors, radius, screenPadding, sizes, space } from '@/theme';
 import type { Cents, DateKey, EntryType } from '@/types';
 
 import { budgetColors, planForMonth } from '@/features/activity/logic';
-import { billForPayment, frequencyLabel } from '@/features/bills/logic';
+import { billForPayment, earlierOpenDue, frequencyLabel } from '@/features/bills/logic';
+import { WhichPayment } from './WhichPayment';
 import { billName, matchingBill } from '@/features/bills/suggest';
 import { CategoryField } from '@/features/categories/CategoryField';
 import { paymentCoversBill, repeatFrom, repeatingPayment, shortDate } from '@/features/debts/logic';
@@ -172,6 +173,7 @@ export function AddScreen() {
   // And where the tiles and the paycheck part are, to bring a missing one into view on Save.
   const [tilesY, setTilesY] = useState(0);
   const [paycheckY, setPaycheckY] = useState(0);
+  const [whichY, setWhichY] = useState(0);
   const middleRef = useRef<ScrollViewInstance>(null);
   // While the phone's keyboard is up (typing the note), the number pad steps aside, so the
   // note stays in view instead of being pushed off the screen.
@@ -244,6 +246,15 @@ export function AddScreen() {
     kind === 'expense' && selectedId
       ? billForPayment(recurring, 'expense', selectedId, day)
       : undefined;
+  // The bill this payment pays (an expense ticked "This pays …", or a debt's repeating
+  // payment). When an earlier due date in its month is still open (rent paid on Dec 28 while
+  // Jan 1 is next and nothing paid Dec 1), Quick add asks which one it is (Josue's rule).
+  const paysItem = covers ?? (bill && paysBill ? bill : undefined);
+  const billEntries = useEntriesInMonth(paysItem ? hid : '', month);
+  const earlier = paysItem && billEntries ? earlierOpenDue(paysItem, billEntries, day) : null;
+  const [whichFor, setWhichFor] = useState<{ key: string; earlier: boolean } | null>(null);
+  const whichKey = paysItem && earlier ? `${paysItem.id}|${earlier}` : '';
+  const forEarlier = whichFor && whichFor.key === whichKey ? whichFor.earlier : null;
   // Rent, phone, a subscription: an expense can become a monthly bill here, unless it already
   // pays one or that category already has this bill (same name or about the same amount).
   // A paycheck is one of its paydays, in the month Quick add opened on (this month, or the day
@@ -295,6 +306,7 @@ export function AddScreen() {
     if (isPaycheck && !paycheck) return 'add.pickPaycheck';
     if (noOpenPayday) return allPaydaysLogged ? 'add.allPaydaysLogged' : 'add.noPaydayYet';
     if (isPaycheck && !pickedPayday) return 'add.pickPayday';
+    if (earlier && forEarlier === null) return 'bills.whichPick';
     // Expenses and "Other income" need a note (Josue's rules): see `needsNote`.
     if (noteNeeded && !note.trim()) return NOTE_MISSING;
     return null;
@@ -329,6 +341,7 @@ export function AddScreen() {
         { ...base, accountId: debtAccount.id },
         {
           covers,
+          coversEarlier: !!earlier && forEarlier === true,
           repeat:
             repeat && !existingRepeat
               ? { name: debtAccount.name, remind: true, ...repeatFrom(day) }
@@ -336,9 +349,11 @@ export function AddScreen() {
         },
       ).catch(reportWriteError('createPayment'));
     } else if (bill && paysBill) {
-      createPayment(hid, { ...base, categoryId: selectedId }, { covers: bill }).catch(
-        reportWriteError('createPayment'),
-      );
+      createPayment(
+        hid,
+        { ...base, categoryId: selectedId },
+        { covers: bill, coversEarlier: !!earlier && forEarlier === true },
+      ).catch(reportWriteError('createPayment'));
     } else if (canRepeatExpense && repeat) {
       // "Repeat every month": the expense is logged and becomes a monthly bill in one go, so
       // nobody types it twice (Josue's rule). Named after the note, which expenses always have.
@@ -428,9 +443,11 @@ export function AddScreen() {
           ? noteY
           : missing === AMOUNT_MISSING || missing === null
             ? null
-            : missing.startsWith('add.pick') && !missing.startsWith('add.pickPay')
-              ? tilesY
-              : paycheckY;
+            : missing === 'bills.whichPick'
+              ? whichY
+              : missing.startsWith('add.pick') && !missing.startsWith('add.pickPay')
+                ? tilesY
+                : paycheckY;
       if (y === null) setShake((n) => n + 1);
       else middleRef.current?.scrollTo({ y: Math.max(0, y - space.md), animated: true });
       return;
@@ -883,9 +900,11 @@ export function AddScreen() {
         {isPayment && debtAccount ? (
           existingRepeat ? (
             <AppText variant="caption" color="inkMuted">
-              {covers
-                ? t('add.countsAs', { date: shortDate(covers.nextDate) })
-                : t('add.repeats', { date: shortDate(existingRepeat.nextDate) })}
+              {covers && earlier
+                ? t('bills.whichHint')
+                : covers
+                  ? t('add.countsAs', { date: shortDate(covers.nextDate) })
+                  : t('add.repeats', { date: shortDate(existingRepeat.nextDate) })}
             </AppText>
           ) : (
             <View style={styles.repeat}>
@@ -921,10 +940,26 @@ export function AddScreen() {
           <View style={styles.repeat}>
             <CheckRow
               title={t('add.paysBill', { name: bill.name })}
-              subtitle={t('add.paysBillDue', { date: shortDate(bill.nextDate) })}
+              subtitle={t('add.paysBillDue', {
+                date: shortDate(earlier && forEarlier === true ? earlier : bill.nextDate),
+              })}
               checked={paysBill}
               onToggle={() => setPaysBill(!paysBill)}
               checkboxSide="right"
+            />
+          </View>
+        ) : null}
+        {paysItem && earlier ? (
+          <View onLayout={(e) => setWhichY(e.nativeEvent.layout.y)}>
+            <WhichPayment
+              item={paysItem}
+              earlier={earlier}
+              forEarlier={forEarlier}
+              onPick={(value) => {
+                setWhichFor({ key: whichKey, earlier: value });
+                if (error === 'bills.whichPick') setError(null);
+              }}
+              missing={error === 'bills.whichPick'}
             />
           </View>
         ) : null}

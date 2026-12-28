@@ -106,6 +106,25 @@ export interface BillLine {
   canUndo?: boolean;
 }
 
+/**
+ * A due date a payment on `date` might be for, besides the bill's next one (Josue's rule: rent
+ * paid on December 28th can be December's or January's). The due date before the next one,
+ * when it falls in the payment's month, on or before that day, and nothing in that month paid
+ * the bill yet. Null when there is no doubt: the payment pays the next due date.
+ */
+export function earlierOpenDue(
+  item: RecurringItem,
+  entries: Entry[],
+  date: DateKey,
+): DateKey | null {
+  if (!item.template || item.template.type === 'income') return null;
+  const month = date.slice(0, 7);
+  const earlier = previousDue(item.nextDate, item.frequency, item.dueDay);
+  if (earlier.slice(0, 7) !== month || earlier > date) return null;
+  if (entries.some((e) => e.month === month && paidThisItem(e, item))) return null;
+  return earlier;
+}
+
 /** The latest payment of a bill among `entries` (latest date, then latest logged). */
 export function latestPayment(item: RecurringItem, entries: Entry[]): Entry | undefined {
   return entries

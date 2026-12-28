@@ -1,8 +1,18 @@
 import { AmountSheet } from '@/components';
-import { markBillPaid, reportWriteError, updateEntry } from '@/lib/firebase';
-import { formatMoney } from '@/lib/money';
+import { markBillPaid, reportWriteError, updateEntry, useEntriesInMonth } from '@/lib/firebase';
+import { showDialog } from '@/lib/dialog';
+import {
+  formatDate,
+  formatMoney,
+  formatMonth,
+  monthInText,
+  monthOfDateKey,
+  parseDateKey,
+} from '@/lib/money';
 import type { DateKey, Entry, RecurringItem } from '@/types';
-import { useT } from '@/lib/i18n';
+import { t, useT } from '@/lib/i18n';
+
+import { earlierOpenDue } from './logic';
 
 interface Props {
   hid: string;
@@ -20,6 +30,8 @@ interface Props {
  */
 export function PaidSheet({ hid, uid, today, item, onClose }: Props) {
   const t = useT();
+  // This month's entries: whether an earlier due date this month is still open (see below).
+  const entries = useEntriesInMonth(hid, monthOfDateKey(today));
   return (
     <AmountSheet
       visible={item !== null}
@@ -33,15 +45,68 @@ export function PaidSheet({ hid, uid, today, item, onClose }: Props) {
       onCancel={onClose}
       onSave={(amountCents) => {
         if (item) {
-          // Not awaited: the bill leaves the list as soon as the phone saves it.
-          markBillPaid(hid, item, { date: today, memberId: uid, amountCents }).catch(
-            reportWriteError('markBillPaid'),
-          );
+          const pay = (advance: boolean) =>
+            // Not awaited: the bill leaves the list as soon as the phone saves it.
+            markBillPaid(hid, item, { date: today, memberId: uid, amountCents }, advance).catch(
+              reportWriteError('markBillPaid'),
+            );
+          const earlier = earlierOpenDue(item, entries ?? [], today);
+          if (earlier) {
+            // Rent paid on December 28th while January's is next and nothing paid December's:
+            // ask which one it is (Josue's rule), once the sheet has closed.
+            setTimeout(() => askWhichPayment(item, earlier, pay), POPUP_GAP_MS);
+          } else {
+            pay(true);
+          }
         }
         onClose();
       }}
     />
   );
+}
+
+/** Wait for the sheet to close before a popup opens (iPhone: a popup over a closing sheet). */
+const POPUP_GAP_MS = 400;
+
+/**
+ * "Which Rent payment is this?": December's (due Dec 1, still open) or January's (the next one).
+ * Must be answered: the amount is already typed. December keeps January due; January works
+ * like before (December stays as it was).
+ */
+export function askWhichPayment(
+  item: RecurringItem,
+  earlier: DateKey,
+  pay: (advance: boolean) => void,
+) {
+  const day = (date: DateKey) => formatDate(parseDateKey(date), t('dates.monthDay'));
+  const month = (date: DateKey) => monthInText(monthOfDateKey(date), 'MMMM');
+  showDialog({
+    tone: 'question',
+    title: t('bills.whichTitle', { name: item.name }),
+    message: t('bills.whichBody', {
+      name: item.name,
+      earlier: day(earlier),
+      next: day(item.nextDate),
+      month: month(earlier),
+    }),
+    confirm: {
+      label: t('bills.whichFor', { month: formatMonthName(earlier), date: day(earlier) }),
+      onPress: () => pay(false),
+    },
+    cancel: {
+      label: t('bills.whichFor', {
+        month: formatMonthName(item.nextDate),
+        date: day(item.nextDate),
+      }),
+      onPress: () => pay(true),
+    },
+    choice: true,
+  });
+}
+
+/** "December" with a capital in both languages (a button label). */
+function formatMonthName(date: DateKey): string {
+  return formatMonth(monthOfDateKey(date), 'MMMM');
 }
 
 interface EditProps {
