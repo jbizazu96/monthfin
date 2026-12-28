@@ -34,7 +34,12 @@ import { MoneyLeftChart } from '@/features/activity/MoneyLeftChart';
 import { BlurredCode } from '@/features/settings/BlurredCode';
 import { CodeBoxes } from '@/features/settings/CodeBoxes';
 import { PlanSheet } from '@/features/settings/PlanSheet';
-import { alertText, reminderContent, sendTestReminder } from '@/lib/notifications';
+import {
+  alertText,
+  reminderContent,
+  scheduledReminders,
+  sendTestReminder,
+} from '@/lib/notifications';
 import { colors, sizes, space } from '@/theme';
 
 const TEST_REMINDERS = [
@@ -110,6 +115,7 @@ export function ComponentsScreen() {
   }
   const [inviteCode, setInviteCode] = useState('');
   const [planPreview, setPlanPreview] = useState(false);
+  const [scheduled, setScheduled] = useState<string[] | null>(null);
 
   return (
     <Screen>
@@ -129,6 +135,28 @@ export function ComponentsScreen() {
             }}
           />
         ))}
+        <Button
+          variant="secondary"
+          label="Show what is scheduled on this phone"
+          onPress={() => {
+            scheduledReminders()
+              .then((list) =>
+                setScheduled(
+                  list.map(
+                    (r) => `${r.at ? r.at.toLocaleString() : 'now'} · ${r.title}: ${r.body}`,
+                  ),
+                ),
+              )
+              .catch(() => setScheduled(['Could not read them.']));
+          }}
+        />
+        {scheduled ? (
+          <AppText variant="caption" color="inkMuted">
+            {scheduled.length === 0
+              ? 'Nothing is scheduled.'
+              : `${scheduled.length} scheduled:\n${scheduled.join('\n')}`}
+          </AppText>
+        ) : null}
       </Section>
 
       <Section title="Type">

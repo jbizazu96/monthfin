@@ -7,7 +7,7 @@ import {
   reportWriteError,
   type HouseholdCollection,
 } from '@/lib/firebase';
-import { scheduleReminders, type BillReminder, type PaydayReminder } from '@/lib/notifications';
+import { refreshReminders, type BillReminder, type PaydayReminder } from '@/lib/notifications';
 import { possessive, t } from '@/lib/i18n';
 import { monthOfDateKey, parseDateKey } from '@/lib/money';
 import { markFirstPayday } from '@/features/paydays/logic';
@@ -175,7 +175,6 @@ export function commitOnboarding({ householdId: hid, uid, draft, today }: Commit
 
   batch.commit().catch(reportWriteError('commitOnboarding'));
   if (enabled)
-    scheduleReminders(reminderSettings, bills, paydays).catch(
-      reportWriteError('scheduleReminders'),
-    );
+    // Through the same queue as the background sync, so the two never run at once.
+    refreshReminders(reminderSettings, bills, paydays).catch(reportWriteError('refreshReminders'));
 }

@@ -239,6 +239,9 @@ export const reminderContent = {
 
 // Taps open the page in `data.url` (see useNotificationLinks).
 
+/** Start of every scheduled reminder's id (see scheduleReminders). */
+const REMINDER_ID = 'monthfin-reminder-';
+
 /** Marks over-budget heads-ups (in `data.kind`), so rescheduling the reminders leaves them alone. */
 const HEADS_UP = 'heads-up';
 
@@ -278,11 +281,20 @@ export async function scheduleReminders(
   }
 
   const jobs: Promise<string>[] = [];
+  // A fixed id for each reminder (its kind and place in the list): scheduling one again
+  // replaces it instead of adding a copy, so two syncs that overlap (a reload, Activate while
+  // the background sync runs) can't leave every reminder twice on the phone.
+  const counts: Record<string, number> = {};
+  const id = (kind: string) => {
+    counts[kind] = (counts[kind] ?? 0) + 1;
+    return `${REMINDER_ID}${kind}-${counts[kind]}`;
+  };
   const checkin = quietTime(19, 0, settings);
   if (settings.daily) {
     for (const date of dailyReminderTimes(settings, new Date(), loggedToday)) {
       jobs.push(
         Notifications.scheduleNotificationAsync({
+          identifier: id('daily'),
           content: withSound(reminderContent.daily()),
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
@@ -302,6 +314,7 @@ export async function scheduleReminders(
       if (date <= now) continue;
       jobs.push(
         Notifications.scheduleNotificationAsync({
+          identifier: id('checkin'),
           content: withSound(due.late ? reminderContent.checkinLate() : reminderContent.checkin()),
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
@@ -317,6 +330,7 @@ export async function scheduleReminders(
     for (const reminder of billReminderTimes(bills, new Date(), daysBefore)) {
       jobs.push(
         Notifications.scheduleNotificationAsync({
+          identifier: id('bill'),
           content: withSound(reminderContent.bill(reminder.name, daysBefore)),
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
@@ -331,6 +345,7 @@ export async function scheduleReminders(
     for (const date of paydayReminderTimes(paydays, new Date())) {
       jobs.push(
         Notifications.scheduleNotificationAsync({
+          identifier: id('payday'),
           content: withSound(reminderContent.payday()),
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
@@ -455,6 +470,24 @@ export function clearScheduledReminders(): void {
   syncQueue = syncQueue
     .then(() => Notifications.cancelAllScheduledNotificationsAsync())
     .catch(() => undefined);
+}
+
+/** Dev builds only: what is scheduled on this phone, soonest first (to check the reminders). */
+export async function scheduledReminders(): Promise<
+  { title: string; body: string; at: Date | null }[]
+> {
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  return scheduled
+    .map((request) => {
+      const trigger = request.trigger as { value?: number; date?: number | string } | null;
+      const raw = trigger?.value ?? trigger?.date;
+      return {
+        title: request.content.title ?? '',
+        body: request.content.body ?? '',
+        at: raw === undefined ? null : new Date(raw),
+      };
+    })
+    .sort((a, b) => (a.at?.getTime() ?? 0) - (b.at?.getTime() ?? 0));
 }
 
 /** Dev builds only: show one reminder in 5 seconds, to check how it looks and where a tap goes. */

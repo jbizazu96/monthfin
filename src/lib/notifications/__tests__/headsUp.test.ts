@@ -56,4 +56,15 @@ describe('over-budget heads-up', () => {
     const cancelled = mocked.cancelScheduledNotificationAsync.mock.calls.map((c) => c[0]);
     expect(cancelled).toEqual(['daily', 'payday']);
   });
+
+  it('gives each reminder a fixed id, so two syncs at once replace instead of doubling', async () => {
+    const on = { ...settings, daily: true, checkin: true, timeZone: 'America/Chicago' };
+    await Promise.all([scheduleReminders(on, []), scheduleReminders(on, [])]);
+    const ids = mocked.scheduleNotificationAsync.mock.calls.map((c) => c[0].identifier);
+    expect(ids.every((id) => id?.startsWith('monthfin-reminder-'))).toBe(true);
+    // Both runs used the same ids: the phone keeps one of each.
+    const unique = new Set(ids);
+    expect(unique.size).toBe(ids.length / 2);
+    expect(unique.has('monthfin-reminder-daily-1')).toBe(true);
+  });
 });

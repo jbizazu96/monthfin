@@ -47,9 +47,11 @@ import { useCheckinReminderState } from '@/features/paydays/useReminderSync';
 import { loggedToday } from '@/lib/streak';
 import { useToday } from '@/lib/hooks/useToday';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
-import { addMonthsToKey, formatMoney } from '@/lib/money';
+import { addMonthsToKey, formatDate, formatMoney, toDateKey } from '@/lib/money';
 import {
   BILL_DAYS_CHOICES,
+  billReminderTimes,
+  dailyReminderTimes,
   DEFAULT_REMINDERS,
   hourLabel,
   inQuietHours,
@@ -61,7 +63,7 @@ import {
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
-import type { ReminderSettings } from '@/types';
+import type { DateKey, RecurringItem, ReminderSettings } from '@/types';
 
 import { nextCheckinLabel } from '@/features/checkin/logic';
 import { checkinReminderDay } from '@/lib/notifications/checkinDays';
@@ -340,6 +342,13 @@ export function RemindersSettingsScreen() {
                     }
                   />
                 ))}
+                <NextReminder
+                  kind="daily"
+                  settings={settings}
+                  logged={logged}
+                  recurring={recurring}
+                  today={today}
+                />
               </View>
             ) : null}
             <CheckRow
@@ -364,6 +373,13 @@ export function RemindersSettingsScreen() {
                     onPress={() => save({ ...settings, billDaysBefore: days })}
                   />
                 ))}
+                <NextReminder
+                  kind="bills"
+                  settings={settings}
+                  logged={logged}
+                  recurring={recurring}
+                  today={today}
+                />
               </View>
             ) : null}
             <CheckRow
@@ -548,6 +564,55 @@ function Section({
   );
 }
 
+/**
+ * When the next daily or bill reminder really comes (Josue's report: a skipped day looked
+ * broken): the daily one skips a day already logged, and bills come only before a due date.
+ */
+function NextReminder({
+  kind,
+  settings,
+  logged,
+  recurring,
+  today,
+}: {
+  kind: 'daily' | 'bills';
+  settings: ReminderSettings;
+  logged: boolean;
+  recurring: RecurringItem[] | undefined;
+  today: DateKey;
+}) {
+  const t = useT();
+  const now = new Date();
+  const when = (date: Date) =>
+    toDateKey(date) === today
+      ? t('remindersScreen.atToday', { time: timeLabel(date.getHours(), date.getMinutes()) })
+      : t('remindersScreen.atDay', {
+          date: formatDate(date, t('dates.weekdayDay')),
+          time: timeLabel(date.getHours(), date.getMinutes()),
+        });
+  let text: string | null;
+  if (kind === 'daily') {
+    const next = dailyReminderTimes(settings, now, logged)[0];
+    text = next
+      ? t(logged ? 'remindersScreen.nextDailyLogged' : 'remindersScreen.nextOne', {
+          when: when(next),
+        })
+      : null;
+  } else {
+    const { bills } = reminderInputs(recurring ?? []);
+    const next = billReminderTimes(bills, now, settings.billDaysBefore)[0];
+    text = next
+      ? t('remindersScreen.nextBill', { name: next.name, when: when(next.date) })
+      : t('remindersScreen.noBillSoon');
+  }
+  if (!text) return null;
+  return (
+    <AppText variant="caption" color="inkMuted" style={styles.next}>
+      {text}
+    </AppText>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   hero: { gap: space.md },
@@ -565,6 +630,7 @@ const styles = StyleSheet.create({
   note: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   chipsLabel: { paddingHorizontal: space.lg },
   openSettings: { alignSelf: 'flex-start', marginTop: space.sm },
+  next: { width: '100%' },
   times: {
     flexDirection: 'row',
     flexWrap: 'wrap',

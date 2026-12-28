@@ -1564,6 +1564,13 @@ export const fr: Texts = {
     profile: 'Profil',
     daily: 'Point du jour',
     dailyQuiet: '{time} tombe pendant les heures calmes, il arrive donc à {end}',
+    atToday: 'aujourd’hui à {time}',
+    atDay: 'le {date} à {time}',
+    nextOne: 'Prochain : {when}.',
+    nextDailyLogged:
+      'Vous avez déjà saisi quelque chose aujourd’hui, le prochain arrive donc {when}.',
+    nextBill: 'Prochain : {name}, {when}.',
+    noBillSoon: 'Aucune facture à payer dans les 45 prochains jours.',
     dailySub: '{time} · une dépense aujourd’hui ?',
     dailyTime: 'Heure du rappel',
     bills: 'Facture bientôt due',
