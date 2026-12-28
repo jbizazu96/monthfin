@@ -791,6 +791,7 @@ export const en = {
     learnPast: 'What can I learn from {month} for next month?',
   },
   profile: {
+    yearReview: 'Year in review',
     noPlan: 'No plan',
     basic: 'Essential',
     trial: 'Free trial',
@@ -2423,6 +2424,11 @@ export const en = {
     footDate: 'MMMM d, yyyy',
   },
   year: {
+    pickYear: 'See {year}',
+    listTitle: 'Year in review',
+    listNote: 'Each year in numbers, with MonthFin Pro',
+    row: { one: '1 month logged', other: '{count} months logged' },
+    rowSoFar: { one: 'So far · 1 month logged', other: 'So far · {count} months logged' },
     share: 'Share your monthly report',
     title: 'Your {year}',
     inReview: 'Your year in review',

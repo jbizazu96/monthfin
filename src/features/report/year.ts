@@ -22,6 +22,30 @@ export function reviewYearFor(today: DateKey): number | null {
   return null;
 }
 
+export interface ReviewYear {
+  year: number;
+  /** Months of that year with at least one entry. */
+  monthsLogged: number;
+  /** This year: its review covers the months so far. */
+  current: boolean;
+}
+
+/**
+ * Every year with entries, newest first, for "Year in review" in Profile and Trends (Josue's
+ * request: past years stay open after the Home card is gone). Years after today's are left out.
+ */
+export function reviewYears(months: Record<MonthKey, MonthSummary>, today: DateKey): ReviewYear[] {
+  const thisYear = Number(today.slice(0, 4));
+  const counts = new Map<number, number>();
+  for (const [month, summary] of Object.entries(months)) {
+    const year = Number(month.slice(0, 4));
+    if (summary.entryCount > 0 && year <= thisYear) counts.set(year, (counts.get(year) ?? 0) + 1);
+  }
+  return [...counts]
+    .sort((a, b) => b[0] - a[0])
+    .map(([year, monthsLogged]) => ({ year, monthsLogged, current: year === thisYear }));
+}
+
 export interface YearReview {
   year: number;
   /** Months of the year with at least one entry. */

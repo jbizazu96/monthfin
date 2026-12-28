@@ -814,6 +814,7 @@ export const fr: Texts = {
     learnPast: 'Que puis-je retenir de {month} pour le mois prochain ?',
   },
   profile: {
+    yearReview: 'Bilan de l’année',
     noPlan: 'Aucune formule',
     basic: 'Essential',
     trial: 'Essai gratuit',
@@ -2496,6 +2497,14 @@ export const fr: Texts = {
     footDate: 'd MMMM yyyy',
   },
   year: {
+    pickYear: 'Voir {year}',
+    listTitle: 'Bilan de l’année',
+    listNote: 'Chaque année en chiffres, avec MonthFin Pro',
+    row: { one: '1 mois saisi', other: '{count} mois saisis' },
+    rowSoFar: {
+      one: 'Pour l’instant · 1 mois saisi',
+      other: 'Pour l’instant · {count} mois saisis',
+    },
     share: 'Partager votre rapport mensuel',
     title: 'Votre année {year}',
     inReview: 'Votre bilan de l’année',

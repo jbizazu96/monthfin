@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import {
   CalendarCheck,
   CalendarHeart,
@@ -10,12 +10,13 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   AppText,
   Button,
   Card,
+  Chip,
   EmptyState,
   LoadingScreen,
   Money,
@@ -41,15 +42,17 @@ import { hasProFeature, SUBSCRIPTIONS_LIVE } from '@/lib/plans';
 import { useHousehold } from '@/lib/session';
 import { categoryColors, colors, radius, sizes, space } from '@/theme';
 
-import { incomeUse, yearQuestions, yearReview, type YearMonth } from './year';
+import { incomeUse, reviewYears, yearQuestions, yearReview, type YearMonth } from './year';
 import { useT } from '@/lib/i18n';
 
-/** MonthFin Pro: a year in numbers, from the Home card in late December and January. */
+/**
+ * MonthFin Pro: a year in numbers, from the Home card in late December and January, Profile →
+ * Budget and Activity → Trends (any year with entries, picked with the year chips on top).
+ */
 export function YearReviewScreen() {
   const t = useT();
   const params = useLocalSearchParams<{ year?: string }>();
   const today = useToday();
-  const year = /^\d{4}$/.test(params.year ?? '') ? Number(params.year) : Number(today.slice(0, 4));
   const session = useHousehold();
   const hid = session?.household.id ?? '';
   const months = useMonths(hid);
@@ -62,6 +65,30 @@ export function YearReviewScreen() {
   const [upgrade, setUpgrade] = useState(false);
   if (!session) return null;
   if (!months || !categories || !budgets || !checkins || !wins || !access) return <LoadingScreen />;
+
+  // Every year with entries (Profile, Trends): without a year, the last finished one.
+  const years = reviewYears(months, today);
+  const year = /^\d{4}$/.test(params.year ?? '')
+    ? Number(params.year)
+    : ((years.find((y) => !y.current) ?? years[0])?.year ?? Number(today.slice(0, 4)));
+  const picker =
+    years.length > 1 ? (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.years}
+      >
+        {years.map((y) => (
+          <Chip
+            key={y.year}
+            label={String(y.year)}
+            selected={y.year === year}
+            accessibilityLabel={t('year.pickYear', { year: y.year })}
+            onPress={() => router.setParams({ year: String(y.year) })}
+          />
+        ))}
+      </ScrollView>
+    ) : null;
 
   const header = (
     <NavHeader
@@ -124,6 +151,7 @@ export function YearReviewScreen() {
             body={t('year.nothingBody')}
           />
         </Card>
+        {picker}
       </Screen>
     );
   }
@@ -201,6 +229,7 @@ export function YearReviewScreen() {
   return (
     <Screen>
       {header}
+      {picker}
 
       <Rise order={order++}>
         <Card tone="green" style={styles.hero}>
@@ -462,6 +491,7 @@ function Stat({ label, cents }: { label: string; cents: number }) {
 }
 
 const styles = StyleSheet.create({
+  years: { gap: space.sm, paddingVertical: space.xs },
   hero: { gap: space.md },
   heroTop: { gap: 2 },
   heroLine: { height: 1, backgroundColor: colors.evergreen700 },

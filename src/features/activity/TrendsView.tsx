@@ -18,6 +18,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText, Card, Money, OptionField } from '@/components';
 import { CoachChips } from '@/features/coach/CoachChips';
+import { YearReviewList } from '@/features/report/YearReviewList';
 import { BalanceChart } from '@/features/debts/BalanceChart';
 import { CountUpMoney } from '@/features/home/CountUpMoney';
 import { HeroGradient } from '@/features/home/HeroGradient';
@@ -355,6 +356,8 @@ export function TrendsView({
           </Card>
         </Rise>
       ) : null}
+
+      <YearReviewList months={summaries} />
 
       {few ? null : (
         <CoachChips

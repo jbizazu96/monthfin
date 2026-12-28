@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import {
   Bell,
   CalendarCheck,
+  CalendarHeart,
   Code,
   Compass,
   Crown,
@@ -38,9 +39,11 @@ import {
   useAccounts,
   useCategories,
   useGoals,
+  useMonths,
   useRecurring,
   useReminderSettings,
 } from '@/lib/firebase';
+import { reviewYears } from '@/features/report/year';
 import { confirmDanger, showDialog, showNotice } from '@/lib/dialog';
 import { openManageSubscriptions } from '@/lib/purchases';
 import { useToday } from '@/lib/hooks/useToday';
@@ -151,6 +154,10 @@ export function ProfileScreen() {
   const recurring = useRecurring(hid);
   const reminders = useReminderSettings(uid) ?? DEFAULT_REMINDERS;
   const today = useToday();
+  // Year in review (MonthFin Pro): any year with entries, all year round.
+  const yearReviewOn = useFeature('yearReview');
+  const months = useMonths(hid);
+  const hasYears = months ? reviewYears(months, today).length > 0 : false;
   const [deleting, setDeleting] = useState(false);
   const access = useProAccess();
   const [proSheet, setProSheet] = useState<ProSheetReason | null>(null);
@@ -380,6 +387,15 @@ export function ProfileScreen() {
           showChevron
           onPress={() => router.push('/checkin/recap')}
         />
+        {yearReviewOn && hasYears ? (
+          <ListRow
+            divider
+            left={<RowIcon icon={CalendarHeart} tint="amber" />}
+            title={t('profile.yearReview')}
+            showChevron
+            onPress={() => router.push('/year-review')}
+          />
+        ) : null}
       </Group>
 
       <Group title={t('profile.debtsGoals')} order={4}>

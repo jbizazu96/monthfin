@@ -1,7 +1,14 @@
 import type { Win } from '@/features/wins/logic';
 import type { MonthSummary } from '@/types';
 
-import { incomeUse, reviewYearFor, yearQuestions, yearReview, type YearReviewInput } from '../year';
+import {
+  incomeUse,
+  reviewYearFor,
+  reviewYears,
+  yearQuestions,
+  yearReview,
+  type YearReviewInput,
+} from '../year';
 
 const month = (over: Partial<MonthSummary> = {}): MonthSummary => ({
   incomeCents: 400000,
@@ -164,5 +171,24 @@ describe('reviewYearFor', () => {
     expect(reviewYearFor('2026-12-31')).toBe(2026);
     expect(reviewYearFor('2027-01-31')).toBe(2026);
     expect(reviewYearFor('2027-02-01')).toBeNull();
+  });
+});
+
+describe('reviewYears', () => {
+  it('lists each year with entries, newest first', () => {
+    const months = {
+      '2025-11': month(),
+      '2025-12': month(),
+      '2026-03': month({ entryCount: 0 }),
+      '2026-12': month(),
+      '2027-01': month(),
+      '2028-01': month(),
+    };
+    expect(reviewYears(months, '2027-01-02')).toEqual([
+      { year: 2027, monthsLogged: 1, current: true },
+      { year: 2026, monthsLogged: 1, current: false },
+      { year: 2025, monthsLogged: 2, current: false },
+    ]);
+    expect(reviewYears({}, '2027-01-02')).toEqual([]);
   });
 });
