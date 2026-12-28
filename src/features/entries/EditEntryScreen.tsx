@@ -1,18 +1,34 @@
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
-import { useState } from 'react';
+import {
+  CalendarDays,
+  NotebookPen,
+  Pencil,
+  Tag,
+  Trash2,
+  User,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
   AmountSheet,
   AppText,
+  Button,
   Card,
-  Chip,
+  CategoryIcon,
   DateField,
-  ListRow,
+  MissingBox,
   NavHeader,
+  OptionField,
+  RowIcon,
+  type RowIconTint,
   Screen,
   TextField,
 } from '@/components';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import {
   deleteEntry,
   reportWriteError,
@@ -29,7 +45,7 @@ import { confirmDanger } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
 import { formatDate, formatMoney, isDebtAccount, monthInText, monthOfDateKey } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
-import { colors, radius, sizes, space } from '@/theme';
+import { categoryColors, colors, radius, sizes, space } from '@/theme';
 import type { Account, Category, DateKey, Entry, EntryType } from '@/types';
 import { CategoryField } from '@/features/categories/CategoryField';
 import { needsNote } from '@/features/add/logic';
@@ -43,6 +59,17 @@ const TYPE_NAMES: Record<EntryType, TextKey> = {
   savings_deposit: 'entries.putIn',
   savings_withdrawal: 'entries.tookOut',
   adjustment: 'entryTypes.adjustment',
+};
+
+/** The faint color behind the top follows the kind, like Quick add's. */
+const WASH: Record<EntryType, string> = {
+  expense: colors.amberWash,
+  income: colors.mintWash,
+  debt_payment: categoryColors.blue.bg,
+  new_debt: categoryColors.blue.bg,
+  savings_deposit: categoryColors.teal.bg,
+  savings_withdrawal: categoryColors.teal.bg,
+  adjustment: colors.mintWash,
 };
 
 /** Mockup 27: Edit an entry. Opens from any entry row (Home, Category detail). */
@@ -97,7 +124,6 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
   const [showPad, setShowPad] = useState(false);
   const [categoryId, setCategoryId] = useState(entry.categoryId);
   const [accountId, setAccountId] = useState(entry.accountId);
-  const [picking, setPicking] = useState(false);
   const [date, setDate] = useState<DateKey>(entry.date);
   const [note, setNote] = useState(entry.note ?? '');
   const [error, setError] = useState<string | null>(null);
@@ -115,6 +141,10 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
         .map((a) => ({ id: a.id, label: a.name }));
   const chosenId = usesCategory ? categoryId : accountId;
   const chosenName = choices.find((c) => c.id === chosenId)?.label ?? t('entries.none');
+  const noteRequired = needsNote(
+    entry.type,
+    categories.find((c) => c.id === categoryId),
+  );
 
   const changed =
     amountCents !== entry.amountCents ||
@@ -133,13 +163,7 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
       setError(t('add.pickCategory'));
       return false;
     }
-    if (
-      needsNote(
-        entry.type,
-        categories.find((c) => c.id === categoryId),
-      ) &&
-      !note.trim()
-    ) {
+    if (noteRequired && !note.trim()) {
       setError(t('add.noteMissing'));
       return false;
     }
@@ -192,9 +216,14 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
   const added = entry.createdAt
     ? t('entries.addedAt', { date: formatDate(entry.createdAt, t('dates.dayTime')), name: who })
     : t('entries.addedBy', { name: who });
+  const category = categories.find((c) => c.id === categoryId);
+  const account = accounts.find((a) => a.id === accountId);
+  const amountMissing = error === t('components.typeAmount');
 
   return (
     <Screen
+      backdrop={<WashBackdrop color={WASH[entry.type]} />}
+      floatFooter
       footer={
         <>
           {error ? (
@@ -202,43 +231,76 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
               {error}
             </AppText>
           ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('entries.delete')}
-            onPress={confirmDelete}
-            style={({ pressed }) => [styles.delete, pressed && styles.deletePressed]}
-          >
-            <AppText variant="bodyStrong" color="overInk">
-              {t('entries.delete')}
-            </AppText>
-          </Pressable>
+          <Button label={t('common.save')} onPress={save} />
         </>
       }
     >
       <NavHeader
         title={t('entries.edit')}
         left={{ label: t('common.cancel'), onPress: () => router.back() }}
-        right={{ label: t('common.save'), onPress: save }}
       />
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('entries.amountLabel', { amount: formatMoney(amountCents) })}
-        onPress={() => setShowPad(true)}
-      >
-        <AppText
-          variant="display"
-          align="center"
-          style={[styles.amount, error === t('components.typeAmount') && styles.missing]}
-          adjustsFontSizeToFit
-          numberOfLines={1}
-        >
-          {formatMoney(amountCents)}
-        </AppText>
-        <AppText variant="caption" color="evergreen" align="center">
-          {t('entries.tapToChange')}
-        </AppText>
-      </Pressable>
+      <Rise order={0}>
+        <Card tone="green" style={styles.hero}>
+          <HeroGradient />
+          <View style={styles.heroTop}>
+            <CategoryIcon
+              size="large"
+              type={entry.type}
+              icon={category?.icon}
+              name={usesCategory ? category?.name : account?.name}
+              accountType={account?.type}
+            />
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong" color="white" accessibilityRole="header">
+                {usesCategory
+                  ? (category?.name ?? chosenName)
+                  : usesAccount
+                    ? chosenName
+                    : t(TYPE_NAMES[entry.type])}
+              </AppText>
+              <AppText variant="caption" color="onGreenMuted">
+                {t(TYPE_NAMES[entry.type])}
+              </AppText>
+            </View>
+          </View>
+          <MissingBox missing={amountMissing}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('entries.amountLabel', { amount: formatMoney(amountCents) })}
+              onPress={() => setShowPad(true)}
+              style={({ pressed }) => pressed && styles.pressed}
+            >
+              <AppText variant="caption" color="onGreenMuted">
+                {t('entries.amountTitle')}
+              </AppText>
+              <AppText variant="display" color="white" adjustsFontSizeToFit numberOfLines={1}>
+                {formatMoney(amountCents)}
+              </AppText>
+            </Pressable>
+          </MissingBox>
+          <View style={styles.heroBottom}>
+            <Button
+              variant="textOnGreen"
+              label={t('entries.changeAmount')}
+              icon={
+                <Pencil
+                  size={sizes.iconSmall}
+                  color={colors.white}
+                  strokeWidth={sizes.iconStroke}
+                />
+              }
+              onPress={() => setShowPad(true)}
+            />
+          </View>
+          <View style={styles.chip}>
+            <User size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+            <AppText variant="label" color="evergreen" style={styles.shrink}>
+              {added}
+            </AppText>
+          </View>
+        </Card>
+      </Rise>
       {/* The amount changes in its own popup; Save there updates it here, Cancel keeps it. */}
       <AmountSheet
         visible={showPad}
@@ -250,101 +312,125 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
         }}
       />
 
-      <Card flush>
-        <ListRow title={t('entries.type')} value={t(TYPE_NAMES[entry.type])} />
-        {usesAccount ? (
-          <ListRow
-            divider
-            title={t('entries.account')}
-            value={chosenName}
-            showChevron
-            onPress={() => setPicking(!picking)}
-          />
-        ) : null}
-        {picking ? (
-          <View style={styles.choices} accessibilityRole="radiogroup">
-            {choices.map((choice) => (
-              <Chip
-                key={choice.id}
-                label={choice.label}
-                selected={choice.id === chosenId}
-                onPress={() => {
-                  setAccountId(choice.id);
-                  setPicking(false);
+      {usesCategory || usesAccount ? (
+        <Rise order={1}>
+          <Section icon={Tag} tint="purple" title={t('entries.whatFor')}>
+            {entry.type === 'expense' || entry.type === 'income' ? (
+              <CategoryField
+                kind={entry.type}
+                categories={categories}
+                value={categoryId}
+                error={error === t('add.pickCategory')}
+                onChange={(id) => {
+                  setCategoryId(id);
                   setError(null);
                 }}
               />
-            ))}
-          </View>
-        ) : null}
-        <ListRow divider title={t('entries.loggedBy')} value={who} />
-      </Card>
-
-      {entry.type === 'expense' || entry.type === 'income' ? (
-        <CategoryField
-          kind={entry.type}
-          categories={categories}
-          value={categoryId}
-          error={error === t('add.pickCategory')}
-          onChange={(id) => {
-            setCategoryId(id);
-            setError(null);
-          }}
-        />
+            ) : (
+              <OptionField
+                label={t('entries.account')}
+                value={accountId ?? null}
+                options={choices.map((c) => ({ value: c.id, label: c.label }))}
+                placeholder={t('entries.none')}
+                onChange={(id) => {
+                  setAccountId(id);
+                  setError(null);
+                }}
+              />
+            )}
+          </Section>
+        </Rise>
       ) : null}
-      <DateField
-        label={t('add.date')}
-        value={date}
-        max={today}
-        hint={
-          monthOfDateKey(date) !== entry.month
-            ? t('entries.movesTo', { month: monthInText(monthOfDateKey(date), 'MMMM') })
-            : undefined
-        }
-        onChange={setDate}
-      />
-      <TextField
-        label={t('add.note')}
-        placeholder={t('entries.noteExample')}
-        value={note}
-        error={error === t('add.noteMissing')}
-        maxLength={120}
-        multiline
-        onChangeText={(text) => {
-          setNote(text);
-          setError(null);
-        }}
-      />
-      <AppText variant="caption" color="inkMuted">
-        {added}
-      </AppText>
+
+      <Rise order={2}>
+        <Section icon={CalendarDays} tint="blue" title={t('entries.when')}>
+          <DateField
+            label={t('add.date')}
+            value={date}
+            max={today}
+            hint={
+              monthOfDateKey(date) !== entry.month
+                ? t('entries.movesTo', { month: monthInText(monthOfDateKey(date), 'MMMM') })
+                : undefined
+            }
+            onChange={setDate}
+          />
+        </Section>
+      </Rise>
+
+      <Rise order={3}>
+        <Section icon={NotebookPen} tint="amber" title={t('entries.noteTitle')}>
+          <TextField
+            label={t(noteRequired ? 'add.note' : 'add.noteOptional')}
+            placeholder={t('entries.noteExample')}
+            value={note}
+            error={error === t('add.noteMissing')}
+            maxLength={120}
+            multiline
+            onChangeText={(text) => {
+              setNote(text);
+              setError(null);
+            }}
+          />
+        </Section>
+      </Rise>
+
+      <Rise order={4}>
+        <Button
+          variant="dangerText"
+          label={t('entries.delete')}
+          icon={
+            <Trash2 size={sizes.iconSmall} color={colors.overInk} strokeWidth={sizes.iconStroke} />
+          }
+          onPress={confirmDelete}
+        />
+      </Rise>
     </Screen>
   );
 }
 
+/** A group with a title and a round icon. */
+function Section({
+  icon,
+  tint,
+  title,
+  children,
+}: {
+  icon: LucideIcon;
+  tint: RowIconTint;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionTitle}>
+        <RowIcon icon={icon} tint={tint} />
+        <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
+          {title}
+        </AppText>
+      </View>
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  missing: {
-    borderWidth: sizes.errorBorder,
-    borderColor: colors.overBar,
-    borderRadius: radius.md,
-    paddingHorizontal: space.md,
-  },
-  amount: { fontSize: 52, lineHeight: 60, marginTop: space.sm },
-  choices: {
+  flex: { flex: 1, gap: 2 },
+  shrink: { flexShrink: 1 },
+  pressed: { opacity: 0.7 },
+  hero: { gap: space.md },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  heroBottom: { flexDirection: 'row' },
+  chip: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space.sm,
-    paddingHorizontal: space.lg,
-    paddingBottom: space.md,
-  },
-  delete: {
-    minHeight: sizes.buttonHeight,
-    borderRadius: radius.button,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
     alignItems: 'center',
-    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    gap: space.xs,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs + 2,
+    borderRadius: radius.pill,
+    backgroundColor: colors.mintWash,
   },
-  deletePressed: { backgroundColor: colors.amberWash },
+  section: { gap: space.md },
+  sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

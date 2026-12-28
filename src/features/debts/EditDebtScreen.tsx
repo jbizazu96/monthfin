@@ -1,8 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { CreditCard, Info, Landmark, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { AppText, Button, LoadingScreen, NavHeader, Screen } from '@/components';
+import { AppText, Button, Card, LoadingScreen, NavHeader, Screen } from '@/components';
+import { HeroGradient } from '@/features/home/HeroGradient';
+import { Rise } from '@/features/home/Rise';
+import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import {
   deleteDebt,
   reportWriteError,
@@ -16,7 +20,7 @@ import { confirmDanger } from '@/lib/dialog';
 import { useToday } from '@/lib/hooks/useToday';
 import { t, useT } from '@/lib/i18n';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
-import { debtBalance } from '@/lib/money';
+import { debtBalance, decimalMark, formatMoney } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Account, Entry, Goal, RecurringItem } from '@/types';
@@ -129,8 +133,12 @@ function EditDebtForm({ hid, uid, account, entries, recurring, goals }: FormProp
     });
   }
 
+  const DebtIcon = account.type === 'credit_card' ? CreditCard : Landmark;
+
   return (
     <Screen
+      backdrop={<WashBackdrop color={colors.mintWash} />}
+      floatFooter
       footer={
         <>
           {error ? (
@@ -146,43 +154,93 @@ function EditDebtForm({ hid, uid, account, entries, recurring, goals }: FormProp
         title={t('debt.editTitle')}
         left={{ label: t('common.cancel'), onPress: () => router.back() }}
       />
-      <DebtFields
-        form={form}
-        // Too little left to pay is about the "Left to pay" box, so that's the one outlined.
-        error={error === t('debt.lessThanPaid') ? t(DEBT_FORM_ERRORS.balance) : error}
-        onChange={(next) => {
-          setForm(next);
-          setError(null);
-        }}
-        today={today}
-        earliest={repeat && repeat.nextDate < today ? repeat.nextDate : today}
-      />
-      <AppText variant="caption" color="inkMuted">
-        {t('debt.zeroStops')}
-      </AppText>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('debt.deleteName', { name: account.name })}
-        onPress={confirmDelete}
-        style={({ pressed }) => [styles.delete, pressed && styles.deletePressed]}
-      >
-        <AppText variant="bodyStrong" color="overInk">
-          {t('debt.deleteDebt')}
-        </AppText>
-      </Pressable>
+
+      <Rise order={0}>
+        <Card tone="green" style={styles.hero}>
+          <HeroGradient />
+          <View style={styles.heroTop}>
+            <View style={styles.heroIcon} importantForAccessibility="no-hide-descendants">
+              <DebtIcon size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+            </View>
+            <View style={styles.flex}>
+              <AppText variant="bodyStrong" color="white" accessibilityRole="header">
+                {account.name}
+              </AppText>
+              {account.interestRate ? (
+                <AppText variant="caption" color="onGreenMuted">
+                  {t('debt.rate', {
+                    rate: String(account.interestRate).replace('.', decimalMark()),
+                  })}
+                </AppText>
+              ) : null}
+            </View>
+          </View>
+          <View>
+            <AppText variant="caption" color="onGreenMuted">
+              {t('debt.leftToPay')}
+            </AppText>
+            <AppText variant="display" color="white" adjustsFontSizeToFit numberOfLines={1}>
+              {formatMoney(left)}
+            </AppText>
+          </View>
+          <AppText variant="caption" color="onGreenMuted">
+            {t('debt.editIntro')}
+          </AppText>
+        </Card>
+      </Rise>
+
+      <Rise order={1}>
+        <Card style={styles.fields}>
+          <DebtFields
+            form={form}
+            // Too little left to pay is about the "Left to pay" box, so that's the one outlined.
+            error={error === t('debt.lessThanPaid') ? t(DEBT_FORM_ERRORS.balance) : error}
+            onChange={(next) => {
+              setForm(next);
+              setError(null);
+            }}
+            today={today}
+            earliest={repeat && repeat.nextDate < today ? repeat.nextDate : today}
+          />
+        </Card>
+      </Rise>
+
+      <Rise order={2}>
+        <Card tone="mint" style={styles.note}>
+          <Info size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+          <AppText variant="caption" color="inkMuted" style={styles.flex}>
+            {t('debt.zeroStops')}
+          </AppText>
+        </Card>
+      </Rise>
+
+      <Rise order={3}>
+        <Button
+          variant="dangerText"
+          label={t('debt.deleteDebt')}
+          accessibilityHint={t('debt.deleteName', { name: account.name })}
+          icon={
+            <Trash2 size={sizes.iconSmall} color={colors.overInk} strokeWidth={sizes.iconStroke} />
+          }
+          onPress={confirmDelete}
+        />
+      </Rise>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  delete: {
-    minHeight: sizes.buttonHeight,
-    borderRadius: radius.button,
-    borderWidth: 1,
-    borderColor: colors.border,
+  flex: { flex: 1, gap: 2 },
+  hero: { gap: space.md },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  heroIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    backgroundColor: colors.harvest,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: space.sm,
   },
-  deletePressed: { backgroundColor: colors.amberWash },
+  fields: { gap: space.md },
+  note: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
 });
