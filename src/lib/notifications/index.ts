@@ -256,6 +256,11 @@ async function cancelRemindersOnly(): Promise<void> {
   );
 }
 
+/** Reminders play the phone's usual notification sound (Josue's choice), so they aren't missed. */
+function withSound<T extends object>(content: T): T & { sound: true } {
+  return { ...content, sound: true };
+}
+
 /** Replace all scheduled reminders with the ones these settings ask for. */
 export async function scheduleReminders(
   settings: ReminderSettings,
@@ -278,7 +283,7 @@ export async function scheduleReminders(
     for (const date of dailyReminderTimes(settings, new Date(), loggedToday)) {
       jobs.push(
         Notifications.scheduleNotificationAsync({
-          content: reminderContent.daily(),
+          content: withSound(reminderContent.daily()),
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
             date,
@@ -297,7 +302,7 @@ export async function scheduleReminders(
       if (date <= now) continue;
       jobs.push(
         Notifications.scheduleNotificationAsync({
-          content: due.late ? reminderContent.checkinLate() : reminderContent.checkin(),
+          content: withSound(due.late ? reminderContent.checkinLate() : reminderContent.checkin()),
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
             date,
@@ -312,7 +317,7 @@ export async function scheduleReminders(
     for (const reminder of billReminderTimes(bills, new Date(), daysBefore)) {
       jobs.push(
         Notifications.scheduleNotificationAsync({
-          content: reminderContent.bill(reminder.name, daysBefore),
+          content: withSound(reminderContent.bill(reminder.name, daysBefore)),
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
             date: outOfQuietHours(reminder.date, settings),
@@ -326,7 +331,7 @@ export async function scheduleReminders(
     for (const date of paydayReminderTimes(paydays, new Date())) {
       jobs.push(
         Notifications.scheduleNotificationAsync({
-          content: reminderContent.payday(),
+          content: withSound(reminderContent.payday()),
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
             date: outOfQuietHours(date, settings),
@@ -364,6 +369,7 @@ export async function notifySoon(
     content: {
       title: content.title,
       body: content.body,
+      sound: true,
       data: content.url ? { url: content.url, kind: HEADS_UP } : { kind: HEADS_UP },
     },
     trigger:
@@ -459,7 +465,7 @@ export async function sendTestReminder(content: {
 }): Promise<boolean> {
   if (!(await requestNotificationPermission())) return false;
   await Notifications.scheduleNotificationAsync({
-    content,
+    content: withSound(content),
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
       seconds: 5,
