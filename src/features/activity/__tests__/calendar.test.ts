@@ -271,7 +271,7 @@ describe('day questions for Coach', () => {
       entry({ id: 'd', categoryId: 'kids', amountCents: 300 }),
       entry({ id: 'e', categoryId: 'gone', amountCents: 100 }),
     ];
-    expect(ask({ outCents: 7400 }, spent)).toEqual([
+    expect(ask({ outCents: 7400 }, spent).slice(0, 2)).toEqual([
       'I spent $74 on Dec 16 (Gas, Food, Fun). Was that a lot for us?',
       'How does what I spent on Dec 16 fit my plan for December?',
     ]);
@@ -282,7 +282,7 @@ describe('day questions for Coach', () => {
   });
 
   it('asks about a day with nothing spent, bills and paydays ahead, and money in', () => {
-    expect(ask({ noSpend: true })).toEqual([
+    expect(ask({ noSpend: true }).slice(0, 1)).toEqual([
       'I spent nothing on Dec 16. How can I have more days like that?',
     ]);
     const rent = item({});
@@ -294,18 +294,21 @@ describe('day questions for Coach', () => {
           { item: rent, kind: 'bill', amountCents: 120000 },
           { item: payItem, kind: 'payday', amountCents: null },
         ],
-      }),
+      }).slice(0, 2),
     ).toEqual([
       'I have $1,200 of bills due on Dec 28 (Rent). Will I have enough?',
       'Payday is on Dec 28. How should I split this paycheck?',
     ]);
-    expect(ask({ inCents: 200000 })).toEqual(['I got $2,000 on Dec 16. How should I use it?']);
+    expect(ask({ inCents: 200000 }).slice(0, 1)).toEqual([
+      'I got $2,000 on Dec 16. How should I use it?',
+    ]);
   });
 
   it('falls back to calendar questions on a quiet day', () => {
     expect(ask({})).toEqual([
       'How can I have more no-spend days?',
       'How much can I still spend this month?',
+      'How was my spending this week?',
     ]);
     const past = dayQuestions({
       day: { ...blank, date: '2026-11-16' },

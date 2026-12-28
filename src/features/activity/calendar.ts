@@ -258,10 +258,12 @@ export function dayQuestions({
       t('activity.askDayIncome', { amount: formatMoney(day.inCents, { whole: true }), date }),
     );
   }
-  if (questions.length > 0) return questions.slice(0, 2);
-  // Nothing special that day: questions about the calendar itself.
+  // The day's own questions first (the chips keep the first one), then general ones, so the
+  // chips change from one visit to the next.
+  const thisMonth = today.startsWith(month);
   return [
+    ...questions,
     t('activity.askMoreNoSpend'),
-    ...(today.startsWith(month) ? [t('activity.askStillSpend')] : []),
+    ...(thisMonth ? [t('activity.askStillSpend'), t('activity.askDayWeek')] : []),
   ];
 }

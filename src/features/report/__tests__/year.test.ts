@@ -146,11 +146,13 @@ describe('incomeUse', () => {
 
 describe('yearQuestions', () => {
   it('asks about the year, the top category and next year', () => {
-    expect(yearQuestions(2026, 'Rent')).toEqual([
-      'How did my 2026 go?',
-      'How can I spend less on Rent next year?',
-      'What should I change in 2027?',
-    ]);
+    expect(yearQuestions(2026, 'Rent')).toEqual(
+      expect.arrayContaining([
+        'How did my 2026 go?',
+        'How can I spend less on Rent next year?',
+        'What should I change in 2027?',
+      ]),
+    );
     expect(yearQuestions(2026, null)[1]).toBe('Where did most of my money go this year?');
   });
 });

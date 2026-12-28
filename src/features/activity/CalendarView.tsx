@@ -424,6 +424,7 @@ export function CalendarView({
           title={t('activity.askDayTitle', {
             date: formatDate(parseDateKey(day.date), t('dates.monthDay')),
           })}
+          keepFirst
           questions={dayQuestions({
             day,
             dayEntries,

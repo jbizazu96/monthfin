@@ -47,6 +47,8 @@ export interface UserProfile {
   createdAt: Date | null;
   /** When this person agreed in Meet Coach; null until then (nothing goes to Coach before). */
   coachConsentAt: Date | null;
+  /** When Coach's long first welcome was shown; null until then (then a short welcome back). */
+  coachWelcomedAt?: Date | null;
   /** The language picked in Your account; null = follow the phone's language. */
   language: Language | null;
   /** The phone's language (kept by LanguageSync), so the server writes emails in it. */

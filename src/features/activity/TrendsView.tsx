@@ -360,7 +360,15 @@ export function TrendsView({
         <CoachChips
           month={limits.current}
           title={t('activity.trendsAskCoach')}
-          questions={[t('activity.trendsQuestion1'), t('activity.trendsQuestion2')]}
+          questions={[
+            t('activity.trendsQuestion1'),
+            t('activity.trendsQuestion2'),
+            t('activity.trendsQuestion3'),
+            t('activity.trendsQuestion4'),
+            t('activity.trendsQuestion5'),
+            t('activity.trendsQuestion6'),
+            t('activity.trendsQuestion7'),
+          ]}
         />
       )}
     </View>

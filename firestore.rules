@@ -50,7 +50,7 @@ service cloud.firestore {
     // ---------- users ----------
     match /users/{userId} {
       function validUser() {
-        return data().keys().hasOnly(['name', 'lastName', 'email', 'householdId', 'onboardedAt', 'createdAt', 'coachConsentAt', 'coachNotes', 'removedFrom', 'language', 'phoneLanguage', 'device'])
+        return data().keys().hasOnly(['name', 'lastName', 'email', 'householdId', 'onboardedAt', 'createdAt', 'coachConsentAt', 'coachWelcomedAt', 'coachNotes', 'removedFrom', 'language', 'phoneLanguage', 'device'])
           // "You're no longer in ..." note: written only by the removeMember function. The person
           // can keep it as it is or delete it (after reading it), never write or change one.
           && (!('removedFrom' in data())
@@ -59,6 +59,8 @@ service cloud.firestore {
           && isText(data().name, 1, 60)
           // When the person agreed in Meet Coach. Nothing goes to Coach before it is set.
           && optional('coachConsentAt', data().coachConsentAt is timestamp)
+          // When Coach's long first welcome was shown (then short welcome backs).
+          && optional('coachWelcomedAt', data().coachWelcomedAt is timestamp)
           // "Let Coach see notes" (off unless the person turns it on).
           && optional('coachNotes', data().coachNotes is bool)
           // The app's language when the person picked one; missing = follow the phone.

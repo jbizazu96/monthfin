@@ -223,7 +223,13 @@ export function payQuestions(
 ): string[] {
   const whole = (cents: Cents) => formatMoney(cents, { whole: true });
   if (page.kind === 'start') {
-    return [t('pay.qSplit'), t('pay.qTaxes'), t('pay.qHourlyOrSalary')];
+    return [
+      t('pay.qSplit'),
+      t('pay.qTaxes'),
+      t('pay.qHourlyOrSalary'),
+      t('pay.qRaise'),
+      t('pay.qOvertime'),
+    ];
   }
   if (page.kind === 'result') {
     const pay = payBreakdown(page.input);
@@ -231,10 +237,12 @@ export function payQuestions(
       t('pay.qBudget', { monthly: whole(pay.monthly) }),
       t('pay.qSaveOf', { monthly: whole(pay.monthly) }),
       t('pay.qTakeHomeOf', { yearly: whole(pay.yearly) }),
+      t('pay.qSplitOf', { monthly: whole(pay.monthly) }),
+      t('pay.qEmergencyOf', { monthly: whole(pay.monthly) }),
     ];
   }
   if (page.kind === 'compare') {
-    return [t('pay.qTaxes'), t('pay.qDeductions'), t('pay.qKeepMore')];
+    return [t('pay.qTaxes'), t('pay.qDeductions'), t('pay.qKeepMore'), t('pay.qWithholding')];
   }
   const percent = Math.round(page.kept.keptShare * 100);
   return [
@@ -243,5 +251,7 @@ export function payQuestions(
       ? t('pay.qMoreThanGross')
       : t('pay.qWhereGoes', { percent: 100 - percent }),
     t('pay.qKeepMore'),
+    t('pay.qSaveTake', { monthly: whole(page.kept.monthlyCents) }),
+    t('pay.qWithholding'),
   ];
 }

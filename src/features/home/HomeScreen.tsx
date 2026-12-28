@@ -115,6 +115,9 @@ const MAX_GOALS = 3;
  * Mockup 11: Home. Reads the month summary doc (not every entry) for the green card,
  * so it stays fast as entries grow. Everything updates live, offline included.
  */
+/** Where Home's Ask Coach question starts this launch (Josue's rule: not the same every time). */
+const QUESTION_START = Math.floor(Math.random() * 1000);
+
 export function HomeScreen() {
   const t = useT();
   // Parts the admin dashboard can turn off for everyone.
@@ -184,8 +187,10 @@ export function HomeScreen() {
     suggestions(
       mostOverCategory(categories ?? [], totals.byCategory, planForMonth(budgets ?? [], month)),
       hasDebts,
+      (goals ?? []).length > 0,
     ),
-    visits,
+    // A different question each time Home comes into view, from a random start each app launch.
+    visits + QUESTION_START,
   );
   // Each goal's pace ("On track", "Needs $80 more a month"), as the Goals page works it out.
   // Goals with money in them come first; those whose amount for this month is in leave Home.

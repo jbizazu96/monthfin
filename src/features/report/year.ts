@@ -92,6 +92,10 @@ export function yearQuestions(year: number, topCategory: string | null): string[
     t('year.qHowWent', { year }),
     topCategory ? t('year.qTop', { category: topCategory }) : t('year.qWhere'),
     t('year.qNext', { next: year + 1 }),
+    t('year.qBest', { year }),
+    t('year.qSaved', { year }),
+    t('year.qCompare', { year, previous: year - 1 }),
+    t('year.qGoalNext', { next: year + 1 }),
   ];
 }
 

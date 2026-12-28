@@ -148,11 +148,13 @@ describe('percentText', () => {
 
 describe('loanQuestions', () => {
   it('asks general questions until a loan is calculated', () => {
-    expect(loanQuestions(null, null)).toEqual([
-      'How big a monthly loan payment can I afford?',
-      'How does interest on a loan work?',
-      'Should I save up first or take a loan?',
-    ]);
+    expect(loanQuestions(null, null)).toEqual(
+      expect.arrayContaining([
+        'How big a monthly loan payment can I afford?',
+        'How does interest on a loan work?',
+        'Should I save up first or take a loan?',
+      ]),
+    );
     expect(loanQuestions('car', null)[1]).toBe('What’s a good interest rate for a car loan?');
   });
 
@@ -167,10 +169,12 @@ describe('loanQuestions', () => {
       taxCents: 0,
       extraCents: 0,
     });
-    expect(loanQuestions('car', result)).toEqual([
-      'I’m looking at a car loan of $25,000 at 7% for 60 months: $495 a month. Can I afford it?',
-      'How much would I save by paying extra on a car loan of $25,000?',
-      'Is a shorter loan better than 60 months for a car loan?',
-    ]);
+    expect(loanQuestions('car', result)).toEqual(
+      expect.arrayContaining([
+        'I’m looking at a car loan of $25,000 at 7% for 60 months: $495 a month. Can I afford it?',
+        'How much would I save by paying extra on a car loan of $25,000?',
+        'Is a shorter loan better than 60 months for a car loan?',
+      ]),
+    );
   });
 });

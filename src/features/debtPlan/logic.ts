@@ -497,6 +497,8 @@ export function payoffQuestions(
       page.planName
         ? t('debtPlan.qDebtInPlan', { debt: page.name, name: page.planName })
         : t('debtPlan.qDebtFirst', { debt: page.name }),
+      t('debtPlan.qDebtLower', { debt: page.name }),
+      t('debtPlan.qDebtMiss', { debt: page.name }),
     ];
   }
   if (page.kind === 'compare') {
@@ -506,6 +508,8 @@ export function payoffQuestions(
         ? t('debtPlan.qHowMuchExtra')
         : t('debtPlan.qExtra', { amount: whole(page.extraCents) }),
       t('debtPlan.qFirst'),
+      t('debtPlan.qFindExtra'),
+      t('debtPlan.qCombine'),
     ];
   }
   if (page.kind === 'order') {
@@ -517,10 +521,18 @@ export function payoffQuestions(
         : t('debtPlan.qSooner', { name, month }),
       t('debtPlan.qWhyFirst', { debt: page.focusName, name }),
       t('debtPlan.qStayOnTrack', { name }),
+      t('debtPlan.qMotivated'),
+      t('debtPlan.qMissPlan'),
     ];
   }
   if (page.debtsLeft === 0) {
-    return [t('debtPlan.qAfterFree'), t('debtPlan.qStayFree'), t('debtPlan.qSaveNext')];
+    return [
+      t('debtPlan.qAfterFree'),
+      t('debtPlan.qStayFree'),
+      t('debtPlan.qSaveNext'),
+      t('debtPlan.qCelebrate'),
+      t('debtPlan.qInvest'),
+    ];
   }
   return [
     page.freedCents > 0
@@ -528,6 +540,8 @@ export function payoffQuestions(
       : t('debtPlan.qNextDebt', { debt: page.name }),
     t('debtPlan.qHowLong'),
     t('debtPlan.qSaveOrPay'),
+    t('debtPlan.qCelebrate'),
+    t('debtPlan.qMotivated'),
   ];
 }
 

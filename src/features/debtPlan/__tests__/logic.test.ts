@@ -431,11 +431,13 @@ describe('nextWin', () => {
 
 describe('payoffQuestions', () => {
   it('asks how much extra until an amount is picked', () => {
-    expect(payoffQuestions({ kind: 'compare', extraCents: null })).toEqual([
-      'Snowball or avalanche: which is better for my debts?',
-      'How much extra should I put toward my debts each month?',
-      'Which debt should I pay off first, and why?',
-    ]);
+    expect(payoffQuestions({ kind: 'compare', extraCents: null })).toEqual(
+      expect.arrayContaining([
+        'Snowball or avalanche: which is better for my debts?',
+        'How much extra should I put toward my debts each month?',
+        'Which debt should I pay off first, and why?',
+      ]),
+    );
     expect(payoffQuestions({ kind: 'compare', extraCents: 20_000 })[1]).toBe(
       'What changes if I pay $200 extra a month on my debts?',
     );
@@ -449,11 +451,13 @@ describe('payoffQuestions', () => {
       debtFreeMonth: '2028-08',
       focusName: 'Credit card',
     };
-    expect(payoffQuestions(order)).toEqual([
-      'With the Avalanche plan and $100 extra a month, I’d be debt-free in August 2028. How can I get there sooner?',
-      'Why is Credit card first in my Avalanche plan?',
-      'How can I stay on track with my Avalanche plan?',
-    ]);
+    expect(payoffQuestions(order)).toEqual(
+      expect.arrayContaining([
+        'With the Avalanche plan and $100 extra a month, I’d be debt-free in August 2028. How can I get there sooner?',
+        'Why is Credit card first in my Avalanche plan?',
+        'How can I stay on track with my Avalanche plan?',
+      ]),
+    );
     expect(payoffQuestions({ ...order, extraCents: 0 })[0]).toBe(
       'With the Avalanche plan, I’d be debt-free in August 2028. How can I get there sooner?',
     );
@@ -467,11 +471,13 @@ describe('payoffQuestions', () => {
     expect(payoffQuestions({ ...gone, freedCents: 0 })[0]).toBe(
       'I just paid off Car loan! What should I focus on next?',
     );
-    expect(payoffQuestions({ ...gone, debtsLeft: 0 })).toEqual([
-      'I’m debt-free! What should I do with the money I was paying on debts?',
-      'How do I stay debt-free?',
-      'What should I save for next?',
-    ]);
+    expect(payoffQuestions({ ...gone, debtsLeft: 0 })).toEqual(
+      expect.arrayContaining([
+        'I’m debt-free! What should I do with the money I was paying on debts?',
+        'How do I stay debt-free?',
+        'What should I save for next?',
+      ]),
+    );
   });
 });
 
@@ -487,11 +493,13 @@ describe('payoffQuestions on a debt page', () => {
   };
 
   it('carries the balance, rate, pace and plan', () => {
-    expect(payoffQuestions(debt)).toEqual([
-      'I owe $9,300 on Car loan at 6.9% a year. At this pace it’s paid off in August 2028. How can I pay it off sooner?',
-      'What if I paid more than $450 a month on Car loan?',
-      'Why does Car loan come where it does in my Avalanche plan?',
-    ]);
+    expect(payoffQuestions(debt)).toEqual(
+      expect.arrayContaining([
+        'I owe $9,300 on Car loan at 6.9% a year. At this pace it’s paid off in August 2028. How can I pay it off sooner?',
+        'What if I paid more than $450 a month on Car loan?',
+        'Why does Car loan come where it does in my Avalanche plan?',
+      ]),
+    );
   });
 
   it('asks about the pay-off goal when the pace misses it', () => {
@@ -509,11 +517,13 @@ describe('payoffQuestions on a debt page', () => {
         payoffMonth: null,
         planName: null,
       }),
-    ).toEqual([
-      'I owe $9,300 on Car loan. How can I start paying it down?',
-      'How much should I pay each month on Car loan?',
-      'Should I pay off Car loan first, or my other debts?',
-    ]);
+    ).toEqual(
+      expect.arrayContaining([
+        'I owe $9,300 on Car loan. How can I start paying it down?',
+        'How much should I pay each month on Car loan?',
+        'Should I pay off Car loan first, or my other debts?',
+      ]),
+    );
   });
 });
 

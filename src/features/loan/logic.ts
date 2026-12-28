@@ -280,6 +280,8 @@ export function loanQuestions(kind: LoanKind | null, result: LoanResult | null):
       t('loan.qAfford'),
       kind ? t('loan.qGoodRate', { loan }) : t('loan.qHowInterest'),
       t('loan.qSaveOrBorrow', { loan }),
+      t('loan.qHowLong'),
+      t('loan.qCredit'),
     ];
   }
   const { input } = result;
@@ -294,5 +296,7 @@ export function loanQuestions(kind: LoanKind | null, result: LoanResult | null):
     }),
     t('loan.qPayExtra', { loan, amount }),
     t('loan.qShorter', { loan, months: input.months }),
+    t('loan.qFit', { monthly: whole(result.monthlyTotalCents) }),
+    t('loan.qTotal', { loan, amount }),
   ];
 }

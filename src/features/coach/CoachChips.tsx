@@ -6,25 +6,34 @@ import { colors, radius, sizes, space } from '@/theme';
 import type { MonthKey } from '@/types';
 
 import { openCoach } from './openCoach';
+import { usePickedQuestions } from './usePickedQuestions';
 import { useCoachOn } from '@/lib/appConfig';
 import { monthInText } from '@/lib/money';
 import { useT } from '@/lib/i18n';
+
+/** How many chips show (picked from the pool each time). */
+const CHIPS_SHOWN = 2;
 
 /** Activity: "Ask Coach about December" with question chips. A chip opens Coach and sends it. */
 export function CoachChips({
   month,
   questions,
   title,
+  keepFirst = false,
 }: {
   month: MonthKey;
   questions: string[];
   /** Heading; "Ask Coach about <month>" by default. */
   title?: string;
+  /** Always show the pool's first question (the tapped day's own facts). */
+  keepFirst?: boolean;
 }) {
   const t = useT();
+  // Two of the pool at random, different from one visit to the next (Josue's rule).
+  const shown = usePickedQuestions(questions, CHIPS_SHOWN, { keepFirst });
   // Hidden while Coach is resting (admin dashboard).
   const coachOn = useCoachOn();
-  if (questions.length === 0 || !coachOn) return null;
+  if (shown.length === 0 || !coachOn) return null;
   return (
     <View style={styles.box}>
       <View style={styles.title}>
@@ -34,7 +43,7 @@ export function CoachChips({
         </AppText>
       </View>
       <View style={styles.chips}>
-        {questions.map((question) => (
+        {shown.map((question) => (
           <Pressable
             key={question}
             accessibilityRole="button"

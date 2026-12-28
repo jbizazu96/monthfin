@@ -490,7 +490,13 @@ export function purchaseQuestions(
   const price = info.priceCents ? whole(info.priceCents) : null;
   const month = info.month ? monthInText(info.month, 'MMMM yyyy') : null;
   if (!price || !month) {
-    return [t('purchase.qHowPlan'), t('purchase.qCashOrLoan'), t('purchase.qHowMuchSave')];
+    return [
+      t('purchase.qHowPlan'),
+      t('purchase.qCashOrLoan'),
+      t('purchase.qHowMuchSave'),
+      t('purchase.qFundFirst'),
+      t('purchase.qHiddenCosts'),
+    ];
   }
   const facts = purchaseFacts(info.plan, info.rateTyped ?? true);
   const afford = [t('purchase.qAfford', { name, price, month }), facts].filter(Boolean).join(' ');
@@ -499,13 +505,31 @@ export function purchaseQuestions(
     info.pay === 'cash'
       ? t('purchase.qCutBack', { name })
       : t('purchase.qLoanOrSave', { name, price });
-  if (stage === 'new') return [afford, t('purchase.qCashOrLoan'), t('purchase.qHowMuchSave')];
-  if (stage === 'check' || !info.monthlyCents) return [afford, sooner, loan];
+  if (stage === 'new') {
+    return [
+      afford,
+      t('purchase.qCashOrLoan'),
+      t('purchase.qHowMuchSave'),
+      t('purchase.qHiddenCosts'),
+      t('purchase.qFundFirst'),
+    ];
+  }
+  if (stage === 'check' || !info.monthlyCents) {
+    return [
+      afford,
+      sooner,
+      loan,
+      t('purchase.qWait', { name }),
+      t('purchase.qCheaper', { name, price }),
+    ];
+  }
   const monthly = whole(info.monthlyCents);
   return [
     t('purchase.qStick', { name, monthly }),
     t('purchase.qCutMonthly', { monthly }),
     t('purchase.qBudgetAfter', { monthly }),
+    t('purchase.qOnTrack', { name }),
+    t('purchase.qMissMonth', { name }),
   ];
 }
 

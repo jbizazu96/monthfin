@@ -27,6 +27,8 @@ import {
   typedText,
   typingStep,
   TYPE_MAX_MS,
+  isFirstWelcome,
+  welcomeTexts,
 } from '../logic';
 
 const today = '2026-12-17';
@@ -153,18 +155,22 @@ it('finds the category furthest over its plan', () => {
 });
 
 it('suggests four questions that fit the household', () => {
-  expect(suggestions('Food', true)).toEqual([
-    'How am I doing this month?',
-    'Why am I over on Food?',
-    'When will I be debt-free?',
-    'Can I afford a $1,200 purchase?',
-  ]);
-  expect(suggestions(null, false)).toEqual([
-    'How am I doing this month?',
-    'Where is most of my money going?',
-    'How much could I save each month?',
-    'Can I afford a $1,200 purchase?',
-  ]);
+  expect(suggestions('Food', true)).toEqual(
+    expect.arrayContaining([
+      'How am I doing this month?',
+      'Why am I over on Food?',
+      'When will I be debt-free?',
+      'Can I afford a $1,200 purchase?',
+    ]),
+  );
+  expect(suggestions(null, false)).toEqual(
+    expect.arrayContaining([
+      'How am I doing this month?',
+      'Where is most of my money going?',
+      'How much could I save each month?',
+      'Can I afford a $1,200 purchase?',
+    ]),
+  );
 });
 
 describe('Activity chips', () => {
@@ -175,24 +181,24 @@ describe('Activity chips', () => {
     previousHasEntries: true,
   };
   it('asks about this month, and compares it to the last one', () => {
-    expect(activityQuestions({ ...base, month: '2026-12', overCategory: 'Food' })).toEqual([
-      'Why am I over on Food?',
-      'Compare to November',
-    ]);
-    expect(activityQuestions({ ...base, month: '2026-12', previousHasEntries: false })).toEqual([
-      'How am I doing this month?',
-    ]);
+    expect(activityQuestions({ ...base, month: '2026-12', overCategory: 'Food' })).toEqual(
+      expect.arrayContaining(['Why am I over on Food?', 'Compare to November']),
+    );
+    expect(activityQuestions({ ...base, month: '2026-12', previousHasEntries: false })).toEqual(
+      expect.arrayContaining(['How am I doing this month?']),
+    );
   });
   it('asks about a finished month Coach can still see', () => {
-    expect(activityQuestions({ ...base, month: '2026-11', overCategory: 'Car' })).toEqual([
-      'Why was I over on Car in November?',
-      'Compare November to October',
-    ]);
+    expect(activityQuestions({ ...base, month: '2026-11', overCategory: 'Car' })).toEqual(
+      expect.arrayContaining(['Why was I over on Car in November?', 'Compare November to October']),
+    );
     // September is the oldest month Coach sees, so there is nothing to compare it to.
-    expect(activityQuestions({ ...base, month: '2026-09' })).toEqual(['How did September go?']);
+    expect(activityQuestions({ ...base, month: '2026-09' })).toEqual(
+      expect.arrayContaining(['How did September go?']),
+    );
   });
-  it('has no chips for older months, future months or empty months', () => {
-    expect(activityQuestions({ ...base, month: '2026-08' })).toEqual([]);
+  it('asks about any past month with entries, never future or empty months', () => {
+    expect(activityQuestions({ ...base, month: '2026-08' }).length).toBeGreaterThan(2);
     expect(activityQuestions({ ...base, month: '2027-01' })).toEqual([]);
     expect(activityQuestions({ ...base, month: '2026-12', hasEntries: false })).toEqual([]);
   });
@@ -448,5 +454,48 @@ describe('free questions set on the dashboard', () => {
     expect(pillText(used(10, '2026-12-26'), '2026-12-26', paywall)).toBe('No questions left today');
     expect(problemText('paywall')).toBe('You’ve used today’s questions.');
     expect(freeRuleText({ limit: 1, period: 'month' })).toBe('1 question a month');
+  });
+});
+
+describe('welcome', () => {
+  it('says the long hello only the first time, then a short welcome back', () => {
+    const first = welcomeTexts(true, 'Good evening', 'Josue');
+    expect(first).toHaveLength(1);
+    expect(first[0]).toContain('I’m Coach, your personal companion');
+    expect(welcomeTexts(true, 'Good evening', '')[0]).toMatch(/^Good evening! I’m Coach/);
+    const back = welcomeTexts(false, 'Good evening', 'Josue');
+    expect(back).toHaveLength(4);
+    expect(back[0]).toBe(
+      'Good evening, Josue! Welcome back to Coach. How can I help you today? Here’s your month so far:',
+    );
+    expect(welcomeTexts(false, 'Hi', '')[3]).toMatch(/^Hi! Ready when you are/);
+  });
+
+  it('knows when the long hello is due', () => {
+    const none = { welcomedAt: null, consentAt: null, agreedNow: false };
+    expect(isFirstWelcome({ ...none, agreedNow: true }, '2026-12-28')).toBe(true);
+    expect(isFirstWelcome(none, '2026-12-28')).toBe(false);
+    expect(isFirstWelcome({ ...none, consentAt: new Date(2026, 11, 22) }, '2026-12-28')).toBe(true);
+    expect(isFirstWelcome({ ...none, consentAt: new Date(2026, 11, 1) }, '2026-12-28')).toBe(false);
+    expect(
+      isFirstWelcome(
+        { welcomedAt: new Date(), consentAt: new Date(), agreedNow: true },
+        '2026-12-28',
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('suggested questions pool', () => {
+  it('fits the household and has plenty to pick from', () => {
+    const pool = suggestions('Food', true, true);
+    expect(pool).toContain('Why am I over on Food?');
+    expect(pool).toContain('Which debt should I put extra money on?');
+    expect(pool).toContain('Am I on track with my goals?');
+    expect(new Set(pool).size).toBe(pool.length);
+    const plain = suggestions(null, false);
+    expect(plain).not.toContain('Am I on track with my goals?');
+    expect(plain).toContain('How much could I save each month?');
+    expect(plain.length).toBeGreaterThan(10);
   });
 });

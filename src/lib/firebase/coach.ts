@@ -25,6 +25,16 @@ export function saveCoachConsent(uid: string): Promise<void> {
   });
 }
 
+/**
+ * The long first welcome was shown (users/{uid}.coachWelcomedAt): from now on Coach greets with
+ * a short welcome back. Not awaited.
+ */
+export function markCoachWelcomed(uid: string): void {
+  updateDoc(refs.user(uid).withConverter(null), {
+    coachWelcomedAt: serverTimestamp(),
+  }).catch(reportWriteError('markCoachWelcomed'));
+}
+
 /** Delete one Coach chat and its messages (Past chats, swipe left). Not awaited by screens. */
 export function deleteCoachThread(uid: string, threadId: string): void {
   getDocs(refs.coachMessages(uid, threadId))
@@ -50,6 +60,8 @@ export function stopUsingCoach(uid: string): void {
   updateDoc(refs.user(uid).withConverter(null), {
     coachConsentAt: deleteField(),
     coachNotes: deleteField(),
+    // Agreeing again starts with the long welcome again.
+    coachWelcomedAt: deleteField(),
   }).catch(reportWriteError('stopUsingCoach'));
   getDocs(refs.coachThreads(uid))
     .then(async (threads) => {

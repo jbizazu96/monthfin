@@ -18,7 +18,7 @@ import Svg, { Path } from 'react-native-svg';
 import { AppText, Button } from '@/components';
 import { CountUpMoney } from '@/features/home/CountUpMoney';
 import { HeroGradient } from '@/features/home/HeroGradient';
-import { COACH_QUESTION_MAX_CHARS, coachFreeRule } from '@/lib/coach';
+import { COACH_QUESTION_MAX_CHARS, coachFreeRule, pickOne, pickQuestions } from '@/lib/coach';
 import { chartColors, colors, radius, sizes, space, type } from '@/theme';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { openPage } from '@/lib/links';
@@ -386,13 +386,17 @@ export function TypingDots() {
 const WELCOME_DOTS_MS = 700;
 const WELCOME_STAGGER_MS = 220;
 
+/** Suggested questions under the welcome (Josue's choice: two, so it stays short). */
+const WELCOME_QUESTIONS = 2;
+
 /**
  * A new chat: Coach says hello (typing dots, then the greeting typing itself out), then the
  * month's snapshot and the suggested questions slide in one after another. With `animate` off
  * (Reduce motion) everything shows at once. Nothing here is sent or saved.
  */
 export function CoachWelcome({
-  greeting,
+  greetings,
+  onShown,
   animate,
   snapshot,
   title,
@@ -400,7 +404,10 @@ export function CoachWelcome({
   disabled,
   onAsk,
 }: {
-  greeting: string;
+  /** One is picked at random (the welcome back messages); the first welcome has one. */
+  greetings: string[];
+  /** Called once when it first shows (the long first welcome marks itself seen). */
+  onShown?: () => void;
   animate: boolean;
   snapshot: SnapshotProps;
   title: string;
@@ -408,7 +415,13 @@ export function CoachWelcome({
   disabled: boolean;
   onAsk: (question: string) => void;
 }) {
+  // Picked once per welcome (a new chat or visit mounts a new one), so they change each time
+  // but never while it shows (Josue's rule).
+  const [greeting] = useState(() => pickOne(greetings) ?? '');
+  const [shown] = useState(() => pickQuestions(questions, WELCOME_QUESTIONS));
   const [phase, setPhase] = useState<'dots' | 'typing' | 'done'>(animate ? 'dots' : 'done');
+  const [onFirstShow] = useState(() => onShown);
+  useEffect(() => onFirstShow?.(), [onFirstShow]);
   const [startedAt, setStartedAt] = useState(0);
   useEffect(() => {
     if (phase !== 'dots') return;
@@ -449,7 +462,7 @@ export function CoachWelcome({
             />
             <AppText variant="h2">{title}</AppText>
           </Reanimated.View>
-          {questions.map((question, i) => (
+          {shown.map((question, i) => (
             <Reanimated.View key={question} entering={slideIn(i + 2)}>
               <Pressable
                 accessibilityRole="button"

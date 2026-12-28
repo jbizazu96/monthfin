@@ -13,7 +13,15 @@ import {
   type CoachLimits,
   type FreeRule,
 } from '@/lib/coach';
-import { addMonthsToKey, formatDate, formatMoney, monthInText, monthOfDateKey } from '@/lib/money';
+import {
+  addMonthsToKey,
+  formatDate,
+  formatMoney,
+  monthInText,
+  monthOfDateKey,
+  parseDateKey,
+  toDateKey,
+} from '@/lib/money';
 import type { Category, CoachChart, CoachLink, CoachState, DateKey, MonthKey } from '@/types';
 import { currentLanguage, t } from '@/lib/i18n';
 
@@ -242,22 +250,83 @@ export function mostOverCategory(
   return best?.name ?? null;
 }
 
-/** "Try asking" on an empty chat: always four, fitted to what the household has. */
-export function suggestions(overCategory: string | null, hasDebts: boolean): string[] {
+/** How many days after agreeing the long first hello can still show (see isFirstWelcome). */
+export const FIRST_WELCOME_DAYS = 7;
+
+/**
+ * Whether Coach greets with the long first welcome: not shown yet, and the person just agreed
+ * in Meet Coach (or within the last week). People who agreed before this came in start on the
+ * short welcome back.
+ */
+export function isFirstWelcome(
+  {
+    welcomedAt,
+    consentAt,
+    agreedNow,
+  }: { welcomedAt: Date | null; consentAt: Date | null; agreedNow: boolean },
+  today: DateKey,
+): boolean {
+  if (welcomedAt) return false;
+  if (agreedNow) return true;
+  if (!consentAt) return false;
+  return toDateKey(consentAt) >= toDateKey(addDays(parseDateKey(today), -FIRST_WELCOME_DAYS));
+}
+
+/**
+ * Coach's hello on an empty chat. The first time after agreeing in Meet Coach: the long
+ * welcome. After that (Josue's rule): short welcome backs, one picked at random each time.
+ */
+export function welcomeTexts(first: boolean, hello: string, name: string): string[] {
+  if (first) {
+    return [
+      name
+        ? t('coach.welcomeName', { greeting: hello, name })
+        : t('coach.welcome', { greeting: hello }),
+    ];
+  }
+  const hi = name ? t('coach.hiName', { greeting: hello, name }) : hello;
+  return [
+    t('coach.back1', { hi }),
+    t('coach.back2', { hi }),
+    t('coach.back3', { hi }),
+    t('coach.back4', { hi }),
+  ];
+}
+
+/**
+ * Coach's suggested questions (the welcome's "Try asking", Home's Ask Coach card): a pool fitted
+ * to what the household has, from which a few are picked at random each time (`pickQuestions`),
+ * so they aren't the same every time (Josue's rule).
+ */
+export function suggestions(
+  overCategory: string | null,
+  hasDebts: boolean,
+  hasGoals = false,
+): string[] {
   return [
     t('coach.qHow'),
     overCategory ? t('coach.qOver', { category: overCategory }) : t('coach.qWhere'),
     hasDebts ? t('coach.qDebtFree') : t('coach.qSave'),
     t('coach.qAfford'),
+    t('coach.qLeft'),
+    t('coach.qCutBack'),
+    t('coach.qLastMonth'),
+    t('coach.qEmergency'),
+    t('coach.qBills'),
+    t('coach.qWeekend'),
+    t('coach.qYear'),
+    t('coach.qNoSpend'),
+    t('coach.qHabit'),
+    ...(overCategory ? [t('coach.qWhere')] : []),
+    ...(hasDebts ? [t('coach.qDebtExtra')] : []),
+    ...(hasGoals ? [t('coach.qGoals')] : []),
   ];
 }
 
-/** Finished months the summary sends with a question (useCoachSummary's PAST_MONTHS). */
-const SUMMARY_PAST_MONTHS = 3;
-
 /**
- * "Ask Coach about December" chips on Activity: up to two questions about the month shown.
- * Only for months Coach can see (this month and the last 3 finished ones) that have entries.
+ * "Ask Coach about December" chips on Activity: a pool of questions about the month shown (two
+ * are picked at random each time). Any month up to this one with entries: Coach sees every
+ * month the person's plan opens in Activity.
  */
 export function activityQuestions({
   month,
@@ -272,22 +341,29 @@ export function activityQuestions({
   hasEntries: boolean;
   previousHasEntries: boolean;
 }): string[] {
-  const oldest = addMonthsToKey(currentMonth, -SUMMARY_PAST_MONTHS);
-  if (!hasEntries || month > currentMonth || month < oldest) return [];
+  if (!hasEntries || month > currentMonth) return [];
   const name = monthInText(month, 'MMMM');
   const previous = addMonthsToKey(month, -1);
   const previousName = monthInText(previous, 'MMMM');
   const current = month === currentMonth;
-  const questions = [
-    current
-      ? overCategory
-        ? t('coachQuestions.overNow', { category: overCategory })
-        : t('coachQuestions.howNow')
-      : overCategory
-        ? t('coachQuestions.overPast', { category: overCategory, month: name })
-        : t('coachQuestions.howPast', { month: name }),
-  ];
-  if (previousHasEntries && previous >= oldest) {
+  const questions = current
+    ? [
+        overCategory
+          ? t('coachQuestions.overNow', { category: overCategory })
+          : t('coachQuestions.howNow'),
+        t('coachQuestions.leftNow', { month: name }),
+        t('coachQuestions.whereNow', { month: name }),
+        t('coachQuestions.betterNext'),
+      ]
+    : [
+        overCategory
+          ? t('coachQuestions.overPast', { category: overCategory, month: name })
+          : t('coachQuestions.howPast', { month: name }),
+        t('coachQuestions.wherePast', { month: name }),
+        t('coachQuestions.wentWell', { month: name }),
+        t('coachQuestions.learnPast', { month: name }),
+      ];
+  if (previousHasEntries) {
     questions.push(
       current
         ? t('coachQuestions.compareNow', { previous: previousName })

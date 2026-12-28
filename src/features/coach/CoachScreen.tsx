@@ -12,6 +12,7 @@ import { COACH_DAILY_LIMIT, COACH_LIMITS, coachProLimit } from '@/lib/coach';
 import {
   askCoach,
   FunctionError,
+  markCoachWelcomed,
   saveCoachConsent,
   useAccounts,
   useBalanceEntries,
@@ -19,6 +20,7 @@ import {
   useCategories,
   useCoachMessages,
   useCoachState,
+  useGoals,
   useMonth,
 } from '@/lib/firebase';
 import { ProPlans, ProSheet } from '@/features/pro/ProSheet';
@@ -69,6 +71,8 @@ import {
   suggestions,
   withPlan,
   type CoachProblem,
+  isFirstWelcome,
+  welcomeTexts,
 } from './logic';
 import { MeetCoach } from './MeetCoach';
 import { SparkleMark } from './SparkleMark';
@@ -135,6 +139,12 @@ export function CoachScreen({ inSheet = false }: { inSheet?: boolean }) {
       firstName={session.profile.name.trim()}
       inSheet={inSheet}
       consentSaved={consentSaved}
+      // The long hello only the first time, right after agreeing in Meet Coach (Josue's rule).
+      welcome={{
+        welcomedAt: session.profile.coachWelcomedAt ?? null,
+        consentAt: session.profile.coachConsentAt,
+        agreedNow: agreed,
+      }}
     />
   );
 }
@@ -156,7 +166,9 @@ function CoachChat({
   firstName,
   inSheet,
   consentSaved,
+  welcome,
 }: {
+  welcome: { welcomedAt: Date | null; consentAt: Date | null; agreedNow: boolean };
   inSheet: boolean;
   uid: string;
   hid: string;
@@ -167,6 +179,7 @@ function CoachChat({
   const params = useLocalSearchParams<CoachParams>();
   const today = useToday();
   const month = monthOfDateKey(today);
+  const firstWelcome = isFirstWelcome(welcome, today);
   const summary = useCoachSummary(hid);
   const storedState = useCoachState(uid);
   // The plan comes from the live subscription, so a purchase opens Coach at once (the stored
@@ -179,6 +192,7 @@ function CoachChat({
   const entries = useBalanceEntries(hid);
   const categories = useCategories(hid);
   const budgets = useBudgets(hid);
+  const hasGoals = (useGoals(hid) ?? []).length > 0;
 
   const [threadId, setThreadId] = useState<string | null>(null);
   const messages = useCoachMessages(uid, threadId);
@@ -496,14 +510,8 @@ function CoachChat({
                 // A new key each time Coach is left, opened from its tab or a new chat starts; it plays
                 // only after the tab button (`playWelcome`), otherwise it shows at once.
                 key={`${visit}:${chatCount}:${tabOpens}`}
-                greeting={
-                  firstName
-                    ? t('coach.welcomeName', {
-                        greeting: greeting(new Date().getHours()),
-                        name: firstName,
-                      })
-                    : t('coach.welcome', { greeting: greeting(new Date().getHours()) })
-                }
+                greetings={welcomeTexts(firstWelcome, greeting(new Date().getHours()), firstName)}
+                onShown={firstWelcome ? () => markCoachWelcomed(uid) : undefined}
                 animate={!reduceMotion && playWelcome}
                 snapshot={{
                   monthName: formatMonth(month, 'MMMM'),
@@ -513,7 +521,7 @@ function CoachChat({
                 }}
                 title={t('coach.tryAsking')}
                 // Two questions, so the welcome stays short (Josue's choice).
-                questions={suggestions(overCategory, debts.length > 0).slice(0, 2)}
+                questions={suggestions(overCategory, debts.length > 0, hasGoals)}
                 disabled={busy || summary === undefined}
                 onAsk={(question) => void send(question)}
               />
