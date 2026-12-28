@@ -25,6 +25,7 @@ import {
 } from '@/components';
 // Its own import: the animation library would load in every test that uses the components.
 import { GlassSwitch } from '@/components/GlassSwitch';
+import { setActivityReadOnly } from '@/components/fabHidden';
 import { HistoryGateCard, useHistoryLimits } from '@/features/pro';
 import { CountUpMoney } from '@/features/home/CountUpMoney';
 import { HeroGradient } from '@/features/home/HeroGradient';
@@ -96,6 +97,11 @@ export function ActivityScreen() {
   const [month, setMonth] = useState(currentMonth);
   // Josue's choice: one Activity page with a switch, "This month" or "Trends" (not a 5th tab).
   const [view, setView] = useState<'month' | 'calendar' | 'trends'>('month');
+  // Calendar and Trends are read only, so the + steps aside there (Josue's request).
+  useEffect(() => {
+    setActivityReadOnly(view !== 'month');
+    return () => setActivityReadOnly(false);
+  }, [view]);
   // Josue's rule: tapping the Activity tab always lands on This month, for the current month
   // (like the scroll back to the top). Coming back from a page opened here keeps the place.
   const navigation = useNavigation<BottomTabNavigationProp<Record<string, undefined>>>();

@@ -26,6 +26,7 @@ import { colors, fonts, radius, screenPadding, sizes, space } from '@/theme';
 
 import { AppText } from './AppText';
 import { Fab } from './Fab';
+import { useActivityReadOnly } from './fabHidden';
 import { useGlass } from './glass';
 import { setBarHeight } from './tabBarSpace';
 
@@ -138,6 +139,9 @@ export function TabBar({ state, emitter, navigateToTab, onAdd }: Props) {
   const segment = width > 0 && tabs.length > 0 ? width / tabs.length : 0;
   const bubble = useBubble(selected, segment);
   const onCoach = current?.name === 'coach';
+  // No + on Activity's Calendar and Trends (read only; Josue's request).
+  const activityReadOnly = useActivityReadOnly();
+  const noFab = onCoach || (activityReadOnly && current?.name === 'activity');
   const hidden = onCoach && keyboardOpen;
   useEffect(() => {
     if (hidden) setBarHeight(0);
@@ -149,7 +153,7 @@ export function TabBar({ state, emitter, navigateToTab, onAdd }: Props) {
       pointerEvents="box-none"
       onLayout={(event: LayoutChangeEvent) => setBarHeight(event.nativeEvent.layout.height)}
     >
-      {onCoach ? null : (
+      {noFab ? null : (
         <View ref={tourRef('add')} collapsable={false} style={styles.fab} pointerEvents="box-none">
           <Fab onPress={onAdd} />
         </View>
