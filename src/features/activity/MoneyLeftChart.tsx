@@ -27,8 +27,10 @@ export function MoneyLeftChart({ bars }: { bars: { month: MonthKey; cents: Cents
   const scale = up + down || 1;
   // With large text the amounts are left out (the screen reader summary still has them).
   const room = large ? 0 : LABEL;
-  const upHeight = down === 0 ? HEIGHT : (HEIGHT * up) / scale + (up > 0 ? room / 2 : 0);
-  const downHeight = Math.max(0, HEIGHT - upHeight) + (down > 0 && !large ? room / 2 : 0);
+  // Every amount sits above the line (Josue's choice), so the top always has room for one.
+  const upShare = (HEIGHT * up) / scale;
+  const upHeight = down === 0 ? HEIGHT : upShare + room;
+  const downHeight = HEIGHT - upShare;
   // The chart is a picture; screen readers get the numbers instead.
   const summary = bars
     .map((b) => `${formatMonth(b.month)}: ${formatMoney(b.cents, { whole: true })}`)
@@ -44,7 +46,8 @@ export function MoneyLeftChart({ bars }: { bars: { month: MonthKey; cents: Cents
           <View key={bar.month} style={styles.column}>
             <View style={[styles.half, styles.top, { height: upHeight }]}>
               {/* What was left that month, in small writing over its bar (Josue's request). */}
-              {bar.cents >= 0 && !large ? <Amount cents={bar.cents} /> : null}
+              {/* Below zero too: in red, just above the line, over its red bar. */}
+              {large ? null : <Amount cents={bar.cents} />}
               {bar.cents > 0 ? (
                 <View
                   style={[
@@ -59,14 +62,9 @@ export function MoneyLeftChart({ bars }: { bars: { month: MonthKey; cents: Cents
             <View style={[styles.half, { height: downHeight }]}>
               {bar.cents < 0 ? (
                 <View
-                  style={[
-                    styles.bar,
-                    styles.red,
-                    { height: (Math.max(0, downHeight - room) * -bar.cents) / down },
-                  ]}
+                  style={[styles.bar, styles.red, { height: (downHeight * -bar.cents) / down }]}
                 />
               ) : null}
-              {bar.cents < 0 && !large ? <Amount cents={bar.cents} /> : null}
             </View>
           </View>
         ))}
@@ -91,7 +89,7 @@ export function MoneyLeftChart({ bars }: { bars: { month: MonthKey; cents: Cents
   );
 }
 
-/** "$1.9k" or "-$420", small, over a green bar or under a red one. */
+/** "$1.9k" over a green bar, or "-$420" in red just above a red one. */
 function Amount({ cents }: { cents: Cents }) {
   return (
     <AppText
