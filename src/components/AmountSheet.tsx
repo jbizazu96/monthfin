@@ -145,9 +145,10 @@ function Sheet({ title, onSave, onCancel, startCents, hint, allowZero, leaveRef 
         ) : null}
         <AmountPad
           value={text}
+          // The first key typed over a starting amount starts a new one (backspace edits it).
+          startFresh={fresh}
           onChange={(value) => {
-            // The first key typed over a starting amount starts a new one (backspace edits it).
-            setText(fresh && value.length > text.length ? value.slice(text.length) : value);
+            setText(value);
             setFresh(false);
             setError(false);
           }}

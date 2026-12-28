@@ -5,6 +5,7 @@ import {
   formatMoney,
   parseAmountInput,
   pressAmountKey,
+  pressCentsKey,
   setMoneyLanguage,
   plainAmountText,
   amountBoxText,
@@ -62,6 +63,30 @@ describe('centsToInput', () => {
     expect(centsToInput(123450)).toBe('1234.50');
     expect(centsToInput(5000)).toBe('50');
     expect(centsToInput(5)).toBe('0.05');
+  });
+});
+
+describe('pressCentsKey (cents first)', () => {
+  const type = (keys: string[], start = '') =>
+    keys.reduce((value, key) => pressCentsKey(value, key as never), start);
+
+  it('fills cents first, like a cash register', () => {
+    expect(type(['1'])).toBe('0.01');
+    expect(type(['1', '2'])).toBe('0.12');
+    expect(type(['1', '2', '3', '4'])).toBe('12.34');
+  });
+
+  it('adds two zeros, takes the last digit off, and empties at zero', () => {
+    expect(type(['1', '2', '00'])).toBe('12.00');
+    expect(type(['1', '2', 'back'])).toBe('0.01');
+    expect(type(['1', 'back'])).toBe('');
+    expect(type(['0', '0'])).toBe('');
+    expect(type(['00'])).toBe('');
+  });
+
+  it('carries on from an amount already there, and stops at $999,999,999.99', () => {
+    expect(type(['5'], '150')).toBe('1500.05');
+    expect(type(['9'], '999999999.99')).toBe('999999999.99');
   });
 });
 

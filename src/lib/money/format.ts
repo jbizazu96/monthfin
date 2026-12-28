@@ -156,6 +156,28 @@ export function pressAmountKey(value: string, key: AmountKey): string {
   return value + key;
 }
 
+/** The number pad's keys since it fills cents first: digits, "00" and backspace. */
+export type CentsKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '00' | 'back';
+
+/**
+ * The number pad, cents first (Josue's request, like a cash register): each digit pushes the
+ * amount left, so 1, 2, 3, 4 reads $0.01, $0.12, $1.23, $12.34 and nobody taps "." to type
+ * cents. "00" adds two zeros ($12 then $1,200), backspace takes the last digit off. `value` is
+ * the pad text ("24.50"); the answer is the same kind of text, '' for nothing.
+ */
+export function pressCentsKey(value: string, key: CentsKey): string {
+  const cents = amountTextToCents(value);
+  const next =
+    key === 'back'
+      ? Math.floor(cents / 10)
+      : key === '00'
+        ? cents * 100
+        : cents * 10 + Number(key);
+  // Up to $999,999,999.99, like typing it with the decimal point.
+  if (next >= 10 ** (MAX_INTEGER_DIGITS + 2)) return value;
+  return next === 0 ? '' : (next / 100).toFixed(2);
+}
+
 /** The pad's text as cents. Empty or "." is 0. */
 export function amountTextToCents(value: string): Cents {
   return parseAmountInput(value) ?? 0;

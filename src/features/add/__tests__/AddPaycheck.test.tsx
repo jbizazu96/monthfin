@@ -100,7 +100,7 @@ async function openIncome() {
       <AddScreen />
     </SafeAreaProvider>,
   );
-  for (const key of ['5', '0', '0']) await fireEvent.press(screen.getByLabelText(key));
+  for (const key of ['5', '0', '0', '0', '0']) await fireEvent.press(screen.getByLabelText(key));
   await fireEvent.press(screen.getByText('Paycheck'));
 }
 

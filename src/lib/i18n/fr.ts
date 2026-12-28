@@ -43,7 +43,7 @@ export const fr: Texts = {
     typeAmount: 'Saisissez un montant.',
     saveAmount: 'Enregistrer ce montant ?',
     deleteKey: 'Effacer',
-    decimalKey: 'Virgule',
+    doubleZeroKey: 'Double zéro',
     pickDate: 'Choisir une date',
     notPicked: 'non choisie',
     opensCalendar: 'Ouvre un calendrier',

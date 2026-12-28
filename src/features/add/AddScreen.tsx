@@ -415,6 +415,9 @@ export function AddScreen() {
   }
 
   function save() {
+    // Save can be tapped right over the keyboard (it rides above it while the note is typed):
+    // the keyboard closes either way, and one tap saves.
+    Keyboard.dismiss();
     if (!write()) {
       warningHaptic();
       // Bring what's missing into view (it can be scrolled off under the number pad); the

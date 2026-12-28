@@ -46,7 +46,7 @@ export const en = {
     typeAmount: 'Type an amount.',
     saveAmount: 'Save this amount?',
     deleteKey: 'Delete',
-    decimalKey: 'Decimal point',
+    doubleZeroKey: 'Double zero',
     pickDate: 'Pick a date',
     notPicked: 'not picked',
     opensCalendar: 'Opens a calendar',

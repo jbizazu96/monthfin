@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { tapHaptic } from '@/lib/haptics';
 import { useT } from '@/lib/i18n';
-import { decimalMark, pressAmountKey, type AmountKey } from '@/lib/money';
+import { pressCentsKey, type CentsKey } from '@/lib/money';
 import { colors, radius, sizes, space } from '@/theme';
 
 import { AppText } from './AppText';
@@ -12,21 +12,27 @@ export interface AmountPadProps {
   /** Pad text without the $ sign, e.g. "24.50". */
   value: string;
   onChange: (value: string) => void;
+  /**
+   * The amount shown is a suggestion (a bill's usual amount): the first digit starts a new
+   * amount instead of adding to it. Backspace still edits it.
+   */
+  startFresh?: boolean;
 }
 
-const ROWS: AmountKey[][] = [
+const ROWS: CentsKey[][] = [
   ['1', '2', '3'],
   ['4', '5', '6'],
   ['7', '8', '9'],
-  ['.', '0', 'back'],
+  ['00', '0', 'back'],
 ];
 
 /**
- * Number pad for entering money. The parent shows the amount; this only edits the text.
+ * Number pad for entering money, cents first (Josue's request): 1, 2, 3, 4 reads $12.34, so
+ * there's no decimal key; "00" sits in its place for whole amounts. The parent shows the amount; this only edits the text.
  * Soft keys (Josue's request): the digits sit on the page, and a light green pill shows under
  * the finger while it presses, with a small tap buzz.
  */
-export function AmountPad({ value, onChange }: AmountPadProps) {
+export function AmountPad({ value, onChange, startFresh = false }: AmountPadProps) {
   const t = useT();
   return (
     <View style={styles.pad}>
@@ -39,19 +45,21 @@ export function AmountPad({ value, onChange }: AmountPadProps) {
               accessibilityLabel={
                 key === 'back'
                   ? t('components.deleteKey')
-                  : key === '.'
-                    ? t('components.decimalKey')
+                  : key === '00'
+                    ? t('components.doubleZeroKey')
                     : key
               }
               onPressIn={tapHaptic}
-              onPress={() => onChange(pressAmountKey(value, key))}
+              onPress={() =>
+                onChange(pressCentsKey(startFresh && key !== 'back' ? '' : value, key))
+              }
               style={({ pressed }) => [styles.key, pressed && styles.pressed]}
             >
               {key === 'back' ? (
                 <Delete size={sizes.icon} color={colors.ink} strokeWidth={sizes.iconStroke} />
               ) : (
                 <AppText variant="h1" style={styles.keyText}>
-                  {key === '.' ? decimalMark() : key}
+                  {key}
                 </AppText>
               )}
             </Pressable>

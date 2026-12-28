@@ -138,7 +138,10 @@ function useKeyboardUp(enabled: boolean): boolean {
  * covers the page, so the footer (the question box) rides just above it, like Messages.
  * Measured on the page itself, since on tab pages it runs under Apple's tab bar.
  */
-function useKeyboardLift(page: RefObject<ComponentRef<typeof View> | null>, enabled: boolean): number {
+function useKeyboardLift(
+  page: RefObject<ComponentRef<typeof View> | null>,
+  enabled: boolean,
+): number {
   const [lift, setLift] = useState(0);
   useEffect(() => {
     if (!enabled) return;
@@ -188,7 +191,9 @@ export function Screen({
   // Coach's question box: lifted by hand above the keyboard (the padding below didn't move a
   // footer floating over a page that runs under Apple's tab bar).
   const pageRef = useRef<ComponentRef<typeof View>>(null);
-  const liftByHand = Platform.OS === 'ios' && overlaid && !scroll;
+  // Also Quick add's Save (a footer under a page that scrolls itself): it stays in view right
+  // above the keyboard while the note is typed (Josue's request).
+  const liftByHand = Platform.OS === 'ios' && !!footer && !scroll;
   const lift = useKeyboardLift(pageRef, liftByHand);
   const room = underTabBar && !keyboardUp ? barSpace : 0;
   // iPhone uses Apple's tab bar: scroll views get its room by themselves, and its height is in
@@ -284,35 +289,43 @@ export function Screen({
               style={styles.fill}
               behavior={Platform.OS === 'ios' && !liftByHand ? 'padding' : undefined}
             >
-              <View ref={pageRef} style={styles.fill}>
-                {body}
-                {floating ? (
+              <View
+                ref={pageRef}
+                style={[styles.fill, lift && !overlaid ? { paddingBottom: lift } : null]}
+              >
+                <View style={styles.fill}>
+                  {body}
+                  {floating ? (
+                    <View
+                      pointerEvents="box-none"
+                      style={[
+                        styles.floating,
+                        overlaid ? { bottom: footerHeight + space.sm } : null,
+                      ]}
+                    >
+                      {floating}
+                    </View>
+                  ) : null}
+                </View>
+                {footer ? (
                   <View
-                    pointerEvents="box-none"
-                    style={[styles.floating, overlaid ? { bottom: footerHeight + space.sm } : null]}
+                    onLayout={
+                      overlaid ? (e) => setFooterHeight(e.nativeEvent.layout.height) : undefined
+                    }
+                    style={[
+                      styles.footer,
+                      overlaid && styles.footerOver,
+                      room ? { paddingBottom: space.md + room } : null,
+                      bottomInset ? { paddingBottom: space.md + bottomInset } : null,
+                      lift && overlaid ? { bottom: lift } : null,
+                    ]}
                   >
-                    {floating}
+                    <FloatingFooterContext.Provider value={overlaid}>
+                      {footer}
+                    </FloatingFooterContext.Provider>
                   </View>
                 ) : null}
               </View>
-              {footer ? (
-                <View
-                  onLayout={
-                    overlaid ? (e) => setFooterHeight(e.nativeEvent.layout.height) : undefined
-                  }
-                  style={[
-                    styles.footer,
-                    overlaid && styles.footerOver,
-                    room ? { paddingBottom: space.md + room } : null,
-                    bottomInset ? { paddingBottom: space.md + bottomInset } : null,
-                    lift ? { bottom: lift } : null,
-                  ]}
-                >
-                  <FloatingFooterContext.Provider value={overlaid}>
-                    {footer}
-                  </FloatingFooterContext.Provider>
-                </View>
-              ) : null}
             </KeyboardAvoidingView>
           </SafeAreaView>
         </JumpTopContext.Provider>
@@ -336,10 +349,7 @@ function useReveal(scrollRef: RefObject<ScrollViewInstance | null>, coveredBotto
   const covered = useRef(coveredBottom);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => (focusTimer.current ? clearTimeout(focusTimer.current) : undefined),
-    [],
-  );
+  useEffect(() => () => (focusTimer.current ? clearTimeout(focusTimer.current) : undefined), []);
   useEffect(() => {
     covered.current = coveredBottom;
   }, [coveredBottom]);
