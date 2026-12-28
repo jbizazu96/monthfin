@@ -34,6 +34,7 @@ import {
   replanChoices,
 } from '@/features/goals/logic';
 import { t } from '@/lib/i18n';
+import { CHECKIN_LATE_DAYS, checkinReminderDay } from '@/lib/notifications/checkinDays';
 
 // The monthly check-in (mockups 15-17): look back at a month, then plan the next one.
 
@@ -41,8 +42,6 @@ import { t } from '@/lib/i18n';
 export const CHECKIN_FROM_DAY = 25;
 /** Until this day of the next month, Home still offers the check-in for the month before. */
 export const CHECKIN_UNTIL_DAY = 10;
-/** The day of the month the check-in reminder comes. */
-export const CHECKIN_REMINDER_DAY = 28;
 
 /** The month a check-in today looks back at: this month near its end, else the month before. */
 export function checkinMonth(today: DateKey): MonthKey {
@@ -74,6 +73,23 @@ export function shouldOfferCheckin(
   if (snoozedUntil && today < snoozedUntil) return false;
   const month = checkinMonth(today);
   return !checkedIn.includes(month) && (summaries[month]?.entryCount ?? 0) > 0;
+}
+
+/**
+ * The month the check-in opens by itself for, at the first open from the 1st to the 5th
+ * (Josue's rule): last month, when it has entries, nobody in the household checked in for it or
+ * kept its plan, and it hasn't opened by itself for this person yet. Otherwise null.
+ */
+export function autoOpenCheckinFor(
+  today: DateKey,
+  settled: MonthKey[],
+  summaries: Record<MonthKey, MonthSummary>,
+  openedFor: MonthKey | null,
+): MonthKey | null {
+  if (Number(today.slice(8, 10)) > CHECKIN_LATE_DAYS) return null;
+  const month = addMonthsToKey(today.slice(0, 7), -1);
+  if (settled.includes(month) || openedFor === month) return null;
+  return (summaries[month]?.entryCount ?? 0) > 0 ? month : null;
 }
 
 /** How far back a late check-in can go. */
@@ -520,7 +536,7 @@ export function checkinBadge(streak: number): Badge | null {
   return null;
 }
 
-/** "Dec 28": when the reminder for the next check-in comes. */
+/** "Dec 29": when the reminder for the next check-in comes (2 days before the month ends). */
 export function nextCheckinLabel(plannedMonth: MonthKey): string {
-  return formatDate(parseDateKey(`${plannedMonth}-${CHECKIN_REMINDER_DAY}`), t('dates.monthDay'));
+  return formatDate(parseDateKey(checkinReminderDay(plannedMonth)), t('dates.monthDay'));
 }

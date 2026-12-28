@@ -12,6 +12,7 @@ import {
   behindGoals,
   keptCents,
   nextCheckinLabel,
+  autoOpenCheckinFor,
   planCategories,
   planSuggestions,
   planTotals,
@@ -381,7 +382,7 @@ describe('checkinBadge', () => {
 
 describe('nextCheckinLabel', () => {
   it('is the reminder day of the planned month', () => {
-    expect(nextCheckinLabel('2026-12')).toBe('Dec 28');
+    expect(nextCheckinLabel('2026-12')).toBe('Dec 29');
   });
 });
 
@@ -493,5 +494,19 @@ describe('checkinChoices', () => {
     const choices = checkinChoices('2026-12-16', months);
     expect(choices).toHaveLength(13);
     expect(choices.at(-1)).toBe('2025-11');
+  });
+});
+
+describe('autoOpenCheckinFor', () => {
+  const used = { '2026-12': { ...emptySummary(), entryCount: 4 } };
+  it('opens last month on the first open from the 1st to the 5th', () => {
+    expect(autoOpenCheckinFor('2027-01-01', [], used, null)).toBe('2026-12');
+    expect(autoOpenCheckinFor('2027-01-05', [], used, '2026-11')).toBe('2026-12');
+  });
+  it('not after the 5th, once opened, once settled, or with no entries', () => {
+    expect(autoOpenCheckinFor('2027-01-06', [], used, null)).toBeNull();
+    expect(autoOpenCheckinFor('2027-01-02', [], used, '2026-12')).toBeNull();
+    expect(autoOpenCheckinFor('2027-01-02', ['2026-12'], used, null)).toBeNull();
+    expect(autoOpenCheckinFor('2027-01-02', [], {}, null)).toBeNull();
   });
 });

@@ -1295,13 +1295,15 @@ export const paydayEmails = onSchedule(
 );
 
 /**
- * Month-end check-in email: on the 28th at 7 PM local time (like the phone's reminder), once a
- * month per person, from info@. Skipped when the month's check-in is already done, when "Check-in
- * email" is off, and for unconfirmed addresses. Runs every hour on the 28th and 29th (UTC), which
- * covers the 28th's evening in every time zone.
+ * Month-end check-in email, at 7 PM local time (like the phone's reminder), from info@: 2 days
+ * before the month ends, then on the 1st, 3rd and 5th of the next month, at most once a day.
+ * Stops once someone in the household checks in for the month or keeps its plan (any
+ * `checkins/{month}` doc). Skipped for a month with no entries, when "Check-in email" is off,
+ * and for unconfirmed addresses. Runs every hour on the days that can be a check-in day
+ * somewhere (UTC 1st-6th and 25th-31st).
  */
 export const checkinEmails = onSchedule(
-  { schedule: '0 * 28,29 * *', timeZone: 'UTC', secrets: [resendKey] },
+  { schedule: '0 * 1-6,25-31 * *', timeZone: 'UTC', secrets: [resendKey] },
   trackJob('checkinEmails', async () => {
     const now = Date.now();
     const year = new Date(now).getFullYear();
@@ -1315,16 +1317,19 @@ export const checkinEmails = onSchedule(
         const timeZone = typeof prefs.timeZone === 'string' ? prefs.timeZone : '';
         if (localHour(now, timeZone) < CHECKIN_EMAIL_HOUR) continue;
         const lang = await langFor(uid);
-        const due = checkinMonth(localDateKey(now, timeZone), lang);
+        const today = localDateKey(now, timeZone);
+        const due = checkinMonth(today, lang);
         if (!due) continue;
         const logRef = db.doc(`emailLog/${uid}`);
-        if ((await logRef.get()).get('checkinSentFor') === due.month) continue;
+        if ((await logRef.get()).get('checkinSentOn') === today) continue;
         if ((await db.doc(`households/${doc.id}/checkins/${due.month}`).get()).exists) continue;
+        const summary = await db.doc(`households/${doc.id}/months/${due.month}`).get();
+        if (!((summary.get('entryCount') ?? 0) > 0)) continue;
         try {
           const user = await getAuth().getUser(uid);
           if (!user.email || !user.emailVerified) continue;
           // Marked first, so a retry of this run never sends twice.
-          await logRef.set({ checkinSentFor: due.month }, { merge: true });
+          await logRef.set({ checkinSentOn: today }, { merge: true });
           const unsubscribe = await unsubscribeFor(uid, 'checkin');
           await sendEmail(
             SENDERS.info,
@@ -1336,6 +1341,7 @@ export const checkinEmails = onSchedule(
               year,
               unsubscribe.page,
               lang,
+              due.late,
             ),
             'checkin',
             unsubscribe.headers,

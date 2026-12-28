@@ -147,15 +147,36 @@ test('a password change counts only when it is fresh and not the sign-up', () =>
   assert.equal(freshPasswordChange({}, now), null);
 });
 
-test('the check-in email goes on the 28th', () => {
-  assert.deepEqual(checkinMonth('2026-12-28'), {
+test('the check-in email goes 2 days before the month ends, then the 1st, 3rd and 5th', () => {
+  assert.deepEqual(checkinMonth('2026-12-29'), {
     month: '2026-12',
     label: 'December',
     nextLabel: 'January',
+    late: false,
   });
-  assert.equal(checkinMonth('2026-02-28')?.nextLabel, 'March');
-  assert.equal(checkinMonth('2026-12-27'), null);
-  assert.equal(checkinMonth('2026-12-29'), null);
+  assert.equal(checkinMonth('2027-02-26')?.nextLabel, 'March');
+  assert.equal(checkinMonth('2028-02-27')?.month, '2028-02');
+  assert.equal(checkinMonth('2027-04-28')?.month, '2027-04');
+  assert.equal(checkinMonth('2026-12-28'), null);
+  assert.equal(checkinMonth('2026-12-30'), null);
+  assert.deepEqual(checkinMonth('2027-01-01'), {
+    month: '2026-12',
+    label: 'December',
+    nextLabel: 'January',
+    late: true,
+  });
+  assert.equal(checkinMonth('2027-03-03')?.month, '2027-02');
+  assert.equal(checkinMonth('2027-03-05')?.late, true);
+  assert.equal(checkinMonth('2027-03-02'), null);
+  assert.equal(checkinMonth('2027-03-04'), null);
+  assert.equal(checkinMonth('2027-03-06'), null);
+});
+
+test('the late check-in email asks to plan the new month', () => {
+  const late = checkinEmail('Ana', 'December', 'January', 2026, 'https://stop', 'en', true);
+  assert.equal(late.subject, 'Time to plan January');
+  assert.ok(late.html.includes('December is over'));
+  assert.ok(!late.html.includes('$'));
 });
 
 test('at most 3 verification or reset emails an hour', () => {

@@ -34,7 +34,7 @@ import {
   useBalanceEntries,
   useBudgets,
   useCategories,
-  useCheckins,
+  useCheckinsSettled,
   useCheckinSnooze,
   useDebtPlan,
   useEntriesOn,
@@ -79,6 +79,7 @@ import { useGlass } from '@/components/glass';
 import { GoalRing } from './GoalRing';
 import { GoalIcon } from '@/features/goals/GoalIcon';
 import { HomeTour } from '@/features/tour/HomeTour';
+import { CheckinAutoOpen } from '@/features/checkin/CheckinAutoOpen';
 import { TourSpot } from '@/features/tour/TourSpot';
 import { HeroGradient } from './HeroGradient';
 import { Rise } from './Rise';
@@ -137,7 +138,8 @@ export function HomeScreen() {
   const goals = useGoals(hid);
   const debtPlan = useDebtPlan(hid);
   const months = useMonths(hid);
-  const checkins = useCheckins(hid);
+  // Checked in, or last month's plan kept: no card.
+  const checkins = useCheckinsSettled(hid);
   const snoozedUntil = useCheckinSnooze(session?.user.uid ?? '');
   const streak = useStreak(session?.user.uid ?? '');
   const budgets = useBudgets(hid);
@@ -433,6 +435,7 @@ export function HomeScreen() {
           </View>
         )}
       </Rise>
+      <CheckinAutoOpen uid={uid} hid={session.household.id} />
       <HomeTour
         uid={uid}
         planAhead={bigPurchase || debtPlanTool || loanCalculator || payCalculator}

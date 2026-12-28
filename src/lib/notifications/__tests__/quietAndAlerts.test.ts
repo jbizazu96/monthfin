@@ -4,6 +4,7 @@ import { alertLevels, alertText, nextAlerts, spentPercent } from '../budgetAlert
 import {
   dailyReminderTimes,
   DAILY_DAYS,
+  MAX_CHECKIN_REMINDERS,
   IOS_MAX_SCHEDULED,
   MAX_BILL_REMINDERS,
   MAX_PAYDAY_REMINDERS,
@@ -125,16 +126,15 @@ describe('daily reminder times', () => {
   it('starts today, or tomorrow once today is logged', () => {
     const now = new Date(2026, 11, 17, 9, 0);
     const notLogged = dailyReminderTimes(settings, now, false);
-    expect(notLogged).toHaveLength(30);
+    expect(notLogged).toHaveLength(DAILY_DAYS);
     expect(notLogged[0]).toEqual(new Date(2026, 11, 17, 20, 0));
     expect(dailyReminderTimes(settings, now, true)[0]).toEqual(new Date(2026, 11, 18, 20, 0));
   });
 
   it('all reminders together stay within the 64 an iPhone keeps', () => {
-    const checkin = 1;
-    expect(DAILY_DAYS + MAX_BILL_REMINDERS + MAX_PAYDAY_REMINDERS + checkin).toBeLessThanOrEqual(
-      IOS_MAX_SCHEDULED,
-    );
+    expect(
+      DAILY_DAYS + MAX_BILL_REMINDERS + MAX_PAYDAY_REMINDERS + MAX_CHECKIN_REMINDERS,
+    ).toBeLessThanOrEqual(IOS_MAX_SCHEDULED);
   });
 
   it('skips a time already past and moves quiet ones', () => {

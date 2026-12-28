@@ -65,7 +65,17 @@ test('writes the emails in French', () => {
   assert.ok(!payday.html.includes('$'));
 
   const due = checkinMonth('2026-10-28', 'fr');
-  assert.deepEqual(due, { month: '2026-10', label: 'octobre', nextLabel: 'novembre' });
+  assert.equal(due, null);
+  assert.deepEqual(checkinMonth('2026-10-29', 'fr'), {
+    month: '2026-10',
+    label: 'octobre',
+    nextLabel: 'novembre',
+    late: false,
+  });
+  assert.equal(
+    checkinEmail('Ana', 'décembre', 'janvier', 2026, 'x', 'fr', true).subject,
+    'C’est le moment de préparer janvier',
+  );
   const checkin = checkinEmail('Ana', 'octobre', 'novembre', 2026, 'x', 'fr');
   assert.equal(checkin.subject, 'C’est l’heure du bilan d’octobre');
   assert.equal(

@@ -42,6 +42,7 @@ import {
 } from '@/lib/firebase';
 import { showDialog, showNotice } from '@/lib/dialog';
 import { reminderInputs } from '@/features/paydays/logic';
+import { useCheckinReminderState } from '@/features/paydays/useReminderSync';
 import { loggedToday } from '@/lib/streak';
 import { useToday } from '@/lib/hooks/useToday';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
@@ -61,7 +62,8 @@ import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import type { ReminderSettings } from '@/types';
 
-import { CHECKIN_REMINDER_DAY, nextCheckinLabel } from '@/features/checkin/logic';
+import { nextCheckinLabel } from '@/features/checkin/logic';
+import { checkinReminderDay } from '@/lib/notifications/checkinDays';
 
 import { DAILY_TIMES, timeLabel } from './logic';
 import { t, useT } from '@/lib/i18n';
@@ -112,6 +114,7 @@ export function RemindersSettingsScreen() {
   const today = useToday();
   const recurring = useRecurring(session?.household.id ?? '');
   const logged = loggedToday(useStreak(uid), today);
+  const checkinState = useCheckinReminderState(session?.household.id ?? '');
   const [blocked, setBlocked] = useState(false);
   const [activating, setActivating] = useState(false);
   // The choices made on the page, not saved yet (null: nothing changed since it opened or
@@ -164,7 +167,7 @@ export function RemindersSettingsScreen() {
   /** Schedule this phone's reminders again now, with these choices. */
   function reschedule(next: ReminderSettings): Promise<void> {
     const { bills, paydays } = reminderInputs(recurring ?? []);
-    return refreshReminders(next, bills, paydays, logged);
+    return refreshReminders(next, bills, paydays, logged, checkinState);
   }
 
   function toggle(key: Toggle) {
@@ -231,10 +234,10 @@ export function RemindersSettingsScreen() {
     }
   }
 
-  // The next check-in reminder: the 28th of this month, or of next month once that has passed.
+  // The next check-in reminder: 2 days before this month ends, or next month's once it passed.
   const thisMonth = today.slice(0, 7);
   const reminderMonth =
-    Number(today.slice(8, 10)) < CHECKIN_REMINDER_DAY ? thisMonth : addMonthsToKey(thisMonth, 1);
+    today <= checkinReminderDay(thisMonth) ? thisMonth : addMonthsToKey(thisMonth, 1);
   const dailyWaits = inQuietHours(settings.dailyHour, settings);
   const onCount = COUNTED.filter((key) => settings[key]).length;
 

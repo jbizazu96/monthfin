@@ -103,8 +103,13 @@ const en = {
     body1:
       '{hi} {month} is almost over. Open MonthFin on your phone to look back at how the month went and plan {next}.',
     body2: 'It takes about five minutes, and a little planning now makes next month easier.',
+    subjectLate: 'Time to plan {next}',
+    previewLate: '{month} is done. Look back and set your plan for {next}.',
+    titleLate: 'Your month-end check-in is waiting',
+    body1Late:
+      '{hi} {month} is over. Open MonthFin on your phone to look back at how it went and set your plan for {next}.',
     footer:
-      'You get this once a month. You can also turn it off in MonthFin: Profile, then Reminders, then “Check-in email”.',
+      'You get this 2 days before the month ends, then on the 1st, 3rd and 5th until your check-in is done. You can also turn it off in MonthFin: Profile, then Reminders, then “Check-in email”.',
     stop: 'Stop check-in emails',
   },
   welcome: {
@@ -370,8 +375,13 @@ const fr: Words = {
       '{hi} {month} touche à sa fin. Ouvrez MonthFin sur votre téléphone pour voir comment s’est passé le mois et préparer {next}.',
     body2:
       'Cela prend environ cinq minutes, et un peu de préparation maintenant rend le mois prochain plus simple.',
+    subjectLate: 'C’est le moment de préparer {next}',
+    previewLate: 'Le mois de {month} est terminé. Faites le point et fixez votre plan pour {next}.',
+    titleLate: 'Votre bilan du mois vous attend',
+    body1Late:
+      '{hi} Le mois de {month} est terminé. Ouvrez MonthFin sur votre téléphone pour voir comment il s’est passé et fixer votre plan pour {next}.',
     footer:
-      'Vous recevez cet e-mail une fois par mois. Vous pouvez aussi le désactiver dans MonthFin : Profil, puis Rappels, puis « E-mail du bilan ».',
+      'Vous recevez cet e-mail 2 jours avant la fin du mois, puis le 1er, le 3 et le 5 tant que le bilan n’est pas fait. Vous pouvez aussi le désactiver dans MonthFin : Profil, puis Rappels, puis « E-mail du bilan ».',
     stop: 'Ne plus recevoir les e-mails du bilan',
   },
   welcome: {

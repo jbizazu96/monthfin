@@ -15,6 +15,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, IconButton, Screen } from '@/components';
 import {
+  keepPlanForNextMonth,
   reportWriteError,
   snoozeCheckin,
   useAccounts,
@@ -22,8 +23,10 @@ import {
   useBudgets,
   useCategories,
   useCheckins,
+  useCheckinsSettled,
   useMonths,
 } from '@/lib/firebase';
+import { askYesNo } from '@/lib/dialog';
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { useToday } from '@/lib/hooks/useToday';
 import {
@@ -73,6 +76,7 @@ export function RecapScreen() {
   const accounts = useAccounts(hid);
   const balanceEntries = useBalanceEntries(hid);
   const checkins = useCheckins(hid);
+  const settled = useCheckinsSettled(hid);
 
   if (!session) return null;
   const uid = session.user.uid;
@@ -140,7 +144,28 @@ export function RecapScreen() {
           onPress={() => {
             // Not awaited: hides the Home card for a couple of days, on every phone of yours.
             snoozeCheckin(uid, snoozeUntil(today)).catch(reportWriteError('snoozeCheckin'));
-            goBack('/');
+            // The month has ended and this month has no plan of its own yet: keep last month's?
+            // YES saves it and stops the reminders; NO keeps a reminder each day until the 5th.
+            const planning = addMonthsToKey(month, 1);
+            if (planning !== today.slice(0, 7) || (settled ?? []).includes(month)) {
+              goBack('/');
+              return;
+            }
+            askYesNo({
+              title: t('checkin.keepPlanTitle', { next: nextName }),
+              message: t('checkin.keepPlanBody', { next: nextName }),
+              onYes: () => {
+                keepPlanForNextMonth(
+                  hid,
+                  month,
+                  planning,
+                  planForMonth(budgets ?? [], planning),
+                  uid,
+                ).catch(reportWriteError('keepPlanForNextMonth'));
+                goBack('/');
+              },
+              onNo: () => goBack('/'),
+            });
           }}
         />
       </View>

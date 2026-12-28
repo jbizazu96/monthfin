@@ -1379,6 +1379,9 @@ export const en = {
     streakMonths: { one: '1 month', other: '{count} months' },
     later: 'Later',
     laterHint: 'Closes the check-in. You can start it again from Home.',
+    keepPlanTitle: 'Keep last month’s plan for {next}?',
+    keepPlanBody:
+      'YES uses the same plan in {next} and stops the check-in reminders. You can still check in anytime from Profile → Monthly check-in. NO keeps a reminder each day until the 5th.',
     lookBack: 'Look back at {month}',
     isDone: '{month} is done',
     almostDone: '{month} is almost done',
@@ -1509,7 +1512,8 @@ export const en = {
     checkin: 'Monthly check-in',
     checkinSub: 'Next on {date}, {time}',
     checkinEmail: 'Check-in email',
-    checkinEmailSub: 'Also an email on the 28th at 7 PM. No amounts.',
+    checkinEmailSub:
+      'Also an email 2 days before the month ends, then on the 1st, 3rd and 5th until it’s done. No amounts.',
     winsEmail: 'Wins email',
     winsEmailSub: 'A kudos email when you earn a win, like reaching a goal. No amounts.',
     budget: 'Over budget heads-up',
@@ -2571,6 +2575,9 @@ export const en = {
     daily: 'Anything spent today? It takes 5 seconds to log.',
     checkin: 'Monthly check-in',
     checkinBody: 'Your month is almost done. Take a look and plan the next one.',
+    checkinLate: 'Plan your new month',
+    checkinLateBody:
+      'Last month is done. See how it went and set this month’s plan. It takes 2 minutes.',
     bill: 'Bill due soon',
     billBody: { one: '{name} is due in {count} day.', other: '{name} is due in {count} days.' },
     payday: 'Payday',

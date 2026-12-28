@@ -1423,6 +1423,9 @@ export const fr: Texts = {
     streakMonths: { one: '1 mois', other: '{count} mois' },
     later: 'Plus tard',
     laterHint: 'Ferme le bilan. Vous pourrez le reprendre depuis l’accueil.',
+    keepPlanTitle: 'Reprendre le plan du mois dernier pour {next} ?',
+    keepPlanBody:
+      'OUI reprend le même plan en {next} et arrête les rappels du bilan. Vous pouvez toujours faire le bilan depuis Profil → Bilan du mois. NON garde un rappel chaque jour jusqu’au 5.',
     lookBack: 'Revoir {month}',
     isDone: '{month} est terminé',
     almostDone: '{month} est presque terminé',
@@ -1554,7 +1557,8 @@ export const fr: Texts = {
     checkin: 'Bilan du mois',
     checkinSub: 'Prochain le {date}, {time}',
     checkinEmail: 'E-mail du bilan',
-    checkinEmailSub: 'Aussi un e-mail le 28 à 19 h. Aucun montant.',
+    checkinEmailSub:
+      'Aussi un e-mail 2 jours avant la fin du mois, puis le 1er, le 3 et le 5 tant qu’il n’est pas fait. Aucun montant.',
     winsEmail: 'E-mail des victoires',
     winsEmailSub:
       'Un e-mail de félicitations quand vous gagnez une victoire, comme un objectif atteint. Aucun montant.',
@@ -2653,6 +2657,9 @@ export const fr: Texts = {
     daily: 'Une dépense aujourd’hui ? 5 secondes suffisent pour la noter.',
     checkin: 'Bilan du mois',
     checkinBody: 'Votre mois est presque fini. Jetez un œil et préparez le suivant.',
+    checkinLate: 'Préparez votre nouveau mois',
+    checkinLateBody:
+      'Le mois dernier est terminé. Voyez comment il s’est passé et fixez le plan de ce mois-ci. Cela prend 2 minutes.',
     bill: 'Facture bientôt due',
     billBody: {
       one: '{name} est à payer dans {count} jour.',

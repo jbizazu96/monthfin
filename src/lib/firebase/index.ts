@@ -67,7 +67,13 @@ export {
   type CategoryChange,
 } from './settings';
 export { deleteDebtPlan, saveDebtPlan } from './debtPlan';
-export { saveCheckin, snoozeCheckin, type CheckinInput } from './checkins';
+export {
+  keepPlanForNextMonth,
+  markCheckinAutoOpened,
+  saveCheckin,
+  snoozeCheckin,
+  type CheckinInput,
+} from './checkins';
 export {
   createGoal,
   deleteGoal,
@@ -100,6 +106,8 @@ export {
   useBalanceEntries,
   useCategories,
   useCheckins,
+  useCheckinsSettled,
+  useCheckinAutoOpened,
   useBillHintSnoozes,
   useTourDone,
   useCheckinSnooze,

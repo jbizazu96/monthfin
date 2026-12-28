@@ -6,6 +6,7 @@ import { addDays } from 'date-fns';
 import { paydaysBetween, parseDateKey, toDateKey } from '@/lib/money';
 import type { DateKey, Frequency, ReminderSettings } from '@/types';
 
+import { checkinReminderDays, type CheckinReminderInput } from './checkinDays';
 import { outOfQuietHours, type QuietHours } from './quiet';
 import { t } from '@/lib/i18n';
 
@@ -17,6 +18,12 @@ export {
   type AlertLevel,
   type AlertRecord,
 } from './budgetAlerts';
+export {
+  checkinReminderDay,
+  checkinReminderDays,
+  MAX_CHECKIN_REMINDERS,
+  type CheckinReminderInput,
+} from './checkinDays';
 export { hourLabel, inQuietHours, outOfQuietHours, quietLabel, type QuietHours } from './quiet';
 
 // Local notifications only: scheduled on this phone, nothing is sent to a server.
@@ -102,7 +109,7 @@ export interface BillReminder {
 const BILL_HORIZON_DAYS = 45;
 /**
  * iOS keeps at most 64 scheduled notifications per app (more are dropped without a word).
- * Daily 30 + bills 20 + paydays 10 + the monthly check-in 1 = 61. Each list keeps the soonest.
+ * Daily 28 + bills 20 + paydays 10 + the monthly check-in 6 = 64. Each list keeps the soonest.
  */
 export const IOS_MAX_SCHEDULED = 64;
 export const MAX_BILL_REMINDERS = 20;
@@ -173,12 +180,13 @@ export function paydayReminderTimes(paydays: PaydayReminder[], now: Date): Date[
 
 /**
  * Daily reminders are scheduled this many days ahead (refreshed whenever the app opens), so
- * someone who stops opening the app still gets a month of nudges (Josue's choice: 30).
+ * someone who stops opening the app still gets about a month of nudges (Josue's choice: 30,
+ * now 28 to leave room for the check-in's 6 within iOS's 64).
  */
-export const DAILY_DAYS = 30;
+export const DAILY_DAYS = 28;
 
 /**
- * The daily "anything spent today?" times: one a day at the chosen time for the next 30 days,
+ * The daily "anything spent today?" times: one a day at the chosen time for the next 28 days,
  * skipping today when they already logged (or the time has passed), and moved out of quiet
  * hours. Dated one by one (not a repeating trigger) so a logged day can be skipped.
  */
@@ -207,6 +215,12 @@ export const reminderContent = {
   checkin: () => ({
     title: t('notify.checkin'),
     body: t('notify.checkinBody'),
+    data: { url: CHECKIN_URL },
+  }),
+  // The first 5 days of a month, while last month's check-in waits.
+  checkinLate: () => ({
+    title: t('notify.checkinLate'),
+    body: t('notify.checkinLateBody'),
     data: { url: CHECKIN_URL },
   }),
   bill: (name: string, daysBefore: number) => ({
@@ -246,6 +260,7 @@ export async function scheduleReminders(
   bills: BillReminder[],
   paydays: PaydayReminder[] = [],
   loggedToday = false,
+  checkinState: CheckinReminderInput = { done: [], used: [] },
 ): Promise<void> {
   const allowed = (await Notifications.getPermissionsAsync()).granted;
   await cancelRemindersOnly();
@@ -272,18 +287,23 @@ export async function scheduleReminders(
     }
   }
   if (settings.checkin) {
-    jobs.push(
-      Notifications.scheduleNotificationAsync({
-        content: reminderContent.checkin(),
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.MONTHLY,
-          day: 28,
-          hour: checkin.hour,
-          minute: checkin.minute,
-          channelId: CHANNEL_ID,
-        },
-      }),
-    );
+    // 2 days before the month ends, then the first 5 days of the next, until it's done.
+    const now = new Date();
+    for (const due of checkinReminderDays(toDateKey(now), checkinState)) {
+      const date = parseDateKey(due.day);
+      date.setHours(checkin.hour, checkin.minute, 0, 0);
+      if (date <= now) continue;
+      jobs.push(
+        Notifications.scheduleNotificationAsync({
+          content: due.late ? reminderContent.checkinLate() : reminderContent.checkin(),
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date,
+            channelId: CHANNEL_ID,
+          },
+        }),
+      );
+    }
   }
   if (settings.bills) {
     const daysBefore = settings.billDaysBefore;
@@ -369,12 +389,20 @@ export function syncReminders(
   paydays: PaydayReminder[],
   onError: (error: unknown) => void,
   loggedToday = false,
+  checkin?: CheckinReminderInput,
 ): void {
-  const key = JSON.stringify([toDateKey(new Date()), settings, bills, paydays, loggedToday]);
+  const key = JSON.stringify([
+    toDateKey(new Date()),
+    settings,
+    bills,
+    paydays,
+    loggedToday,
+    checkin,
+  ]);
   if (key === lastSync) return;
   lastSync = key;
   syncQueue = syncQueue
-    .then(() => scheduleReminders(settings, bills, paydays, loggedToday))
+    .then(() => scheduleReminders(settings, bills, paydays, loggedToday, checkin))
     .catch(onError);
 }
 
@@ -388,9 +416,19 @@ export function refreshReminders(
   bills: BillReminder[],
   paydays: PaydayReminder[],
   loggedToday = false,
+  checkin?: CheckinReminderInput,
 ): Promise<void> {
-  lastSync = JSON.stringify([toDateKey(new Date()), settings, bills, paydays, loggedToday]);
-  syncQueue = syncQueue.then(() => scheduleReminders(settings, bills, paydays, loggedToday));
+  lastSync = JSON.stringify([
+    toDateKey(new Date()),
+    settings,
+    bills,
+    paydays,
+    loggedToday,
+    checkin,
+  ]);
+  syncQueue = syncQueue.then(() =>
+    scheduleReminders(settings, bills, paydays, loggedToday, checkin),
+  );
   const done = syncQueue;
   syncQueue = syncQueue.catch(() => undefined);
   return done;

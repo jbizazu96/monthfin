@@ -327,13 +327,57 @@ export function useBillHintSnoozes(uid: string): Record<string, DateKey> | undef
   );
 }
 
-/** The months someone in the household has checked in for ('YYYY-MM'), oldest first. */
+/**
+ * The months someone in the household has checked in for ('YYYY-MM'), oldest first. A month
+ * whose plan was only kept for the next one ("Not now", then YES) isn't a check-in (no win).
+ */
 export function useCheckins(hid: string): MonthKey[] | undefined {
   return useListener<MonthKey[]>(
     `checkins|${hid}`,
     (onValue, onError) =>
+      onSnapshot(
+        refs.checkins(hid),
+        (s) =>
+          onValue(
+            s.docs
+              .filter((d) => d.data().kept !== true)
+              .map((d) => d.id)
+              .sort(),
+          ),
+        onError,
+      ),
+    [],
+  );
+}
+
+/**
+ * The months that need no more check-in reminders: checked in, or their plan kept for the
+ * next month. Oldest first.
+ */
+export function useCheckinsSettled(hid: string): MonthKey[] | undefined {
+  return useListener<MonthKey[]>(
+    `checkinsSettled|${hid}`,
+    (onValue, onError) =>
       onSnapshot(refs.checkins(hid), (s) => onValue(s.docs.map((d) => d.id).sort()), onError),
     [],
+  );
+}
+
+/** The month the check-in last opened by itself for this person (first open of a month). */
+export function useCheckinAutoOpened(uid: string): MonthKey | null | undefined {
+  return useListener<MonthKey | null>(
+    `checkinOpened|${uid}`,
+    (onValue, onError) =>
+      onSnapshot(
+        doc(db, paths.userPrivate(uid, 'checkin')),
+        (s) => {
+          const month: unknown = s.data()?.openedFor;
+          onValue(typeof month === 'string' ? month : null);
+        },
+        onError,
+      ),
+    // When it can't be read, count it as opened: better no page than one that keeps coming.
+    '9999-12',
   );
 }
 

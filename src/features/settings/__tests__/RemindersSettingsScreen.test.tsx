@@ -38,6 +38,8 @@ jest.mock('@/lib/firebase', () => ({
   }),
   useRecurring: () => [],
   useStreak: () => null,
+  useCheckinsSettled: () => [],
+  useMonths: () => ({}),
   saveReminderSettings: jest.fn(() => Promise.resolve()),
   resetAlertRecord: jest.fn(() => Promise.resolve()),
   reportWriteError: () => () => undefined,

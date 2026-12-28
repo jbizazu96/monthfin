@@ -292,7 +292,10 @@ export function paydayEmail(
   );
 }
 
-/** Month-end check-in (info@), on the 28th at 7 PM like the phone's reminder. No amounts. */
+/**
+ * Month-end check-in (info@), at 7 PM like the phone's reminder: 2 days before the month ends,
+ * then (`late`) on the 1st, 3rd and 5th of the next month until it's done. No amounts.
+ */
 export function checkinEmail(
   name: string,
   monthLabel: string,
@@ -300,6 +303,7 @@ export function checkinEmail(
   year: number,
   unsubscribeUrl: string,
   lang: Lang = 'en',
+  late = false,
 ): Email {
   const w = words(lang).checkin;
   const params = {
@@ -309,12 +313,12 @@ export function checkinEmail(
     ofMonth: lang === 'fr' ? whose(monthLabel, 'fr') : monthLabel,
     hi: hi(name, lang),
   };
-  const body1 = fill(w.body1, params, lang);
+  const body1 = fill(late ? w.body1Late : w.body1, params, lang);
   return build(
     {
-      subject: fill(w.subject, params, lang),
-      preview: fill(w.preview, params, lang),
-      title: w.title,
+      subject: fill(late ? w.subjectLate : w.subject, params, lang),
+      preview: fill(late ? w.previewLate : w.preview, params, lang),
+      title: late ? w.titleLate : w.title,
       paragraphs: [body1, w.body2],
       footer: fill(w.footer, {}, lang),
       unsubscribe: { label: w.stop, url: unsubscribeUrl },
@@ -710,24 +714,41 @@ export function freshPasswordChange(
   return age >= -60 * 1000 && age <= PASSWORD_CHANGE_WINDOW_MS ? changed : null;
 }
 
-/** The check-in email goes out on this day of the month, from this local hour (like the phone). */
-export const CHECKIN_EMAIL_DAY = 28;
+/**
+ * The check-in email goes out 2 days before a month ends (like the phone), then on these days
+ * of the next month while the check-in waits (Josue's choice: fewer emails than phone
+ * reminders), from this local hour.
+ */
+export const CHECKIN_EMAIL_DAYS_BEFORE_END = 2;
+export const CHECKIN_EMAIL_LATE_DAYS = [1, 3, 5];
 export const CHECKIN_EMAIL_HOUR = 19;
 
 /**
- * For a local date 'YYYY-MM-DD': the month to check in ('YYYY-MM'), its name and the next
- * month's name, when it's check-in day; otherwise null.
+ * For a local date 'YYYY-MM-DD': the month to check in ('YYYY-MM'), its name, the next month's
+ * name and whether that month has ended (`late`), on a check-in email day; otherwise null.
  */
 export function checkinMonth(
   today: string,
   lang: Lang = 'en',
-): { month: string; label: string; nextLabel: string } | null {
+): { month: string; label: string; nextLabel: string; late: boolean } | null {
   const [y, m, d] = today.split('-').map(Number);
-  if (!y || !m || d !== CHECKIN_EMAIL_DAY) return null;
+  if (!y || !m || !d) return null;
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  if (d === lastDay - CHECKIN_EMAIL_DAYS_BEFORE_END) {
+    return {
+      month: `${y}-${pad(m)}`,
+      label: monthWord(m, lang),
+      nextLabel: monthWord((m % 12) + 1, lang),
+      late: false,
+    };
+  }
+  if (!CHECKIN_EMAIL_LATE_DAYS.includes(d)) return null;
+  const before = m === 1 ? 12 : m - 1;
   return {
-    month: `${y}-${pad(m)}`,
-    label: monthWord(m, lang),
-    nextLabel: monthWord((m % 12) + 1, lang),
+    month: `${m === 1 ? y - 1 : y}-${pad(before)}`,
+    label: monthWord(before, lang),
+    nextLabel: monthWord(m, lang),
+    late: true,
   };
 }
 

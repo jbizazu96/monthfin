@@ -278,9 +278,11 @@ service cloud.firestore {
         allow read, delete: if isMember(hid);
         allow create, update: if isMember(hid)
           && isMonthKey(month)
-          && data().keys().hasOnly(['memberId', 'createdAt'])
+          && data().keys().hasOnly(['memberId', 'createdAt', 'kept'])
           && data().memberId == me()
-          && data().createdAt == request.time;
+          && data().createdAt == request.time
+          // kept: only the plan was kept for the next month ("Not now", then YES); no check-in.
+          && optional('kept', data().kept == true);
       }
 
       // The debt payoff plan: one doc, id 'current'. The payoff order is computed, never stored.

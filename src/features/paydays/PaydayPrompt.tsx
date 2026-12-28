@@ -34,7 +34,7 @@ const occurrence = (item: RecurringItem) => `${item.id}@${item.nextDate}`;
 export function PaydayPrompt({ householdId, uid }: Props) {
   const today = useToday();
   const items = useRecurring(householdId);
-  useReminderSync(uid, items, today);
+  useReminderSync(uid, householdId, items, today);
 
   // Answered or "not yet" in this session: hidden until the app restarts or the date moves on.
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
