@@ -2075,6 +2075,8 @@ export const appCrashed = onCall(async (request) => {
 export const countActivity = onDocumentCreated(
   'households/{hid}/entries/{entryId}',
   async (event) => {
+    // Interest MonthFin adds by itself at a month's end (id "interest-…") isn't someone logging.
+    if (event.params.entryId.startsWith('interest-')) return;
     const memberId = event.data?.get('memberId');
     await bumpStats({
       entries: FieldValue.increment(1),

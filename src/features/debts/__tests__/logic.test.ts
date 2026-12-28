@@ -84,15 +84,18 @@ describe('repeating payments', () => {
 });
 
 describe('debt detail', () => {
-  it('lists the months this year since the debt was added', () => {
+  it('lists the last 12 months since the debt was added, across the new year', () => {
     expect(balanceMonths('2026-10-05', '2026-12')).toEqual(['2026-10', '2026-11', '2026-12']);
-    expect(balanceMonths('2025-06-01', '2026-03')).toEqual(['2026-01', '2026-02', '2026-03']);
+    expect(balanceMonths('2026-12-05', '2027-01')).toEqual(['2026-12', '2027-01']);
+    expect(balanceMonths('2024-06-01', '2026-03')).toHaveLength(12);
+    expect(balanceMonths('2024-06-01', '2026-03')[0]).toBe('2025-04');
     expect(balanceMonths('2027-01-01', '2026-12')).toEqual(['2027-01']);
   });
 
-  it('counts paid-off from January or the day it was added', () => {
+  it('counts paid-off from 12 months back or the day it was added', () => {
     expect(paidSinceDate('2026-10-05', '2026-12')).toBe('2026-10-05');
-    expect(paidSinceDate('2025-06-01', '2026-12')).toBe('2026-01-01');
+    expect(paidSinceDate('2026-12-05', '2027-01')).toBe('2026-12-05');
+    expect(paidSinceDate('2024-06-01', '2026-12')).toBe('2026-01-01');
   });
 
   it('lists payments newest first', () => {

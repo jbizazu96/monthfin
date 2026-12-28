@@ -42,22 +42,26 @@ export function monthlyPayment(account: Account, recurring: RecurringItem[]): Ce
   );
 }
 
+/** How far back the debt page's chart and "paid off since" go (this month included). */
+export const DEBT_HISTORY_MONTHS = 12;
+
 /**
- * The months for "Balance this year": January (or the month the debt was added, if later)
- * through `currentMonth`.
+ * The months on the debt page's chart: the last 12 (this one included), or from the month the
+ * debt was added, if later. Not the calendar year: on January 1st it would have dropped
+ * December and shown one month.
  */
 export function balanceMonths(openedOn: DateKey, currentMonth: MonthKey): MonthKey[] {
-  const january = `${currentMonth.slice(0, 4)}-01`;
+  const earliest = addMonthsToKey(currentMonth, 1 - DEBT_HISTORY_MONTHS);
   const opened = monthOfDateKey(openedOn);
-  const first = opened > january ? opened : january;
+  const first = opened > earliest ? opened : earliest;
   const count = monthsBetween(first, currentMonth) + 1;
   return Array.from({ length: Math.max(count, 1) }, (_, i) => addMonthsToKey(first, i));
 }
 
-/** The date "paid off since …" counts from: January 1st, or the day the debt was added. */
+/** The date "paid off since …" counts from: the first of those 12 months, or the day it was added. */
 export function paidSinceDate(openedOn: DateKey, currentMonth: MonthKey): DateKey {
-  const january = `${currentMonth.slice(0, 4)}-01-01`;
-  return openedOn > january ? openedOn : january;
+  const earliest = `${addMonthsToKey(currentMonth, 1 - DEBT_HISTORY_MONTHS)}-01`;
+  return openedOn > earliest ? openedOn : earliest;
 }
 
 /** This debt's payments, newest first. */
