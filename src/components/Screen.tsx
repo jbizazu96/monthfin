@@ -236,6 +236,15 @@ export function Screen({
     const shown = Keyboard.addListener('keyboardDidShow', revealFocused);
     return () => shown.remove();
   }, [scroll, revealFocused]);
+  // Once the keyboard is gone (scrolled or swiped away), let go of the box too. On iPhone a box
+  // left active without its keyboard brought the keyboard back at the next tap anywhere
+  // (Quick add's note; Josue's report).
+  useEffect(() => {
+    const hidden = Keyboard.addListener('keyboardDidHide', () =>
+      TextInput.State.currentlyFocusedInput()?.blur(),
+    );
+    return () => hidden.remove();
+  }, []);
   const body = scroll ? (
     <ScrollView
       ref={scrollRef}
