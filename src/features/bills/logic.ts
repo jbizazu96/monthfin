@@ -64,9 +64,12 @@ export function dueDatesInMonth(item: RecurringItem, month: MonthKey): DateKey[]
   ) {
     if (d >= first) dates.push(d);
   }
+  // Back to any earlier month (Activity's "Log for this day" in June): walk back until the
+  // month starts. It used to stop after 10 due dates, so weekly or every-2-weeks pay found no
+  // payday a few months back. 400 steps is about 8 years of weekly pay.
   for (
     let d = previousDue(item.nextDate, item.frequency, item.dueDay), i = 0;
-    d >= first && i < 10;
+    d >= first && i < 400;
     d = previousDue(d, item.frequency, item.dueDay), i++
   ) {
     if (d <= last) dates.unshift(d);

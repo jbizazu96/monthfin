@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Stack, router } from 'expo-router';
 import { renderRouter } from 'expo-router/testing-library';
 import { act } from 'react';
@@ -165,7 +165,8 @@ describe('Categories and budgets', () => {
       message: 'Nothing uses it. This can’t be undone.',
     });
     await act(async () => pressDialogButton('Delete'));
-    expect(deleteCategory).toHaveBeenCalledWith('h1', 'fun', null);
+    // The delete waits for the popup to close (iPhone froze otherwise).
+    await waitFor(() => expect(deleteCategory).toHaveBeenCalledWith('h1', 'fun', null));
     expect(screen.queryByText('Fun')).toBeNull();
 
     await fireEvent.press(screen.getByText('Profile'));
@@ -190,7 +191,8 @@ describe('Categories and budgets', () => {
       '3 entries and 1 repeating bill will move to Food, past months included, and its monthly plan will be added there too. This can’t be undone.',
     );
     await act(async () => pressDialogButton('Delete'));
-    expect(deleteCategory).toHaveBeenCalledWith('h1', 'car', 'food');
+    // The delete waits for the popup to close (iPhone froze otherwise).
+    await waitFor(() => expect(deleteCategory).toHaveBeenCalledWith('h1', 'car', 'food'));
     // Food's plan now holds Car's: $500 + $300.
     expect(screen.getByText('$800')).toBeTruthy();
   });
@@ -209,6 +211,7 @@ describe('Categories and budgets', () => {
     await fireEvent.press(screen.getByLabelText('Delete'));
     expect(shownDialogs().at(-1)?.title).toBe('Delete Old?');
     await act(async () => pressDialogButton('Delete'));
-    expect(deleteCategory).toHaveBeenCalledWith('h1', 'old', null);
+    // The delete waits for the popup to close (iPhone froze otherwise).
+    await waitFor(() => expect(deleteCategory).toHaveBeenCalledWith('h1', 'old', null));
   });
 });

@@ -66,6 +66,16 @@ import { t, useT } from '@/lib/i18n';
 import { NoRevealProvider } from '@/components/revealMissing';
 
 /** Mockup 30: Categories and budgets. Loads, then the form. */
+/**
+ * iPhone: the "Delete?" popup sits inside the category sheet. Closing the sheet while the popup
+ * is still fading out froze the app (every tap blocked until it was reopened), so the delete,
+ * which closes the sheet, waits until the popup is gone.
+ */
+const POPUP_CLOSE_MS = Platform.OS === 'ios' ? 350 : 0;
+function afterPopup(action: () => void) {
+  setTimeout(action, POPUP_CLOSE_MS);
+}
+
 export function CategoriesScreen() {
   useT();
   const session = useHousehold();
@@ -640,7 +650,8 @@ function RenameBody({
 
   /** Back from deleting: to the name, or closed when it opened straight on delete. */
   function backFromDelete() {
-    if (mode === 'delete') onCancel();
+    // Often a popup's Cancel or OK: the sheet closes once the popup is gone (see afterPopup).
+    if (mode === 'delete') afterPopup(onCancel);
     else setStep('edit');
   }
 
@@ -672,7 +683,7 @@ function RenameBody({
       confirmDanger({
         title: t('categoriesScreen.deleteTitle', { name: row.name }),
         message: t('categoriesScreen.deleteUnused'),
-        onConfirm: () => onDelete(row, null),
+        onConfirm: () => afterPopup(() => onDelete(row, null)),
         onCancel: backFromDelete,
       });
     } else {
@@ -686,7 +697,7 @@ function RenameBody({
     confirmDanger({
       title: t('categoriesScreen.deleteTitle', { name: row.name }),
       message: t('categoriesScreen.deleteUsed', { what: moving.what, target: target.name }),
-      onConfirm: () => onDelete(row, target.id),
+      onConfirm: () => afterPopup(() => onDelete(row, target.id)),
     });
   }
 

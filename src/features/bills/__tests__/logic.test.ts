@@ -60,6 +60,15 @@ describe('due dates', () => {
       dueDatesInMonth(item({ frequency: 'yearly', nextDate: '2027-06-01' }), '2026-12'),
     ).toEqual([]);
   });
+
+  it('finds paydays many months back (every 2 weeks, logged in June from December)', () => {
+    expect(
+      dueDatesInMonth(item({ frequency: 'biweekly', nextDate: '2026-12-25' }), '2026-06'),
+    ).toEqual(['2026-06-12', '2026-06-26']);
+    expect(
+      dueDatesInMonth(item({ frequency: 'weekly', nextDate: '2026-12-25' }), '2026-06'),
+    ).toHaveLength(4);
+  });
 });
 
 describe('which entries paid a bill', () => {
