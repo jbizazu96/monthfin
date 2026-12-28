@@ -18,7 +18,7 @@ import {
 } from '@/lib/money';
 import type { Budget, Category, Cents, DateKey, MonthKey, MonthSummary } from '@/types';
 
-/** How many months the income vs spending chart shows. */
+/** Default number of months for `monthsEndingAt`. */
 export const CHART_MONTHS = 6;
 
 /** The `count` months ending with `last`, oldest first. */

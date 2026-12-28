@@ -31,7 +31,7 @@ export function IncomeSpendingChart({ bars }: { bars: ChartBar[] }) {
       }),
     )
     .join('. ');
-  const { chartWidth, side } = barChartLayout(width, bars.length, 0.35, 28);
+  const { chartWidth, side } = barChartLayout(width, bars.length, 0.3, 20);
   return (
     <View
       style={styles.chart}
@@ -54,9 +54,9 @@ export function IncomeSpendingChart({ bars }: { bars: ChartBar[] }) {
           {({ points, chartBounds }) => (
             <BarGroup
               chartBounds={chartBounds}
-              betweenGroupPadding={0.35}
+              betweenGroupPadding={0.3}
               withinGroupPadding={0.15}
-              roundedCorners={{ topLeft: 4, topRight: 4 }}
+              roundedCorners={{ topLeft: 3, topRight: 3 }}
             >
               <BarGroup.Bar points={points.income} color={colors.evergreen} />
               <BarGroup.Bar points={points.spent} color={colors.harvest} />

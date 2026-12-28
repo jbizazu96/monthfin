@@ -31,7 +31,13 @@ import { CountUpMoney } from '@/features/home/CountUpMoney';
 import { HeroGradient } from '@/features/home/HeroGradient';
 import { Rise } from '@/features/home/Rise';
 import { WashBackdrop } from '@/features/purchase/WashBackdrop';
-import { canGoBack, firstOpenMonth, historyGate, oldestFreeMonth } from '@/lib/plans';
+import {
+  canGoBack,
+  firstDataMonth,
+  firstOpenMonth,
+  historyGate,
+  oldestFreeMonth,
+} from '@/lib/plans';
 import { colorKeyFor } from '@/components/iconKeys';
 import { DebtLine } from '@/features/debts/DebtLine';
 import { debtPaymentsIn, debtRows } from '@/features/debts/logic';
@@ -70,7 +76,7 @@ import {
   categoryRows,
   chartBars,
   debtSummary,
-  monthsEndingAt,
+  trendMonths,
   planForMonth,
   type CategoryRow,
   spendingCompare,
@@ -135,7 +141,10 @@ export function ActivityScreen() {
   const shown = oldest
     ? Object.fromEntries(Object.entries(summaries).filter(([m]) => m >= oldest))
     : summaries;
-  const chartMonths = monthsEndingAt(month);
+  // The 12 months ending at the month shown, like Trends (Jan to Dec for December), from the
+  // first month with data, so a new budget's bars stay slim and centered.
+  const fromData = trendMonths(month, firstDataMonth(limits));
+  const chartMonths = fromData.length > 0 ? fromData : [month];
   const bars = chartBars(chartMonths, shown);
   const average = averageLeftOver(chartMonths, shown);
   const rows = categoryRows(
