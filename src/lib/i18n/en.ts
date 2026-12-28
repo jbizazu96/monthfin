@@ -1414,6 +1414,8 @@ export const en = {
     setAmounts: 'Set an amount for each thing you spend on. A rough guess is fine.',
     savePlan: 'Save {month} plan',
     stepTwo: 'Step 2 of 3',
+    keepAmount: 'No, keep {amount}',
+    keepHint: 'Keeps {name} as it is and hides this suggestion',
     setsTo: 'Sets {name} to this amount for {month}',
     noCategories: 'No spending categories yet. Add one below.',
     actual: '{month}: {amount}',

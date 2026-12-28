@@ -186,6 +186,9 @@ function PlanForm({
   const [goalPicks, setGoalPicks] = useState<Record<string, GoalPick>>({});
   // What the bank says is left on each debt (Josue's request): optional, empty until typed.
   const [bankSays, setBankSays] = useState<Record<string, Cents | null>>({});
+  // Suggestions answered NO: hidden for this check-in, the plan stays as typed (Josue's rule:
+  // a suggestion is a choice, so it has a way to say no).
+  const [declined, setDeclined] = useState<string[]>([]);
   // "Left to pay" in MonthFin, the estimated interest of finished months included.
   const debtRows = debts
     .map((account) => ({ account, cents: balanceWithInterest(account, balanceEntries, today) }))
@@ -220,7 +223,7 @@ function PlanForm({
     summaries: months,
     month,
     nextPlan: plan,
-  });
+  }).filter((suggestion) => !declined.includes(suggestion.categoryId));
 
   /**
    * Save the plan (and the check-in, the first time) and show the Done screen. Not awaited:
@@ -406,18 +409,32 @@ function PlanForm({
               <AppText>
                 {suggestionText(suggestion, name, money, plan[suggestion.categoryId] ?? 0)}
               </AppText>
-              <Button
-                variant="dark"
-                label={suggestionButton(suggestion, money)}
-                accessibilityHint={t('checkin.setsTo', { name: suggestion.name, month: nextName })}
-                onPress={() =>
-                  setPlan((current) => ({
-                    ...current,
-                    [suggestion.categoryId]: suggestion.toCents,
-                  }))
-                }
-                style={styles.tipButton}
-              />
+              <View style={styles.tipButtons}>
+                <Button
+                  variant="dark"
+                  label={suggestionButton(suggestion, money)}
+                  accessibilityHint={t('checkin.setsTo', {
+                    name: suggestion.name,
+                    month: nextName,
+                  })}
+                  onPress={() =>
+                    setPlan((current) => ({
+                      ...current,
+                      [suggestion.categoryId]: suggestion.toCents,
+                    }))
+                  }
+                  style={styles.tipButton}
+                />
+                <Button
+                  variant="dangerSecondary"
+                  label={t('checkin.keepAmount', {
+                    amount: money(plan[suggestion.categoryId] ?? 0),
+                  })}
+                  accessibilityHint={t('checkin.keepHint', { name: suggestion.name })}
+                  onPress={() => setDeclined((current) => [...current, suggestion.categoryId])}
+                  style={styles.tipButton}
+                />
+              </View>
             </View>
           </Card>
         </Rise>
@@ -670,6 +687,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tipBody: { flex: 1, gap: space.md, alignItems: 'flex-start' },
+  tipButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   tipButton: { minHeight: sizes.touchTarget, paddingHorizontal: space.lg },
   row: {
     flexDirection: 'row',

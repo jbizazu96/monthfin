@@ -1459,6 +1459,8 @@ export const fr: Texts = {
     setAmounts: 'Fixez un montant pour chaque dépense. Une estimation suffit.',
     savePlan: 'Enregistrer le plan pour {month}',
     stepTwo: 'Étape 2 sur 3',
+    keepAmount: 'Non, garder {amount}',
+    keepHint: 'Garde {name} tel quel et masque cette suggestion',
     setsTo: 'Met {name} à ce montant pour {month}',
     noCategories: 'Pas encore de catégorie de dépenses. Ajoutez-en une ci-dessous.',
     actual: '{month} : {amount}',
