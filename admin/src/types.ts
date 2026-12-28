@@ -205,6 +205,8 @@ export type FoundUser =
         given: boolean;
         /** In the store's 2-week free trial. */
         trial: boolean;
+        /** A store test purchase (TestFlight): no money. */
+        sandbox: boolean;
       } | null;
       /** Their last emails, newest first (kept from Dec 26, 2026). */
       emails: { kind: string; at: string; result: 'sent' | 'failed' | 'blocked' | 'paused' }[];

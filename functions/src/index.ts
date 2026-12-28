@@ -2217,6 +2217,7 @@ export const adminFindUser = onCall(async (request) => {
           willRenew: subscription.get('willRenew') === true,
           given: subscription.get('given') === true,
           trial: subscription.get('trial') === true,
+          sandbox: subscription.get('sandbox') === true,
         }
       : null,
     // Their last emails: kind, time and what happened (never the text). Kept from Dec 26, 2026.
@@ -2305,7 +2306,8 @@ export const adminAction = onCall({ secrets: [resendKey] }, async (request) => {
         throw new HttpsError('invalid-argument', 'Pick 1, 3, 6 or 12 months.');
       }
       const current = asSubscription((await db.doc(`subscriptions/${uid}`).get()).data());
-      if (current && !current.given && current.expiresOn >= utcToday()) {
+      // A store test purchase (TestFlight) is no money, so a plan can be given over it.
+      if (current && !current.given && !current.sandbox && current.expiresOn >= utcToday()) {
         throw new HttpsError(
           'failed-precondition',
           'They already have a plan or a free trial from the store.',

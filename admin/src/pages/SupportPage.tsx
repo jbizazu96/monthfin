@@ -535,6 +535,7 @@ function Person({
                   {planName(user.plan.plan)}
                   {user.plan.given ? ' (given by the team)' : ''}
                   {user.plan.trial ? ' (free trial)' : ''}
+                  {user.plan.sandbox ? ' (store test purchase)' : ''}
                 </Fact>
                 {user.plan.given ? null : (
                   <Fact label="Billing">
@@ -597,10 +598,21 @@ function Person({
         )}
       </Panel>
 
-      {role === 'owner' &&
-      !user.isAdmin &&
-      !(user.plan && !user.plan.given && !ended(user.plan.expiresOn)) ? (
-        <GivePro given={!!user.plan?.given} busy={busy} onAsk={onAsk} />
+      {role === 'owner' && !user.isAdmin ? (
+        // A plan can't be given over one they pay for in the store (or its free trial); a
+        // store test purchase (TestFlight) is no money, so it can.
+        user.plan && !user.plan.given && !user.plan.sandbox && !ended(user.plan.expiresOn) ? (
+          <Panel icon="card" title="Give a plan">
+            <p className="muted small">
+              They have {planName(user.plan.plan)}
+              {user.plan.trial ? ' (free trial)' : ''} from the store until{' '}
+              {plainDate(user.plan.expiresOn)}, so there's nothing to give. Once it ends, you can
+              give them a plan here.
+            </p>
+          </Panel>
+        ) : (
+          <GivePro given={!!user.plan?.given} busy={busy} onAsk={onAsk} />
+        )
       ) : null}
 
       <Panel icon="mail" title="Emails to them" aside="Newest first">

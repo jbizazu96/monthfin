@@ -118,6 +118,12 @@ test('a plan given from the dashboard runs whole months and never renews', () =>
   };
   assert.deepEqual(keepGiven(bought, given, '2026-12-27'), bought);
   assert.equal(keepGiven(null, given, '2027-02-01'), null);
+  // A TestFlight purchase doesn't replace a running gift; once the gift ends, it counts.
+  assert.deepEqual(keepGiven({ ...bought, sandbox: true }, given, '2026-12-27'), given);
+  assert.deepEqual(keepGiven({ ...bought, sandbox: true }, given, '2027-02-01'), {
+    ...bought,
+    sandbox: true,
+  });
   assert.equal(keepGiven(null, { ...bought, given: undefined }, '2026-12-27'), null);
 });
 

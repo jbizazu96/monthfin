@@ -157,6 +157,8 @@ export function giftPlan(plan: ProPlanId, months: number, today: string): OwnSub
 /**
  * The record to keep after reading RevenueCat: what the store says, or, when the store has
  * nothing current, a still-running plan the team gave (RevenueCat doesn't know about it).
+ * A store test purchase (TestFlight, no money) never replaces a running gift: test purchases
+ * renew every few minutes and would wipe it out.
  */
 export function keepGiven(
   fromStore: OwnSubscription | null,
@@ -164,6 +166,7 @@ export function keepGiven(
   today: string,
 ): OwnSubscription | null {
   const storeCurrent = !!fromStore && fromStore.expiresOn >= today;
-  if (!storeCurrent && saved?.given && saved.expiresOn >= today) return saved;
+  const giftRunning = !!saved?.given && saved.expiresOn >= today;
+  if (giftRunning && (!storeCurrent || fromStore?.sandbox === true)) return saved;
   return fromStore;
 }
