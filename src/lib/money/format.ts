@@ -168,11 +168,7 @@ export type CentsKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9'
 export function pressCentsKey(value: string, key: CentsKey): string {
   const cents = amountTextToCents(value);
   const next =
-    key === 'back'
-      ? Math.floor(cents / 10)
-      : key === '00'
-        ? cents * 100
-        : cents * 10 + Number(key);
+    key === 'back' ? Math.floor(cents / 10) : key === '00' ? cents * 100 : cents * 10 + Number(key);
   // Up to $999,999,999.99, like typing it with the decimal point.
   if (next >= 10 ** (MAX_INTEGER_DIGITS + 2)) return value;
   return next === 0 ? '' : (next / 100).toFixed(2);
