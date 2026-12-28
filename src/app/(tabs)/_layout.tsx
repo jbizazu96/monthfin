@@ -9,6 +9,7 @@ import { AlertsWatcher } from '@/features/alerts/useAlerts';
 import { WinsWatcher } from '@/features/wins/WinsWatcher';
 import { PaydayPrompt } from '@/features/paydays';
 import { ReminderSync } from '@/features/paydays/useReminderSync';
+import { InterestSync } from '@/features/debts/InterestSync';
 import { WriteLockSync } from '@/features/pro/WriteLockSync';
 import { useWriteLocked } from '@/lib/paywall';
 import { useNotificationLinks } from '@/lib/notifications/useNotificationLinks';
@@ -86,6 +87,7 @@ export default function TabsLayout() {
             <PaydayPrompt householdId={session.household.id} uid={session.user.uid} />
           )}
           <ReminderSync hid={session.household.id} uid={session.user.uid} />
+          <InterestSync hid={session.household.id} uid={session.user.uid} />
           <AlertsWatcher hid={session.household.id} uid={session.user.uid} />
           <WinsWatcher hid={session.household.id} uid={session.user.uid} />
         </>

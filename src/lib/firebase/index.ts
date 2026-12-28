@@ -150,3 +150,4 @@ export {
 export type { WinsRecord } from './converters';
 export { sendFeedback, type FeedbackKind } from './feedback';
 export { markTourDone } from './tour';
+export { saveInterest } from './interest';

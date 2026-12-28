@@ -71,6 +71,18 @@ export function paymentsFor(entries: Entry[], accountId: string): Entry[] {
     );
 }
 
+/**
+ * The debt page's list, newest first: payments, the interest MonthFin added each month (see
+ * `isAutoInterest`), and corrections (matched to the bank in the check-in).
+ */
+export function debtHistory(entries: Entry[], accountId: string): Entry[] {
+  const interest = entries.filter((e) => e.accountId === accountId && e.type === 'adjustment');
+  return [...paymentsFor(entries, accountId), ...interest].sort(
+    (a, b) =>
+      b.date.localeCompare(a.date) || (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0),
+  );
+}
+
 /** "Paying $350 a month…" options: the month each choice finishes, and how much sooner. */
 export interface WhatIf {
   extraCents: Cents;

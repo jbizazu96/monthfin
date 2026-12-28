@@ -1296,6 +1296,10 @@ export const en = {
     aMonth: '{amount} a month',
     perMonth: '{amount} / mo',
     paymentLabel: '{date} payment, {amount}',
+    interestNote: 'Interest (estimated)',
+    bankMatchNote: 'Matched to the bank',
+    interestRow: '{date} · Interest (estimated)',
+    interestLabel: 'Interest for the month to {date}, {amount}, estimated from the rate',
     paymentHint: 'Change or delete this payment',
     payment: '{date} · Payment',
     noPayments: 'No payments logged yet.',
@@ -1424,6 +1428,13 @@ export const en = {
     planCategories: 'Spending categories',
     planDebt: 'Debt payments',
     planGoals: 'Savings goals',
+    debtsTitle: 'Your debts',
+    debtsBody:
+      'Optional: type what your bank says is left on each one. MonthFin adds interest by itself each month; this makes it match the bank exactly.',
+    debtInApp: 'MonthFin says {amount}',
+    debtMore: '{amount} more than MonthFin (interest or fees). Saved with the plan.',
+    debtLess: '{amount} less than MonthFin. Saved with the plan.',
+    debtBankLabel: 'What your bank says is left on {name}',
     goalShort:
       '{name}: {added} of {amount} added in {month}. {left} still to go. How do you want to carry on?',
     goalBehind:

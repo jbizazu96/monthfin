@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Lightbulb, PiggyBank, Trash2 } from 'lucide-react-native';
+import { Landmark, Lightbulb, PiggyBank, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -19,7 +19,9 @@ import {
 import { confirmDanger } from '@/lib/dialog';
 import {
   archiveCategory,
+  createEntry,
   reportWriteError,
+  saveInterest,
   saveCheckin,
   setGoalDate,
   setGoalMonthly,
@@ -37,15 +39,28 @@ import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { useToday } from '@/lib/hooks/useToday';
 import {
   addMonthsToKey,
+  balanceWithInterest,
   emptySummary,
   formatMoney,
   formatMonth,
+  isDebtAccount,
   isValidMonthKey,
+  missingInterest,
   monthInText,
 } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
-import type { Budget, Category, Cents, MonthKey, MonthSummary, RecurringItem } from '@/types';
+import type {
+  Account,
+  Budget,
+  Category,
+  Cents,
+  DateKey,
+  Entry,
+  MonthKey,
+  MonthSummary,
+  RecurringItem,
+} from '@/types';
 
 import { planForMonth } from '@/features/activity/logic';
 import { HeroGradient } from '@/features/home/HeroGradient';
@@ -103,6 +118,9 @@ export function PlanScreen() {
       goalCents={goalsMonthlyIn(goals ?? [], accounts ?? [], balanceEntries ?? [], plannedMonth)}
       behind={behindGoals(goals ?? [], accounts ?? [], balanceEntries ?? [], month)}
       monthStillOpen={today.slice(0, 7) === month}
+      debts={(accounts ?? []).filter(isDebtAccount)}
+      balanceEntries={balanceEntries ?? []}
+      today={today}
     />
   );
 }
@@ -119,6 +137,9 @@ function PlanForm({
   goalCents,
   behind,
   monthStillOpen,
+  debts,
+  balanceEntries,
+  today,
 }: {
   hid: string;
   uid: string;
@@ -134,6 +155,10 @@ function PlanForm({
   behind: BehindGoal[];
   /** The month checked in isn't over yet: "I'll add the rest" is offered. */
   monthStillOpen: boolean;
+  /** Debts, to match "left to pay" with what the bank says (optional). */
+  debts: Account[];
+  balanceEntries: Entry[];
+  today: DateKey;
 }) {
   const plannedMonth = addMonthsToKey(month, 1);
   useT();
@@ -159,13 +184,21 @@ function PlanForm({
   // How each goal that's behind carries on (Josue's rule: nothing picked for the person; no
   // pick leaves the goal as it is). Written with the plan.
   const [goalPicks, setGoalPicks] = useState<Record<string, GoalPick>>({});
+  // What the bank says is left on each debt (Josue's request): optional, empty until typed.
+  const [bankSays, setBankSays] = useState<Record<string, Cents | null>>({});
+  // "Left to pay" in MonthFin, the estimated interest of finished months included.
+  const debtRows = debts
+    .map((account) => ({ account, cents: balanceWithInterest(account, balanceEntries, today) }))
+    .filter((row) => row.cents > 0);
+  const bankTyped = Object.values(bankSays).some((cents) => cents !== null);
 
   // Once saved, leaving (Back to Home closes this screen too) asks nothing.
   const [finished, setFinished] = useState(false);
   const dirty =
     !finished &&
     (JSON.stringify(cleanPlan(plan)) !== JSON.stringify(cleanPlan(initial)) ||
-      Object.keys(goalPicks).length > 0);
+      Object.keys(goalPicks).length > 0 ||
+      bankTyped);
   // Keeping a goal's month raises what it puts in each month.
   const goalRaise = behind.reduce(
     (sum, row) =>
@@ -195,6 +228,21 @@ function PlanForm({
    * on Done too, instead of also going back.
    */
   function finish(): boolean {
+    // Debts matched to the bank: the difference is saved as a correction (interest or fees the
+    // estimate missed), after the month's estimated interest, so nothing counts twice.
+    for (const { account, cents } of debtRows) {
+      const bank = bankSays[account.id];
+      if (bank === null || bank === undefined || bank === cents) continue;
+      void saveInterest(hid, uid, account.id, missingInterest(account, balanceEntries, today));
+      createEntry(hid, {
+        type: 'adjustment',
+        amountCents: bank - cents,
+        date: today,
+        accountId: account.id,
+        memberId: uid,
+        note: t('debt.bankMatchNote'),
+      }).catch(reportWriteError('createEntry'));
+    }
     for (const row of behind) {
       const pick = goalPicks[row.goal.id];
       if (pick === 'date') {
@@ -441,6 +489,55 @@ function PlanForm({
         </Rise>
       ) : null}
 
+      {debtRows.length > 0 ? (
+        <Rise order={2 + suggestions.length}>
+          <Card style={styles.goals}>
+            <View style={styles.goalsHead}>
+              <RowIcon icon={Landmark} tint="blue" />
+              <AppText variant="h2" accessibilityRole="header" style={styles.flex}>
+                {t('checkin.debtsTitle')}
+              </AppText>
+            </View>
+            <AppText color="inkMuted">{t('checkin.debtsBody')}</AppText>
+            {debtRows.map(({ account, cents }, index) => {
+              const bank = bankSays[account.id] ?? null;
+              const difference = bank === null ? 0 : bank - cents;
+              return (
+                <View
+                  key={account.id}
+                  style={[
+                    styles.debtRow,
+                    large && styles.debtRowStacked,
+                    index > 0 && styles.divider,
+                  ]}
+                >
+                  <View style={styles.flex}>
+                    <AppText variant="bodyStrong">{account.name}</AppText>
+                    <AppText variant="caption" color="inkMuted">
+                      {t('checkin.debtInApp', { amount: formatMoney(cents) })}
+                    </AppText>
+                    {difference !== 0 ? (
+                      <AppText variant="caption" color="amberInk">
+                        {t(difference > 0 ? 'checkin.debtMore' : 'checkin.debtLess', {
+                          amount: formatMoney(Math.abs(difference)),
+                        })}
+                      </AppText>
+                    ) : null}
+                  </View>
+                  <MoneyInput
+                    cents={bank}
+                    onChange={(value) =>
+                      setBankSays((current) => ({ ...current, [account.id]: value }))
+                    }
+                    accessibilityLabel={t('checkin.debtBankLabel', { name: account.name })}
+                  />
+                </View>
+              );
+            })}
+          </Card>
+        </Rise>
+      ) : null}
+
       <Rise order={3 + suggestions.length}>
         {visible.length === 0 ? (
           <Card>
@@ -540,6 +637,8 @@ const styles = StyleSheet.create({
   goals: { gap: space.md },
   goalsHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   goalRow: { gap: space.sm, paddingTop: space.md },
+  debtRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingTop: space.md },
+  debtRowStacked: { flexDirection: 'column', alignItems: 'stretch' },
   lines: { gap: space.xs },
   line: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   lineStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },

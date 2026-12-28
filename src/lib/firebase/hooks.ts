@@ -2,6 +2,7 @@ import type { OwnSubscription } from '@/lib/plans';
 import type { Streak } from '@/lib/streak';
 import { doc, limit, onSnapshot, orderBy, query, where } from '@react-native-firebase/firestore';
 import { useEffect, useState } from 'react';
+import { isAutoInterest } from '@/lib/money/interest';
 
 import type {
   Account,
@@ -212,7 +213,13 @@ export function useEntriesOn(hid: string, date: DateKey): Entry[] | undefined {
     (onValue, onError) =>
       onSnapshot(
         query(refs.entries(hid), where('date', '==', date)),
-        (s) => onValue(s.docs.map((d) => d.data()).sort(newestFirst)),
+        (s) =>
+          onValue(
+            s.docs
+              .map((d) => d.data())
+              .filter((e) => !isAutoInterest(e))
+              .sort(newestFirst),
+          ),
         onError,
       ),
     [],
@@ -408,6 +415,8 @@ export function useEntriesInMonth(
           onValue(
             s.docs
               .map((d) => d.data())
+              // Interest MonthFin adds shows on its debt's page, not among what people logged.
+              .filter((e) => !isAutoInterest(e))
               .sort((a, b) => b.date.localeCompare(a.date) || newestFirst(a, b)),
           ),
         onError,

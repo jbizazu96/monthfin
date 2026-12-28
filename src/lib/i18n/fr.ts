@@ -1336,6 +1336,10 @@ export const fr: Texts = {
     aMonth: '{amount} par mois',
     perMonth: '{amount} / mois',
     paymentLabel: 'Paiement du {date}, {amount}',
+    interestNote: 'Intérêts (estimés)',
+    bankMatchNote: 'Aligné sur la banque',
+    interestRow: '{date} · Intérêts (estimés)',
+    interestLabel: 'Intérêts du mois jusqu’au {date}, {amount}, estimés d’après le taux',
     paymentHint: 'Modifier ou supprimer ce paiement',
     payment: '{date} · Paiement',
     noPayments: 'Aucun paiement saisi pour l’instant.',
@@ -1469,6 +1473,13 @@ export const fr: Texts = {
     planCategories: 'Catégories de dépenses',
     planDebt: 'Paiements de dettes',
     planGoals: 'Objectifs d’épargne',
+    debtsTitle: 'Vos dettes',
+    debtsBody:
+      'Facultatif : saisissez le reste à payer indiqué par votre banque. MonthFin ajoute les intérêts tout seul chaque mois ; ceci l’aligne exactement sur la banque.',
+    debtInApp: 'MonthFin indique {amount}',
+    debtMore: '{amount} de plus que MonthFin (intérêts ou frais). Enregistré avec le plan.',
+    debtLess: '{amount} de moins que MonthFin. Enregistré avec le plan.',
+    debtBankLabel: 'Reste à payer sur {name} selon votre banque',
     goalShort:
       '{name} : {added} sur {amount} ajoutés en {month}. Il reste {left}. Comment voulez-vous continuer ?',
     goalBehind:

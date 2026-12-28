@@ -7,6 +7,7 @@ export * from './debts';
 export * from './format';
 export * from './goals';
 export * from './income';
+export * from './interest';
 export * from './loan';
 export * from './pay';
 export * from './payoff';

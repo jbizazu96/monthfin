@@ -5,6 +5,7 @@ import {
   CreditCard,
   Flag,
   Landmark,
+  Percent,
   Target,
   TrendingDown,
   type LucideIcon,
@@ -36,6 +37,7 @@ import {
   decimalMark,
   formatMoney,
   formatMonth,
+  isAutoInterest,
   monthInText,
   nextMilestone,
   originalDebt,
@@ -68,7 +70,7 @@ import {
   debtPace,
   monthlyPayment,
   paidSinceDate,
-  paymentsFor,
+  debtHistory,
   repeatFrom,
   repeatingPayment,
   shortDate,
@@ -158,7 +160,8 @@ export function DebtScreen() {
   const share = paidOffShare(account, entries);
   const percent = Math.floor(share * 100);
   const milestone = nextMilestone(share, original);
-  const allPayments = paymentsFor(entries, account.id);
+  // Payments and the interest MonthFin added each month, newest first.
+  const allPayments = debtHistory(entries, account.id);
   const payments = pageOf(allPayments, pages);
   // Its pay-off goal, if there is one (Home opens this page from that goal).
   const goal = (goals ?? []).find((g) => g.type === 'pay_off' && g.accountId === account.id);
@@ -573,35 +576,68 @@ export function DebtScreen() {
           </View>
           {payments.length > 0 ? (
             <Card flush>
-              {payments.map((entry, index) => (
-                <Pressable
-                  key={entry.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('debt.paymentLabel', {
-                    date: shortDate(entry.date),
-                    amount: formatMoney(entry.amountCents),
-                  })}
-                  accessibilityHint={t('debt.paymentHint')}
-                  onPress={() => router.push({ pathname: '/entry/[id]', params: { id: entry.id } })}
-                  style={({ pressed }) => [
-                    styles.payment,
-                    index > 0 && styles.divider,
-                    pressed && styles.rowPressed,
-                  ]}
-                >
-                  <View style={styles.payDot} importantForAccessibility="no-hide-descendants">
-                    <CircleCheck
-                      size={sizes.iconSmall}
-                      color={colors.evergreen}
-                      strokeWidth={sizes.iconStroke}
-                    />
+              {payments.map((entry, index) =>
+                isAutoInterest(entry) ? (
+                  // Interest MonthFin added: shown, not editable (it comes from the rate).
+                  <View
+                    key={entry.id}
+                    accessible
+                    accessibilityLabel={t('debt.interestLabel', {
+                      date: shortDate(entry.date),
+                      amount: formatMoney(entry.amountCents),
+                    })}
+                    style={[styles.payment, index > 0 && styles.divider]}
+                  >
+                    <View style={styles.payDot} importantForAccessibility="no-hide-descendants">
+                      <Percent
+                        size={sizes.iconSmall}
+                        color={colors.amberInk}
+                        strokeWidth={sizes.iconStroke}
+                      />
+                    </View>
+                    <AppText style={styles.flex} color="inkMuted">
+                      {t('debt.interestRow', { date: shortDate(entry.date) })}
+                    </AppText>
+                    <Money cents={entry.amountCents} signed />
                   </View>
-                  <AppText style={styles.flex}>
-                    {t('debt.payment', { date: shortDate(entry.date) })}
-                  </AppText>
-                  <Money cents={-entry.amountCents} signed />
-                </Pressable>
-              ))}
+                ) : (
+                  <Pressable
+                    key={entry.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('debt.paymentLabel', {
+                      date: shortDate(entry.date),
+                      amount: formatMoney(entry.amountCents),
+                    })}
+                    accessibilityHint={t('debt.paymentHint')}
+                    onPress={() =>
+                      router.push({ pathname: '/entry/[id]', params: { id: entry.id } })
+                    }
+                    style={({ pressed }) => [
+                      styles.payment,
+                      index > 0 && styles.divider,
+                      pressed && styles.rowPressed,
+                    ]}
+                  >
+                    <View style={styles.payDot} importantForAccessibility="no-hide-descendants">
+                      <CircleCheck
+                        size={sizes.iconSmall}
+                        color={colors.evergreen}
+                        strokeWidth={sizes.iconStroke}
+                      />
+                    </View>
+                    <AppText style={styles.flex}>
+                      {entry.type === 'adjustment'
+                        ? `${shortDate(entry.date)} · ${entry.note ?? t('entryTypes.adjustment')}`
+                        : t('debt.payment', { date: shortDate(entry.date) })}
+                    </AppText>
+                    {/* A correction carries its own sign: up adds to what's left. */}
+                    <Money
+                      cents={entry.type === 'adjustment' ? entry.amountCents : -entry.amountCents}
+                      signed
+                    />
+                  </Pressable>
+                ),
+              )}
               <ViewMore
                 hidden={allPayments.length - payments.length}
                 onPress={() => setPages(pages + 1)}
