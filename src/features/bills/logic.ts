@@ -154,10 +154,25 @@ export function billsForMonth(
       .sort((a, b) => a.date.localeCompare(b.date));
     const dates = dueDatesInMonth(item, month);
     if (item.nextDate < `${month}-01`) dates.unshift(item.nextDate);
-    let paidIndex = 0;
+    // Payments go to the latest due dates first. Rent for January 1st paid on December 27th
+    // pays January (shown under "Coming in January"), not December 1st, which was paid
+    // before December. It used to pair with December 1st, so one payment showed twice.
+    let ahead = 0;
+    for (
+      let d = nextPayday(dates[dates.length - 1] ?? item.nextDate, item.frequency, item.dueDay);
+      d < item.nextDate && d > `${month}-31` && ahead < 400;
+      d = nextPayday(d, item.frequency, item.dueDay)
+    ) {
+      ahead++;
+    }
+    const own = payments.slice(0, Math.max(0, payments.length - ahead));
+    const behind = dates.filter((date) => date < item.nextDate).length;
+    // Line up the month's own payments with its last due dates behind the next one.
+    let paidIndex = own.length - behind;
     for (const date of dates) {
       if (date < item.nextDate) {
-        const payment = payments[paidIndex++];
+        const payment = paidIndex >= 0 ? own[paidIndex] : undefined;
+        paidIndex++;
         if (payment) {
           lines.push({
             item,

@@ -310,3 +310,24 @@ describe('taking back a payment', () => {
     expect(billsNextMonth([rent], '2027-01', { entries: [paid], today })[0].state).toBe('upcoming');
   });
 });
+
+describe('a bill paid ahead', () => {
+  it('counts the payment once, for the month it was paid ahead for', () => {
+    // December's rent was paid in November; January's on December 27th.
+    const rent = item({ nextDate: '2027-02-01' });
+    const jan = entry({ id: 'j', recurringId: 'rent', date: '2026-12-27', amountCents: 100320 });
+    expect(billsForMonth([rent], [jan], '2026-12', '2026-12-28')).toEqual([]);
+    const [janLine] = billsNextMonth([rent], '2027-01', { entries: [jan], today: '2026-12-28' });
+    expect(janLine).toMatchObject({ state: 'paid', canUndo: true, amountCents: 100320 });
+  });
+
+  it('gives a month with two due dates and one payment to the later one', () => {
+    const twice = item({ frequency: 'biweekly', nextDate: '2026-12-29' });
+    const paid = entry({ id: 'p', recurringId: 'rent', date: '2026-12-16' });
+    const lines = billsForMonth([twice], [paid], '2026-12', '2026-12-20');
+    expect(lines.map((l) => [l.date, l.state])).toEqual([
+      ['2026-12-15', 'paid'],
+      ['2026-12-29', 'upcoming'],
+    ]);
+  });
+});
