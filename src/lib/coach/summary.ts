@@ -1,7 +1,7 @@
 import { format } from 'date-fns';
 
 import { addMonthsToKey, monthsBetween, parseDateKey, parseMonthKey } from '@/lib/money/dates';
-import { moneyLeft, spending } from '@/lib/money/summary';
+import { carried, moneyAvailable, moneyLeft, spending } from '@/lib/money/summary';
 import type { Cents, DateKey, MonthKey, MonthSummary } from '@/types';
 
 import { COACH_PAST_MONTHS, COACH_SUMMARY_MAX_CHARS } from './constants';
@@ -235,7 +235,7 @@ function comingLines(coming: CoachComing, totals: MonthSummary | null): string[]
   } else if (totals && totals.entryCount > 0) {
     const due = coming.bills.reduce((sum, b) => sum + b.amountCents, 0);
     lines.push(
-      `Money left after the bills not paid yet: ${exactMoney(moneyLeft(totals) - due)} (paydays to come not counted).`,
+      `Money left after the bills not paid yet: ${exactMoney(moneyAvailable(totals) - due)} (paydays to come not counted).`,
     );
   }
   return lines;
@@ -440,6 +440,10 @@ export function buildCoachSummary(input: CoachSummaryInput): string {
     header.push(
       `This month: income ${money(totals.incomeCents)}; spending ${money(spending(totals))} (expenses ${money(totals.spentCents)}, debt payments ${money(totals.debtPaidCents)}); saved ${money(totals.savedCents)}; money left ${exactMoney(moneyLeft(totals))}.`,
     );
+    if (carried(totals) > 0)
+      header.push(
+        `Carried over from last month: ${money(carried(totals))} (money left last month, not income); money available this month: ${exactMoney(moneyAvailable(totals))}.`,
+      );
     if (totals.newDebtCents > 0)
       header.push(`New debt taken this month: ${money(totals.newDebtCents)}.`);
   }

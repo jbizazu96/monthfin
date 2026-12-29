@@ -2,6 +2,7 @@ import { emptySummary, formatMoney } from '@/lib/money';
 import type { Account, Category, MonthSummary, RecurringItem } from '@/types';
 
 import {
+  carryAfterPlan,
   checkinBadge,
   checkinChoices,
   checkinMonth,
@@ -508,5 +509,22 @@ describe('autoOpenCheckinFor', () => {
     expect(autoOpenCheckinFor('2027-01-02', [], used, '2026-12')).toBeNull();
     expect(autoOpenCheckinFor('2027-01-02', ['2026-12'], used, null)).toBeNull();
     expect(autoOpenCheckinFor('2027-01-02', [], {}, null)).toBeNull();
+  });
+});
+
+describe('carryAfterPlan', () => {
+  it('leaves things as they are until something is picked', () => {
+    expect(carryAfterPlan(null, 30000)).toBeUndefined();
+  });
+  it('carries all that is left, or a typed amount', () => {
+    expect(carryAfterPlan({ kind: 'all' }, 30000)).toBe(30000);
+    expect(carryAfterPlan({ kind: 'amount', cents: 12500 }, 30000)).toBe(12500);
+  });
+  it('never carries a month that ended below zero', () => {
+    expect(carryAfterPlan({ kind: 'all' }, -5000)).toBeNull();
+    expect(carryAfterPlan({ kind: 'all' }, 0)).toBeNull();
+  });
+  it('takes a carry off with No', () => {
+    expect(carryAfterPlan({ kind: 'none' }, 30000)).toBeNull();
   });
 });

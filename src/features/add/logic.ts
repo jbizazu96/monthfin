@@ -89,10 +89,22 @@ function firstChoices(choices: Choice[], selectedId: string | undefined, count: 
  * Quick add's category tiles: up to 7 (quick ones first, the picked one always shown), since
  * the last tile is always "More" (the full list, where a new category can be added).
  */
-export function categoryTiles(choices: Choice[], selectedId: string | undefined): Choice[] {
-  if (choices.length < TILE_COUNT) return choices;
-  return firstChoices(choices, selectedId, TILE_COUNT - 1);
+export function categoryTiles(
+  choices: Choice[],
+  selectedId: string | undefined,
+  /** Tiles kept for something else (Income's "Carried over"). */
+  reserved = 0,
+): Choice[] {
+  if (choices.length < TILE_COUNT - reserved) return choices;
+  return firstChoices(choices, selectedId, TILE_COUNT - 1 - reserved);
 }
+
+/**
+ * Income's "Carried over" tile (Josue's request): money left from last month, brought into
+ * this one. It isn't a category: it saves a carry_over entry, which adds to money left
+ * without counting as income.
+ */
+export const CARRY_ID = 'carry-over';
 
 /** "Today", "Yesterday" or "Mon Dec 14". */
 export function dateChipLabel(date: DateKey, today: DateKey): string {

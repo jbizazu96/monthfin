@@ -45,6 +45,7 @@ export const ICON_KEYS = [
   'credit-card',
   'receipt',
   'wallet',
+  'calendar-arrow',
 ] as const;
 
 export type IconKey = (typeof ICON_KEYS)[number];
@@ -150,6 +151,7 @@ const ICON_COLORS: Record<IconKey, ColorKey> = {
   'credit-card': 'clay',
   receipt: 'amber',
   wallet: 'green',
+  'calendar-arrow': 'teal',
 };
 
 /** A steady number from a name, so the same name always gets the same color. */
@@ -197,6 +199,8 @@ export function iconKeyFor({ icon, name, type, accountType }: IconInput): IconKe
   if (accountType === 'savings') return 'piggy-bank';
   if (accountType === 'debt') return 'landmark';
   switch (type) {
+    case 'carry_over':
+      return 'calendar-arrow';
     case 'income':
       return 'wallet';
     case 'savings_deposit':

@@ -32,7 +32,7 @@ import {
   emptySummary,
   formatMonth,
   isDebtAccount,
-  moneyLeft,
+  moneyAvailable,
   monthOfDateKey,
   spending,
   totalDebt,
@@ -515,7 +515,7 @@ function CoachChat({
                 animate={!reduceMotion && playWelcome}
                 snapshot={{
                   monthName: formatMonth(month, 'MMMM'),
-                  leftCents: moneyLeft(totalsNow),
+                  leftCents: moneyAvailable(totalsNow),
                   spentCents: spending(totalsNow),
                   debtCents: debts.length ? totalDebt(accounts ?? [], entries ?? []) : null,
                 }}

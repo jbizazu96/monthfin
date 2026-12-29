@@ -436,6 +436,7 @@ export const fr: Texts = {
     savings_withdrawal: 'Retrait d’épargne',
     new_debt: 'Nouvelle dette',
     adjustment: 'Ajustement',
+    carry_over: 'Report',
   },
   home: {
     morning: 'Bonjour',
@@ -465,6 +466,7 @@ export const fr: Texts = {
     loanSub: 'Voir la mensualité',
     paySub: 'De l’heure à l’année',
     barUsed: '{used} utilisés sur {income} de revenus',
+    barUsedCarry: '{used} utilisés sur {total}, dont {carried} reportés',
     barOver: '{amount} de plus que ce qui est rentré',
     todayOut: '{amount} sortis',
     todaySaved: '{amount} épargnés',
@@ -1399,7 +1401,8 @@ export const fr: Texts = {
       'Son paiement mensuel et son objectif de remboursement disparaissent aussi. Les paiements déjà saisis restent dans votre historique.',
     editTitle: 'Modifier la dette',
     zeroStops: 'Un paiement mensuel de 0 $ arrête sa facture et son rappel.',
-    editIntro: 'Modifiez le reste à payer, le paiement, le taux ou l’échéance. Les paiements déjà notés comptent toujours.',
+    editIntro:
+      'Modifiez le reste à payer, le paiement, le taux ou l’échéance. Les paiements déjà notés comptent toujours.',
     deleteName: 'Supprimer {name}',
     deleteDebt: 'Supprimer la dette',
     done: 'Terminé',
@@ -1751,6 +1754,33 @@ export const fr: Texts = {
     name: 'Votre prénom',
     firstName: 'Prénom',
   },
+  carry: {
+    tile: 'Report',
+    intoMonth: 'Reporté sur {month}',
+    editNote:
+      'Ce montant s’ajoute à l’argent restant de {month}. Ce n’est pas un revenu : il ne change jamais ce qui est entré.',
+    impactTitle: 'Reporté sur {month}',
+    impactReplace: 'Remplace les {amount} déjà reportés sur {month}.',
+    impactLastLeft: 'Il restait {amount} en {month}. S’ajoute à l’argent restant, pas aux revenus.',
+    impactCaption: 'S’ajoute à l’argent restant de {month}. Ce n’est pas compté comme un revenu.',
+    includes: 'Dont {amount} reportés de {month}',
+    cardTitle: 'L’argent restant de {month}',
+    cardBody:
+      'Il reste {amount} en {month}. Le reporter sur {next} ? Il s’ajoute à l’argent restant de {next} et n’est pas compté comme un revenu.',
+    cardExisting: 'Vous avez déjà reporté {amount} sur {month}.',
+    cardOpen: 'Le mois de {month} n’est pas encore fini : c’est ce qui reste aujourd’hui.',
+    carryAll: 'Reporter {amount}',
+    carryTyped: 'Reporter {amount}',
+    carryOther: 'Reporter un autre montant',
+    changeAmount: 'Modifier le montant',
+    noCarry: 'Non, ne pas reporter',
+    stopCarry: 'Ne pas reporter',
+    cardEdit:
+      'Vous pouvez le modifier à tout moment : ouvrez Toutes les opérations de {month} et touchez-le.',
+    sheetTitle: 'Reporter sur {month}',
+    sheetHint: 'Il reste {amount} en {month}.',
+    planLine: 'Reporté de {month}',
+  },
   csv: {
     title: 'Exporter vos opérations MonthFin',
     date: 'Date',
@@ -1768,6 +1798,7 @@ export const fr: Texts = {
     savings_withdrawal: 'Retrait épargne',
     new_debt: 'Nouvelle dette',
     adjustment: 'Ajustement',
+    carry_over: 'Report du mois précédent',
   },
   debtGoal: {
     title: 'Votre objectif : plus de dette en {month}',

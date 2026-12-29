@@ -68,7 +68,7 @@ export function dateBadge(date: DateKey): { month: string; day: string } {
 }
 
 /** Entry types that bring money in (shown with +); everything else is money going out (-). */
-const MONEY_IN: EntryType[] = ['income', 'savings_withdrawal', 'new_debt'];
+const MONEY_IN: EntryType[] = ['income', 'savings_withdrawal', 'new_debt', 'carry_over'];
 
 /** The amount as Home shows it: +cents for money in, -cents for money out. */
 export function signedAmount(entry: Pick<Entry, 'type' | 'amountCents'>): number {
@@ -161,21 +161,30 @@ export interface HeroBar {
  * Money out (spending plus savings, like the bar always counted) against the month's income.
  * Over when more went out than came in, income or not.
  */
-export function heroBar(incomeCents: number, outCents: number): HeroBar {
-  const share = spentShare(incomeCents, outCents);
+export function heroBar(incomeCents: number, outCents: number, carriedCents = 0): HeroBar {
+  // Money carried over from last month is there to use too, though it isn't income.
+  const inCents = incomeCents + Math.max(0, carriedCents);
+  const share = spentShare(inCents, outCents);
   const whole = (cents: number) => formatMoney(cents, { whole: true });
-  if (outCents > incomeCents) {
+  if (outCents > inCents) {
     return {
       share,
       over: true,
-      line: t('home.barOver', { amount: whole(outCents - incomeCents) }),
+      line: t('home.barOver', { amount: whole(outCents - inCents) }),
     };
   }
-  if (incomeCents <= 0) return { share, over: false, line: null };
+  if (inCents <= 0) return { share, over: false, line: null };
   return {
     share,
     over: false,
-    line: t('home.barUsed', { used: whole(outCents), income: whole(incomeCents) }),
+    line:
+      carriedCents > 0
+        ? t('home.barUsedCarry', {
+            used: whole(outCents),
+            total: whole(inCents),
+            carried: whole(carriedCents),
+          })
+        : t('home.barUsed', { used: whole(outCents), income: whole(incomeCents) }),
   };
 }
 

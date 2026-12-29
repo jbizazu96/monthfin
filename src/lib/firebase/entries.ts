@@ -34,6 +34,7 @@ export function monthIncrements(delta: MonthDelta): Record<string, unknown> {
     'savedCents',
     'debtPaidCents',
     'newDebtCents',
+    'carriedCents',
     'entryCount',
   ] as const;
   for (const field of fields) {

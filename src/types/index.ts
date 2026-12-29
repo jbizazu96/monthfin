@@ -12,7 +12,9 @@ export type EntryType =
   | 'savings_deposit'
   | 'savings_withdrawal'
   | 'new_debt'
-  | 'adjustment';
+  | 'adjustment'
+  /** Money left from last month, carried into this one: adds to money left, never income. */
+  | 'carry_over';
 
 export const ENTRY_TYPES: readonly EntryType[] = [
   'expense',
@@ -22,6 +24,7 @@ export const ENTRY_TYPES: readonly EntryType[] = [
   'savings_withdrawal',
   'new_debt',
   'adjustment',
+  'carry_over',
 ];
 
 export type Frequency = 'weekly' | 'biweekly' | 'monthly' | 'yearly';
@@ -221,6 +224,8 @@ export interface MonthSummary {
   savedCents: Cents;
   debtPaidCents: Cents;
   newDebtCents: Cents;
+  /** Money carried over from the month before (carry_over entries). Not income. */
+  carriedCents?: Cents;
   byCategory: Record<string, Cents>;
   entryCount: number;
 }

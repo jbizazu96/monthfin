@@ -38,6 +38,7 @@ import {
   Tv,
   Utensils,
   Wallet,
+  CalendarArrowRight,
   Wifi,
   Wrench,
   type LucideIcon,
@@ -90,6 +91,7 @@ const ICONS: Record<IconKey, LucideIcon> = {
   'credit-card': CreditCard,
   receipt: Receipt,
   wallet: Wallet,
+  'calendar-arrow': CalendarArrowRight,
 };
 
 export type CategoryIconProps = IconInput & {

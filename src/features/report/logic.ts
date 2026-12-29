@@ -5,7 +5,7 @@ import {
   formatDate,
   formatMoney,
   formatMonth,
-  moneyLeft,
+  moneyAvailable,
   parseDateKey,
 } from '@/lib/money';
 import { colors } from '@/theme';
@@ -130,8 +130,9 @@ export function buildMonthReport(input: MonthReportInput): MonthReport {
     spentCents: summary.spentCents,
     debtPaidCents: summary.debtPaidCents,
     savedCents: summary.savedCents,
-    leftCents: moneyLeft(summary),
-    previousLeftCents: previous ? moneyLeft(previous) : null,
+    // Like Activity's month card: carried-over money counts in what's left.
+    leftCents: moneyAvailable(summary),
+    previousLeftCents: previous ? moneyAvailable(previous) : null,
     plannedTotalCents: categories.reduce((sum, line) => sum + line.plannedCents, 0),
     categories,
     income,

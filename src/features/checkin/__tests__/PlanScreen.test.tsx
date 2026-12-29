@@ -7,7 +7,14 @@ import { Text } from 'react-native';
 
 import { pressDialogButton, resetDialogs, shownDialogs } from '@/lib/dialog';
 
-import { archiveCategory, saveCheckin, setGoalDate, setGoalMonthly } from '@/lib/firebase';
+import {
+  archiveCategory,
+  createEntry,
+  deleteEntry,
+  saveCheckin,
+  setGoalDate,
+  setGoalMonthly,
+} from '@/lib/firebase';
 
 import { PlanScreen } from '../PlanScreen';
 
@@ -42,6 +49,13 @@ const startCategories = () => [
 ];
 let mockCategories = startCategories();
 let mockCheckins: string[] = [];
+let mockNextEntries: {
+  id: string;
+  type: string;
+  amountCents: number;
+  date: string;
+  month: string;
+}[] = [];
 jest.mock('@/lib/firebase', () => ({
   useBudgets: () => [{ id: '2026-09', plannedCents: { misc: 80000, food: 50000 } }],
   useCategories: () => mockCategories,
@@ -78,6 +92,10 @@ jest.mock('@/lib/firebase', () => ({
     return { id: 'pets', saved: Promise.resolve() };
   }),
   useCheckins: () => mockCheckins,
+  useEntriesInMonth: () => mockNextEntries,
+  createEntry: jest.fn(() => Promise.resolve()),
+  updateEntry: jest.fn(() => Promise.resolve()),
+  deleteEntry: jest.fn(() => Promise.resolve()),
   saveCheckin: jest.fn(() => Promise.resolve()),
   setGoalMonthly: jest.fn(() => Promise.resolve()),
   setGoalDate: jest.fn(() => Promise.resolve()),
@@ -102,6 +120,7 @@ describe('Plan next month', () => {
   beforeEach(() => resetDialogs());
   beforeEach(() => {
     mockCheckins = [];
+    mockNextEntries = [];
     mockCategories = startCategories();
     jest.clearAllMocks();
   });
@@ -159,6 +178,48 @@ describe('Plan next month', () => {
     await fireEvent.press(screen.getByText('Save December plan'));
     expect(setGoalMonthly).toHaveBeenCalledWith('h1', 'g1', 42900);
     expect(setGoalDate).not.toHaveBeenCalled();
+  });
+
+  it('carries money left into the planned month only when asked', async () => {
+    await openPlan();
+    // November: $4,000 in, nothing out.
+    expect(screen.getByText('Money left from November')).toBeTruthy();
+    expect(screen.getByText('Left over')).toBeTruthy();
+    expect(screen.getByText('$2,600')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Carry $4,000'));
+    // It counts in what's left over, on its own line (never as income).
+    expect(screen.getByText('Carried over from November')).toBeTruthy();
+    expect(screen.getByText('$6,600')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Save December plan'));
+    expect(createEntry).toHaveBeenCalledWith('h1', {
+      type: 'carry_over',
+      amountCents: 400000,
+      date: '2026-12-01',
+      memberId: 'u1',
+    });
+  });
+
+  it('carries nothing when nothing is picked', async () => {
+    await openPlan();
+    await fireEvent.press(screen.getByText('Save December plan'));
+    expect(createEntry).not.toHaveBeenCalled();
+    expect(deleteEntry).not.toHaveBeenCalled();
+  });
+
+  it('takes money already carried off when asked', async () => {
+    const carried = {
+      id: 'c1',
+      type: 'carry_over',
+      amountCents: 30000,
+      date: '2026-12-01',
+      month: '2026-12',
+    };
+    mockNextEntries = [carried];
+    await openPlan();
+    expect(screen.getByText('You already carried $300 into December.')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Don’t carry it'));
+    await fireEvent.press(screen.getByText('Save December plan'));
+    expect(deleteEntry).toHaveBeenCalledWith('h1', carried);
   });
 
   it('asks before Back drops changed amounts; YES saves and finishes', async () => {

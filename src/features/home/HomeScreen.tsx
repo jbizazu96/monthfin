@@ -54,7 +54,8 @@ import {
   isDebtAccount,
   monthInText,
   monthOfDateKey,
-  moneyLeft,
+  carried,
+  moneyAvailable,
   spending,
   totalDebt,
 } from '@/lib/money';
@@ -160,7 +161,8 @@ export function HomeScreen() {
   if (summary === undefined || todays === undefined) return <LoadingScreen />;
   const uid = session.user.uid;
   const totals = summary ?? emptySummary();
-  const left = moneyLeft(totals);
+  // What's still there: the month's own money left plus anything carried over into it.
+  const left = moneyAvailable(totals);
   const spent = spending(totals);
   const hasDebts = (accounts ?? []).some(isDebtAccount);
   const debtLeft = totalDebt(accounts ?? [], balanceEntries ?? []);
@@ -181,7 +183,7 @@ export function HomeScreen() {
 
   const streakDays = streak ? liveStreak(streak, today) : 0;
   const doneToday = loggedToday(streak, today);
-  const bar = heroBar(totals.incomeCents, spent + totals.savedCents);
+  const bar = heroBar(totals.incomeCents, spent + totals.savedCents, carried(totals));
   const todayText = todayLine(todayTotals(todays ?? []));
   const coachQuestion = rotatingQuestion(
     suggestions(

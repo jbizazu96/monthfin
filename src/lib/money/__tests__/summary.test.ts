@@ -2,6 +2,8 @@ import type { EntryType } from '@/types';
 
 import {
   addDeltas,
+  carried,
+  moneyAvailable,
   emptyMonthDelta,
   emptySummary,
   entryDelta,
@@ -141,5 +143,31 @@ describe('month math', () => {
   it('computes the savings rate and guards divide by zero', () => {
     expect(savingsRate(november)).toBeCloseTo((832597 - 640506) / 832597);
     expect(savingsRate(emptySummary())).toBeNull();
+  });
+});
+
+describe('money carried over', () => {
+  const december = summarizeEntries([
+    entry('carry_over', 30000, { month: '2026-12' }),
+    entry('income', 200000, { month: '2026-12' }),
+    entry('expense', 50000, { month: '2026-12' }),
+  ]);
+
+  it('is never income, and adds to what is still there', () => {
+    expect(income(december)).toBe(200000);
+    expect(carried(december)).toBe(30000);
+    // The month's own result leaves it out (trends and the year in review never count it twice).
+    expect(moneyLeft(december)).toBe(150000);
+    expect(moneyAvailable(december)).toBe(180000);
+  });
+
+  it('comes off its month when deleted', () => {
+    const deltas = monthDeltasForChange(entry('carry_over', 30000), null);
+    expect(deltas['2026-11']).toMatchObject({ carriedCents: -30000, incomeCents: 0 });
+  });
+
+  it('reads as zero on month docs from before it existed', () => {
+    const { carriedCents: _gone, ...old } = emptySummary();
+    expect(carried(old)).toBe(0);
   });
 });

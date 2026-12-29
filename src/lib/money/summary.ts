@@ -10,6 +10,7 @@ export interface MonthDelta {
   savedCents: Cents;
   debtPaidCents: Cents;
   newDebtCents: Cents;
+  carriedCents: Cents;
   byCategory: Record<string, Cents>;
   entryCount: number;
 }
@@ -21,6 +22,7 @@ export function emptyMonthDelta(): MonthDelta {
     savedCents: 0,
     debtPaidCents: 0,
     newDebtCents: 0,
+    carriedCents: 0,
     byCategory: {},
     entryCount: 0,
   };
@@ -58,6 +60,9 @@ export function entryDelta(entry: SummaryEntry, sign: 1 | -1 = 1): MonthDelta {
     case 'new_debt':
       delta.newDebtCents = amount;
       break;
+    case 'carry_over':
+      delta.carriedCents = amount;
+      break;
     case 'adjustment':
       break;
   }
@@ -78,6 +83,7 @@ export function addDeltas(a: MonthDelta, b: MonthDelta): MonthDelta {
     savedCents: a.savedCents + b.savedCents,
     debtPaidCents: a.debtPaidCents + b.debtPaidCents,
     newDebtCents: a.newDebtCents + b.newDebtCents,
+    carriedCents: a.carriedCents + b.carriedCents,
     byCategory,
     entryCount: a.entryCount + b.entryCount,
   };
@@ -120,9 +126,26 @@ export function spending(summary: MonthSummary): Cents {
   return summary.spentCents + summary.debtPaidCents;
 }
 
-/** income - spending - savings deposits + savings withdrawals. savedCents is already net. */
+/**
+ * The month's own result: income - spending - savings deposits + savings withdrawals
+ * (savedCents is already net). Money carried over from the month before isn't in it, so
+ * trends, the year in review and best-month wins never count the same dollars twice.
+ */
 export function moneyLeft(summary: MonthSummary): Cents {
   return summary.incomeCents - spending(summary) - summary.savedCents;
+}
+
+/** Money carried over into this month from the one before (never income). */
+export function carried(summary: MonthSummary): Cents {
+  return summary.carriedCents ?? 0;
+}
+
+/**
+ * What the person still has this month: the month's own money left plus what was carried
+ * over into it. Home, Activity's month card and Calendar show this one.
+ */
+export function moneyAvailable(summary: MonthSummary): Cents {
+  return moneyLeft(summary) + carried(summary);
 }
 
 /** (income - spending) / income, or null when there is no income yet. */

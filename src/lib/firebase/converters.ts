@@ -235,6 +235,7 @@ export const monthConverter = makeConverter<MonthSummary>((d) => ({
   savedCents: asNumber(d.savedCents),
   debtPaidCents: asNumber(d.debtPaidCents),
   newDebtCents: asNumber(d.newDebtCents),
+  carriedCents: asNumber(d.carriedCents),
   byCategory: asCentsMap(d.byCategory),
   entryCount: asNumber(d.entryCount),
 }));

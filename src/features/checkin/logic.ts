@@ -540,3 +540,22 @@ export function checkinBadge(streak: number): Badge | null {
 export function nextCheckinLabel(plannedMonth: MonthKey): string {
   return formatDate(parseDateKey(checkinReminderDay(plannedMonth)), t('dates.monthDay'));
 }
+
+/**
+ * The check-in's question about money left (Josue's request): carry it into the month being
+ * planned. Nothing is picked for the person; no pick leaves things as they are.
+ */
+export type CarryPick =
+  { kind: 'all' } | { kind: 'amount'; cents: Cents } | { kind: 'none' } | null;
+
+/**
+ * What "Save <month> plan" leaves carried into the planned month: an amount, null for none,
+ * or undefined to leave it as it is. Only money left over carries (Josue's rule: a month that
+ * ended below zero never starts the next one in the red).
+ */
+export function carryAfterPlan(pick: CarryPick, availableCents: Cents): Cents | null | undefined {
+  if (pick === null) return undefined;
+  if (pick.kind === 'none') return null;
+  const cents = pick.kind === 'all' ? availableCents : pick.cents;
+  return cents > 0 ? cents : null;
+}

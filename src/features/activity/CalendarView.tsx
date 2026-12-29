@@ -30,7 +30,7 @@ import {
   formatMoney,
   income,
   monthInText,
-  moneyLeft,
+  moneyAvailable,
   parseDateKey,
   spending,
   toDateKey,
@@ -185,11 +185,11 @@ export function CalendarView({
                 />
                 <Total
                   label={t('activity.calLeft')}
-                  cents={moneyLeft(totals)}
+                  cents={moneyAvailable(totals)}
                   replay={`${month}-${category}-${visits}`}
                 />
               </View>
-              {totals.savedCents > 0 && moneyLeft(totals) < 0 ? (
+              {totals.savedCents > 0 && moneyAvailable(totals) < 0 ? (
                 <AppText variant="caption" color="onGreenMuted">
                   {t('activity.calSavedNote', {
                     amount: formatMoney(totals.savedCents, { whole: true }),
@@ -209,9 +209,9 @@ export function CalendarView({
                     </AppText>
                   </View>
                   <Money
-                    cents={moneyLeft(totals) - due}
+                    cents={moneyAvailable(totals) - due}
                     whole
-                    color={moneyLeft(totals) - due < 0 ? 'overRed' : 'white'}
+                    color={moneyAvailable(totals) - due < 0 ? 'overRed' : 'white'}
                   />
                 </View>
               ) : null}

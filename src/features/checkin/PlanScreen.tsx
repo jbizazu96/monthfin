@@ -20,6 +20,8 @@ import { confirmDanger } from '@/lib/dialog';
 import {
   archiveCategory,
   createEntry,
+  deleteEntry,
+  updateEntry,
   reportWriteError,
   saveInterest,
   saveCheckin,
@@ -30,6 +32,7 @@ import {
   useBudgets,
   useCategories,
   useCheckins,
+  useEntriesInMonth,
   useGoals,
   useMonths,
   useRecurring,
@@ -46,6 +49,7 @@ import {
   isDebtAccount,
   isValidMonthKey,
   missingInterest,
+  moneyAvailable,
   monthInText,
 } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
@@ -71,6 +75,8 @@ import { NewCategorySheet } from '@/features/categories/NewCategorySheet';
 import {
   behindGoals,
   type BehindGoal,
+  carryAfterPlan,
+  type CarryPick,
   checkinMonth,
   cleanPlan,
   goalsMonthlyIn,
@@ -81,6 +87,7 @@ import {
   suggestionButton,
   suggestionText,
 } from './logic';
+import { CarryCard } from './CarryCard';
 import { StepDots } from './StepDots';
 import { t, useT } from '@/lib/i18n';
 
@@ -101,9 +108,13 @@ export function PlanScreen() {
   const goals = useGoals(hid);
   const accounts = useAccounts(hid);
   const balanceEntries = useBalanceEntries(hid);
+  // Money already carried into the month being planned (one carry_over entry at most).
+  const nextEntries = useEntriesInMonth(hid, addMonthsToKey(month, 1));
 
   if (!session) return null;
-  if (!budgets || !categories || !months || !recurring || !checkins) return <LoadingScreen />;
+  if (!budgets || !categories || !months || !recurring || !checkins || !nextEntries) {
+    return <LoadingScreen />;
+  }
   const plannedMonth = addMonthsToKey(month, 1);
   return (
     <PlanForm
@@ -120,6 +131,7 @@ export function PlanScreen() {
       monthStillOpen={today.slice(0, 7) === month}
       debts={(accounts ?? []).filter(isDebtAccount)}
       balanceEntries={balanceEntries ?? []}
+      carryEntry={nextEntries.find((e) => e.type === 'carry_over')}
       today={today}
     />
   );
@@ -139,6 +151,7 @@ function PlanForm({
   monthStillOpen,
   debts,
   balanceEntries,
+  carryEntry,
   today,
 }: {
   hid: string;
@@ -158,6 +171,8 @@ function PlanForm({
   /** Debts, to match "left to pay" with what the bank says (optional). */
   debts: Account[];
   balanceEntries: Entry[];
+  /** Money already carried into the planned month, if any. */
+  carryEntry: Entry | undefined;
   today: DateKey;
 }) {
   const plannedMonth = addMonthsToKey(month, 1);
@@ -189,6 +204,13 @@ function PlanForm({
   // Suggestions answered NO: hidden for this check-in, the plan stays as typed (Josue's rule:
   // a suggestion is a choice, so it has a way to say no).
   const [declined, setDeclined] = useState<string[]>([]);
+  // Money left this month, carried into the planned one (Josue's request): nothing picked.
+  const [carryPick, setCarryPick] = useState<CarryPick>(null);
+  const availableCents = moneyAvailable(summary);
+  const carryTarget = carryAfterPlan(carryPick, availableCents);
+  const carriedCents =
+    carryTarget === undefined ? (carryEntry?.amountCents ?? 0) : (carryTarget ?? 0);
+  const showCarry = !!carryEntry || availableCents > 0;
   // "Left to pay" in MonthFin, the estimated interest of finished months included.
   const debtRows = debts
     .map((account) => ({ account, cents: balanceWithInterest(account, balanceEntries, today) }))
@@ -201,6 +223,7 @@ function PlanForm({
     !finished &&
     (JSON.stringify(cleanPlan(plan)) !== JSON.stringify(cleanPlan(initial)) ||
       Object.keys(goalPicks).length > 0 ||
+      carryPick !== null ||
       bankTyped);
   // Keeping a goal's month raises what it puts in each month.
   const goalRaise = behind.reduce(
@@ -254,6 +277,26 @@ function PlanForm({
         );
       } else if (pick === 'monthly') {
         setGoalDate(hid, row.goal.id, row.keepMonthlyMonth).catch(reportWriteError('setGoalDate'));
+      }
+    }
+    // Money carried into the planned month: added, changed or taken off, on its 1st.
+    if (carryTarget === null && carryEntry) {
+      deleteEntry(hid, carryEntry).catch(reportWriteError('deleteEntry'));
+    } else if (typeof carryTarget === 'number') {
+      if (!carryEntry) {
+        createEntry(hid, {
+          type: 'carry_over',
+          amountCents: carryTarget,
+          date: `${plannedMonth}-01`,
+          memberId: uid,
+        }).catch(reportWriteError('createEntry'));
+      } else if (carryEntry.amountCents !== carryTarget) {
+        updateEntry(hid, carryEntry, {
+          type: 'carry_over',
+          amountCents: carryTarget,
+          date: carryEntry.date,
+          note: carryEntry.note,
+        }).catch(reportWriteError('updateEntry'));
       }
     }
     saveCheckin(hid, {
@@ -319,7 +362,9 @@ function PlanForm({
   // The last spending category stays (a plan needs one); it gets no trash button.
   const canRemove = kept.length + added.length > 1;
 
-  const over = totals.leftCents < 0;
+  // Money carried in is there to use too, so it counts in what's left over.
+  const leftOver = totals.leftCents + carriedCents;
+  const over = leftOver < 0;
 
   return (
     <Screen
@@ -367,6 +412,13 @@ function PlanForm({
               <HeroLine label={t('checkin.planGoals')} cents={totals.goalCents} large={large} />
             ) : null}
             <HeroLine label={t('checkin.planIncome')} cents={totals.incomeCents} large={large} />
+            {carriedCents > 0 ? (
+              <HeroLine
+                label={t('carry.planLine', { month: name })}
+                cents={carriedCents}
+                large={large}
+              />
+            ) : null}
           </View>
           {totals.incomeCents > 0 || totals.plannedCents > 0 ? (
             <View
@@ -379,7 +431,7 @@ function PlanForm({
               ) : (
                 <>
                   <View style={[styles.barPlanned, { flex: totals.plannedCents }]} />
-                  <View style={[styles.barLeft, { flex: totals.leftCents }]} />
+                  <View style={[styles.barLeft, { flex: leftOver }]} />
                 </>
               )}
             </View>
@@ -390,7 +442,7 @@ function PlanForm({
               {over ? t('checkin.moreThanIncome') : t('checkin.leftToSave')}
             </AppText>
             <Money
-              cents={Math.abs(totals.leftCents)}
+              cents={Math.abs(leftOver)}
               whole
               color={over ? 'overRed' : 'harvest'}
               variant="money"
@@ -503,6 +555,20 @@ function PlanForm({
               );
             })}
           </Card>
+        </Rise>
+      ) : null}
+
+      {showCarry ? (
+        <Rise order={2 + suggestions.length}>
+          <CarryCard
+            month={name}
+            nextMonth={nextName}
+            availableCents={availableCents}
+            existingCents={carryEntry?.amountCents ?? null}
+            monthStillOpen={monthStillOpen}
+            pick={carryPick}
+            onPick={setCarryPick}
+          />
         </Rise>
       ) : null}
 

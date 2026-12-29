@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import {
   CalendarDays,
+  Info,
   NotebookPen,
   Pencil,
   Tag,
@@ -59,6 +60,7 @@ const TYPE_NAMES: Record<EntryType, TextKey> = {
   savings_deposit: 'entries.putIn',
   savings_withdrawal: 'entries.tookOut',
   adjustment: 'entryTypes.adjustment',
+  carry_over: 'entryTypes.carry_over',
 };
 
 /** The faint color behind the top follows the kind, like Quick add's. */
@@ -70,6 +72,7 @@ const WASH: Record<EntryType, string> = {
   savings_deposit: categoryColors.teal.bg,
   savings_withdrawal: categoryColors.teal.bg,
   adjustment: colors.mintWash,
+  carry_over: categoryColors.teal.bg,
 };
 
 /** Mockup 27: Edit an entry. Opens from any entry row (Home, Category detail). */
@@ -129,7 +132,9 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
   const [error, setError] = useState<string | null>(null);
 
   const usesCategory = entry.type === 'expense' || entry.type === 'income';
-  const usesAccount = !usesCategory && entry.type !== 'adjustment';
+  // Money carried over has no category or account, and stays on its month's 1st.
+  const isCarry = entry.type === 'carry_over';
+  const usesAccount = !usesCategory && entry.type !== 'adjustment' && !isCarry;
   const choices: { id: string; label: string }[] = usesCategory
     ? categories.filter((c) => c.kind === entry.type).map((c) => ({ id: c.id, label: c.name }))
     : accounts
@@ -260,7 +265,9 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
                     : t(TYPE_NAMES[entry.type])}
               </AppText>
               <AppText variant="caption" color="onGreenMuted">
-                {t(TYPE_NAMES[entry.type])}
+                {isCarry
+                  ? t('carry.intoMonth', { month: monthInText(entry.month, 'MMMM') })
+                  : t(TYPE_NAMES[entry.type])}
               </AppText>
             </View>
           </View>
@@ -342,21 +349,32 @@ function EntryForm({ hid, entry, categories, accounts, members }: FormProps) {
         </Rise>
       ) : null}
 
-      <Rise order={2}>
-        <Section icon={CalendarDays} tint="blue" title={t('entries.when')}>
-          <DateField
-            label={t('add.date')}
-            value={date}
-            max={today}
-            hint={
-              monthOfDateKey(date) !== entry.month
-                ? t('entries.movesTo', { month: monthInText(monthOfDateKey(date), 'MMMM') })
-                : undefined
-            }
-            onChange={setDate}
-          />
-        </Section>
-      </Rise>
+      {isCarry ? (
+        <Rise order={2}>
+          <Card tone="mint" style={styles.carryNote}>
+            <Info size={sizes.icon} color={colors.evergreen} strokeWidth={sizes.iconStroke} />
+            <AppText variant="caption" style={styles.flex}>
+              {t('carry.editNote', { month: monthInText(entry.month, 'MMMM') })}
+            </AppText>
+          </Card>
+        </Rise>
+      ) : (
+        <Rise order={2}>
+          <Section icon={CalendarDays} tint="blue" title={t('entries.when')}>
+            <DateField
+              label={t('add.date')}
+              value={date}
+              max={today}
+              hint={
+                monthOfDateKey(date) !== entry.month
+                  ? t('entries.movesTo', { month: monthInText(monthOfDateKey(date), 'MMMM') })
+                  : undefined
+              }
+              onChange={setDate}
+            />
+          </Section>
+        </Rise>
+      )}
 
       <Rise order={3}>
         <Section icon={NotebookPen} tint="amber" title={t('entries.noteTitle')}>
@@ -417,6 +435,7 @@ function Section({
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   shrink: { flexShrink: 1 },
+  carryNote: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   pressed: { opacity: 0.7 },
   hero: { gap: space.md },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: space.md },

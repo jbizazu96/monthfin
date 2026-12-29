@@ -9,6 +9,14 @@ describe('greeting', () => {
 });
 
 describe('heroBar', () => {
+  it('counts money carried over as money to use, not income', () => {
+    const bar = heroBar(150000, 103800, 30000);
+    expect(bar.share).toBeCloseTo(103800 / 180000);
+    expect(bar).toMatchObject({
+      over: false,
+      line: '$1,038 of $1,800 used, with $300 carried over',
+    });
+  });
   it('shows how much of the income is used', () => {
     expect(heroBar(150000, 103800)).toEqual({
       share: 0.692,

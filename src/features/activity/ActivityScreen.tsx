@@ -56,7 +56,8 @@ import {
   formatMoney,
   emptySummary,
   formatMonth,
-  moneyLeft,
+  carried,
+  moneyAvailable,
   monthInText,
   spending,
   toDateKey,
@@ -301,10 +302,18 @@ export function ActivityScreen() {
                       <CountUpMoney
                         // Counts up again for a new month and each time Activity is shown.
                         key={`${month}-${visits}`}
-                        cents={moneyLeft(monthTotals)}
+                        cents={moneyAvailable(monthTotals)}
                         variant="display"
-                        color={moneyLeft(monthTotals) < 0 ? 'overRed' : 'white'}
+                        color={moneyAvailable(monthTotals) < 0 ? 'overRed' : 'white'}
                       />
+                      {carried(monthTotals) > 0 ? (
+                        <AppText variant="caption" color="onGreenMuted">
+                          {t('carry.includes', {
+                            amount: formatMoney(carried(monthTotals), { whole: true }),
+                            month: monthInText(previousMonth, 'MMMM'),
+                          })}
+                        </AppText>
+                      ) : null}
                       {compare ? <CompareChip compare={compare} month={previousMonth} /> : null}
                       <View style={large ? styles.statsStacked : styles.stats}>
                         <Stat

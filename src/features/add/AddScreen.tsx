@@ -27,6 +27,7 @@ import { GlassSwitch } from '@/components/GlassSwitch';
 import {
   createPayment,
   createEntry,
+  updateEntry,
   recordPayday,
   createEntryForNewGoalSavings,
   reportWriteError,
@@ -47,12 +48,14 @@ import { EMPTY_STREAK, logDay } from '@/lib/streak';
 import { useToday } from '@/lib/hooks/useToday';
 import { showToast } from '@/lib/toast';
 import {
+  addMonthsToKey,
   amountTextToCents,
   debtBalance,
   formatMoney,
   inStartingAmount,
   isDebtAccount,
   isValidDateKey,
+  moneyAvailable,
   monthInText,
   monthOfDateKey,
 } from '@/lib/money';
@@ -77,6 +80,7 @@ import { PickTiles, type PickTile } from './PickTiles';
 import { SavedBadge } from './SavedBadge';
 import {
   budgetImpact,
+  CARRY_ID,
   categoryTiles,
   dateChipLabel,
   debtImpact,
@@ -225,11 +229,15 @@ export function AddScreen() {
   const usesCategory = kind === 'expense' || kind === 'income';
   // Nothing is picked for the person (Josue's rule): a category, debt or savings is tapped by
   // hand (a debt page's "Log a payment" opens with its debt picked).
+  // Income's "Carried over" tile isn't a category (see CARRY_ID).
+  const isCarry = kind === 'income' && picked.income === CARRY_ID;
   const selectedId =
-    picked[kind] && choices.some((c) => c.id === picked[kind]) ? picked[kind] : undefined;
+    isCarry || (picked[kind] && choices.some((c) => c.id === picked[kind]))
+      ? picked[kind]
+      : undefined;
   const { shown, hasMore } = visibleChoices(choices, selectedId, showAll, TILE_COUNT);
   const directions = DIRECTIONS[kind];
-  const type = entryTypeFor(kind, direction);
+  const type: EntryType = isCarry ? 'carry_over' : entryTypeFor(kind, direction);
   const day = date ?? today;
   const month = monthOfDateKey(day);
   const monthSummary = useMonth(hid, month);
@@ -263,7 +271,7 @@ export function AddScreen() {
     params.date && isValidDateKey(params.date) && params.date <= today ? params.date : today,
   );
   const paychecks =
-    kind === 'income' && selectedId
+    kind === 'income' && selectedId && !isCarry
       ? recurring.filter(
           (item) => item.template?.type === 'income' && item.template.categoryId === selectedId,
         )
@@ -285,6 +293,11 @@ export function AddScreen() {
     kind === 'income' &&
     !isPaycheck &&
     categories.find((c) => c.id === selectedId)?.icon === 'briefcase';
+  // Money carried over: one a month, on its 1st. Logging it again changes that one, and the
+  // line under the amount says what last month ended with.
+  const carryEntries = useEntriesInMonth(isCarry ? hid : '', month);
+  const existingCarry = carryEntries?.find((e) => e.type === 'carry_over');
+  const lastMonth = useMonth(hid, addMonthsToKey(month, -1));
   const noteNeeded = needsNote(
     type,
     categories.find((c) => c.id === selectedId),
@@ -325,7 +338,18 @@ export function AddScreen() {
     const goal = selectedId?.startsWith(GOAL_PREFIX)
       ? goals.find((g) => `${GOAL_PREFIX}${g.id}` === selectedId)
       : undefined;
-    if (paycheck && pickedPayday) {
+    if (isCarry) {
+      if (existingCarry) {
+        updateEntry(hid, existingCarry, {
+          type: 'carry_over',
+          amountCents,
+          date: existingCarry.date,
+          note: note.trim() || existingCarry.note,
+        }).catch(reportWriteError('updateEntry'));
+      } else {
+        createEntry(hid, { ...base, date: `${month}-01` }).catch(reportWriteError('createEntry'));
+      }
+    } else if (paycheck && pickedPayday) {
       // Linked to its payday; the next payday moves on only when this was it.
       recordPayday(
         hid,
@@ -480,6 +504,21 @@ export function AddScreen() {
   function impactFor(): Impact | null {
     if (!selectedId) return null;
     const cents = done?.cents ?? amountCents;
+    if (isCarry) {
+      const before = lastMonth ? moneyAvailable(lastMonth) : 0;
+      const previous = monthInText(addMonthsToKey(month, -1), 'MMMM');
+      return {
+        title: t('carry.impactTitle', { month: monthWord }),
+        value: money(cents),
+        valueColor: 'evergreen',
+        caption: existingCarry
+          ? t('carry.impactReplace', { amount: money(existingCarry.amountCents), month: monthWord })
+          : before > 0
+            ? t('carry.impactLastLeft', { month: previous, amount: money(before) })
+            : t('carry.impactCaption', { month: monthWord }),
+        share: null,
+      };
+    }
     if (kind === 'expense') {
       const category = categories.find((c) => c.id === selectedId);
       if (!category || monthSummary === undefined) return null;
@@ -743,7 +782,20 @@ export function AddScreen() {
               renderTrigger={(open) => (
                 <PickTiles
                   key={kind}
-                  tiles={categoryTiles(choices, selectedId).map(tileFor)}
+                  tiles={
+                    kind === 'income'
+                      ? [
+                          ...categoryTiles(choices, isCarry ? undefined : selectedId, 1).map(
+                            tileFor,
+                          ),
+                          {
+                            id: CARRY_ID,
+                            label: t('carry.tile'),
+                            icon: { type: 'carry_over' as const },
+                          },
+                        ]
+                      : categoryTiles(choices, selectedId).map(tileFor)
+                  }
                   selectedId={selectedId}
                   onPick={pick}
                   missing={error === 'add.pickCategory'}
@@ -858,8 +910,9 @@ export function AddScreen() {
         </View>
 
         <View style={styles.row}>
-          {/* A paycheck's day is picked with its payday above. */}
-          {isPaycheck ? null : (
+          {/* A paycheck's day is picked with its payday above; money carried over goes on the
+              month's 1st. */}
+          {isPaycheck || isCarry ? null : (
             <Chip
               icon={
                 <CalendarDays
@@ -884,7 +937,7 @@ export function AddScreen() {
             <AppText variant="label">{t('add.by', { name: myName })}</AppText>
           </View>
         </View>
-        {pickingDate && !isPaycheck ? (
+        {pickingDate && !isPaycheck && !isCarry ? (
           <DayPicker
             label={t('add.date')}
             value={day}

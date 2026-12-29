@@ -196,7 +196,7 @@ service cloud.firestore {
       match /entries/{id} {
         function validEntry() {
           return data().keys().hasOnly(['type', 'amountCents', 'date', 'month', 'categoryId', 'accountId', 'memberId', 'note', 'recurringId', 'createdAt', 'updatedAt'])
-            && data().type in ['expense', 'income', 'debt_payment', 'savings_deposit', 'savings_withdrawal', 'new_debt', 'adjustment']
+            && data().type in ['expense', 'income', 'debt_payment', 'savings_deposit', 'savings_withdrawal', 'new_debt', 'adjustment', 'carry_over']
             // Only adjustments may be negative (a correction can go either way).
             && (data().type == 'adjustment' ? isSignedCents(data().amountCents) : isCents(data().amountCents))
             && isDateKey(data().date)
@@ -216,12 +216,13 @@ service cloud.firestore {
       match /months/{month} {
         function validMonth() {
           return isMonthKey(month)
-            && data().keys().hasOnly(['incomeCents', 'spentCents', 'savedCents', 'debtPaidCents', 'newDebtCents', 'byCategory', 'entryCount'])
+            && data().keys().hasOnly(['incomeCents', 'spentCents', 'savedCents', 'debtPaidCents', 'newDebtCents', 'carriedCents', 'byCategory', 'entryCount'])
             && optional('incomeCents', isWholeTotal(data().incomeCents))
             && optional('spentCents', isWholeTotal(data().spentCents))
             && optional('savedCents', isWholeTotal(data().savedCents))
             && optional('debtPaidCents', isWholeTotal(data().debtPaidCents))
             && optional('newDebtCents', isWholeTotal(data().newDebtCents))
+            && optional('carriedCents', isWholeTotal(data().carriedCents))
             && optional('entryCount', isWholeTotal(data().entryCount))
             && optional('byCategory', data().byCategory is map);
         }
