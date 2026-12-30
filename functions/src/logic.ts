@@ -246,20 +246,23 @@ function quietNow(prefs: PartnerPrefs, hour: number): boolean {
 }
 
 /**
- * Whether one household member hears about an entry: only someone else's expense, at or
- * above the amount they chose, with partner activity on, and not during their quiet hours.
+ * Why one household member doesn't hear about an entry, or null when they do: only someone
+ * else's expense, at or above the amount they chose, with partner activity on, and not during
+ * their quiet hours. The reason goes in the log (never the amount).
  */
-export function shouldTellPartner(
+export function partnerSkipReason(
   entry: { type: unknown; amountCents: unknown; memberId: unknown },
   uid: string,
   prefs: PartnerPrefs | null,
   nowMs: number,
-): boolean {
-  if (!prefs?.partner || entry.memberId === uid || entry.type !== 'expense') return false;
+): string | null {
+  if (entry.type !== 'expense') return 'not an expense';
+  if (entry.memberId === uid) return 'their own entry';
+  if (!prefs?.partner) return 'partner activity is off';
   if (typeof entry.amountCents !== 'number' || entry.amountCents < prefs.partnerMinCents) {
-    return false;
+    return 'below the amount they chose';
   }
-  return !quietNow(prefs, localHour(nowMs, prefs.timeZone));
+  return quietNow(prefs, localHour(nowMs, prefs.timeZone)) ? 'their quiet hours' : null;
 }
 
 /** The push text. No amount and no category: it goes through Apple's and Google's servers. */

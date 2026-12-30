@@ -5,7 +5,7 @@ import {
   asPartnerPrefs,
   localHour,
   partnerMessage,
-  shouldTellPartner,
+  partnerSkipReason,
   CODE_ALPHABET,
   cleanName,
   addWrongTry,
@@ -175,14 +175,23 @@ test('partner activity: only others’ big expenses, outside quiet hours', () =>
   const day = Date.UTC(2026, 11, 17, 15);
   const night = Date.UTC(2026, 11, 17, 4);
   const big = { type: 'expense', amountCents: 25000, memberId: 'ana' };
-  assert.equal(shouldTellPartner(big, 'josue', prefs, day), true);
-  assert.equal(shouldTellPartner(big, 'josue', prefs, night), false);
-  assert.equal(shouldTellPartner(big, 'ana', prefs, day), false);
-  assert.equal(shouldTellPartner({ ...big, amountCents: 9999 }, 'josue', prefs, day), false);
-  assert.equal(shouldTellPartner({ ...big, type: 'income' }, 'josue', prefs, day), false);
-  assert.equal(shouldTellPartner(big, 'josue', { ...prefs!, partner: false }, day), false);
-  assert.equal(shouldTellPartner(big, 'josue', null, day), false);
-  assert.equal(shouldTellPartner(big, 'josue', { ...prefs!, quiet: false }, night), true);
+  assert.equal(partnerSkipReason(big, 'josue', prefs, day), null);
+  assert.equal(partnerSkipReason(big, 'josue', prefs, night), 'their quiet hours');
+  assert.equal(partnerSkipReason(big, 'ana', prefs, day), 'their own entry');
+  assert.equal(
+    partnerSkipReason({ ...big, amountCents: 9999 }, 'josue', prefs, day),
+    'below the amount they chose',
+  );
+  assert.equal(
+    partnerSkipReason({ ...big, type: 'income' }, 'josue', prefs, day),
+    'not an expense',
+  );
+  assert.equal(
+    partnerSkipReason(big, 'josue', { ...prefs!, partner: false }, day),
+    'partner activity is off',
+  );
+  assert.equal(partnerSkipReason(big, 'josue', null, day), 'partner activity is off');
+  assert.equal(partnerSkipReason(big, 'josue', { ...prefs!, quiet: false }, night), null);
 });
 
 test('local hour falls back for unknown time zones; message has no amount', () => {

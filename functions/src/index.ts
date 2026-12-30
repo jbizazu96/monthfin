@@ -185,7 +185,7 @@ import {
   partnerMessage,
   removedNote,
   removeProblem,
-  shouldTellPartner,
+  partnerSkipReason,
   type HouseholdDoc,
   type InviteDoc,
 } from './logic';
@@ -676,13 +676,14 @@ export const notifyPartner = onDocumentCreated(
     }
     for (const uid of others) {
       const prefs = asPartnerPrefs((await db.doc(`users/${uid}/private/reminders`).get()).data());
-      if (!shouldTellPartner(entry as Parameters<typeof shouldTellPartner>[0], uid, prefs, now)) {
-        logger.info('notifyPartner: skipped', {
-          uid,
-          reason: !prefs?.partner
-            ? 'partner activity is off'
-            : 'below their amount, or quiet hours',
-        });
+      const reason = partnerSkipReason(
+        entry as Parameters<typeof partnerSkipReason>[0],
+        uid,
+        prefs,
+        now,
+      );
+      if (reason) {
+        logger.info('notifyPartner: skipped', { uid, reason });
         continue;
       }
       const tokens = (await db.collection(`users/${uid}/pushTokens`).get()).docs.map((d) => d.id);
