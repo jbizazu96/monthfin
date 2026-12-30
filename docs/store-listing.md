@@ -230,7 +230,7 @@ Paste into App Store Connect → App Review Information → Notes:
 >
 > To see the subscriptions: Profile → Your plan → Upgrade shows MonthFin Pro Single and Couple. To see all three plans and the free trial, create a new account (Sign in with Apple is quickest): they are on the last page of setting up.
 >
-> Coach (the Coach tab) is an AI assistant. Before anything is sent, the person reads what Coach sees and agrees on the "Meet Coach" screen; only then are their question and a summary of their month's totals sent to Claude, made by Anthropic, to answer. Names and emails are never sent.
+> Coach (the Coach tab) is an AI assistant. Before anything is sent, the person reads what Coach sees and agrees on the "Meet Coach" screen; only then are their question, the chat's recent messages and a summary of their household's budget (totals, debts, goals, bills, and a few of the biggest entries with their notes) sent to Claude, made by Anthropic, to answer. The summary leaves out people's names and emails.
 >
 > Plans: every new account picks a plan on the last page of setting up, with a 2-week free trial (introductory offer). After the trial, without a plan, MonthFin is read only (see, export, delete account) and adding anything shows the plans. Profile → Account → Your plan also opens them. Restore purchase is on every plans screen.
 >
