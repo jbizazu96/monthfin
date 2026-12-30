@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, Logo, NavHeader, Screen } from '@/components';
 import { useT } from '@/lib/i18n';
+import { usePendingInvite } from '@/lib/pendingInvite';
 import { space } from '@/theme';
 
 /**
@@ -12,6 +13,8 @@ import { space } from '@/theme';
  */
 export function JoinScreen() {
   const t = useT();
+  // From a monthfin.app/join link: the code waits for the Join page, after logging in.
+  const code = usePendingInvite();
   return (
     <Screen
       footer={<Button label={t('auth.createAccount')} onPress={() => router.replace('/sign-up')} />}
@@ -24,6 +27,19 @@ export function JoinScreen() {
         </AppText>
         <AppText color="inkMuted">{t('auth.joinBody')}</AppText>
       </View>
+      {code ? (
+        <Card style={styles.code}>
+          <AppText variant="label" color="inkMuted">
+            {t('auth.joinLinkCode')}
+          </AppText>
+          <AppText variant="h1" accessibilityLabel={code.split('').join(' ')}>
+            {code}
+          </AppText>
+          <AppText variant="caption" color="inkMuted">
+            {t('auth.joinLinkNote')}
+          </AppText>
+        </Card>
+      ) : null}
       <Card tone="mint">
         <AppText variant="caption">{t('auth.joinNote')}</AppText>
       </Card>
@@ -33,4 +49,5 @@ export function JoinScreen() {
 
 const styles = StyleSheet.create({
   intro: { gap: space.sm },
+  code: { gap: space.xs },
 });

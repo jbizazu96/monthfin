@@ -10,6 +10,7 @@ import type { ErrorBoundaryProps } from 'expo-router';
 import { DialogHost, ErrorScreen } from '@/components';
 
 import { clearScheduledReminders, configureNotifications } from '@/lib/notifications';
+import { InviteLinkWatcher } from '@/features/settings/InviteLinkWatcher';
 import { UpdateRequiredScreen } from '@/features/update/UpdateRequiredScreen';
 import { isOlder, useAppConfig } from '@/lib/appConfig';
 import { appVersion } from '@/lib/device/current';
@@ -108,79 +109,82 @@ function RootNavigator({ ready }: { ready: boolean }) {
   if (loading) return null;
 
   return (
-    <Stack
-      key={pagesKey}
-      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.linen } }}
-    >
-      <Stack.Protected guard={status === 'ready'}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="add" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="category/[id]" />
-        <Stack.Screen name="entry/[id]" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="debts/[id]/index" />
-        <Stack.Screen
-          name="debts/[id]/paid"
-          options={{ presentation: 'modal', gestureEnabled: false }}
-        />
-        <Stack.Screen name="debts/[id]/edit" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="entries" />
-        <Stack.Screen name="feedback" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="coach/history" />
-        <Stack.Screen name="coach/ask" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="goals/index" />
-        <Stack.Screen name="goals/new" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="goals/[id]/deposit" options={{ presentation: 'modal' }} />
-        <Stack.Screen
-          name="goals/[id]/reached"
-          options={{ presentation: 'modal', gestureEnabled: false }}
-        />
-        <Stack.Screen name="bills/index" />
-        <Stack.Screen name="bills/new" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="bills/[id]" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="loan-calculator" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="plan" />
-        <Stack.Screen
-          name="pro/welcome"
-          options={{ presentation: 'modal', gestureEnabled: false }}
-        />
-        <Stack.Screen name="pay/index" />
-        <Stack.Screen name="pay/result" />
-        <Stack.Screen name="pay/compare" />
-        <Stack.Screen name="pay/keep" />
-        <Stack.Screen name="purchase/new" />
-        <Stack.Screen name="purchase/check" />
-        <Stack.Screen name="purchase/plan" />
-        <Stack.Screen name="debt-plan/index" />
-        <Stack.Screen name="debt-plan/compare" />
-        <Stack.Screen name="accounts" />
-        <Stack.Screen name="paychecks" />
-        <Stack.Screen name="wins" />
-        <Stack.Screen name="year-review" />
-        <Stack.Screen name="settings/categories" />
-        <Stack.Screen name="settings/reminders" />
-        <Stack.Screen name="settings/account" />
-        <Stack.Screen name="settings/invite" />
-        <Stack.Screen name="settings/language" />
-        <Stack.Screen name="settings/export" />
-        <Stack.Screen
-          name="checkin"
-          options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
-        />
-      </Stack.Protected>
-      <Stack.Protected guard={status === 'signedOut'}>
-        <Stack.Screen name="(auth)" />
-      </Stack.Protected>
-      <Stack.Protected guard={status === 'needsEmail'}>
-        <Stack.Screen name="verify-email" />
-      </Stack.Protected>
-      <Stack.Protected guard={status === 'needsHousehold' || status === 'onboarding'}>
-        <Stack.Screen name="(onboarding)" />
-      </Stack.Protected>
-      <Stack.Protected guard={__DEV__ && status === 'ready'}>
-        <Stack.Screen name="dev/components" />
-      </Stack.Protected>
-    </Stack>
+    <>
+      <InviteLinkWatcher status={status} />
+      <Stack
+        key={pagesKey}
+        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.linen } }}
+      >
+        <Stack.Protected guard={status === 'ready'}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="add" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="category/[id]" />
+          <Stack.Screen name="entry/[id]" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="debts/[id]/index" />
+          <Stack.Screen
+            name="debts/[id]/paid"
+            options={{ presentation: 'modal', gestureEnabled: false }}
+          />
+          <Stack.Screen name="debts/[id]/edit" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="entries" />
+          <Stack.Screen name="feedback" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="coach/history" />
+          <Stack.Screen name="coach/ask" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="goals/index" />
+          <Stack.Screen name="goals/new" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="goals/[id]/deposit" options={{ presentation: 'modal' }} />
+          <Stack.Screen
+            name="goals/[id]/reached"
+            options={{ presentation: 'modal', gestureEnabled: false }}
+          />
+          <Stack.Screen name="bills/index" />
+          <Stack.Screen name="bills/new" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="bills/[id]" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="loan-calculator" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="plan" />
+          <Stack.Screen
+            name="pro/welcome"
+            options={{ presentation: 'modal', gestureEnabled: false }}
+          />
+          <Stack.Screen name="pay/index" />
+          <Stack.Screen name="pay/result" />
+          <Stack.Screen name="pay/compare" />
+          <Stack.Screen name="pay/keep" />
+          <Stack.Screen name="purchase/new" />
+          <Stack.Screen name="purchase/check" />
+          <Stack.Screen name="purchase/plan" />
+          <Stack.Screen name="debt-plan/index" />
+          <Stack.Screen name="debt-plan/compare" />
+          <Stack.Screen name="accounts" />
+          <Stack.Screen name="paychecks" />
+          <Stack.Screen name="wins" />
+          <Stack.Screen name="year-review" />
+          <Stack.Screen name="settings/categories" />
+          <Stack.Screen name="settings/reminders" />
+          <Stack.Screen name="settings/account" />
+          <Stack.Screen name="settings/invite" />
+          <Stack.Screen name="settings/language" />
+          <Stack.Screen name="settings/export" />
+          <Stack.Screen
+            name="checkin"
+            options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
+          />
+        </Stack.Protected>
+        <Stack.Protected guard={status === 'signedOut'}>
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+        <Stack.Protected guard={status === 'needsEmail'}>
+          <Stack.Screen name="verify-email" />
+        </Stack.Protected>
+        <Stack.Protected guard={status === 'needsHousehold' || status === 'onboarding'}>
+          <Stack.Screen name="(onboarding)" />
+        </Stack.Protected>
+        <Stack.Protected guard={__DEV__ && status === 'ready'}>
+          <Stack.Screen name="dev/components" />
+        </Stack.Protected>
+      </Stack>
+    </>
   );
 }
 

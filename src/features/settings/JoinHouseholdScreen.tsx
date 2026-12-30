@@ -8,6 +8,7 @@ import { WashBackdrop } from '@/features/purchase/WashBackdrop';
 import { FunctionError, joinHousehold } from '@/lib/firebase';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
 import { goBack } from '@/lib/navigation';
+import { takePendingInvite } from '@/lib/pendingInvite';
 import { useSession } from '@/lib/session';
 import { colors, sizes, space } from '@/theme';
 
@@ -25,7 +26,8 @@ const SHARED: TextKey[] = ['join.shared1', 'join.shared2', 'join.shared3'];
 export function JoinHouseholdScreen() {
   useT();
   const { profile } = useSession();
-  const [code, setCode] = useState('');
+  // From a monthfin.app/join link: the code is typed in already.
+  const [code, setCode] = useState(() => takePendingInvite() ?? '');
   const [name, setName] = useState(profile?.name ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +79,7 @@ export function JoinHouseholdScreen() {
             {t('join.code')}
           </AppText>
           <CodeBoxes
-            autoFocus
+            autoFocus={code.length === 0}
             value={code}
             onChange={(typed) => {
               setCode(typed);

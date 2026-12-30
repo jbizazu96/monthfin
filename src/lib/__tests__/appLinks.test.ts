@@ -1,4 +1,4 @@
-import { appLinkRoute, isAppLink } from '../appLinks';
+import { appLinkRoute, inviteCodeFromLink, isAppLink } from '../appLinks';
 
 describe('monthfin.app links', () => {
   it('knows monthfin.app web links from other links', () => {
@@ -36,5 +36,25 @@ describe('monthfin.app links', () => {
     expect(appLinkRoute('https://monthfin.app/dev/components')).toBe('/');
     expect(appLinkRoute('https://monthfin.app/entry/abc')).toBe('/');
     expect(appLinkRoute('not a url')).toBe('/');
+  });
+});
+
+describe('invite links', () => {
+  it('reads the code from monthfin.app/join/<code>', () => {
+    expect(inviteCodeFromLink('https://monthfin.app/join/7KQ2PX')).toBe('7KQ2PX');
+    expect(inviteCodeFromLink('https://monthfin.app/join/7kq2px/')).toBe('7KQ2PX');
+  });
+
+  it('ignores anything that is not a code', () => {
+    expect(inviteCodeFromLink('https://monthfin.app/join')).toBeNull();
+    expect(inviteCodeFromLink('https://monthfin.app/join/7KQ2P')).toBeNull();
+    expect(inviteCodeFromLink('https://monthfin.app/join/7KQ2P0')).toBeNull();
+    expect(inviteCodeFromLink('https://monthfin.app/join/7KQ2PX/more')).toBeNull();
+    expect(inviteCodeFromLink('https://monthfin.app/bills')).toBeNull();
+    expect(inviteCodeFromLink('nonsense')).toBeNull();
+  });
+
+  it('opens Home, where the Join page takes over', () => {
+    expect(appLinkRoute('https://monthfin.app/join/7KQ2PX')).toBe('/');
   });
 });

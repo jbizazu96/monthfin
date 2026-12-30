@@ -125,6 +125,8 @@ export const en = {
     joinTitle: 'Joining with a code',
     joinBody:
       'First create your own account. Then, on “Who is this budget for?”, tap “I have an invite code” and type the code your partner sent you.',
+    joinLinkCode: 'Your invite code',
+    joinLinkNote: 'Create your account or log in, and we’ll fill it in for you.',
     joinNote:
       'You’ll both log from your own phones into the same household, and every entry shows who added it. Already have an account? Sign in, and the same button is there.',
     forgotTitle: 'Forgot your password?',
@@ -1675,7 +1677,7 @@ export const en = {
     fullCouple:
       'A couple’s budget is for 2 people, and you’re both in, so there’s no code to share.',
     message:
-      '{name} invited you to share a budget on MonthFin. Get the app, create an account, choose “I have an invite code” and enter {code}. The code works for 48 hours.',
+      '{name} invited you to share a budget on MonthFin. Tap https://monthfin.app/join/{code} to join. Or get the app, create an account, choose “I have an invite code” and enter {code}. The code works once, for 48 hours.',
     comingSoon: 'Coming soon',
     notYet: 'Paid plans aren’t available yet.',
     changeTitle: 'Change your plan?',
@@ -1690,6 +1692,9 @@ export const en = {
     codeHint: '6 letters and numbers',
   },
   join: {
+    linkInTitle: 'You’re already in a budget',
+    linkInBody:
+      'This invite is for joining a budget on MonthFin, and you already have one here, so there’s nothing to do.',
     shared1: 'Monthly budget and spending',
     shared2: 'Debts, savings and goals',
     shared3: 'Bills, each with its own reminders',

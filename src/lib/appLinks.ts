@@ -38,6 +38,19 @@ export function isAppLink(url: string): boolean {
   return /^https:\/\/(www\.)?monthfin\.app(\/|\?|#|$)/i.test(url);
 }
 
+/** Invite codes: 6 of these characters (no 0/O/1/I/L), like createInvite makes them. */
+const INVITE = /^\/JOIN\/([23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6})\/?$/;
+
+/** The invite code in a monthfin.app/join/<code> link, or null. */
+export function inviteCodeFromLink(url: string): string | null {
+  try {
+    const match = INVITE.exec(new URL(url).pathname.toUpperCase());
+    return match ? match[1] : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The route a monthfin.app link opens: its page with its allowed params, or Home. */
 export function appLinkRoute(url: string): string {
   let parsed: URL;

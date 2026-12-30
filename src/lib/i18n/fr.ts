@@ -123,6 +123,8 @@ export const fr: Texts = {
     joinTitle: 'Rejoindre avec un code',
     joinBody:
       'Créez d’abord votre propre compte. Ensuite, sur « Pour qui est ce budget ? », touchez « J’ai un code d’invitation » et saisissez le code envoyé par votre partenaire.',
+    joinLinkCode: 'Votre code d’invitation',
+    joinLinkNote: 'Créez votre compte ou connectez-vous, et nous le saisirons pour vous.',
     joinNote:
       'Chacun utilise son propre téléphone dans le même foyer, et chaque dépense indique qui l’a ajoutée. Vous avez déjà un compte ? Connectez-vous, le même bouton s’y trouve.',
     forgotTitle: 'Mot de passe oublié ?',
@@ -901,7 +903,8 @@ export const fr: Texts = {
     mailWhich: 'Quelle application e-mail ?',
     mailDefault: 'Application e-mail par défaut',
     mailOther: 'Autre',
-    writeUsOther: 'Écrivez à {email} depuis n’importe quelle application e-mail et nous vous répondrons.',
+    writeUsOther:
+      'Écrivez à {email} depuis n’importe quelle application e-mail et nous vous répondrons.',
     writeUs: 'Écrivez-nous',
     writeUsBody:
       'Aucune application e-mail n’est configurée sur ce téléphone. Écrivez à {email} depuis n’importe quelle adresse et nous vous répondrons.',
@@ -1726,7 +1729,7 @@ export const fr: Texts = {
     fullCouple:
       'Un budget de couple est pour 2 personnes, et vous y êtes tous les deux, donc pas de code à partager.',
     message:
-      '{name} vous invite à partager un budget sur MonthFin. Installez l’app, créez un compte, choisissez « J’ai un code d’invitation » et saisissez {code}. Le code est valable 48 heures.',
+      '{name} vous invite à partager un budget sur MonthFin. Touchez https://monthfin.app/join/{code} pour rejoindre ce budget. Ou installez l’app, créez un compte, choisissez « J’ai un code d’invitation » et saisissez {code}. Le code ne sert qu’une fois et est valable 48 heures.',
     comingSoon: 'Bientôt disponible',
     notYet: 'Les formules payantes ne sont pas encore disponibles.',
     changeTitle: 'Changer de formule ?',
@@ -1741,6 +1744,9 @@ export const fr: Texts = {
     codeHint: '6 lettres et chiffres',
   },
   join: {
+    linkInTitle: 'Vous avez déjà un budget',
+    linkInBody:
+      'Cette invitation sert à rejoindre un budget sur MonthFin, et vous en avez déjà un ici : il n’y a rien à faire.',
     shared1: 'Budget du mois et dépenses',
     shared2: 'Dettes, épargne et objectifs',
     shared3: 'Factures, chacune avec ses rappels',

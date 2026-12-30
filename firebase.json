@@ -144,6 +144,10 @@
       "ignore": ["firebase.json", "**/.DS_Store"],
       "rewrites": [
         {
+          "source": "/join/**",
+          "destination": "/join.html"
+        },
+        {
           "source": "**",
           "destination": "/index.html"
         }
@@ -152,6 +156,10 @@
         {
           "source": "**",
           "headers": [
+            {
+              "key": "Content-Security-Policy",
+              "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+            },
             {
               "key": "X-Robots-Tag",
               "value": "noindex"
@@ -183,7 +191,8 @@
             }
           ]
         }
-      ]
+      ],
+      "cleanUrls": false
     }
   ]
 }
