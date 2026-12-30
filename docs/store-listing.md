@@ -9,7 +9,9 @@ Text to paste into App Store Connect and the Google Play Console. Character limi
 - **Price:** Free to download, with in-app subscriptions (every plan starts with a 2-week free trial)
 - **Age rating:** App Store: every question No / None (Unrestricted Web Access too: the app only opens set pages), then **Override to Higher Age Rating: 18+**, since Apple requires the rating to match the minimum age in the Terms of Use (18). Play: answer its questionnaire the same way, and set the target audience to 18 and over.
 - **Privacy policy URL:** https://www.monthfin.com/privacy
-- **Support URL / email:** https://www.monthfin.com/help · info@monthfin.com
+- **Support URL** (only the link, nothing else in the box): https://www.monthfin.com/help
+- **Support email** (Google Play only): info@monthfin.com
+- **Copyright:** 2026 Josue Bizazu
 - **Marketing URL:** https://www.monthfin.com
 
 ## App Store
