@@ -35,10 +35,12 @@ export function YearReviewCard({
     Object.entries(months).some(
       ([month, summary]) => month.startsWith(`${year}-`) && summary.entryCount > 0,
     );
-  // Asked in a popup first; the card is for later.
-  const showCard = useAskFirst(
+  // With Pro it asks in a popup first and the card is for later. Without Pro there is only the
+  // card (Josue's rule): a popup that leads to the plans would feel like an ad.
+  const hasReview = !!access && hasProFeature(access, SUBSCRIPTIONS_LIVE);
+  const answered = useAskFirst(
     uid,
-    logged
+    logged && hasReview
       ? {
           kind: 'year',
           key: `year-${year}`,
@@ -51,14 +53,14 @@ export function YearReviewCard({
   );
 
   function open() {
-    if (access && !hasProFeature(access, SUBSCRIPTIONS_LIVE)) {
+    if (!hasReview) {
       setUpgrade(true);
       return;
     }
     router.push({ pathname: '/year-review', params: { year: String(year) } });
   }
 
-  if (!logged || !showCard) return null;
+  if (!logged || !access || (hasReview && !answered)) return null;
   return (
     <>
       <Pressable
