@@ -17,7 +17,7 @@ import {
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { pageOf } from '@/lib/hooks/usePaged';
 import { useAccounts, useBalanceEntries, useGoals, useRecurring } from '@/lib/firebase';
-import { formatMoney, toMonthKey } from '@/lib/money';
+import { formatMoney, toMonthKey, progressPercent } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 import type { Goal } from '@/types';
@@ -193,7 +193,7 @@ function GoalCard({
         </View>
         <View style={[styles.status, behind ? styles.statusBehind : styles.statusGood]}>
           <AppText variant="label" color={behind ? 'amberInk' : 'evergreen'} style={styles.percent}>
-            {`${Math.floor(status.share * 100)}%`}
+            {`${progressPercent(status.share)}%`}
           </AppText>
           {status.progress?.covered ? (
             <Check size={sizes.iconSmall} color={colors.evergreen} strokeWidth={sizes.iconStroke} />

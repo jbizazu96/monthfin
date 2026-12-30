@@ -5,7 +5,7 @@ import { AppText, Button, Card, LoadingScreen, Money, NavHeader, Screen } from '
 import { confirmDanger } from '@/lib/dialog';
 import { deleteDebtPlan, reportWriteError, saveDebtPlan } from '@/lib/firebase';
 import { useLargeText } from '@/lib/hooks/useLargeText';
-import { decimalMark, formatMoney, formatMonth } from '@/lib/money';
+import { decimalMark, formatMoney, formatMonth, progressPercent } from '@/lib/money';
 import { goBack } from '@/lib/navigation';
 import { AskCoachButton } from '@/features/coach/AskCoachButton';
 import { HeroGradient } from '@/features/home/HeroGradient';
@@ -301,7 +301,7 @@ function OrderRow({
       ? t('debtPlan.focusNow', { amount: formatMoney(focusCents, { whole: true }) })
       : rate + t('debtPlan.aMonth', { amount: formatMoney(debt.monthlyCents, { whole: true }) });
   const month = formatMonth(debt.payoffMonth, 'MMM yyyy');
-  const percent = Math.floor(paid * 100);
+  const percent = progressPercent(paid);
   const focus = focusCents !== null;
   return (
     <Pressable

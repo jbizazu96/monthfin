@@ -58,6 +58,7 @@ import {
   moneyAvailable,
   spending,
   totalDebt,
+  progressPercent,
 } from '@/lib/money';
 import { useT } from '@/lib/i18n';
 import { useHousehold } from '@/lib/session';
@@ -684,7 +685,7 @@ function GoalCard({ goal, status }: { goal: Goal; status: GoalStatus }) {
   const large = useLargeText();
   const t = useT();
   const chip = goalChip(goal, status);
-  const percent = Math.round(status.share * 100);
+  const percent = progressPercent(status.share);
   const label = t(goal.type === 'pay_off' ? 'home.goalPaid' : 'home.goalSaved', {
     name: goal.name,
     done: formatMoney(status.doneCents, { whole: true }),

@@ -11,6 +11,7 @@ import {
   amountBoxText,
   decimalMark,
   amountTypedText,
+  progressPercent,
 } from '../format';
 
 describe('formatMoney', () => {
@@ -196,5 +197,19 @@ describe('typed amounts in each language', () => {
     expect(amountTypedText('')).toBe('');
     setMoneyLanguage('en');
     expect(amountTypedText('1234.5')).toBe('$1,234.5');
+  });
+});
+
+describe('progressPercent', () => {
+  it('shows a true percent as it is', () => {
+    expect(progressPercent(1 - 120000 / 150000)).toBe(20);
+    expect(progressPercent(0.29)).toBe(29);
+    expect(progressPercent(0)).toBe(0);
+    expect(progressPercent(1)).toBe(100);
+  });
+
+  it('rounds down, so nothing looks done early', () => {
+    expect(progressPercent(280 / 6000)).toBe(4);
+    expect(progressPercent(0.9999)).toBe(99);
   });
 });

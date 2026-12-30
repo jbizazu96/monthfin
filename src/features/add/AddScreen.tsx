@@ -58,6 +58,7 @@ import {
   moneyAvailable,
   monthInText,
   monthOfDateKey,
+  progressPercent,
 } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { goBack } from '@/lib/navigation';
@@ -576,7 +577,7 @@ export function AddScreen() {
               month: monthWord,
               amount: money(account.openingBalanceCents),
             })
-          : t('add.impactPaidOff', { percent: Math.round(d.share * 100) }),
+          : t('add.impactPaidOff', { percent: progressPercent(d.share) }),
         share: d.share,
         tone: 'evergreen',
       };
@@ -606,9 +607,9 @@ export function AddScreen() {
         caption: startNote
           ? startNote
           : goal.name === title
-            ? t('add.impactGoalThere', { percent: Math.min(100, Math.round(share * 100)) })
+            ? t('add.impactGoalThere', { percent: Math.min(100, progressPercent(share)) })
             : t('add.impactGoalShare', {
-                percent: Math.min(100, Math.round(share * 100)),
+                percent: Math.min(100, progressPercent(share)),
                 goal: goal.name,
               }),
         share,

@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, CategoryIcon, Money, ProgressBar } from '@/components';
 import { useLargeText } from '@/lib/hooks/useLargeText';
-import { formatMoney, monthInText } from '@/lib/money';
+import { formatMoney, monthInText, progressPercent } from '@/lib/money';
 import { colors, sizes, space } from '@/theme';
 
 import type { DebtRow } from './logic';
@@ -23,7 +23,7 @@ export function DebtLine({ row, divider }: { row: DebtRow; divider: boolean }) {
     : paceCents > 0
       ? t('activity.paceSet', { amount: formatMoney(paceCents, { whole: true }) })
       : null;
-  const percent = Math.floor(share * 100);
+  const percent = progressPercent(share);
   return (
     <Pressable
       accessibilityRole="button"

@@ -36,7 +36,14 @@ import {
 import { useLargeText } from '@/lib/hooks/useLargeText';
 import { useToday } from '@/lib/hooks/useToday';
 import { useUnsavedChanges } from '@/lib/hooks/useUnsavedChanges';
-import { addMonthsToKey, formatMoney, monthInText, savingsBalance, toMonthKey } from '@/lib/money';
+import {
+  addMonthsToKey,
+  formatMoney,
+  monthInText,
+  savingsBalance,
+  toMonthKey,
+  progressPercent,
+} from '@/lib/money';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
@@ -237,7 +244,7 @@ function GoalPage({
   const amountText = formatMoney(amount, { whole: amount % 100 === 0 });
   const left = Math.max(0, liveTarget - liveSaved);
   const share = Math.min(1, liveSaved / Math.max(liveTarget, 1));
-  const percent = Math.floor(share * 100);
+  const percent = progressPercent(share);
   const money = (cents: Cents) => formatMoney(cents, { whole: true });
   const month = (m: MonthKey) => monthInText(m, 'MMM yyyy');
 

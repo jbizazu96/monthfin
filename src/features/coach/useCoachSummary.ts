@@ -13,7 +13,13 @@ import {
   useRecurring,
 } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
-import { addMonthsToKey, monthOfDateKey, savingsBalance, toDateKey } from '@/lib/money';
+import {
+  addMonthsToKey,
+  monthOfDateKey,
+  savingsBalance,
+  toDateKey,
+  progressPercent,
+} from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 
 import {
@@ -114,7 +120,7 @@ export function useCoachSummary(hid: string): string | undefined {
       apr: row.account.interestRate,
       monthlyCents: monthlyPayment(row.account, recurring),
       paidCents: row.real ? row.paceCents : null,
-      paidOffPercent: Math.floor(row.share * 100),
+      paidOffPercent: progressPercent(row.share),
       debtFreeMonth: row.debtFreeMonth,
     })),
     debtFreeMonth: rows.length > 0 ? (debtSummary(rows, month)?.debtFreeMonth ?? null) : undefined,

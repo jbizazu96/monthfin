@@ -25,7 +25,7 @@ import { useLargeText } from '@/lib/hooks/useLargeText';
 import { pageOf } from '@/lib/hooks/usePaged';
 import { useAccounts, useBalanceEntries, useGoals, useRecurring } from '@/lib/firebase';
 import { useToday } from '@/lib/hooks/useToday';
-import { formatMoney } from '@/lib/money';
+import { formatMoney, progressPercent } from '@/lib/money';
 import { originalDebt } from '@/lib/money/debts';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
@@ -97,7 +97,7 @@ export function AccountsScreen() {
                 <View style={{ flex: 1 - paidShare }} />
               </View>
               <AppText variant="caption" color="onGreenMuted">
-                {t('accounts.paidOff', { percent: Math.floor(paidShare * 100) })}
+                {t('accounts.paidOff', { percent: progressPercent(paidShare) })}
               </AppText>
             </>
           ) : null}
@@ -258,7 +258,7 @@ function SavingsLine({ row, divider }: { row: SavingsRow; divider: boolean }) {
         <AppText variant="caption" color="inkMuted">
           {goal
             ? t('accounts.goalShare', {
-                percent: Math.floor(share * 100),
+                percent: progressPercent(share),
                 amount: formatMoney(goal.targetCents, { whole: true }),
               })
             : t('accounts.savingsAccount')}

@@ -178,3 +178,12 @@ export function pressCentsKey(value: string, key: CentsKey): string {
 export function amountTextToCents(value: string): Cents {
   return parseAmountInput(value) ?? 0;
 }
+
+/**
+ * Progress on a debt or a goal (a share from 0 to 1) as a whole percent, the same on every page.
+ * Rounded down, so nothing says 100% before it is done; the tiny extra keeps a true 20% from
+ * showing as 19% (computers store 1 - 1200 / 1500 as 0.19999...).
+ */
+export function progressPercent(share: number): number {
+  return Math.floor(share * 100 + 1e-6);
+}

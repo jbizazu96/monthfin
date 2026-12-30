@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, LoadingScreen, Money, ProgressBar, Screen } from '@/components';
 import { useAccounts, useBalanceEntries } from '@/lib/firebase';
-import { formatMoney, isValidDateKey } from '@/lib/money';
+import { formatMoney, isValidDateKey, progressPercent } from '@/lib/money';
 import { useHousehold } from '@/lib/session';
 import { colors, radius, sizes, space } from '@/theme';
 
@@ -36,7 +36,7 @@ export function PaymentSavedScreen() {
   if (result.afterCents <= 0 && result.beforeCents > 0) {
     return <DebtGoneView account={account} beforeCents={result.beforeCents} />;
   }
-  const percent = Math.round(result.share * 100);
+  const percent = progressPercent(result.share);
   const name = account.name.toLowerCase();
   const repeatOn = params.repeat && isValidDateKey(params.repeat) ? params.repeat : null;
 

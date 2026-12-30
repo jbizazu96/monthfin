@@ -47,6 +47,7 @@ import {
   parseDateKey,
   toDateKey,
   toMonthKey,
+  progressPercent,
 } from '@/lib/money';
 import { AskCoachButton } from '@/features/coach/AskCoachButton';
 import { CountUpMoney } from '@/features/home/CountUpMoney';
@@ -158,7 +159,7 @@ export function DebtScreen() {
   const endMonth = followPlan ? inPlan.payoffMonth : chosen.month;
   const original = originalDebt(account, entries);
   const share = paidOffShare(account, entries);
-  const percent = Math.floor(share * 100);
+  const percent = progressPercent(share);
   const milestone = nextMilestone(share, original);
   // Payments and the interest MonthFin added each month, newest first.
   const allPayments = debtHistory(entries, account.id);

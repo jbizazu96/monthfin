@@ -387,6 +387,7 @@ Cloud Functions (`functions/`, Blaze plan, region us-central1): `createInvite`, 
 - Pay (`pay.ts`): `payBreakdown` (hourly from a salary = yearly / (hours x weeks); weekly = hourly x hours + 1.5 x hourly x overtime; daily = hourly x hours / 5; twice a month = yearly / 24), `grossPerPaycheck`, `compareTakeHome` (share kept, deductions, take-home a month and an hour).
 - Affordability (`affordability.ts`): `usualMoneyLeft` (last 6 finished months, income - spending), `monthlyToSave` (rounded up to dollars, saving from next month through the target month), `checkAffordability` (share of what's left after other goals, the bigger of saving now and paying after), `firstDoableMonth`, `readyMonth`, `savingMilestones`.
 - Biweekly income: use real dates (some months have 3 paychecks), never "2 per month".
+- Progress on a debt or a goal is always `progressPercent(share)` (`format.ts`), rounded down, so every page says the same number, 100% only shows when it is done, and a true 20% never shows as 19%.
 - Format with `Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })`. Round only when displaying.
 
 ---
