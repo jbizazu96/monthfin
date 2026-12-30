@@ -10,8 +10,12 @@
         ],
         "admin": [
           "monthfin-admin"
+        ],
+        "app": [
+          "monthfin-app"
         ]
       }
     }
-  }
+  },
+  "etags": {}
 }

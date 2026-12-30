@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["4K98D27Z68.app.monthfin"],
+        "components": [{ "/": "/*", "comment": "Every monthfin.app link opens MonthFin when it is installed (build 16 and later)." }]
+      }
+    ]
+  }
+}
