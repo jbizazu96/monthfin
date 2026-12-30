@@ -569,6 +569,7 @@ async function tellOwnerSomeoneJoined(hid: string, memberName: string): Promise<
         householdName.slice(0, 60) || words(lang).yourBudget,
         new Date().getFullYear(),
         lang,
+        await appLinkFor(household.ownerId, '/household'),
       ),
       'member-joined',
     );
@@ -1483,7 +1484,13 @@ export const welcomeEmails = onDocumentWritten(
       await sendEmail(
         SENDERS.info,
         user.email,
-        welcomeEmail(name, joined, new Date().getFullYear(), userLang(after)),
+        welcomeEmail(
+          name,
+          joined,
+          new Date().getFullYear(),
+          userLang(after),
+          opensAppLinks(after.device) ? `${APP_LINK}/` : undefined,
+        ),
         'welcome',
       );
     } catch (error) {

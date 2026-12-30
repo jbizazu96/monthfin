@@ -19,6 +19,7 @@ describe('monthfin.app links', () => {
     expect(appLinkRoute('https://monthfin.app/checkin')).toBe('/checkin/recap');
     expect(appLinkRoute('https://monthfin.app/debts')).toBe('/accounts');
     expect(appLinkRoute('https://monthfin.app/reminders')).toBe('/settings/reminders');
+    expect(appLinkRoute('https://monthfin.app/household')).toBe('/settings/invite');
   });
 
   it('keeps only the params a page allows', () => {

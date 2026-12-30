@@ -166,6 +166,7 @@ const en = {
     body2:
       'Don’t know who this is? Open MonthFin, then Profile, then Household members, and tap Remove.',
     footer: 'You got this because you own this budget in MonthFin.',
+    open: 'See Household members',
   },
   coupleEndedPartner: {
     subject: '{whose} MonthFin Pro Couple plan has ended',
@@ -443,6 +444,7 @@ const fr: Words = {
     body2:
       'Vous ne savez pas qui c’est ? Ouvrez MonthFin, puis Profil, puis Membres du foyer, et touchez Retirer.',
     footer: 'Vous recevez cet e-mail car vous êtes propriétaire de ce budget dans MonthFin.',
+    open: 'Voir les membres du foyer',
   },
   coupleEndedPartner: {
     subject: 'La formule MonthFin Pro Couple {whose} est terminée',

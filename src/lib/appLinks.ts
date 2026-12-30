@@ -22,6 +22,7 @@ const PAGES: Record<string, string> = {
   '/plan': '/plan',
   '/year-review': '/year-review',
   '/reminders': '/settings/reminders',
+  '/household': '/settings/invite',
   '/profile': '/profile',
 };
 

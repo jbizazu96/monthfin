@@ -367,6 +367,7 @@ export function welcomeEmail(
   joined: boolean,
   year: number,
   lang: Lang = 'en',
+  openUrl?: string,
 ): Email {
   const w = words(lang).welcome;
   const steps = [w.step1, w.step2, w.step3, ...(joined ? [] : [w.invite])].map((step) =>
@@ -385,6 +386,7 @@ export function welcomeEmail(
         },
         fill(w.reply, {}, lang),
       ],
+      button: openUrl ? { label: words(lang).layout.openApp, url: openUrl } : undefined,
       footer: w.footer,
     },
     year,
@@ -494,6 +496,7 @@ export function memberJoinedEmail(
   householdName: string,
   year: number,
   lang: Lang = 'en',
+  openUrl?: string,
 ): Email {
   const w = words(lang);
   const params = {
@@ -507,6 +510,7 @@ export function memberJoinedEmail(
       preview: fill(w.memberJoined.preview, params, lang),
       title: fill(w.memberJoined.title, params, lang),
       paragraphs: [fill(w.memberJoined.body1, params, lang), fill(w.memberJoined.body2, {}, lang)],
+      button: openUrl ? { label: w.memberJoined.open, url: openUrl } : undefined,
       footer: w.memberJoined.footer,
     },
     year,

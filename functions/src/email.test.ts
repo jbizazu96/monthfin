@@ -470,3 +470,14 @@ test('only phones that open monthfin.app links get the button', () => {
   assert.equal(opensAppLinks({ platform: 'ios' }), false);
   assert.equal(opensAppLinks(undefined), false);
 });
+
+test('welcome and joined emails link into the app only when the phone can open it', () => {
+  assert.ok(!welcomeEmail('Ana', false, 2026).html.includes('monthfin.app'));
+  const welcome = welcomeEmail('Ana', false, 2026, 'en', `${APP_LINK}/`);
+  assert.ok(welcome.html.includes('>Open MonthFin</a>'));
+  assert.ok(welcome.text.includes('https://monthfin.app/'));
+  assert.ok(!memberJoinedEmail('Ana', 'Bo', 'Home', 2026).html.includes('monthfin.app'));
+  const joined = memberJoinedEmail('Ana', 'Bo', 'Home', 2026, 'fr', `${APP_LINK}/household`);
+  assert.ok(joined.html.includes('>Voir les membres du foyer</a>'));
+  assert.ok(joined.html.includes('https://monthfin.app/household'));
+});
