@@ -387,21 +387,29 @@ export function useCheckinsSettled(hid: string): MonthKey[] | undefined {
   );
 }
 
-/** The month the check-in last opened by itself for this person (first open of a month). */
-export function useCheckinAutoOpened(uid: string): MonthKey | null | undefined {
-  return useListener<MonthKey | null>(
-    `checkinOpened|${uid}`,
+/**
+ * Home's popups this person already answered: key -> day. null when it can't be read, so a popup
+ * doesn't keep coming back.
+ */
+export function useHomeAsked(uid: string): Record<string, DateKey> | null | undefined {
+  return useListener<Record<string, DateKey> | null>(
+    `homeAsks|${uid}`,
     (onValue, onError) =>
       onSnapshot(
-        doc(db, paths.userPrivate(uid, 'checkin')),
+        doc(db, paths.userPrivate(uid, 'homeAsks')),
         (s) => {
-          const month: unknown = s.data()?.openedFor;
-          onValue(typeof month === 'string' ? month : null);
+          const raw: unknown = s.data()?.asked;
+          const asked: Record<string, DateKey> = {};
+          if (raw && typeof raw === 'object') {
+            for (const [key, day] of Object.entries(raw)) {
+              if (typeof day === 'string') asked[key] = day;
+            }
+          }
+          onValue(asked);
         },
         onError,
       ),
-    // When it can't be read, count it as opened: better no page than one that keeps coming.
-    '9999-12',
+    null,
   );
 }
 

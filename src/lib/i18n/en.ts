@@ -514,6 +514,7 @@ export const en = {
     askCoachExample: '“How am I doing this month?”',
     askCoachQuoted: '“{question}”',
     yearReview: 'Your {year} in review',
+    yearReviewOpen: 'See my year',
     yearReviewHint: 'Shows your year in numbers',
     yearReviewBody: 'Money in, saved, your best month and your wins.',
     billHintTitle: 'Is {name} a monthly bill?',

@@ -5,10 +5,10 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, Money, RowIcon, Screen } from '@/components';
 import { ProPlans } from '@/features/pro/ProSheet';
-import { hidePartnerInvite, signOutUser } from '@/lib/firebase';
+import { hidePartnerInvite, markHomeAsked, signOutUser } from '@/lib/firebase';
 import { justBought } from '@/lib/paywall';
 import { showToast } from '@/lib/toast';
-import { AFTER_SEND_DAYS, hideUntil, NOT_NOW_DAYS } from '@/features/settings/partnerInvite';
+import { AFTER_SEND_DAYS, hideUntil } from '@/features/settings/partnerInvite';
 import { storeReady } from '@/lib/purchases';
 import { Rise } from '@/features/home/Rise';
 import { WashBackdrop } from '@/features/purchase/WashBackdrop';
@@ -77,11 +77,10 @@ export function ReadyScreen() {
         partnerName={partnerName}
         onDone={(sent) => {
           const today = toDateKey(new Date());
-          // The Home card waits: the code works 48 hours, and "Not now" means not this week.
-          void hidePartnerInvite(
-            session.user.uid,
-            hideUntil(today, sent ? AFTER_SEND_DAYS : NOT_NOW_DAYS),
-          );
+          // Asked here already, so no popup on Home: "Not now" leaves the card there, and after
+          // sending it waits while the code works (48 hours).
+          void markHomeAsked(session.user.uid, 'invite', today);
+          if (sent) void hidePartnerInvite(session.user.uid, hideUntil(today, AFTER_SEND_DAYS));
           finish();
           if (sent) showToast(t('invite.sentTitle'), t('invite.sentBody'));
         }}

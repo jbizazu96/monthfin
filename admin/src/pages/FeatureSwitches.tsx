@@ -15,7 +15,11 @@ const FEATURES: { key: FeatureKey; name: string; what: string }[] = [
   },
   { key: 'loanCalculator', name: 'Loan calculator', what: 'The tile in Home’s Plan ahead.' },
   { key: 'payCalculator', name: 'Pay calculator', what: 'The tile in Home’s Plan ahead.' },
-  { key: 'billHints', name: '“Is X a monthly bill?”', what: 'The suggestion card on Home.' },
+  {
+    key: 'billHints',
+    name: '“Is X a monthly bill?”',
+    what: 'The suggestion on Home: a popup first, then a card after Later.',
+  },
   {
     key: 'paydayPopup',
     name: 'Payday popup',

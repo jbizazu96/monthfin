@@ -34,7 +34,7 @@ import {
   replanChoices,
 } from '@/features/goals/logic';
 import { t } from '@/lib/i18n';
-import { CHECKIN_LATE_DAYS, checkinReminderDay } from '@/lib/notifications/checkinDays';
+import { checkinReminderDay } from '@/lib/notifications/checkinDays';
 
 // The monthly check-in (mockups 15-17): look back at a month, then plan the next one.
 
@@ -58,38 +58,18 @@ export function snoozeUntil(today: DateKey): DateKey {
 }
 
 /**
- * Whether Home shows the check-in card: near the end of a month (or early in the next) when
- * that month has entries and nobody in the household has checked in for it yet. "Later" hides
- * it until `snoozedUntil`.
+ * Whether Home offers the check-in (a popup first, then its card): near the end of a month (or early in the next) when
+ * that month has entries and nobody in the household has checked in for it yet.
  */
 export function shouldOfferCheckin(
   today: DateKey,
   checkedIn: MonthKey[],
   summaries: Record<MonthKey, MonthSummary>,
-  snoozedUntil: DateKey | null = null,
 ): boolean {
   const day = Number(today.slice(8, 10));
   if (day < CHECKIN_FROM_DAY && day > CHECKIN_UNTIL_DAY) return false;
-  if (snoozedUntil && today < snoozedUntil) return false;
   const month = checkinMonth(today);
   return !checkedIn.includes(month) && (summaries[month]?.entryCount ?? 0) > 0;
-}
-
-/**
- * The month the check-in opens by itself for, at the first open from the 1st to the 5th
- * (Josue's rule): last month, when it has entries, nobody in the household checked in for it or
- * kept its plan, and it hasn't opened by itself for this person yet. Otherwise null.
- */
-export function autoOpenCheckinFor(
-  today: DateKey,
-  settled: MonthKey[],
-  summaries: Record<MonthKey, MonthSummary>,
-  openedFor: MonthKey | null,
-): MonthKey | null {
-  if (Number(today.slice(8, 10)) > CHECKIN_LATE_DAYS) return null;
-  const month = addMonthsToKey(today.slice(0, 7), -1);
-  if (settled.includes(month) || openedFor === month) return null;
-  return (summaries[month]?.entryCount ?? 0) > 0 ? month : null;
 }
 
 /** How far back a late check-in can go. */

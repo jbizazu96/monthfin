@@ -17,7 +17,6 @@ import { AppText, Button, Card, IconButton, Screen } from '@/components';
 import {
   keepPlanForNextMonth,
   reportWriteError,
-  snoozeCheckin,
   useAccounts,
   useBalanceEntries,
   useBudgets,
@@ -53,7 +52,6 @@ import {
   debtChange,
   keptCents,
   recapHighlights,
-  snoozeUntil,
   type Highlight,
 } from './logic';
 import { StepDots } from './StepDots';
@@ -142,8 +140,7 @@ export function RecapScreen() {
           label={t('checkin.later')}
           accessibilityHint={t('checkin.laterHint')}
           onPress={() => {
-            // Not awaited: hides the Home card for a couple of days, on every phone of yours.
-            snoozeCheckin(uid, snoozeUntil(today)).catch(reportWriteError('snoozeCheckin'));
+            // The card stays on Home until the check-in is done (Josue's rule).
             // The month has ended and this month has no plan of its own yet: keep last month's?
             // YES saves it and stops the reminders; NO keeps a reminder each day until the 5th.
             const planning = addMonthsToKey(month, 1);

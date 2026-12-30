@@ -93,6 +93,11 @@ service cloud.firestore {
           || (signedIn() && me() == userId && docId == 'tour'
             && data().keys().hasOnly(['doneOn'])
             && isDateKey(data().doneOn))
+          // Home's popups already answered (check-in, monthly bill, invite, year in review).
+          || (signedIn() && me() == userId && docId == 'homeAsks'
+            && data().keys().hasOnly(['asked'])
+            && data().asked is map
+            && data().asked.size() <= 300)
           // The Home card "Invite <partner>" hidden until this day.
           || (signedIn() && me() == userId && docId == 'invite'
             && data().keys().hasOnly(['snoozedUntil'])

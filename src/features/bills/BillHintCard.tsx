@@ -18,13 +18,16 @@ import type { DateKey } from '@/types';
 
 import { shortDate } from '@/features/debts/logic';
 
+import { useAskFirst } from '@/features/home/asks/useAskFirst';
+
 import { billSuggestions } from './suggest';
 import { useT } from '@/lib/i18n';
 
 /**
  * Home: "Looks like a monthly bill". When the same spending shows up two months in a row
- * (rent, phone, a subscription), ask once whether to make it a repeating bill. "Make it a bill"
- * adds it to Bills (with its reminder); "Not now" hides it for a while. One card at a time.
+ * (rent, phone, a subscription), ask once, in a popup, whether to make it a repeating bill. After
+ * "Later" it stays here as a card. "Make it a bill" adds it to Bills (with its reminder); "Not
+ * now" on the card hides it for a while. One at a time.
  */
 export function BillHintCard({ hid, uid, today }: { hid: string; uid: string; today: DateKey }) {
   const t = useT();
@@ -37,21 +40,43 @@ export function BillHintCard({ hid, uid, today }: { hid: string; uid: string; to
   const snoozed = useBillHintSnoozes(uid);
   const reminders = useReminderSettings(uid);
 
-  if (!thisMonth || !lastMonth || !monthBefore || !recurring || !categories || !snoozed) {
-    return null;
-  }
-  const names = Object.fromEntries(categories.map((c) => [c.id, c.name]));
-  const [hint] = billSuggestions(
-    [...thisMonth, ...lastMonth, ...monthBefore],
-    recurring,
-    today,
-    snoozed,
-    names,
+  const loaded = thisMonth && lastMonth && monthBefore && recurring && categories && snoozed;
+  const hint = loaded
+    ? billSuggestions(
+        [...thisMonth, ...lastMonth, ...monthBefore],
+        recurring,
+        today,
+        snoozed,
+        Object.fromEntries(categories.map((c) => [c.id, c.name])),
+      )[0]
+    : undefined;
+  const title = hint ? t('cards.billHintTitle', { name: hint.name }) : '';
+  const message = hint
+    ? [
+        t('cards.billHintPaid', {
+          amount: formatMoney(hint.amountCents),
+          first: shortDate(hint.dates[0]),
+          second: shortDate(hint.dates[1]),
+        }),
+        t(reminders?.bills === false ? 'cards.billHintNoRemind' : 'cards.billHintRemind', {
+          date: shortDate(hint.nextDate),
+        }),
+      ].join(' ')
+    : '';
+  // Asked in a popup first; the card is for later.
+  const showCard = useAskFirst(
+    uid,
+    hint
+      ? {
+          kind: 'bill',
+          key: `bill-${hint.key}`,
+          title,
+          message,
+          confirmLabel: t('cards.makeBill'),
+          onConfirm: makeBill,
+        }
+      : null,
   );
-  if (!hint) return null;
-
-  const amount = formatMoney(hint.amountCents);
-  const [first, second] = hint.dates;
 
   function makeBill() {
     if (!hint) return;
@@ -75,17 +100,13 @@ export function BillHintCard({ hid, uid, today }: { hid: string; uid: string; to
     );
   }
 
+  if (!hint || !showCard) return null;
   return (
     <Card tone="mint" style={styles.card}>
       <AppText variant="h2" accessibilityRole="header">
-        {t('cards.billHintTitle', { name: hint.name })}
+        {title}
       </AppText>
-      <AppText color="inkMuted">
-        {t('cards.billHintPaid', { amount, first: shortDate(first), second: shortDate(second) })}{' '}
-        {t(reminders?.bills === false ? 'cards.billHintNoRemind' : 'cards.billHintRemind', {
-          date: shortDate(hint.nextDate),
-        })}
-      </AppText>
+      <AppText color="inkMuted">{message}</AppText>
       <Button label={t('cards.makeBill')} onPress={makeBill} />
       <Button
         variant="text"

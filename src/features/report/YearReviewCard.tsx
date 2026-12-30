@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Card } from '@/components';
+import { useAskFirst } from '@/features/home/asks/useAskFirst';
 import { ProSheet, useProAccess } from '@/features/pro';
 import { useToday } from '@/lib/hooks/useToday';
 import { hasProFeature, SUBSCRIPTIONS_LIVE } from '@/lib/plans';
@@ -17,17 +18,37 @@ import { useT } from '@/lib/i18n';
  * Home, from December 15 to January 31: "Your 2026 in review" (MonthFin Pro), once that year
  * has entries. Without Pro it opens the subscription sheet.
  */
-export function YearReviewCard({ months }: { months: Record<MonthKey, MonthSummary> }) {
+export function YearReviewCard({
+  uid,
+  months,
+}: {
+  uid: string;
+  months: Record<MonthKey, MonthSummary>;
+}) {
   const t = useT();
   const today = useToday();
   const access = useProAccess();
   const [upgrade, setUpgrade] = useState(false);
   const year = reviewYearFor(today);
-  if (year === null) return null;
-  const logged = Object.entries(months).some(
-    ([month, summary]) => month.startsWith(`${year}-`) && summary.entryCount > 0,
+  const logged =
+    year !== null &&
+    Object.entries(months).some(
+      ([month, summary]) => month.startsWith(`${year}-`) && summary.entryCount > 0,
+    );
+  // Asked in a popup first; the card is for later.
+  const showCard = useAskFirst(
+    uid,
+    logged
+      ? {
+          kind: 'year',
+          key: `year-${year}`,
+          title: t('cards.yearReview', { year }),
+          message: t('cards.yearReviewBody'),
+          confirmLabel: t('cards.yearReviewOpen'),
+          onConfirm: open,
+        }
+      : null,
   );
-  if (!logged) return null;
 
   function open() {
     if (access && !hasProFeature(access, SUBSCRIPTIONS_LIVE)) {
@@ -37,6 +58,7 @@ export function YearReviewCard({ months }: { months: Record<MonthKey, MonthSumma
     router.push({ pathname: '/year-review', params: { year: String(year) } });
   }
 
+  if (!logged || !showCard) return null;
   return (
     <>
       <Pressable

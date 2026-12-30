@@ -47,7 +47,8 @@ export const paths = {
       | 'review'
       | 'billHints'
       | 'tour'
-      | 'invite',
+      | 'invite'
+      | 'homeAsks',
   ) => `users/${uid}/private/${docId}`,
   /** One document per phone that gets push notifications; the id is the FCM token. */
   pushTokens: (uid: string) => `users/${uid}/pushTokens`,

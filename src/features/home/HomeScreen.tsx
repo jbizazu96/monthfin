@@ -76,13 +76,15 @@ import { goalStatus, type GoalStatus } from '@/features/goals/logic';
 import { ProNoticeCard } from '@/features/pro/ProNoticeCard';
 import { InvitePartnerCard } from '@/features/settings/InvitePartnerCard';
 
+import { HomeAsks } from './asks/HomeAsks';
+import { checkinAskKey } from './asks/logic';
+import { useAskFirst } from './asks/useAskFirst';
 import { AppNoticeCard } from './AppNoticeCard';
 import { CountUpMoney } from './CountUpMoney';
 import { useGlass } from '@/components/glass';
 import { GoalRing } from './GoalRing';
 import { GoalIcon } from '@/features/goals/GoalIcon';
 import { HomeTour } from '@/features/tour/HomeTour';
-import { CheckinAutoOpen } from '@/features/checkin/CheckinAutoOpen';
 import { TourSpot } from '@/features/tour/TourSpot';
 import { HeroGradient } from './HeroGradient';
 import { Rise } from './Rise';
@@ -176,7 +178,7 @@ export function HomeScreen() {
     months !== undefined &&
     checkins !== undefined &&
     snoozedUntil !== undefined &&
-    shouldOfferCheckin(today, checkins, months, snoozedUntil);
+    shouldOfferCheckin(today, checkins, months);
 
   const win =
     debtPlan && accounts && balanceEntries && recurring
@@ -285,7 +287,7 @@ export function HomeScreen() {
       <ProNoticeCard />
       <InvitePartnerCard />
       <AskCoachCard question={coachQuestion} />
-      {months && yearReview ? <YearReviewCard months={months} /> : null}
+      {months && yearReview ? <YearReviewCard uid={uid} months={months} /> : null}
 
       <Rise order={2}>
         <View style={styles.section}>
@@ -340,7 +342,9 @@ export function HomeScreen() {
 
       {offerCheckin ? (
         <CheckinCard
+          uid={uid}
           month={checkinMonth(today)}
+          snoozed={!!snoozedUntil && today < snoozedUntil}
           today={today}
           onLater={() =>
             snoozeCheckin(uid, snoozeUntil(today)).catch(reportWriteError('snoozeCheckin'))
@@ -445,7 +449,7 @@ export function HomeScreen() {
           </View>
         )}
       </Rise>
-      <CheckinAutoOpen uid={uid} hid={session.household.id} />
+      <HomeAsks uid={uid} />
       <HomeTour
         uid={uid}
         planAhead={bigPurchase || debtPlanTool || loanCalculator || payCalculator}
@@ -454,31 +458,45 @@ export function HomeScreen() {
   );
 }
 
-/** Near the end of a month (and early in the next): look back and plan the next one. */
+/**
+ * Near the end of a month (and early in the next): look back and plan the next one. A popup asks
+ * first; after "Later" this card stays on Home ("Later" on the card hides it for 2 days).
+ */
 function CheckinCard({
+  uid,
   month,
   today,
+  snoozed,
   onLater,
 }: {
+  uid: string;
   month: string;
   today: string;
+  snoozed: boolean;
   onLater: () => void;
 }) {
   const t = useT();
   const name = formatMonth(month, 'MMMM');
   const finished = month < today.slice(0, 7);
+  const title = t(finished ? 'home.checkinDone' : 'home.checkinAlmost', { month: name });
+  const message = t('home.checkinBody', { next: monthInText(addMonthsToKey(month, 1), 'MMMM') });
+  const start = () => router.push({ pathname: '/checkin/recap', params: { month } });
+  const showCard = useAskFirst(uid, {
+    kind: 'checkin',
+    key: checkinAskKey(month, today),
+    title,
+    message,
+    confirmLabel: t('home.startCheckin'),
+    onConfirm: start,
+  });
+  if (!showCard || snoozed) return null;
   return (
     <Card tone="mint" style={styles.checkin}>
       <AppText variant="h2" accessibilityRole="header">
-        {t(finished ? 'home.checkinDone' : 'home.checkinAlmost', { month: name })}
+        {title}
       </AppText>
-      <AppText color="inkMuted">
-        {t('home.checkinBody', { next: monthInText(addMonthsToKey(month, 1), 'MMMM') })}
-      </AppText>
-      <Button
-        label={t('home.startCheckin')}
-        onPress={() => router.push({ pathname: '/checkin/recap', params: { month } })}
-      />
+      <AppText color="inkMuted">{message}</AppText>
+      <Button label={t('home.startCheckin')} onPress={start} />
       <Button
         variant="text"
         label={t('home.later')}

@@ -67,13 +67,7 @@ export {
   type CategoryChange,
 } from './settings';
 export { deleteDebtPlan, saveDebtPlan } from './debtPlan';
-export {
-  keepPlanForNextMonth,
-  markCheckinAutoOpened,
-  saveCheckin,
-  snoozeCheckin,
-  type CheckinInput,
-} from './checkins';
+export { keepPlanForNextMonth, saveCheckin, snoozeCheckin, type CheckinInput } from './checkins';
 export {
   createGoal,
   deleteGoal,
@@ -109,7 +103,7 @@ export {
   useCategories,
   useCheckins,
   useCheckinsSettled,
-  useCheckinAutoOpened,
+  useHomeAsked,
   useBillHintSnoozes,
   usePartnerInviteHidden,
   useTourDone,
@@ -150,5 +144,6 @@ export {
 } from './hooks';
 export type { WinsRecord } from './converters';
 export { sendFeedback, type FeedbackKind } from './feedback';
+export { markHomeAsked } from './homeAsks';
 export { hidePartnerInvite, markTourDone } from './tour';
 export { saveInterest } from './interest';

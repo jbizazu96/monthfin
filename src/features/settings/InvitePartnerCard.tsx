@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, RowIcon } from '@/components';
+import { useAskFirst } from '@/features/home/asks/useAskFirst';
 import { useProAccess } from '@/features/pro/useProAccess';
 import { hidePartnerInvite, usePartnerInviteHidden } from '@/lib/firebase';
 import { useLargeText } from '@/lib/hooks/useLargeText';
@@ -17,7 +18,7 @@ import { sendPartnerInvite } from './sendPartnerInvite';
 
 /**
  * On Home (Josue's request): "Invite <partner>" while the owner of a Couple budget with Pro
- * Couple is still alone in it. Send invite shares the monthfin.app/join link (then the card
+ * Couple is still alone in it: a popup first, this card after "Later". Send invite shares the monthfin.app/join link (then the card
  * rests for the code's 48 hours); Not now hides it for a week.
  */
 export function InvitePartnerCard() {
@@ -29,28 +30,45 @@ export function InvitePartnerCard() {
   const large = useLargeText();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!session || !access || hidden === undefined) return null;
-
-  const { household, user, profile } = session;
-  const show = showPartnerInvite({
-    isOwner: household.ownerId === user.uid,
-    audience: household.audience,
-    memberCount: household.memberIds.length,
-    couplePaid: access.plan === 'couple' && access.via === 'own',
-    hiddenUntil: hidden,
-    today,
-  });
-  if (!show) return null;
-  const name = household.partnerName.trim() || t('invite.partnerFallback');
+  const household = session?.household;
+  const uid = session?.user.uid ?? '';
+  const offer =
+    !!household &&
+    !!access &&
+    hidden !== undefined &&
+    showPartnerInvite({
+      isOwner: household.ownerId === uid,
+      audience: household.audience,
+      memberCount: household.memberIds.length,
+      couplePaid: access.plan === 'couple' && access.via === 'own',
+      hiddenUntil: hidden,
+      today,
+    });
+  const name = household?.partnerName.trim() || t('invite.partnerFallback');
+  // Asked in a popup first; the card is for later (and shows when the invite can't be sent).
+  const showCard = useAskFirst(
+    uid,
+    offer
+      ? {
+          kind: 'invite',
+          key: 'invite',
+          title: t('invite.partnerCardTitle', { name }),
+          message: t('invite.partnerCardBody'),
+          confirmLabel: t('invite.partnerCardSend'),
+          onConfirm: send,
+        }
+      : null,
+  );
 
   function send() {
+    if (!session) return;
     setBusy(true);
     setError(null);
-    sendPartnerInvite(profile.name)
+    sendPartnerInvite(session.profile.name)
       .then((shared) => {
         setBusy(false);
         if (!shared) return;
-        void hidePartnerInvite(user.uid, hideUntil(today, AFTER_SEND_DAYS));
+        void hidePartnerInvite(uid, hideUntil(today, AFTER_SEND_DAYS));
         showToast(t('invite.sentTitle'), t('invite.sentBody'));
       })
       .catch((e: unknown) => {
@@ -59,6 +77,7 @@ export function InvitePartnerCard() {
       });
   }
 
+  if (!offer || !showCard) return null;
   return (
     <Card tone="mint" style={styles.card}>
       <View style={styles.top}>
@@ -84,7 +103,7 @@ export function InvitePartnerCard() {
           variant="text"
           label={t('cards.notNow')}
           disabled={busy}
-          onPress={() => void hidePartnerInvite(user.uid, hideUntil(today, NOT_NOW_DAYS))}
+          onPress={() => void hidePartnerInvite(uid, hideUntil(today, NOT_NOW_DAYS))}
         />
       </View>
     </Card>

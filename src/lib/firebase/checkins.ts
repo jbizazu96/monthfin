@@ -45,11 +45,6 @@ export function snoozeCheckin(uid: string, until: DateKey): Promise<void> {
   );
 }
 
-/** The check-in opened by itself for this month (first open of the next one): only once. */
-export function markCheckinAutoOpened(uid: string, month: MonthKey): Promise<void> {
-  return setDoc(doc(db, paths.userPrivate(uid, 'checkin')), { openedFor: month }, { merge: true });
-}
-
 /**
  * "Not now" on a month that has ended, then YES: keep using the plan for the next month. Saves
  * it as that month's own plan and marks the month `kept`, so the reminders and the Home card

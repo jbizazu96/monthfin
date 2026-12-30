@@ -531,6 +531,7 @@ export const fr: Texts = {
     askCoachExample: '« Comment je m’en sors ce mois-ci ? »',
     askCoachQuoted: '« {question} »',
     yearReview: 'Votre année {year} en bref',
+    yearReviewOpen: 'Voir mon année',
     yearReviewHint: 'Montre votre année en chiffres',
     yearReviewBody: 'Argent reçu, épargne, votre meilleur mois et vos victoires.',
     billHintTitle: '{name}, une facture mensuelle ?',
