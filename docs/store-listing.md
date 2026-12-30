@@ -26,7 +26,7 @@ You type in what you spend, earn, owe and save, and MonthFin does the math: how 
 
 LOG IT IN SECONDS
 • Quick add: amount, category, done
-• Your top four categories are one tap away
+• Your categories are one tap away
 • "Nothing spent today" counts too
 
 SEE WHERE YOU STAND
@@ -41,6 +41,16 @@ PAY OFF DEBT
 SAVE FOR WHAT MATTERS
 • Savings goals with a monthly pace to stay on track
 • Celebrate when you reach them
+
+PLAN AHEAD
+• Can we afford it? Check a big purchase before you commit
+• Compare two ways to pay off your debts, step by step
+• Loan and pay calculators
+
+ASK COACH
+• An AI assistant that answers questions about your own budget, in plain words
+• Only if you say yes first: you see what Coach gets before anything is sent
+• General guidance, not financial advice
 
 PLAN TOGETHER
 • With MonthFin Pro Couple, invite your partner with a code; you share one budget
@@ -88,7 +98,7 @@ Vous notez ce que vous dépensez, gagnez, devez et épargnez, et MonthFin fait l
 
 NOTEZ EN QUELQUES SECONDES
 • Ajout rapide : le montant, la catégorie, c’est fait
-• Vos quatre catégories principales à portée d’un geste
+• Vos catégories à portée d’un geste
 • « Aucune dépense aujourd’hui » compte aussi
 
 VOYEZ OÙ VOUS EN ÊTES
@@ -103,6 +113,16 @@ REMBOURSEZ VOS DETTES
 ÉPARGNEZ POUR CE QUI COMPTE
 • Des objectifs d’épargne avec un montant mensuel pour rester dans les temps
 • Une petite fête quand vous les atteignez
+
+VOYEZ PLUS LOIN
+• Est-ce dans nos moyens ? Vérifiez un gros achat avant de vous engager
+• Comparez deux façons de rembourser vos dettes, étape par étape
+• Calculateurs de prêt et de salaire
+
+DEMANDEZ À COACH
+• Un assistant IA qui répond à vos questions sur votre budget, avec des mots simples
+• Seulement si vous acceptez : vous voyez ce que Coach reçoit avant tout envoi
+• Des conseils généraux, pas des conseils financiers
 
 PRÉVOYEZ ENSEMBLE
 • Avec MonthFin Pro Couple, invitez votre partenaire avec un code : vous partagez un seul budget
@@ -191,7 +211,7 @@ Data linked to you, all for **App Functionality** only:
 
 ## Screenshots needed
 
-- iPhone 6.9" (1320 x 2868) and 6.5" (1284 x 2778): 3 to 10 each. Suggested: Home, Quick add, Activity, Debt detail, Goals, Monthly check-in.
+- iPhone 6.9" (1320 x 2868): 3 to 10; App Store Connect uses them for smaller iPhones too. Suggested order: Home, Quick add, Activity, Debt detail, Goals, Monthly check-in.
 - Google Play phone: at least 2, from 1080 x 1920 up. Plus the feature graphic (1024 x 500): `docs/store/feature-graphic.png`.
 - Use a demo account with made-up numbers, not real family data.
 
@@ -201,9 +221,11 @@ Paste into App Store Connect → App Review Information → Notes:
 
 > MonthFin is a family budget app. People type in their own expenses, income, debts and savings; there is no bank connection.
 >
-> Review account (email already confirmed, with made-up sample data): see the sign-in fields above. If its trial has ended it is read only: tap any + or Save to see the plans, and start the trial with your sandbox account.
+> Review account (email already confirmed, with made-up sample data): see the sign-in fields above. It has MonthFin Essential, given by us, so everything can be used without buying.
 >
-> Coach (the Coach tab) is an AI assistant. Before anything is sent, the person reads what Coach sees and agrees on the "Meet Coach" screen; only then are their question and a summary of their month's totals sent to the AI provider to answer. Names and emails are never sent.
+> To see the subscriptions: Profile → Your plan → Upgrade shows MonthFin Pro Single and Couple. To see all three plans and the free trial, create a new account (Sign in with Apple is quickest): they are on the last page of setting up.
+>
+> Coach (the Coach tab) is an AI assistant. Before anything is sent, the person reads what Coach sees and agrees on the "Meet Coach" screen; only then are their question and a summary of their month's totals sent to Claude, made by Anthropic, to answer. Names and emails are never sent.
 >
 > Plans: every new account picks a plan on the last page of setting up, with a 2-week free trial (introductory offer). After the trial, without a plan, MonthFin is read only (see, export, delete account) and adding anything shows the plans. Profile → Account → Your plan also opens them. Restore purchase is on every plans screen.
 >
@@ -213,7 +235,7 @@ Paste into App Store Connect → App Review Information → Notes:
 
 Checklist behind those notes:
 
-- **App Store review account:** give Apple a demo email and password with sample data already entered. The email must already be confirmed (the app shows only "Check your email" until it is). Set it up through onboarding with a sandbox trial, so it opens on Home.
+- **App Store review account:** give Apple a demo email and password with sample data already entered. The email must already be confirmed (the app shows only "Check your email" until it is). Give it MonthFin Essential for 6 months from the dashboard (Support), so it doesn't turn read only during review and Your plan still offers MonthFin Pro.
 - **Sign in with Apple** is offered next to Google sign-in, as Apple requires.
 - **Account deletion** is in Profile → Delete account (Apple guideline 5.1.1(v)). With an active subscription it first says to cancel it in the store (Manage subscription).
 - **Subscriptions:** the plans show on the last page of onboarding, from Profile → Your plan, on any add or change without a plan, and on Coach once MonthFin Essential's questions are used. Apple's reviewers buy with their own sandbox accounts.
