@@ -15,6 +15,7 @@ import {
   csvFileName,
   entriesCsv,
   exportSummary,
+  inviteLink,
   inviteMessage,
   inviteTimeLeft,
   move,
@@ -211,5 +212,15 @@ describe('CSV', () => {
     expect(
       exportSummary({ '2026-12': month(4), '2026-09': month(3), '2026-10': month(0) }),
     ).toEqual({ count: 7, first: '2026-09', last: '2026-12' });
+  });
+});
+
+describe('the invite link', () => {
+  it('opens Join with the code', () => {
+    expect(inviteLink('7KQ2PX')).toBe('https://monthfin.app/join/7KQ2PX');
+  });
+
+  it('is in the message Send invite shares', () => {
+    expect(inviteMessage('Josue', '7KQ2PX')).toContain(inviteLink('7KQ2PX'));
   });
 });

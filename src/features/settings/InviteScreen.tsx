@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 import {
+  Check,
   Clock,
   Crown,
+  Link,
   Lock,
   type LucideIcon,
   Plus,
@@ -24,6 +26,7 @@ import {
   type Invite,
 } from '@/lib/firebase';
 import { confirmDanger, showNotice } from '@/lib/dialog';
+import { copyText } from '@/lib/clipboard';
 import { goBack } from '@/lib/navigation';
 import { useHousehold } from '@/lib/session';
 import { categoryColors, colors, fonts, radius, sizes, space } from '@/theme';
@@ -38,6 +41,7 @@ import {
   fullTitle,
   inviteMessage,
   inviteState,
+  inviteLink,
   inviteTimeLeft,
   memberLimit,
   planLine,
@@ -136,6 +140,7 @@ export function InviteScreen() {
   // "Kerene was removed", under the list after the owner removes someone.
   const [removedName, setRemovedName] = useState<string | null>(null);
   const [planSheet, setPlanSheet] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   // Only the answer sets state (not the start), so this can run from the effect below.
   const request = useCallback(() => {
@@ -174,6 +179,21 @@ export function InviteScreen() {
   function send() {
     if (!shownCode) return;
     Share.share({ message: inviteMessage(profile.name, shownCode.code) }).catch(() => undefined);
+  }
+
+  // "Copy link": the monthfin.app/join link, to paste anywhere (Josue's request). A build without
+  // the clipboard part opens the share menu with the link instead.
+  function copyLink() {
+    if (!shownCode) return;
+    const link = inviteLink(shownCode.code);
+    void copyText(link).then((done) => {
+      if (!done) {
+        Share.share({ message: link }).catch(() => undefined);
+        return;
+      }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
   }
 
   function askToRemove(member: { uid: string; name: string }) {
@@ -383,6 +403,28 @@ export function InviteScreen() {
                     {inviteTimeLeft(shownCode.expiresAt, receivedAt)}
                   </AppText>
                 </View>
+                <Button
+                  variant="text"
+                  label={t(copied ? 'invite.linkCopied' : 'invite.copyLink')}
+                  icon={
+                    copied ? (
+                      <Check
+                        size={sizes.iconSmall}
+                        color={colors.evergreen}
+                        strokeWidth={sizes.iconStroke}
+                      />
+                    ) : (
+                      <Link
+                        size={sizes.iconSmall}
+                        color={colors.evergreen}
+                        strokeWidth={sizes.iconStroke}
+                      />
+                    )
+                  }
+                  accessibilityHint={t('invite.copyLinkHint')}
+                  onPress={copyLink}
+                  style={styles.copy}
+                />
               </>
             ) : error ? (
               <>
@@ -493,6 +535,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   codeChar: { fontFamily: fonts.displaySemiBold, fontSize: 30, color: colors.ink },
+  copy: { alignSelf: 'center' },
   timeChip: {
     flexDirection: 'row',
     alignItems: 'center',

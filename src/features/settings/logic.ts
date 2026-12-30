@@ -173,6 +173,11 @@ export function inviteState(
   return 'code';
 }
 
+/** The invite link the partner taps (monthfin.app, build 16): opens Join with the code typed in. */
+export function inviteLink(code: string): string {
+  return `https://monthfin.app/join/${code}`;
+}
+
 /** The text sent with "Send invite". */
 export function inviteMessage(fromName: string, code: string): string {
   return t('invite.message', { name: fromName, code });

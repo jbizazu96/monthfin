@@ -1672,6 +1672,9 @@ export const fr: Texts = {
     range: 'de {start} à {end}',
   },
   invite: {
+    copyLink: 'Copier le lien',
+    linkCopied: 'Lien copié',
+    copyLinkHint: 'Copie le lien d’invitation, à coller dans un message',
     partnerTitle: 'Invitez {name} dans votre budget',
     partnerIntro: 'Chacun a son propre compte sur son téléphone, et vous partagez un seul budget.',
     partnerPoint1: 'Le même budget, les mêmes factures et objectifs',

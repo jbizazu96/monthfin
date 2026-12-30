@@ -1622,6 +1622,9 @@ export const en = {
     range: '{start} to {end}',
   },
   invite: {
+    copyLink: 'Copy link',
+    linkCopied: 'Link copied',
+    copyLinkHint: 'Copies the invite link, to paste in a message',
     partnerTitle: 'Invite {name} to your budget',
     partnerIntro: 'You each have your own login on your own phone, and share one budget.',
     partnerPoint1: 'The same budget, bills and goals',
