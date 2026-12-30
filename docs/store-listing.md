@@ -215,6 +215,7 @@ Data linked to you, all for **App Functionality** only:
 
 ## Screenshots needed
 
+- App Store Connect's first box, "iPhone with Dynamic Island (medium display)", takes only 1206 x 2622 (or 1179 x 2556): use `docs/store/screenshots/en-medium` and `fr-medium`, the same pictures in that size. No iPad or Apple Watch pictures: the app is iPhone only.
 - iPhone 6.9" (1320 x 2868): 3 to 10; App Store Connect uses them for smaller iPhones too. Ready in `docs/store/screenshots/en` (8) and `docs/store/screenshots/fr` (7), numbered in upload order: Home, Quick add, Activity, Debt payoff plan, Goals, Monthly check-in, Can we afford it?, and in English a debt's page. Taken Dec 30, 2026 with the made-up review account. The plans page for the subscriptions' review screenshot: `docs/store/screenshots/plans-review.jpg`.
 - Google Play phone: at least 2, from 1080 x 1920 up. Plus the feature graphic (1024 x 500): `docs/store/feature-graphic.png`.
 - Use a demo account with made-up numbers, not real family data.
