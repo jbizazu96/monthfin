@@ -37,6 +37,35 @@ export const REPLY_TO = 'info@monthfin.com';
 export const ACTION_PAGE = 'https://www.monthfin.com/auth/action';
 
 /** The page an email's "Stop these emails" link opens (web/email/unsubscribe). */
+/**
+ * monthfin.app links open MonthFin (iPhone, version 1.1.0 and later; Android once its
+ * assetlinks.json is published). Payday and check-in emails get an "Open MonthFin" button only
+ * for people whose phone can follow them (`opensAppLinks`), since older apps send the link to the
+ * website instead.
+ */
+export const APP_LINK = 'https://monthfin.app';
+export const APP_LINKS_FROM = '1.1.0';
+
+/** "1.2.10" >= "1.1.0", part by part (anything that isn't a version is false). */
+export function versionAtLeast(version: string, min: string): boolean {
+  const parse = (v: string) => (/^\d+(\.\d+)*$/.test(v) ? v.split('.').map(Number) : null);
+  const a = parse(version);
+  const b = parse(min);
+  if (!a || !b) return false;
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+    const x = a[i] ?? 0;
+    const y = b[i] ?? 0;
+    if (x !== y) return x > y;
+  }
+  return true;
+}
+
+/** Whether the phone MonthFin last ran on (`users/{uid}.device`) opens monthfin.app links. */
+export function opensAppLinks(device: unknown): boolean {
+  const d = (device ?? {}) as { app?: unknown; platform?: unknown };
+  return d.platform === 'ios' && typeof d.app === 'string' && versionAtLeast(d.app, APP_LINKS_FROM);
+}
+
 export const UNSUBSCRIBE_PAGE = 'https://www.monthfin.com/email/unsubscribe';
 /** Where mail apps send their one-click unsubscribe (the emailUnsubscribe function). */
 export const UNSUBSCRIBE_ENDPOINT =
@@ -276,6 +305,7 @@ export function paydayEmail(
   year: number,
   unsubscribeUrl: string,
   lang: Lang = 'en',
+  openUrl?: string,
 ): Email {
   const w = words(lang).payday;
   return build(
@@ -284,6 +314,7 @@ export function paydayEmail(
       preview: w.preview,
       title: named(name, w.title, w.titleNoName, lang),
       paragraphs: [w.body1, w.body2],
+      button: openUrl ? { label: words(lang).layout.openApp, url: openUrl } : undefined,
       footer: fill(w.footer, {}, lang),
       unsubscribe: { label: w.stop, url: unsubscribeUrl },
     },
@@ -304,6 +335,7 @@ export function checkinEmail(
   unsubscribeUrl: string,
   lang: Lang = 'en',
   late = false,
+  openUrl?: string,
 ): Email {
   const w = words(lang).checkin;
   const params = {
@@ -320,6 +352,7 @@ export function checkinEmail(
       preview: fill(late ? w.previewLate : w.preview, params, lang),
       title: late ? w.titleLate : w.title,
       paragraphs: [body1, w.body2],
+      button: openUrl ? { label: words(lang).layout.openApp, url: openUrl } : undefined,
       footer: fill(w.footer, {}, lang),
       unsubscribe: { label: w.stop, url: unsubscribeUrl },
     },

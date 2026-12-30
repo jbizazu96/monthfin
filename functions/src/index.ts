@@ -104,6 +104,8 @@ import {
 } from './coach';
 
 import {
+  APP_LINK,
+  opensAppLinks,
   accountDeletedEmail,
   adminAlertEmail,
   adminFeedbackEmail,
@@ -1159,6 +1161,12 @@ async function unsubscribeFor(
 }
 
 /** The person's first name for a greeting (users/{uid}.name), or ''. */
+/** The monthfin.app link to a page, when this person's phone opens such links in MonthFin. */
+async function appLinkFor(uid: string, path: string): Promise<string | undefined> {
+  const device = (await db.doc(`users/${uid}`).get()).get('device');
+  return opensAppLinks(device) ? `${APP_LINK}${path}` : undefined;
+}
+
 async function firstName(uid: string): Promise<string> {
   const name = (await db.doc(`users/${uid}`).get()).get('name');
   return typeof name === 'string' ? name.slice(0, 60) : '';
@@ -1280,7 +1288,13 @@ export const paydayEmails = onSchedule(
           await sendEmail(
             SENDERS.info,
             user.email,
-            paydayEmail(await firstName(uid), year, unsubscribe.page, await langFor(uid)),
+            paydayEmail(
+              await firstName(uid),
+              year,
+              unsubscribe.page,
+              await langFor(uid),
+              await appLinkFor(uid, '/paychecks'),
+            ),
             'payday',
             unsubscribe.headers,
           );
@@ -1342,6 +1356,7 @@ export const checkinEmails = onSchedule(
               unsubscribe.page,
               lang,
               due.late,
+              await appLinkFor(uid, `/checkin`),
             ),
             'checkin',
             unsubscribe.headers,

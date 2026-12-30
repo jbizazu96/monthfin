@@ -3,6 +3,9 @@ import { createHmac } from 'node:crypto';
 import { test } from 'node:test';
 
 import {
+  APP_LINK,
+  opensAppLinks,
+  versionAtLeast,
   cleanReply,
   feedbackReplyEmail,
   accountDeletedEmail,
@@ -427,4 +430,43 @@ test('a given plan that ended', () => {
   assert.equal(ended.subject, 'Your MonthFin Pro Couple gift has ended');
   assert.match(ended.text, /Everything you logged is still there/);
   assert.match(giftEndedEmail('Ana', 'basic', 2026, 'fr').subject, /cadeau MonthFin Essential/);
+});
+
+test('payday and check-in emails get Open MonthFin only with a link to open', () => {
+  const plain = paydayEmail('Ana', 2026, 'https://stop/payday');
+  assert.ok(!plain.html.includes('>Open MonthFin</a>'));
+  assert.ok(!plain.html.includes('monthfin.app'));
+  const payday = paydayEmail('Ana', 2026, 'https://stop/payday', 'en', `${APP_LINK}/paychecks`);
+  assert.ok(payday.html.includes('>Open MonthFin</a>'));
+  assert.ok(payday.html.includes('https://monthfin.app/paychecks'));
+  assert.ok(payday.text.includes('https://monthfin.app/paychecks'));
+  const checkin = checkinEmail(
+    'Ana',
+    'décembre',
+    'janvier',
+    2026,
+    'https://stop/checkin',
+    'fr',
+    true,
+    `${APP_LINK}/checkin`,
+  );
+  assert.ok(checkin.html.includes('>Ouvrir MonthFin</a>'));
+  assert.ok(checkin.html.includes('https://monthfin.app/checkin'));
+  assert.ok(
+    !checkinEmail('Ana', 'December', 'January', 2026, 'x').html.includes('>Open MonthFin</a>'),
+  );
+});
+
+test('only phones that open monthfin.app links get the button', () => {
+  assert.equal(versionAtLeast('1.1.0', '1.1.0'), true);
+  assert.equal(versionAtLeast('1.10.0', '1.1.0'), true);
+  assert.equal(versionAtLeast('2', '1.1.0'), true);
+  assert.equal(versionAtLeast('1.0.9', '1.1.0'), false);
+  assert.equal(versionAtLeast('1.1', '1.1.0'), true);
+  assert.equal(versionAtLeast('beta', '1.1.0'), false);
+  assert.equal(opensAppLinks({ platform: 'ios', app: '1.1.0' }), true);
+  assert.equal(opensAppLinks({ platform: 'ios', app: '1.0.0' }), false);
+  assert.equal(opensAppLinks({ platform: 'android', app: '1.1.0' }), false);
+  assert.equal(opensAppLinks({ platform: 'ios' }), false);
+  assert.equal(opensAppLinks(undefined), false);
 });
