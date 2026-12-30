@@ -36,8 +36,16 @@ import { useTabBarSpace } from './tabBarSpace';
 
 export interface ScreenProps {
   children: ReactNode;
-  /** Pinned to the bottom (e.g. the Continue button). Stays above the keyboard. */
+  /**
+   * Pinned to the bottom (e.g. the Continue button). While the phone's keyboard is up it stays
+   * down behind it (Josue's rule), so the box being typed in stays clear; see `footerOverKeyboard`.
+   */
   footer?: ReactNode;
+  /**
+   * The footer is itself the text box (Coach's question box): it rides just above the keyboard
+   * instead of staying down behind it.
+   */
+  footerOverKeyboard?: boolean;
   /** Scroll the content (default true). */
   scroll?: boolean;
   tone?: 'linen' | 'green';
@@ -120,6 +128,29 @@ const FLOATING_ROOM = 72;
 /** Shorter than this, the "keyboard" is only the bar shown with a hardware keyboard. */
 const REAL_KEYBOARD_HEIGHT = 150;
 
+/**
+ * Both phones: whether a real on-screen keyboard is up (not the short bar shown with a hardware
+ * keyboard). iOS says it a moment earlier, Android once it's up.
+ */
+function useKeyboardShown(enabled: boolean): boolean {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!enabled) return;
+    const ios = Platform.OS === 'ios';
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) =>
+      setShown(e.endCoordinates.height >= REAL_KEYBOARD_HEIGHT),
+    );
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () =>
+      setShown(false),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [enabled]);
+  return shown;
+}
+
 /** iOS: whether the keyboard is up (it covers the tab bar, so no room is needed then). */
 function useKeyboardUp(enabled: boolean): boolean {
   const [up, setUp] = useState(false);
@@ -172,6 +203,7 @@ function useKeyboardLift(
 export function Screen({
   children,
   footer,
+  footerOverKeyboard = false,
   scroll = true,
   tone = 'linen',
   edges = ['top', 'bottom'],
@@ -184,7 +216,13 @@ export function Screen({
   floatFooter = false,
   backdrop,
 }: ScreenProps) {
-  const [footerHeight, setFooterHeight] = useState(0);
+  const [measuredFooter, setFooterHeight] = useState(0);
+  // While the keyboard is up, the footer (Save, Continue...) and the floating button stay down
+  // behind it instead of riding up over the page (Josue's rule): the box being typed in stays
+  // clear. Coach's question box is the exception, it is the box being typed in.
+  const keyboardShown = useKeyboardShown(!footerOverKeyboard && (!!footer || !!floating));
+  const footerAway = keyboardShown && !!footer && !footerOverKeyboard;
+  const footerHeight = footerAway ? 0 : measuredFooter;
   const overlaid = floatFooter && !!footer;
   const scrollRef = useRef<ScrollViewInstance>(null);
   const toTop = useCallback(() => scrollRef.current?.scrollTo({ y: 0, animated: false }), []);
@@ -193,9 +231,7 @@ export function Screen({
   // Coach's question box: lifted by hand above the keyboard (the padding below didn't move a
   // footer floating over a page that runs under Apple's tab bar).
   const pageRef = useRef<ComponentRef<typeof View>>(null);
-  // Also Quick add's Save (a footer under a page that scrolls itself): it stays in view right
-  // above the keyboard while the note is typed (Josue's request).
-  const liftByHand = Platform.OS === 'ios' && !!footer && !scroll;
+  const liftByHand = Platform.OS === 'ios' && !!footer && !scroll && footerOverKeyboard;
   const lift = useKeyboardLift(pageRef, liftByHand);
   const room = underTabBar && !keyboardUp ? barSpace : 0;
   // iPhone uses Apple's tab bar: scroll views get its room by themselves, and its height is in
@@ -316,7 +352,7 @@ export function Screen({
               >
                 <View style={styles.fill}>
                   {body}
-                  {floating ? (
+                  {floating && !keyboardShown ? (
                     <View
                       pointerEvents="box-none"
                       style={[
@@ -339,6 +375,7 @@ export function Screen({
                       room ? { paddingBottom: space.md + room } : null,
                       bottomInset ? { paddingBottom: space.md + bottomInset } : null,
                       lift && overlaid ? { bottom: lift } : null,
+                      footerAway ? styles.away : null,
                     ]}
                   >
                     <FloatingFooterContext.Provider value={overlaid}>
@@ -510,6 +547,8 @@ interface ListenableNavigation {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  /** The footer while the keyboard is up: down behind it, out of the way. */
+  away: { display: 'none' },
   content: {
     flexGrow: 1,
     paddingHorizontal: screenPadding,

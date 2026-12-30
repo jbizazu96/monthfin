@@ -454,8 +454,7 @@ export function AddScreen() {
   }
 
   function save() {
-    // Save can be tapped right over the keyboard (it rides above it while the note is typed):
-    // the keyboard closes either way, and one tap saves.
+    // Close the keyboard first (Save stays down behind it while the note is typed).
     Keyboard.dismiss();
     if (!write()) {
       warningHaptic();

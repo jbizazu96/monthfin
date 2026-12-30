@@ -389,6 +389,8 @@ function CoachChat({
       // The question box and send button (or the card in their place) float over the chat, which
       // scrolls under them (Josue's request).
       floatFooter
+      // The question box rides just above the keyboard, like Messages.
+      footerOverKeyboard
       backdrop={<WashBackdrop color={colors.mintWash} />}
       footer={
         paused ? (
