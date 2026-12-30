@@ -12,3 +12,11 @@ import { paths } from './paths';
 export function markTourDone(uid: string, today: DateKey): Promise<void> {
   return setDoc(doc(db, paths.userPrivate(uid, 'tour')), { doneOn: today });
 }
+
+/**
+ * The Home card "Invite <partner>" stays hidden until this day: a week after "Not now", two
+ * days after sending an invite (the code works 48 hours). Not awaited by screens.
+ */
+export function hidePartnerInvite(uid: string, until: DateKey): Promise<void> {
+  return setDoc(doc(db, paths.userPrivate(uid, 'invite')), { snoozedUntil: until });
+}

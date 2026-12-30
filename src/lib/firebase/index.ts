@@ -111,6 +111,7 @@ export {
   useCheckinsSettled,
   useCheckinAutoOpened,
   useBillHintSnoozes,
+  usePartnerInviteHidden,
   useTourDone,
   useCheckinSnooze,
   useDebtPlan,
@@ -149,5 +150,5 @@ export {
 } from './hooks';
 export type { WinsRecord } from './converters';
 export { sendFeedback, type FeedbackKind } from './feedback';
-export { markTourDone } from './tour';
+export { hidePartnerInvite, markTourDone } from './tour';
 export { saveInterest } from './interest';

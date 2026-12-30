@@ -311,6 +311,23 @@ export function useTourDone(uid: string): DateKey | null | undefined {
   );
 }
 
+/** Until when the Home card "Invite <partner>" is hidden; null when it never was. */
+export function usePartnerInviteHidden(uid: string): DateKey | null | undefined {
+  return useListener<DateKey | null>(
+    `invite|${uid}`,
+    (onValue, onError) =>
+      onSnapshot(
+        doc(db, paths.userPrivate(uid, 'invite')),
+        (s) => {
+          const day: unknown = s.data()?.snoozedUntil;
+          onValue(typeof day === 'string' ? day : null);
+        },
+        onError,
+      ),
+    null,
+  );
+}
+
 /** "Looks like a monthly bill?" suggestions this person put off ("Not now"): key -> day. */
 export function useBillHintSnoozes(uid: string): Record<string, DateKey> | undefined {
   return useListener<Record<string, DateKey>>(

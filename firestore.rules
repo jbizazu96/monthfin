@@ -92,7 +92,11 @@ service cloud.firestore {
           // The first-open tour, seen (or skipped) on this day: only that.
           || (signedIn() && me() == userId && docId == 'tour'
             && data().keys().hasOnly(['doneOn'])
-            && isDateKey(data().doneOn));
+            && isDateKey(data().doneOn))
+          // The Home card "Invite <partner>" hidden until this day.
+          || (signedIn() && me() == userId && docId == 'invite'
+            && data().keys().hasOnly(['snoozedUntil'])
+            && isDateKey(data().snoozedUntil));
       }
       // One document per phone for push notifications; the id is the phone's FCM token.
       match /pushTokens/{token} {

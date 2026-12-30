@@ -73,6 +73,7 @@ import { AskCoachCard } from '@/features/coach/AskCoachCard';
 import { mostOverCategory, suggestions } from '@/features/coach/logic';
 import { goalStatus, type GoalStatus } from '@/features/goals/logic';
 import { ProNoticeCard } from '@/features/pro/ProNoticeCard';
+import { InvitePartnerCard } from '@/features/settings/InvitePartnerCard';
 
 import { AppNoticeCard } from './AppNoticeCard';
 import { CountUpMoney } from './CountUpMoney';
@@ -281,6 +282,7 @@ export function HomeScreen() {
 
       <AppNoticeCard />
       <ProNoticeCard />
+      <InvitePartnerCard />
       <AskCoachCard question={coachQuestion} />
       {months && yearReview ? <YearReviewCard months={months} /> : null}
 

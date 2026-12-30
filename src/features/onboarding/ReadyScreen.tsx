@@ -1,10 +1,14 @@
 import { router } from 'expo-router';
 import { CalendarCheck, PartyPopper, Plus } from 'lucide-react-native';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Card, Money, RowIcon, Screen } from '@/components';
 import { ProPlans } from '@/features/pro/ProSheet';
-import { signOutUser } from '@/lib/firebase';
+import { hidePartnerInvite, signOutUser } from '@/lib/firebase';
+import { justBought } from '@/lib/paywall';
+import { showToast } from '@/lib/toast';
+import { AFTER_SEND_DAYS, hideUntil, NOT_NOW_DAYS } from '@/features/settings/partnerInvite';
 import { storeReady } from '@/lib/purchases';
 import { Rise } from '@/features/home/Rise';
 import { WashBackdrop } from '@/features/purchase/WashBackdrop';
@@ -15,6 +19,7 @@ import { useHousehold } from '@/lib/session';
 import { colors, space } from '@/theme';
 import type { Cents } from '@/types';
 
+import { InvitePartnerStep } from './InvitePartnerStep';
 import { OnboardingHero } from './OnboardingHero';
 import { commitOnboarding } from './commit';
 import { useOnboarding } from './OnboardingContext';
@@ -45,6 +50,13 @@ export function ReadyScreen() {
   const couple = session?.household.audience === 'couple';
   const large = useLargeText();
   const store = storeReady();
+  // After starting Pro Couple here, a Couple household is offered to invite the partner first.
+  const [inviting, setInviting] = useState(false);
+
+  function bought() {
+    if (couple && justBought() === 'couple') setInviting(true);
+    else finish();
+  }
 
   function finish() {
     if (!session) return;
@@ -55,6 +67,26 @@ export function ReadyScreen() {
       today: toDateKey(new Date()),
     });
     // The auth gate sees "onboarded" and switches to the tabs.
+  }
+
+  if (inviting && session) {
+    const partnerName = session.household.partnerName;
+    return (
+      <InvitePartnerStep
+        fromName={session.profile.name}
+        partnerName={partnerName}
+        onDone={(sent) => {
+          const today = toDateKey(new Date());
+          // The Home card waits: the code works 48 hours, and "Not now" means not this week.
+          void hidePartnerInvite(
+            session.user.uid,
+            hideUntil(today, sent ? AFTER_SEND_DAYS : NOT_NOW_DAYS),
+          );
+          finish();
+          if (sent) showToast(t('invite.sentTitle'), t('invite.sentBody'));
+        }}
+      />
+    );
   }
 
   return (
@@ -143,7 +175,7 @@ export function ReadyScreen() {
       {store ? (
         <>
           <Rise order={3}>
-            <ProPlans reason={{ kind: 'start', couple }} onBought={finish} onRestored={finish} />
+            <ProPlans reason={{ kind: 'start', couple }} onBought={bought} onRestored={finish} />
           </Rise>
           <Button
             variant="dangerText"

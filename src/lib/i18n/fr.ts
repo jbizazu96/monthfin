@@ -1672,6 +1672,20 @@ export const fr: Texts = {
     range: 'de {start} à {end}',
   },
   invite: {
+    partnerTitle: 'Invitez {name} dans votre budget',
+    partnerIntro: 'Chacun a son propre compte sur son téléphone, et vous partagez un seul budget.',
+    partnerPoint1: 'Le même budget, les mêmes factures et objectifs',
+    partnerPoint2: 'Chacun note depuis son téléphone',
+    partnerPoint3: 'Chaque opération indique qui l’a ajoutée',
+    partnerSend: 'Envoyer l’invitation à {name}',
+    partnerFallback: 'votre partenaire',
+    partnerCardTitle: 'Inviter {name}',
+    partnerCardBody:
+      'Chacun a son propre compte et voit le même budget, les mêmes factures et objectifs. Chaque opération indique qui l’a ajoutée.',
+    partnerCardSend: 'Envoyer l’invitation',
+    sentTitle: 'Invitation envoyée',
+    sentBody:
+      'Il suffit de toucher le lien pour rejoindre le budget. Le code ne sert qu’une fois et est valable 48 heures.',
     couldntMake: 'Impossible de créer un code. Veuillez réessayer.',
     theOwner: 'Le propriétaire',
     member: 'Membre',
