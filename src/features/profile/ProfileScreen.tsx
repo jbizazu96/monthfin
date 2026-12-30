@@ -15,7 +15,6 @@ import {
   Languages,
   LayoutGrid,
   ListChecks,
-  Mail,
   MessageSquare,
   Repeat,
   Shield,
@@ -43,11 +42,12 @@ import {
   useRecurring,
   useReminderSettings,
 } from '@/lib/firebase';
+import { ContactUsRow } from '@/features/profile/ContactUsRow';
 import { reviewYears } from '@/features/report/year';
 import { confirmDanger, showDialog, showNotice } from '@/lib/dialog';
 import { openManageSubscriptions } from '@/lib/purchases';
 import { useToday } from '@/lib/hooks/useToday';
-import { appVersionLabel, contactSupport, openPage, privacyUrl, termsUrl } from '@/lib/links';
+import { appVersionLabel, openPage, privacyUrl, termsUrl } from '@/lib/links';
 import { rateMonthFin } from '@/lib/review';
 import { useFeature } from '@/lib/appConfig';
 import { requestTour } from '@/features/tour/store';
@@ -468,14 +468,7 @@ export function ProfileScreen() {
           showChevron
           onPress={() => router.push('/feedback')}
         />
-        <ListRow
-          divider
-          left={<RowIcon icon={Mail} tint="blue" />}
-          title={t('profile.contact')}
-          value={t('profile.email')}
-          showChevron
-          onPress={contactSupport}
-        />
+        <ContactUsRow divider />
         <ListRow
           divider
           left={<RowIcon icon={Star} tint="amber" />}

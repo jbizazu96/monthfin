@@ -875,6 +875,10 @@ export const en = {
     pageFailed: 'Couldn’t open the page',
     pageFailedBody: 'Check your connection and try again. The page is at {url}',
     mailSubject: 'MonthFin help',
+    mailWhich: 'Which email app?',
+    mailDefault: 'Default email app',
+    mailOther: 'Other',
+    writeUsOther: 'Write to {email} from any email app and we’ll get back to you.',
     writeUs: 'Write to us',
     writeUsBody:
       'There’s no mail app set up on this phone. Write to {email} from any email and we’ll get back to you.',

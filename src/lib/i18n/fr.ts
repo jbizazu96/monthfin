@@ -898,6 +898,10 @@ export const fr: Texts = {
     pageFailed: 'Impossible d’ouvrir la page',
     pageFailedBody: 'Vérifiez votre connexion et réessayez. La page se trouve sur {url}',
     mailSubject: 'Aide MonthFin',
+    mailWhich: 'Quelle application e-mail ?',
+    mailDefault: 'Application e-mail par défaut',
+    mailOther: 'Autre',
+    writeUsOther: 'Écrivez à {email} depuis n’importe quelle application e-mail et nous vous répondrons.',
     writeUs: 'Écrivez-nous',
     writeUsBody:
       'Aucune application e-mail n’est configurée sur ce téléphone. Écrivez à {email} depuis n’importe quelle adresse et nous vous répondrons.',

@@ -4,6 +4,7 @@ import { Linking } from 'react-native';
 
 import { showNotice } from '@/lib/dialog';
 import { currentLanguage, t } from '@/lib/i18n';
+import { MAIL_APPS, type MailApp } from '@/lib/mailApps';
 
 // MonthFin's public pages (Firebase Hosting, web/; built from docs/ by scripts/build-legal.mjs).
 // The French translations live under /fr; the English versions are the ones that count.
@@ -37,13 +38,17 @@ export function openPage(url: string): void {
   );
 }
 
-/** Contact us: a new email to info@monthfin.com in the phone's mail app. */
-export function contactSupport(): void {
-  const url = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(t('profile.mailSubject'))}`;
-  Linking.openURL(url).catch(() =>
-    showNotice({
-      title: t('profile.writeUs'),
-      message: t('profile.writeUsBody', { email: SUPPORT_EMAIL }),
-    }),
+/** "Write to us at info@monthfin.com", for a phone with no mail app (or "Other"). */
+export function showSupportAddress(noApp = true): void {
+  showNotice({
+    title: t('profile.writeUs'),
+    message: t(noApp ? 'profile.writeUsBody' : 'profile.writeUsOther', { email: SUPPORT_EMAIL }),
+  });
+}
+
+/** Contact us: a new email to info@monthfin.com in the given app (the phone's default by default). */
+export function contactSupport(app: MailApp = MAIL_APPS[0]): void {
+  Linking.openURL(app.compose(SUPPORT_EMAIL, t('profile.mailSubject'))).catch(() =>
+    showSupportAddress(),
   );
 }
