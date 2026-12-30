@@ -2876,6 +2876,8 @@ export const fr: Texts = {
     yourPick: 'Votre choix',
     choose: 'Choisir une langue',
     phoneSub: 'Votre téléphone est en {language}',
+    inEnglish: 'anglais',
+    inFrench: 'français',
     englishSub: 'Every screen, email and reminder in English',
     frenchSub: 'Chaque écran, e-mail et rappel en français',
     note: 'Le changement est immédiat. Les montants restent en dollars américains, quelle que soit la langue.',

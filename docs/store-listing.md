@@ -151,14 +151,14 @@ PRIVÉ PAR CONCEPTION
 
 ### Subscriptions (French display names)
 
-| Product         | Display name                | Description [45]                             |
-| --------------- | --------------------------- | -------------------------------------------- |
-| Essential, monthly | MonthFin Essential        | Tout votre budget, 30 questions Coach/mois   |
-| Essential, yearly  | MonthFin Essential, annuel | Tout votre budget, 30 questions Coach/mois   |
-| Single, monthly | MonthFin Pro Single         | 120 questions Coach/mois, graphiques, PDF   |
-| Single, yearly  | MonthFin Pro Single, annuel | 120 questions Coach/mois, graphiques, PDF   |
-| Couple, monthly | MonthFin Pro Couple         | Tout Single, pour vous deux                  |
-| Couple, yearly  | MonthFin Pro Couple, annuel | Tout Single, pour vous deux                  |
+| Product            | Display name                | Description [45]                           |
+| ------------------ | --------------------------- | ------------------------------------------ |
+| Essential, monthly | MonthFin Essential          | Tout votre budget, 30 questions Coach/mois |
+| Essential, yearly  | MonthFin Essential, annuel  | Tout votre budget, 30 questions Coach/mois |
+| Single, monthly    | MonthFin Pro Single         | 120 questions Coach/mois, graphiques, PDF  |
+| Single, yearly     | MonthFin Pro Single, annuel | 120 questions Coach/mois, graphiques, PDF  |
+| Couple, monthly    | MonthFin Pro Couple         | Tout Single, pour vous deux                |
+| Couple, yearly     | MonthFin Pro Couple, annuel | Tout Single, pour vous deux                |
 
 Screenshots: take a French set too, with the demo account's phone in French (Profile → Language → Français).
 
@@ -166,14 +166,14 @@ Screenshots: take a French set too, with the demo account's phone in French (Pro
 
 Create the same products in App Store Connect and the Play Console (ids `monthfin_basic_monthly`, `monthfin_basic_yearly`, `monthfin_pro_single_monthly`, `monthfin_pro_single_yearly`, `monthfin_pro_couple_monthly`, `monthfin_pro_couple_yearly`), in one subscription group "MonthFin" (levels: Couple 1, Single 2, Essential 3), each with an introductory offer: free, 2 weeks, for new subscribers (Apple gives it once per account across the group). RevenueCat: entitlement `monthfin` on all six, `monthfin_pro` on the four Pro products; offering packages `basic_monthly`, `basic_yearly`, `single_monthly` … `couple_yearly`.
 
-| Product           | Price  | Period  | Display name                | Description [45]                         |
-| ----------------- | ------ | ------- | --------------------------- | ---------------------------------------- |
-| Essential, monthly | $3.99  | 1 month | MonthFin Essential          | Your whole budget, 30 Coach questions/mo |
-| Essential, yearly  | $29.99 | 1 year  | MonthFin Essential, yearly  | Your whole budget, 30 Coach questions/mo |
-| Single, monthly   | $5.99  | 1 month | MonthFin Pro Single         | 120 Coach questions/mo, charts, PDF report |
-| Single, yearly    | $44.99 | 1 year  | MonthFin Pro Single, yearly | 120 Coach questions/mo, charts, PDF report |
-| Couple, monthly | $7.99  | 1 month | MonthFin Pro Couple         | Everything in Single, for both of you    |
-| Couple, yearly  | $59.99 | 1 year  | MonthFin Pro Couple, yearly | Everything in Single, for both of you    |
+| Product            | Price  | Period  | Display name                | Description [45]                           |
+| ------------------ | ------ | ------- | --------------------------- | ------------------------------------------ |
+| Essential, monthly | $3.99  | 1 month | MonthFin Essential          | Your whole budget, 30 Coach questions/mo   |
+| Essential, yearly  | $29.99 | 1 year  | MonthFin Essential, yearly  | Your whole budget, 30 Coach questions/mo   |
+| Single, monthly    | $5.99  | 1 month | MonthFin Pro Single         | 120 Coach questions/mo, charts, PDF report |
+| Single, yearly     | $44.99 | 1 year  | MonthFin Pro Single, yearly | 120 Coach questions/mo, charts, PDF report |
+| Couple, monthly    | $7.99  | 1 month | MonthFin Pro Couple         | Everything in Single, for both of you      |
+| Couple, yearly     | $59.99 | 1 year  | MonthFin Pro Couple, yearly | Everything in Single, for both of you      |
 
 App Store review of subscriptions needs, in the app (all in `ProPlans`, also the last page of onboarding): price and length of each plan, what happens after the free trial, Restore purchase, and links to the Terms of Use and Privacy Policy; the App Store description above links them too. Add a screenshot of the subscription sheet for review.
 
@@ -183,15 +183,15 @@ Data used to track you: **None**.
 
 Data linked to you, all for **App Functionality** only:
 
-| Type           | Items                                                                                                                                                                                                                  |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Contact Info   | Name, Email Address                                                                                                                                                                                                    |
-| Financial Info | Other Financial Info (amounts typed in by the user)                                                                                                                                                                    |
-| User Content   | Other User Content (notes, category and goal names; Coach questions and answers); Customer Support (messages sent with Send feedback, also for App Functionality)                                                      |
-| Identifiers    | User ID                                                                                                                                                                                                                |
-| Purchases      | Purchase History (MonthFin Pro, through RevenueCat). Purposes: **App Functionality and Analytics** (RevenueCat's guide says every app using it must pick both: receipt checks, and its dashboard charts)                |
-| Location       | Coarse Location (RevenueCat works out the country from the IP address with purchases). Purpose: App Functionality. MonthFin itself never asks for location                                                              |
-| Diagnostics    | Other Diagnostic Data (app version and phone model on the profile, for support; device type and app version sent to RevenueCat with purchases) (RevenueCat collects no diagnostics of its own) |
+| Type           | Items                                                                                                                                                                                                    |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Contact Info   | Name, Email Address                                                                                                                                                                                      |
+| Financial Info | Other Financial Info (amounts typed in by the user)                                                                                                                                                      |
+| User Content   | Other User Content (notes, category and goal names; Coach questions and answers); Customer Support (messages sent with Send feedback, also for App Functionality)                                        |
+| Identifiers    | User ID                                                                                                                                                                                                  |
+| Purchases      | Purchase History (MonthFin Pro, through RevenueCat). Purposes: **App Functionality and Analytics** (RevenueCat's guide says every app using it must pick both: receipt checks, and its dashboard charts) |
+| Location       | Coarse Location (RevenueCat works out the country from the IP address with purchases). Purpose: App Functionality. MonthFin itself never asks for location                                               |
+| Diagnostics    | Other Diagnostic Data (app version and phone model on the profile, for support; device type and app version sent to RevenueCat with purchases) (RevenueCat collects no diagnostics of its own)           |
 
 ## Data safety (Google Play)
 
@@ -211,7 +211,7 @@ Data linked to you, all for **App Functionality** only:
 
 ## Screenshots needed
 
-- iPhone 6.9" (1320 x 2868): 3 to 10; App Store Connect uses them for smaller iPhones too. Suggested order: Home, Quick add, Activity, Debt detail, Goals, Monthly check-in.
+- iPhone 6.9" (1320 x 2868): 3 to 10; App Store Connect uses them for smaller iPhones too. Ready in `docs/store/screenshots/en` (8) and `docs/store/screenshots/fr` (7), numbered in upload order: Home, Quick add, Activity, Debt payoff plan, Goals, Monthly check-in, Can we afford it?, and in English a debt's page. Taken Dec 30, 2026 with the made-up review account. The plans page for the subscriptions' review screenshot: `docs/store/screenshots/plans-review.jpg`.
 - Google Play phone: at least 2, from 1080 x 1920 up. Plus the feature graphic (1024 x 500): `docs/store/feature-graphic.png`.
 - Use a demo account with made-up numbers, not real family data.
 

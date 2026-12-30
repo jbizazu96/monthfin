@@ -88,13 +88,14 @@ export function PlanStepsCard({
 
 /** "Now to Aug 2027 · 9 months", "Sep 2027 to Oct 2028 · 14 months", "Sep 2027 · 1 month". */
 function when(step: PlanStep): string {
-  const to = formatMonth(step.to, 'MMM yyyy');
+  // Inside a sentence French months are lowercase; alone, the month starts the line.
+  const to = monthInText(step.to, 'MMM yyyy');
   const range =
     step.from === null
       ? t('debtPlan.stepNow', { to })
       : step.from === step.to
-        ? to
-        : t('debtPlan.stepRange', { from: formatMonth(step.from, 'MMM yyyy'), to });
+        ? formatMonth(step.to, 'MMM yyyy')
+        : t('debtPlan.stepRange', { from: monthInText(step.from, 'MMM yyyy'), to });
   return `${range} · ${t('debtPlan.months', { count: step.months })}`;
 }
 

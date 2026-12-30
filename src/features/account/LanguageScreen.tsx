@@ -33,7 +33,9 @@ export function LanguageScreen() {
     {
       value: 'phone',
       title: t('language.phone'),
-      subtitle: t('language.phoneSub', { language: name(phone) }),
+      subtitle: t('language.phoneSub', {
+        language: t(phone === 'fr' ? 'language.inFrench' : 'language.inEnglish'),
+      }),
     },
     { value: 'en', title: t('language.english'), subtitle: t('language.englishSub') },
     { value: 'fr', title: t('language.french'), subtitle: t('language.frenchSub') },

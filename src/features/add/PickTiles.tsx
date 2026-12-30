@@ -122,6 +122,7 @@ function Tile({
   large: boolean;
   onPress: () => void;
 }) {
+  const oneWord = !tile.label.trim().includes(' ');
   const reduceMotion = useReducedMotion();
   const scale = useSharedValue(1);
   const wasSelected = useRef(selected);
@@ -153,7 +154,10 @@ function Tile({
         variant={selected ? 'label' : 'caption'}
         color={selected ? 'evergreen' : 'ink'}
         align="center"
-        numberOfLines={large ? undefined : 2}
+        // One long word ("Restaurants") shrinks a little; it would break in the middle otherwise.
+        numberOfLines={large ? undefined : oneWord ? 1 : 2}
+        adjustsFontSizeToFit={!large && oneWord}
+        minimumFontScale={0.8}
       >
         {tile.label}
       </AppText>
