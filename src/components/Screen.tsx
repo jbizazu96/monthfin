@@ -117,6 +117,8 @@ function dismissKeyboard(): boolean {
 
 /** Room left at the end of a page for its floating button. */
 const FLOATING_ROOM = 72;
+/** Shorter than this, the "keyboard" is only the bar shown with a hardware keyboard. */
+const REAL_KEYBOARD_HEIGHT = 150;
 
 /** iOS: whether the keyboard is up (it covers the tab bar, so no room is needed then). */
 function useKeyboardUp(enabled: boolean): boolean {
@@ -238,12 +240,22 @@ export function Screen({
   }, [scroll, revealFocused]);
   // Once the keyboard is gone (scrolled or swiped away), let go of the box too. On iPhone a box
   // left active without its keyboard brought the keyboard back at the next tap anywhere
-  // (Quick add's note; Josue's report).
+  // (Quick add's note; Josue's report). Only after a real on-screen keyboard: with a hardware
+  // keyboard (the simulator, an iPad keyboard) iOS shows at most a short bar and still says
+  // "hidden", and letting go there meant nothing could be typed (keys went to the dev menu).
   useEffect(() => {
-    const hidden = Keyboard.addListener('keyboardDidHide', () =>
-      TextInput.State.currentlyFocusedInput()?.blur(),
-    );
-    return () => hidden.remove();
+    let tall = false;
+    const shown = Keyboard.addListener('keyboardDidShow', (e) => {
+      tall = e.endCoordinates.height >= REAL_KEYBOARD_HEIGHT;
+    });
+    const hidden = Keyboard.addListener('keyboardDidHide', () => {
+      if (tall) TextInput.State.currentlyFocusedInput()?.blur();
+      tall = false;
+    });
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
   }, []);
   const body = scroll ? (
     <ScrollView
