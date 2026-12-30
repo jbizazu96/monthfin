@@ -12,18 +12,22 @@
       "googleServicesFile": "./GoogleService-Info.plist",
       "usesAppleSignIn": true,
       "appStoreUrl": "https://apps.apple.com/app/id6851445953",
+      "associatedDomains": ["applinks:monthfin.app"],
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "LSApplicationQueriesSchemes": [
-          "googlegmail",
-          "ms-outlook",
-          "ymail",
-          "readdle-spark"
-        ]
+        "LSApplicationQueriesSchemes": ["googlegmail", "ms-outlook", "ymail", "readdle-spark"]
       }
     },
     "android": {
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [{ "scheme": "https", "host": "monthfin.app" }],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#185742",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
