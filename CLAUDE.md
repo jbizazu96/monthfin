@@ -444,6 +444,17 @@ Done: 1-13 (plus the extras listed under "Added beyond the mockups"). 14: code s
 
 Later (not MVP): paying for a bigger household plan (RevenueCat, `PLAN_PAYMENTS`); CSV import; other currencies; monthfin.com website; drag-to-reorder categories (needs a new package).
 
+### Planned after launch (Josue's list, Dec 30, 2026; not started, ask before starting each one)
+
+New in the app (each needs a new build):
+- **Holiday wishes with animation:** wish people a happy new year, Merry Christmas and other holidays. To decide: which holidays (the app is sold in the USA, Canada and DR Congo, in English and French), and whether the dashboard turns each one on. Must respect Reduce motion, show once per person per holiday, and never sit on top of the payday popup, the tour or the Home asks.
+
+New in the admin dashboard:
+- **Control the app's color** (green, blue...: buttons, cards, backgrounds). The app needs one new build to learn to read it from `config/app`; after that it changes without a build. All colors already come from `src/theme/tokens.ts`, but styles read them once at start, so a new color would apply the next time the app opens. Suggested: ready-made themes with checked contrast, not a free color picker; red (over budget, delete) and amber (late) keep their meaning; the app icon, splash, emails, website and store pictures stay green. To decide: one color for everyone, or each person's own choice in Profile with the dashboard setting the default.
+- **Give subscriptions with Apple codes** (free months, gifts, discounts), beside today's "Give MonthFin Pro": Apple offer codes, which also work for people who already pay. Dashboard and server work, once Apple has approved the app; needs an App Store Connect API key from Josue in Secret Manager.
+- **Warning when the app opens and MonthFin is down** (maintenance, cleanup, crash...): a message for everyone, in English and French, set from the dashboard. Today there are only the Home notice (`config/app.notice`, a card, no build needed) and the minimum version screen. A full-screen or popup version needs a new build. It must still show when Firestore or the functions are what is down, so its text can't come only from there (for example a small file on Firebase Hosting, with the last known state kept on the phone), and it must never lock people out by mistake.
+- **More logs, to see how things are going and catch problems before they happen.** Today: crashes per version, server errors per function, late jobs, emails failed or bounced, backups, Coach failures, alerts by email. To decide: what is missing (for example failed saves, slow screens, failed purchases, failed pushes). Same privacy rule: counts only, never amounts, notes, names or budget data, and no analytics SDK. Counting new things on the phone needs a new build; server-side ones don't.
+
 Waiting on Josue, for the stores: run the first EAS Android build (it asks to create the signing keystore), a Google Play developer account, a contact email and a public privacy policy page (monthfin.com), and store screenshots from a demo account.
 
 ---
